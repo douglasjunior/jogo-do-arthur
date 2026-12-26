@@ -2,6 +2,8 @@ import * as C from './controles.js';
 import * as S from './som/som.js';
 import { $, VOLTAS, trocarVoltas, JOGADORES, definirJogadores } from './util.js';
 import { tela, cena } from './mundo/cena.js';
+import { atual } from './mundo/pista.js';
+import { PISTAS } from './mundo/pistas.js';
 import { soltar } from './mundo/particulas.js';
 import { criarPoderes } from './poderes/poderes.js';
 import { corrida } from './corrida/estado.js';
@@ -14,7 +16,7 @@ import { resultadoAberto, podeFecharResultado } from './tela/resultado.js';
 import { tocouNaTela, cuidarDaTela } from './tela/telaAcesa.js';
 import { ligarTelaInteira } from './tela/telaInteira.js';
 import { ligarDupla, abrirDupla, fecharDupla, duplaAberta, confirmarDupla, moverAparelho, atualizarDupla, lembrarDupla, cuidarDaDupla } from './tela/dupla.js';
-import { ligarPistas, abrirPistas, fecharPistas, pistasAbertas, trocarPista, confirmarPista, cuidarDasPistas } from './tela/pistas.js';
+import { ligarPistas, abrirPistas, fecharPistas, pistasAbertas, pistaEscolhida, trocarPista, confirmarPista, cuidarDasPistas } from './tela/pistas.js';
 import { temaDoPodio, podeSairDoPodio } from './tela/podio.js';
 
 const botaoPoder = document.querySelector('[data-acao="poder"]');
@@ -23,12 +25,12 @@ corrida.poderes = criarPoderes(cena, () => corrida.karts, () => corrida.estado =
 
 // Qual música toca agora e em que velocidade
 function musicaDoMomento() {
-  if (corrida.estado === 'menu') return ['menu'];
+  if (corrida.estado === 'menu') return [pistasAbertas() ? `previa-${pistaEscolhida()}` : 'menu'];
   if (corrida.estado === 'podio') return [temaDoPodio()];
   if (corrida.estado !== 'corrida') return [''];
   const correndo = corrida.humanos.filter((k) => !k.fim);
   if (correndo.some((k) => k.cometa > 0)) return ['cometa', 1.35];
-  return ['corrida', correndo.some((k) => k.volta === VOLTAS) ? 1.18 : 1];
+  return [PISTAS[atual].id, correndo.some((k) => k.volta === VOLTAS) ? 1.18 : 1];
 }
 // A corrida para se o controle de alguém desligar
 let caiu = false; // o controle de quem joga sozinho

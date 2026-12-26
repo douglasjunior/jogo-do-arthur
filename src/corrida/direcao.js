@@ -48,7 +48,8 @@ function dirigir(k, dt) {
   let max = k.turbo > 0 ? VEL_TURBO : velocidadeFinal(k.heroi) * (cmd.ritmo ?? 1);
   if (k.cometa > 0) max *= 1.2;
   else if (k.gigante > 0) max *= 1.15;
-  if (Math.abs(k.d) > P.MEIA_ESTRADA + 1.2) max *= 0.72; // grama
+  // Na grama o kart fica bem mais lento. Com turbo, cometa ou gigante ele passa direto e dá para cortar caminho
+  if (Math.abs(k.d) > P.MEIA_ESTRADA + 1.2 && !(k.turbo > 0 || k.cometa > 0 || k.gigante > 0)) max *= 0.5;
   if (k.tonto > 0) max = 9;
   if (k.grudado > 0) max = 8;
   if (k.amassado > 0) max = Math.min(max, 10);
@@ -81,8 +82,8 @@ function dirigir(k, dt) {
     k.d += k.v * Math.sin(k.a) * dt;
     k.s += k.v * Math.cos(k.a) / Math.max(0.4, 1 - q.k * k.d) * dt;
   }
-  if (Math.abs(k.d) > P.LIMITE) {
-    k.d = Math.sign(k.d) * P.LIMITE;
+  if (Math.abs(k.d) > P.limiteEm(k.s, k.d)) {
+    k.d = P.naPista(k.s, k.d);
     // Raspar na mureta tira pouca velocidade; bater de frente quase para
     if (Math.sin(k.a) * k.v * k.d > 0) k.v *= 1 - Math.abs(Math.sin(k.a)) * suave(6, dt);
   }

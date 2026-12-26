@@ -13,10 +13,10 @@ export function* montar(grupo, T) {
     estrada: (i) => ((i >> 3) % 2 ? 0x8088bd : 0x7982b6),
     zebra: (i) => ((i >> 2) % 2 ? 0xffffff : 0xff9cc4),
     risco: 0xffffff, largada: [0xffffff, 0x3b3a66],
-    paredes: (faixa, l, G) => {
-      faixa(l * G, -0.06, l * G, -1.4, () => 0xf1f4ff);
-      faixa(l * G, -1.4, l * (G - 5), -3.6, () => 0xdfe4fb);
-      if (l > 0) faixa(5 - G, -3.6, G - 5, -3.6, () => 0xccd3f3);
+    paredes: (faixa, l, mureta) => {
+      faixa(mureta(l), -0.06, mureta(l), -1.4, () => 0xf1f4ff);
+      faixa(mureta(l), -1.4, mureta(l, -5), -3.6, () => 0xdfe4fb);
+      if (l > 0) faixa(mureta(-1, -5), -3.6, mureta(1, -5), -3.6, () => 0xccd3f3);
     },
   });
   yield;
@@ -35,7 +35,7 @@ export function* montar(grupo, T) {
   };
   for (let tent = 0, feitas = 0; tent < 1200 && feitas < 38; tent++) {
     const x = (sorte() - 0.5) * 700, z = (sorte() - 0.5) * 560, r = 10 + sorte() * 13, y = -14 + sorte() * 22;
-    if (distanciaDaPista(T, x, z) < r * 1.5 + T.GRAMA + 4) continue;
+    if (distanciaDaPista(T, x, z) < r * 1.5 + 4) continue;
     feitas++;
     nuvem(ilhas, x, y, z, r * 1.25, 9);
     nuvem(ilhas, x, y - r * 0.4, z, r * 0.8, 4, 0xe6e9ff);

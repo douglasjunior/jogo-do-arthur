@@ -18,7 +18,7 @@ function toca(item, k, ds, dd, h) {
   const extra = escalaGigante(k) - 1;
   return k.h < h && Math.abs(P.distCurta(item.s, k.s)) < ds + 1.8 * extra && Math.abs(item.d - k.d) < dd + 1.3 * extra;
 }
-const limitarLado = (d) => Math.max(-P.LIMITE, Math.min(P.LIMITE, d));
+const limitarLado = P.naPista;
 const tocaArmadilha = (item, k) => toca(item, k, 2.4, 2.3, 3.2);
 const tocaBonus = (item, k) => toca(item, k, 2.7, 2.7, 3.4); // de propósito mais fácil de pegar
 
@@ -90,7 +90,7 @@ export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrar
   // Para trás, cai logo atrás do kart; para frente, sai voando e cai na pista lá adiante
   function saidaDe(k, sentido) {
     const cos = Math.cos(k.a), sen = Math.sin(k.a), perto = sentido > 0 ? 3 : -4;
-    const saida = { s: k.s + perto * cos, d: limitarLado(k.d + perto * sen), h: 0, noAr: 0, nasceu: tempo };
+    const saida = { s: k.s + perto * cos, d: limitarLado(k.s, k.d + perto * sen), h: 0, noAr: 0, nasceu: tempo };
     if (sentido < 0) return saida;
     const v = Math.max(0, k.v) + ALCANCE_ARREMESSO / TEMPO_NO_AR;
     return { ...saida, h: 1, noAr: TEMPO_NO_AR, nasceu: tempo + TEMPO_NO_AR, vs: v * cos, vd: v * sen };
@@ -100,7 +100,7 @@ export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrar
       if (!(c.noAr > 0)) continue;
       c.noAr = Math.max(0, c.noAr - dt);
       c.s += c.vs * dt;
-      c.d = limitarLado(c.d + c.vd * dt);
+      c.d = limitarLado(c.s, c.d + c.vd * dt);
       const t = 1 - c.noAr / TEMPO_NO_AR;
       c.h = 1 - t + 13 * t * (1 - t);
       if (teias.includes(c)) {
@@ -201,7 +201,7 @@ export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrar
       if (!c.desvios.has(k)) c.desvios.set(k, Math.random() < 0.15 + 0.8 * k.habilidade);
       if (c.desvios.get(k)) alvo = c.d + (k.d >= c.d ? 3.8 : -3.8);
     }
-    return limitarLado(alvo);
+    return limitarLado(k.s, alvo);
   }
   function checarObstaculos(lista, ativos, encostou, acertar) {
     for (let i = lista.length - 1; i >= 0; i--) {

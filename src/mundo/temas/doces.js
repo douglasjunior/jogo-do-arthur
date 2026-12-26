@@ -30,9 +30,9 @@ export function* montar(grupo, T) {
     estrada: (i) => ((i >> 3) % 2 ? 0x87583f : 0x7e5139),
     zebra: (i) => ((i >> 2) % 2 ? 0xffffff : 0xf0325a),
     risco: 0xfff3dc, largada: [0xfffaf0, 0x4a2a1c],
-    paredes: (faixa, l, G) => {
-      faixa(l * G, -0.06, l * (G + 0.5), -1.2, () => 0xfff1f7); // glacê escorrendo
-      faixa(l * (G + 0.4), -1.2, l * (G + 2.5), { chao: CHAO }, (i) => ((i >> 2) % 2 ? 0xe9b277 : 0xe2a869)); // biscoito
+    paredes: (faixa, l, mureta) => {
+      faixa(mureta(l), -0.06, mureta(l, 0.5), -1.2, () => 0xfff1f7); // glacê escorrendo
+      faixa(mureta(l, 0.4), -1.2, mureta(l, 2.5), { chao: CHAO }, (i) => ((i >> 2) % 2 ? 0xe9b277 : 0xe2a869)); // biscoito
     },
   });
   yield;
@@ -84,11 +84,17 @@ export function* montar(grupo, T) {
   const gancho = new THREE.CatmullRomCurve3([[0, -1, 0], [0, 4, 0], [0, 8.5, 0], [0.5, 10.7, 0], [2.2, 11.8, 0], [3.9, 10.8, 0], [4.3, 9, 0]].map((p) => new THREE.Vector3(...p)));
   yield* espalhar(grupo, [{ geo: new THREE.TubeGeometry(gancho, 18, 0.75, 7), material: listrado('#ffffff', '#f0325a', 12, 1) }], doces.bengala);
   yield;
-  // Rosquinha com cobertura e granulado, metade enterrada
-  const granulado = Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * 6.283, r = 3.6 + ((i * 7) % 5) * 0.32 - 0.6; return { x: Math.cos(a) * r, y: 3.1 + Math.sin(a) * r, z: 1.55, rz: i * 1.9, l: 0.2, a: 0.75, p: 0.2, cor: ALEGRES[i % 6] }; });
+  // Rosquinha com cobertura e granulado, metade enterrada. A cobertura é uma casca bem para fora da massa,
+  // e o granulado fica inteiro por cima dela: peças quase no mesmo lugar piscam quando o kart anda
+  const CASCA = 1.85, granulado = Array.from({ length: 16 }, (_, i) => {
+    const a = (i / 16) * 6.283, tubo = [0, 0.55, -0.5, 0.25, -0.2][i % 5], r = 3.6 + CASCA * Math.sin(tubo);
+    return { x: Math.cos(a) * r, y: 3.1 + Math.sin(a) * r, z: CASCA * Math.cos(tubo) + 0.08, rz: i * 1.9, l: 0.34, a: 1, p: 0.34, cor: ALEGRES[i % 6] };
+  });
+  const perfil = Array.from({ length: 9 }, (_, i) => { const a = -1.45 + (i / 8) * 2.9; return new THREE.Vector2(3.6 + CASCA * Math.sin(a), CASCA * Math.cos(a)); });
+  const cobertura = new THREE.LatheGeometry([new THREE.Vector2(perfil[0].x + 0.35, -0.1), ...perfil, new THREE.Vector2(perfil[8].x - 0.35, -0.1)].reverse(), 24).rotateX(Math.PI / 2);
   yield* espalhar(grupo, [
-    { geo: new THREE.TorusGeometry(3.6, 1.6, 8, 20), cor: 0xe0a25c, y: 3.1 },
-    { geo: new THREE.TorusGeometry(3.6, 1.5, 8, 20), cor: 'glace', y: 3.1, z: 0.24 }, ...granulado,
+    { geo: new THREE.TorusGeometry(3.6, 1.6, 10, 24), cor: 0xe0a25c, y: 3.1 },
+    { geo: cobertura, cor: 'glace', y: 3.1 }, ...granulado,
   ], doces.rosquinha.map((d, i) => ({ ...d, glace: [0xff7fb2, 0x7a4630, 0xb79bff][i % 3] })));
   // Casquinha de sorvete de cabeça para cima, enfiada no chão
   yield* espalhar(grupo, [

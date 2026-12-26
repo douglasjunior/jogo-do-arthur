@@ -6,7 +6,7 @@ import { imune, derrubar, PULO } from './transformacoes.js';
 
 const VELOCIDADE = 64, DURACAO = 12, QUIQUES = 10;
 const SAINDO_DO_DONO = 1.2; // segundos até poder sumir ao encostar em quem jogou
-const beirada = () => P.LIMITE - 0.6;
+const beirada = (b) => P.limiteEm(b.s, b.d) - 0.6;
 
 // Um "V" de pontas redondas, deitado, com as pontas brancas
 function braco(de, ate) {
@@ -42,7 +42,7 @@ export function criarSistemaBumerangues(ctx) {
     ctx.peca(gira, esquerdo, tintaDe(cor));
     for (const x of [-1.42, 1.42]) ctx.peca(gira, ponta, branco, x, 0, 1.02);
     const a = k.a + (sentido < 0 ? Math.PI : 0);
-    const b = { dono: k, a, s: k.s + 3 * Math.cos(a), d: ctx.limitarLado(k.d + 3 * Math.sin(a)), nasceu: tempo, quiques: 0, rastro: 0, malha, gira, cor };
+    const b = { dono: k, a, s: k.s + 3 * Math.cos(a), d: ctx.limitarLado(k.s, k.d + 3 * Math.sin(a)), nasceu: tempo, quiques: 0, rastro: 0, malha, gira, cor };
     ctx.colocar(b, 1.5);
     ctx.grupo.add(malha);
     bumerangues.push(b);
@@ -58,8 +58,8 @@ export function criarSistemaBumerangues(ctx) {
     b.d += VELOCIDADE * Math.sin(b.a) * dt;
     b.s += anda;
     b.a -= ctx.q.k * anda;
-    if (Math.abs(b.d) < beirada()) return;
-    b.d = Math.sign(b.d) * beirada();
+    if (Math.abs(b.d) < beirada(b)) return;
+    b.d = Math.sign(b.d) * beirada(b);
     if (Math.sin(b.a) * b.d <= 0) return;
     b.a = -b.a;
     b.quiques++;

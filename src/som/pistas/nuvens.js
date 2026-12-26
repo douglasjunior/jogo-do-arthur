@@ -1,4 +1,6 @@
-// Música original da corrida: saltitante, com jeito de videogame clássico.
+import { criarInstrumentos, emPassos } from './instrumentos.js';
+
+// Turbo nas Nuvens: saltitante, com jeito de videogame clássico.
 // Baixo pulando, acordes no contratempo e melodia sincopada, em sol maior. 16 passos por compasso.
 const SOL = [31, 59, 62, 67], MI7 = [28, 56, 62, 64], LAm = [33, 57, 60, 64], RE7 = [26, 57, 60, 66], MIm = [28, 55, 59, 64];
 const DO = [36, 55, 60, 64], DOm = [36, 55, 60, 63], LA7 = [33, 55, 61, 64], SI7 = [35, 57, 63, 66], SUSTO = [37, 55, 58, 64], SOL_RE = [26, 59, 62, 67];
@@ -41,57 +43,15 @@ const AVENTURA = [
   [[RE7], [[78, 1], [78, 1], [0, 2], [78, 2], [0, 2], [74, 2], [76, 2], [78, 2], [0, 2]]],
 ];
 const MUSICA = [...TEMA, ...VOLTA, ...TEMA, ...FECHO, ...PONTE, ...TEMA, ...FECHO, ...AVENTURA];
-const NOTAS = MUSICA.flatMap(([, m]) => m.flatMap(([tecla, dura]) => [{ tecla, dura }, ...Array(dura - 1).fill(null)]));
-export const PASSO_DA_CORRIDA = 0.108; // segundos
+const NOTAS = emPassos(MUSICA.map(([, m]) => m));
 const BALANCO = 0.3; // atraso dos contratempos, que dá o jeito saltitante
-const freq = (tecla) => 440 * 2 ** ((tecla - 69) / 12);
 
-const VOLUME = 0.74; // deixa na mesma altura da música do menu
+const VOLUME = 0.74; // na mesma altura da música do menu
 
-export function criarMusicaDaCorrida(ctx, saida) {
-  const destino = ctx.createGain();
-  destino.gain.value = VOLUME;
-  destino.connect(saida);
-  const filtro = (type, frequency) => { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = frequency; return f; };
-  // A melodia usa a onda estreita dos videogames antigos, sem o agudo que cansa
-  const doce = filtro('lowpass', 3000), grave = filtro('lowpass', 1500);
-  doce.connect(destino);
-  grave.connect(destino);
-  const H = 16, sen = new Float32Array(H), cos = new Float32Array(H);
-  for (let n = 1; n < H; n++) cos[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * 0.25);
-  const estreita = ctx.createPeriodicWave(cos, sen);
-  const ruido = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate), dados = ruido.getChannelData(0);
-  for (let i = 0; i < dados.length; i++) dados[i] = Math.random() * 2 - 1;
-
-  function nota(tipo, tecla, t, dura, vol, para) {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    if (tipo === 'estreita') o.setPeriodicWave(estreita); else o.type = tipo;
-    o.frequency.value = freq(tecla);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.006);
-    g.gain.setTargetAtTime(vol * 0.55, t + 0.006, 0.05);
-    g.gain.setTargetAtTime(0, t + dura, 0.018);
-    o.connect(g).connect(para);
-    o.start(t);
-    o.stop(t + dura + 0.12);
-  }
-  function bumbo(t, vol) {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.setValueAtTime(130, t);
-    o.frequency.exponentialRampToValueAtTime(45, t + 0.1);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.13);
-    o.connect(g).connect(destino);
-    o.start(t); o.stop(t + 0.15);
-  }
-  function batida(t, tipo, f, dura, vol) {
-    const b = ctx.createBufferSource(), g = ctx.createGain(), corte = filtro(tipo, f);
-    b.buffer = ruido;
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0005, t + dura);
-    b.connect(corte).connect(g).connect(destino);
-    b.start(t); b.stop(t + dura + 0.02);
-  }
+export const PASSO = 0.108; // segundos, no andamento normal
+export const COMPASSO = 16;
+export function criar(ctx, saida) {
+  const { nota, bumbo, batida, doce, grave } = criarInstrumentos(ctx, saida, VOLUME);
 
   // Na última volta ela corre, sobe um tom e ganha mais chocalho
   return function tocarPasso(inicio, dur, n, andamento) {

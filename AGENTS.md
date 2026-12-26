@@ -1,0 +1,67 @@
+# Guia do projeto
+
+Jogo de kart em 3D para o navegador, feito por um pai e o filho de 6 anos. Este arquivo guarda as decisões e o jeito de trabalhar no código. O [README](README.md) apresenta o jogo para quem vai jogar.
+
+## Decisões do jogo
+
+- **Tudo é original.** O jogo se inspira em outros, mas não copia arte, personagens, músicas nem sons de ninguém.
+- **Só entra o que foi pedido.** Nada de obstáculos, itens ou regras por conta própria. Se uma ideia parecer ruim, pergunte antes de trocar.
+- São sempre 6 karts. Os rivais são sorteados e variam sozinhos, sem escolha de dificuldade.
+- O personagem tem só nome, aparência e kart. Velocidade e arrancada vão de 1 a 5 e somam 8 nos heróis.
+- Tem que rodar bem em iPad, celular e computador, com toque, teclado, mouse ou controle, sozinho ou em dupla com a tela dividida.
+- Os textos do jogo são curtos e em português, para uma criança entender.
+
+## Código
+
+- JavaScript puro em módulos, com Three.js em `vendor/`. Não tem build nem dependências para instalar.
+- Nomes e comentários em português. O comentário explica o porquê e descreve como o código está hoje, sem contar a história das mudanças.
+- Modelos, pinturas, músicas e sons são criados por código. O jogo não carrega nenhuma imagem nem áudio.
+- Rodar: `node servidor.mjs` e abrir http://localhost:8080. No menu, a página recarrega sozinha quando um arquivo muda.
+
+| Pasta | O que tem |
+|---|---|
+| `src/herois.js` | Os heróis e os robozinhos: nome, força e cores |
+| `src/kart/` | Peças, pinturas e pilotos |
+| `src/mundo/` | Traçado das pistas, estrada, cenário e partículas |
+| `src/mundo/temas/` | O mundo de cada pista |
+| `src/corrida/` | Largada, direção, batidas, rivais e câmera |
+| `src/poderes/` | Os poderes das caixinhas |
+| `src/som/` | Motor, efeitos e músicas |
+| `src/tela/` | Menu, escolha de pista, dupla, pódio e ajuda |
+
+## Pistas
+
+As pistas ficam em `src/mundo/pistas.js`, e a conta do traçado em `src/mundo/pista.js`.
+
+- **Todas têm 1550 m de volta e 38 m de asfalto.** Pista nova segue as mesmas medidas.
+- Um lugar na pista é `s` (metros desde a largada) e `d` (metros para o lado, negativo à esquerda).
+- **A mureta muda de lugar ao longo da volta.** O campo `grama` diz quanto espaço há nas retas (`base`), por fora das curvas (`fora`), por dentro delas (`atalho`) e a variação ao longo da volta (`onda`). A grama encolhe sozinha perto de pontes, túneis e estradas vizinhas.
+- Para saber até onde dá para ir, use `limiteEm(s, lado)` ou `naPista(s, d)`. Não existe um limite único para a pista.
+- Na grama o kart corre à metade da velocidade. Turbo, cometa e gigante passam direto, e é isso que faz o atalho valer a pena.
+- Onde a estrada passa por cima dela mesma, a diferença de altura precisa caber no túnel. No Polo Norte, cada laço sobe ou desce um andar.
+- Duas superfícies quase no mesmo lugar piscam quando a câmera anda. Deixe uma bem para fora da outra.
+- O mundo é montado aos poucos, com geradores (`yield`), para não travar a tela. Mantenha cada pedaço em poucos milissegundos.
+
+## Músicas
+
+- Cada pista tem a sua em `src/som/pistas/`, com o mesmo nome do `id` da pista. O arquivo exporta `PASSO`, `COMPASSO` e `criar`.
+- Ela também toca na escolha da pista, e começa do início na largada.
+- Na última volta a música corre 18% mais e sobe um tom. Ela precisa continuar boa assim.
+- Todas ficam na mesma altura da música do menu. Ajuste em `VOLUME`.
+
+## Pista nova, passo a passo
+
+1. Desenhar o traçado: uma função ou uma lista de pontos em `src/mundo/formas.js`, conferindo se a estrada cabe sem se encostar.
+2. Acrescentar a pista em `PISTAS`, com `grama` própria.
+3. Criar o tema em `src/mundo/temas/` e a música em `src/som/pistas/`.
+4. Pôr a cor do cartão e da espera em `estilo.css`.
+5. Pôr a foto e a descrição no README.
+
+## Antes de publicar
+
+- `node --check` nos arquivos alterados.
+- Uma corrida inteira em cada pista alterada, sem erros no console e sem kart fora do limite.
+- Olhar a tela no computador, no celular em pé e no celular deitado, e em dupla se a câmera mudou.
+- Atualizar o README e este guia quando algo daqui mudar.
+
+Cada push na `main` publica o jogo no GitHub Pages. A pasta `privado/` guarda backups e referências e nunca vai para o repositório.

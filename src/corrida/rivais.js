@@ -36,7 +36,7 @@ export function comandoRival(k, { dt, relogio, lider, poderes }) {
   }
   alvo = poderes.desviar(k, alvo);
 
-  // Distração: vai parar na grama e bate na mureta
+  // Distração: vai parar na grama e, se a mureta estiver perto, bate nela
   k.proximoErro -= dt;
   if (k.proximoErro <= 0) {
     k.distraido = 1.6 + (1 - h);
@@ -45,8 +45,9 @@ export function comandoRival(k, { dt, relogio, lider, poderes }) {
   }
   if (k.distraido > 0) {
     k.distraido -= dt;
-    alvo = k.ladoDoErro * (P.LIMITE + 4);
-    if (Math.abs(k.d) >= P.LIMITE - 0.05) { k.distraido = 0; k.v *= 0.35; }
+    const mureta = P.limiteEm(k.s, k.ladoDoErro);
+    alvo = k.ladoDoErro * (Math.min(mureta, P.MEIA_ESTRADA + 6) + 4);
+    if (Math.abs(k.d) >= mureta - 0.05) { k.distraido = 0; k.v *= 0.35; }
   }
 
   // Ninguém corre sempre igual: o ritmo sobe e desce devagar, como em gente de verdade

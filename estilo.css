@@ -226,13 +226,19 @@ body:not(.no-menu) #topo #b-voltas, body:not(.no-menu) #topo #b-dupla, body.dupl
 .escolhendo-pista #menu { visibility: hidden; }
 .escolhendo-pista #topo #b-dupla, .dupla.no-menu.escolhendo-pista::after { display: none; }
 #pistas { left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); padding: 0 16px; gap: clamp(8px, 2vh, 18px); align-items: center; text-align: center; }
-#pistas h2 { font-size: clamp(26px, 5vh, 44px); color: var(--creme); text-shadow: 0 4px 0 var(--tinta), 0 0 8px var(--tinta); }
+#pistas h2 { margin-bottom: 16px; font-size: clamp(26px, 5vh, 44px); color: var(--creme); text-shadow: 0 4px 0 var(--tinta), 0 0 8px var(--tinta); }
 #pistas-lista { display: flex; justify-content: center; gap: clamp(8px, 2vw, 22px); width: 100%; }
 .pista { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; flex: 0 1 230px; min-width: 0; padding: 12px 8px; border: 6px solid #fffaf0; border-radius: 26px; background: #a9dcff; line-height: 1.1; }
 .pista.doces { background: #ffb9d8; } .pista.blocos { background: #a5d883; } .pista.polo { background: #8fa3ea; }
 .pista .mapa { width: 100%; height: clamp(84px, 24vh, 190px); }
 .pista span { font-size: clamp(15px, 2.4vh, 21px); font-weight: 900; }
-.pista[aria-pressed="true"] { border-color: var(--fogo); background-color: var(--sol); transform: translateY(-6px); }
+/* A escolhida cresce, acende e ganha uma bandeirada; as outras ficam menores e apagadas */
+.pista { position: relative; transition: transform .2s, filter .2s; }
+.pista[aria-pressed="false"] { transform: scale(.9); filter: saturate(.6) brightness(.72); }
+.pista[aria-pressed="true"] { z-index: 1; border-color: var(--fogo); background-color: var(--sol); transform: translateY(-8px) scale(1.05); animation: pista-acesa 1.1s ease-in-out infinite alternate; }
+.pista[aria-pressed="true"]::before { content: ""; position: absolute; top: -6px; left: 14%; right: 14%; height: 14px; transform: translateY(-50%); border: 3px solid var(--tinta); border-radius: 8px; background: repeating-conic-gradient(var(--tinta) 0 25%, #fff 0 50%) 0 0 / 14px 14px; }
+@keyframes pista-acesa { from { box-shadow: 0 0 0 5px #fff, 0 0 14px 6px var(--sol); } to { box-shadow: 0 0 0 5px #fff, 0 0 34px 16px var(--sol); } }
+@media (max-height: 460px), (max-width: 640px) { .pista[aria-pressed="true"] { transform: scale(1.02); } }
 #pistas .botoes { display: flex; align-items: center; gap: 14px; }
 @media (max-height: 460px) { #pistas { bottom: 8px; } .pista { padding: 6px; border-width: 4px; } #pistas .grande { padding: 8px 26px; font-size: 24px; } }
 /* Cortina com a cor da pista e um kart dando voltas nela, enquanto o mundo carrega */

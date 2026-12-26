@@ -93,11 +93,14 @@ export function pintura(l, a, desenhar, { repete = false, pixels = false } = {})
   return t;
 }
 
-// Quanto falta de um lugar até o meio da estrada mais próxima
-export const distanciaDaPista = ({ pos }, x, z) => {
+// Quantos metros há de um lugar até a mureta mais próxima. Negativo é dentro da pista
+export const distanciaDaPista = ({ pos, dir, gramas }, x, z) => {
   let perto = Infinity;
-  for (let i = 0; i < pos.length; i += 6) perto = Math.min(perto, (pos[i].x - x) ** 2 + (pos[i].z - z) ** 2);
-  return Math.sqrt(perto);
+  for (let i = 0; i < pos.length; i += 6) {
+    const dx = x - pos[i].x, dz = z - pos[i].z;
+    perto = Math.min(perto, Math.hypot(dx, dz) - gramas[dx * dir[i].x + dz * dir[i].z < 0 ? -1 : 1][i]);
+  }
+  return perto;
 };
 
 // Lugares ao lado da estrada, a cada tantos metros, dos dois lados. Pula onde passa outro pedaço da pista
@@ -105,9 +108,10 @@ export function beiraDaPista(T, sorte, { cada, de, ate, folga = 3, comeco = 0 })
   const q = { p: new THREE.Vector3(), t: new THREE.Vector3(), r: new THREE.Vector3() }, lugares = [];
   for (let s = comeco; s < T.COMPRIMENTO - 4; s += cada)
     for (const lado of [-1, 1]) {
-      T.quadro(s + sorte.entre(-0.3, 0.3) * cada, q);
-      const d = T.GRAMA + sorte.entre(de, ate), x = q.p.x + q.r.x * d * lado, z = q.p.z + q.r.z * d * lado;
-      if (distanciaDaPista(T, x, z) < T.GRAMA + Math.min(de, folga) - 0.5) continue;
+      const aqui = s + sorte.entre(-0.3, 0.3) * cada;
+      T.quadro(aqui, q);
+      const d = T.gramaEm(aqui, lado) + sorte.entre(de, ate), x = q.p.x + q.r.x * d * lado, z = q.p.z + q.r.z * d * lado;
+      if (distanciaDaPista(T, x, z) < Math.min(de, folga) - 0.5) continue;
       // "paraPista" vira a frente do objeto para quem está passando
       lugares.push({ x, z, yDaPista: q.p.y, lado, paraPista: Math.atan2(-q.t.x, -q.t.z), rumo: Math.atan2(q.t.x, q.t.z) });
     }
@@ -118,7 +122,7 @@ export function longeDaPista(T, sorte, { quantos, area = 330, folga }) {
   const lugares = [];
   for (let tent = 0; tent < quantos * 12 && lugares.length < quantos; tent++) {
     const x = sorte.entre(-area, area), z = sorte.entre(-area, area);
-    if (distanciaDaPista(T, x, z) > T.GRAMA + folga && !lugares.some((l) => Math.hypot(l.x - x, l.z - z) < folga)) lugares.push({ x, z });
+    if (distanciaDaPista(T, x, z) > folga && !lugares.some((l) => Math.hypot(l.x - x, l.z - z) < folga)) lugares.push({ x, z });
   }
   return lugares;
 }

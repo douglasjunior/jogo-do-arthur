@@ -11,6 +11,7 @@ const PRESSA = 9; // milissegundos por quadro para montar um mundo que ainda nã
 let escolhida = atual, cartoes = [], aoCorrer, querCorrer = null;
 
 export const pistasAbertas = () => !$('pistas').hidden;
+export const pistaEscolhida = () => PISTAS[escolhida].id;
 
 function marcar() {
   cartoes.forEach((c, i) => c.setAttribute('aria-pressed', i === escolhida));

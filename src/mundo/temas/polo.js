@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { criarSorte, repetir, moldar, corNosPontos, pintura, beiraDaPista, longeDaPista, distanciaDaPista, BOLA, BOLINHA, lambert } from '../oficina.js';
 import { criarEstrada, criarPortal, lugaresDaMureta } from '../estrada.js';
-import { N } from '../pista.js';
+import { N, GRAMA_MINIMA as G } from '../pista.js';
 import { CRUZAMENTOS_DO_POLO } from '../formas.js';
 
 // Noite no Polo Norte: neve, estrelas, aurora, casinhas com luzes piscando, renas e túneis de gelo
@@ -26,7 +26,7 @@ function pertoDe({ pos }, baixo, p, t, lado) {
 
 // Acha o ponto exato em que as duas passagens se cruzam, e qual delas é a de baixo
 export function acharTuneis(T) {
-  const { pos, dir, GRAMA } = T;
+  const { pos, dir } = T; // perto dos túneis a mureta fica sempre em G
   return CRUZAMENTOS_DO_POLO.map((par) => {
     const [a, b] = par.map((u) => Math.round(u * N));
     let melhor = Infinity, i = a, j = b;
@@ -39,8 +39,8 @@ export function acharTuneis(T) {
     const passo = T.COMPRIMENTO / N;
     let antes = 0, depois = 0;
     for (let e = -45; e <= 45; e++) for (const l of [-1, -0.5, 0, 0.5, 1]) {
-      const { d, a } = pertoDe(T, i, pos[(j + e + N) % N], dir[(j + e + N) % N], l * GRAMA);
-      if (d < GRAMA + 1.5) { antes = Math.min(antes, a); depois = Math.max(depois, a); }
+      const { d, a } = pertoDe(T, i, pos[(j + e + N) % N], dir[(j + e + N) % N], l * G);
+      if (d < G + 1.5) { antes = Math.min(antes, a); depois = Math.max(depois, a); }
     }
     return { baixo: i, cima: j, antes: antes * passo - 2.5, depois: depois * passo + 2.5 };
   });
@@ -159,7 +159,7 @@ function criarNeve(sorte, T, tuneis) {
         claro = smoothstep(${CAIXA / 2}., 18., -v.z) * smoothstep(1.5, 5., -v.z);
         for (int i = 0; i < ${tuneis.length}; i++) {
           vec3 d = p - meio[i];
-          if (abs(dot(d.xz, lado[i].xz)) < 21. && abs(dot(d.xz, vec2(-lado[i].z, lado[i].x))) < longo[i] && d.y < 11.) claro = 0.;
+          if (abs(dot(d.xz, lado[i].xz)) < 26. && abs(dot(d.xz, vec2(-lado[i].z, lado[i].x))) < longo[i] && d.y < 11.) claro = 0.;
         }
         gl_Position = projectionMatrix * v;
         gl_PointSize = projectionMatrix[1][1] * (190. + mod(position.z, 5.) * 34.) / max(1., -v.z);
@@ -250,11 +250,11 @@ const moldeDoBonecoDeNeve = () => moldar([
 ]);
 
 export function* montar(grupo, T) {
-  const sorte = criarSorte(77), tuneis = acharTuneis(T), { pos, dir, GRAMA: G } = T, FORA = G + 0.5 + GROSSO;
+  const sorte = criarSorte(77), tuneis = acharTuneis(T), { pos, dir, gramas } = T, FORA = G + 0.5 + GROSSO;
   // Até onde desce a parede da estrada de cima: no túnel, só até o gelo dele; no resto, até o chão
   const fundos = { [-1]: new Map(), 1: new Map() };
   for (const t of tuneis) for (const l of [-1, 1]) for (let e = -60; e <= 60; e++) {
-    const k = (t.cima + e + N) % N, { d, a } = pertoDe(T, t.baixo, pos[k], dir[k], G * l), longe = (a * T.COMPRIMENTO) / N;
+    const k = (t.cima + e + N) % N, { d, a } = pertoDe(T, t.baixo, pos[k], dir[k], gramas[l][k] * l), longe = (a * T.COMPRIMENTO) / N;
     if (d < FORA && longe > t.antes && longe < t.depois) fundos[l].set(k, pos[(t.baixo + a + N) % N].y + alturaDoArco(d, FORA, ALTO + GROSSO) - 0.5);
   }
   yield;
@@ -263,9 +263,9 @@ export function* montar(grupo, T) {
     estrada: (i) => ((i >> 3) % 2 ? 0x65759f : 0x5e6d97),
     zebra: (i) => ((i >> 2) % 2 ? 0xffffff : 0xe0283a),
     risco: 0xfff3c4, largada: [0xffffff, 0x1c2447],
-    paredes: (faixa, l, G2) => {
-      faixa(l * G2, -0.06, l * G2, -1, () => NEVE);
-      faixa(l * G2, -1, l * G2, { chao: (k) => fundos[l].get(k) ?? CHAO }, (i) => ((i >> 2) % 2 ? 0xa9c4f2 : 0xb7cff7));
+    paredes: (faixa, l, mureta) => {
+      faixa(mureta(l), -0.06, mureta(l), -1, () => NEVE);
+      faixa(mureta(l), -1, mureta(l), { chao: (k) => fundos[l].get(k) ?? CHAO }, (i) => ((i >> 2) % 2 ? 0xa9c4f2 : 0xb7cff7));
     },
   });
 
@@ -299,12 +299,27 @@ export function* montar(grupo, T) {
     yield;
   }
 
+  // No meio de cada laço, com a estrada subindo em volta, só tem lugar para uma árvore de Natal gigante
+  const arvores = CRUZAMENTOS_DO_POLO.map(([a, b]) => {
+    const m = new THREE.Vector3(); let n = 0;
+    // O meio da volta fica do lado oposto ao cruzamento: usa só o trecho redondo
+    for (let u = a + (b - a) * 0.2; u < b - (b - a) * 0.2; u += 0.001) { m.add(pos[Math.floor(u * N) % N]); n++; }
+    m.divideScalar(n);
+    // Procura em volta o ponto mais longe da estrada, para a árvore ficar bem no centro do vão
+    let x = m.x, z = m.z, folga = -Infinity;
+    for (let i = -10; i <= 10; i++) for (let k = -10; k <= 10; k++) {
+      const d = distanciaDaPista(T, m.x + i, m.z + k);
+      if (d > folga) { folga = d; x = m.x + i; z = m.z + k; }
+    }
+    return { x, y: CHAO, z, l: Math.max(1.8, Math.min(6.4, folga - 0.6)) };
+  });
+  const foraDosLacos = (v) => arvores.every((q) => Math.hypot(v.x - q.x, v.z - q.z) > 17);
   // Chão de neve, montinhos e montanhas ao longe
   const chao = new THREE.Mesh(new THREE.CircleGeometry(520, 40), lambert({ color: 0xe9f0ff }));
   chao.rotation.x = -Math.PI / 2; chao.position.y = CHAO;
   grupo.add(chao);
   yield;
-  const montinhos = longeDaPista(T, sorte, { quantos: 46, area: 330, folga: 17 }).map((m) => { const l = sorte.entre(8, 16); return { ...m, y: CHAO - 0.5, l, a: l * sorte.entre(0.16, 0.34), p: l * sorte.entre(0.8, 1.2) }; });
+  const montinhos = longeDaPista(T, sorte, { quantos: 46, area: 330, folga: 17 }).filter(foraDosLacos).map((m) => { const l = sorte.entre(8, 16); return { ...m, y: CHAO - 0.5, l, a: l * sorte.entre(0.16, 0.34), p: l * sorte.entre(0.8, 1.2) }; });
   repetir(grupo, BOLA, lambert(), montinhos);
   yield;
   const picos = Array.from({ length: 30 }, (_, i) => { const a = (i / 30) * 6.283 + sorte() * 0.15, r = sorte.entre(340, 400), l = sorte.entre(38, 66); return { x: Math.cos(a) * r, z: Math.sin(a) * r, y: CHAO - 2, l, a: l * sorte.entre(0.8, 1.35), giro: sorte() * 3 }; });
@@ -322,13 +337,13 @@ export function* montar(grupo, T) {
   const assentar = (v, largo) => {
     let y = CHAO;
     if (v.yDaPista > 4) {
-      if (distanciaDaPista(T, v.x, v.z) < G + largo + 2.2) return null;
+      if (distanciaDaPista(T, v.x, v.z) < largo + 2.2) return null;
       y = v.yDaPista - 1;
       morros.push({ x: v.x, y: (y + CHAO) / 2, z: v.z, l: largo + 1.6, a: y - CHAO });
     }
     return { ...v, y };
   };
-  const vagas = beiraDaPista(T, sorte, { cada: 17, de: 8.5, ate: 11, folga: 8.5, comeco: 9 });
+  const vagas = beiraDaPista(T, sorte, { cada: 17, de: 8.5, ate: 11, folga: 8.5, comeco: 9 }).filter(foraDosLacos);
   const casas = [], pinheiros = [], renas = [], bonecos = [];
   vagas.forEach((v, i) => {
     const tipo = ['casa', 'pinheiro', 'rena', 'casa', 'boneco', 'pinheiro'][(i * 5 + (i >> 2)) % 6], q = assentar(v, tipo === 'casa' ? 6.2 : 3.4);
@@ -341,7 +356,7 @@ export function* montar(grupo, T) {
     else bonecos.push({ ...q, giro: olhando - v.lado * 0.8, l: sorte.entre(1, 1.25) });
   });
   yield;
-  const livres = longeDaPista(T, sorte, { quantos: 120, area: 260, folga: 9 }).map((l) => ({ ...l, y: CHAO }));
+  const livres = longeDaPista(T, sorte, { quantos: 120, area: 260, folga: 9 }).filter(foraDosLacos).map((l) => ({ ...l, y: CHAO }));
   livres.forEach((l, i) => {
     if (i % 12 === 0) renas.push({ ...l, giro: sorte() * 6, l: 1.3 });
     else pinheiros.push({ ...l, giro: sorte() * 6, l: sorte.entre(1.3, 2.5) });
@@ -362,20 +377,7 @@ export function* montar(grupo, T) {
   casas.forEach((k) => LUZES_DA_CASA.forEach(([a, b, d], n) => { ponto.set(a, b, d).multiplyScalar(k.l).applyAxisAngle(EIXO, k.giro); acender(n, k.x + ponto.x, k.y + ponto.y, k.z + ponto.z, 0.19); }));
   yield;
 
-  // Uma árvore de Natal gigante no meio de cada volta, com a estrada subindo em torno dela
-  const arvores = CRUZAMENTOS_DO_POLO.map(([a, b]) => {
-    const m = new THREE.Vector3(); let n = 0;
-    // O meio da volta fica do lado oposto ao cruzamento: usa só o trecho redondo
-    for (let u = a + (b - a) * 0.2; u < b - (b - a) * 0.2; u += 0.001) { m.add(pos[Math.floor(u * N) % N]); n++; }
-    m.divideScalar(n);
-    // Procura em volta o ponto mais longe da estrada, para a árvore ficar bem no centro do vão
-    let x = m.x, z = m.z, folga = 0;
-    for (let i = -10; i <= 10; i++) for (let k = -10; k <= 10; k++) {
-      const d = distanciaDaPista(T, m.x + i, m.z + k);
-      if (d > folga) { folga = d; x = m.x + i; z = m.z + k; }
-    }
-    return { x, y: CHAO, z, l: Math.min(6.4, folga - G - 0.6) };
-  });
+  // Árvore de Natal gigante no meio de cada laço
   const galhos = [[0, 1, 7.5], [4.6, 0.84, 6.8], [8.8, 0.66, 6.2], [12.6, 0.47, 5.6]];
   for (const q of arvores) {
     const g = moldar(galhos.flatMap(([y, l, a]) => [{ geo: cone, y: y + 1, l: l * q.l, a, cor: 0x1a6b4a }, { geo: cone, y: y + 1 + a * 0.5, l: l * q.l * 0.56, a: a * 0.52, cor: NEVE }]));

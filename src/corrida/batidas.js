@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as P from '../mundo/pista.js';
 import * as S from '../som/som.js';
-import { limitar, suave } from '../util.js';
+import { suave } from '../util.js';
 import { soltar } from '../mundo/particulas.js';
 import { escalaGigante } from '../poderes/transformacoes.js';
 import { LARGURA_FOGUETE } from '../poderes/foguete.js';
@@ -20,7 +20,6 @@ function leveza(k, outro) {
   return meu === dele ? 1 : meu ? 0.3 : 1.5;
 }
 const tamanho = (k) => (k.foguete > 0 ? LARGURA_FOGUETE : escalaGigante(k));
-const naPista = (d) => limitar(d, -P.LIMITE, P.LIMITE);
 
 // De 0 a 1: quanto o kart está indo e virando para cima do outro (lado = -1 ou 1)
 function vontade(k, lado) {
@@ -53,13 +52,13 @@ function desencostar(a, b, lado, sobra, dt) {
   if (fa && fb) return;
   const parteA = fb ? 1 : leveza(a, b) / (leveza(a, b) + leveza(b, a)), parteB = fa ? 1 : 1 - parteA;
   const antesA = a.d, antesB = b.d;
-  if (!fa) a.d = naPista(a.d + lado * passo * parteA);
-  if (!fb) b.d = naPista(b.d - lado * passo * parteB);
+  if (!fa) a.d = P.naPista(a.s, a.d + lado * passo * parteA);
+  if (!fb) b.d = P.naPista(b.s, b.d - lado * passo * parteB);
   // Quem está na mureta não tem para onde ir
   const falta = passo - Math.abs(a.d - antesA) - Math.abs(b.d - antesB);
   if (falta > 0 && !fa && !fb) {
-    if (Math.abs(a.d) < P.LIMITE) a.d = naPista(a.d + lado * falta);
-    else b.d = naPista(b.d - lado * falta);
+    if (Math.abs(a.d) < P.limiteEm(a.s, a.d)) a.d = P.naPista(a.s, a.d + lado * falta);
+    else b.d = P.naPista(b.s, b.d - lado * falta);
   }
 }
 
@@ -91,6 +90,6 @@ export function escorregar(k, dt) {
   if (!k.empurrao) return;
   k.d += k.empurrao * dt;
   k.empurrao *= Math.exp(-4 * dt);
-  if (Math.abs(k.d) > P.LIMITE) { k.d = naPista(k.d); k.empurrao *= -0.35; } // quica na mureta
+  if (Math.abs(k.d) > P.limiteEm(k.s, k.d)) { k.d = P.naPista(k.s, k.d); k.empurrao *= -0.35; } // quica na mureta
   if (Math.abs(k.empurrao) < 0.2) k.empurrao = 0;
 }

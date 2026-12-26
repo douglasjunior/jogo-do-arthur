@@ -10,19 +10,49 @@ Roda direto no navegador, sem instalar nada: computador, iPad, iPhone, tablet ou
 
 ![Escolha de personagem](docs/telas/personagem.jpg)
 
+## Os personagens
+
+Cada kart tem a sua força. Quem tem mais velocidade final vai mais rápido na reta; quem tem mais arrancada volta a correr antes, depois de uma batida ou de uma curva.
+
+| Macaco Noturno | Aventureiro | Dinoboy | Velocicar | Kartidátilo |
+|:---:|:---:|:---:|:---:|:---:|
+| ![Macaco Noturno](docs/telas/heroi-macaco-noturno.jpg) | ![Aventureiro](docs/telas/heroi-aventureiro.jpg) | ![Dinoboy](docs/telas/heroi-dinoboy.jpg) | ![Velocicar](docs/telas/heroi-velocicar.jpg) | ![Kartidátilo](docs/telas/heroi-kartidatilo.jpg) |
+| Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ |
+
+| Spinokart | Papai Noel | Nutella | Arthur | Chester |
+|:---:|:---:|:---:|:---:|:---:|
+| ![Spinokart](docs/telas/heroi-spinokart.jpg) | ![Papai Noel](docs/telas/heroi-papai-noel.jpg) | ![Nutella](docs/telas/heroi-nutella.jpg) | ![Arthur](docs/telas/heroi-arthur.jpg) | ![Chester](docs/telas/heroi-chester.jpg) |
+| Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ |
+
 ## As pistas
 
-| Turbo nas Nuvens | Coração de Doces |
-|---|---|
-| ![Turbo nas Nuvens](docs/telas/nuvens.jpg) | ![Coração de Doces](docs/telas/doces.jpg) |
-| Entre ilhas de nuvem e árvores em tons pastéis | Em forma de coração, no mundo dos doces |
-
-| Pista do Arthur | Noite no Polo Norte |
-|---|---|
-| ![Pista do Arthur](docs/telas/arthur.jpg) | ![Noite no Polo Norte](docs/telas/polo.jpg) |
-| O desenho do Arthur, em um mundo de bloquinhos | Outro desenho dele, com aurora, luzes de Natal e quatro túneis de gelo |
+Todas têm a mesma largura e o mesmo comprimento, e cada uma tem a sua música. Na grama o kart fica bem mais lento, mas com o turbo ligado dá para cortar caminho por dentro das curvas.
 
 ![Escolha de pista](docs/telas/pistas.jpg)
+
+### Turbo nas Nuvens
+
+Um oito com ponte, entre ilhas de nuvem e árvores em tons pastéis.
+
+![Turbo nas Nuvens](docs/telas/nuvens.jpg)
+
+### Coração de Doces
+
+Em forma de coração, no mundo dos doces. É a que tem mais espaço para cortar caminho.
+
+![Coração de Doces](docs/telas/doces.jpg)
+
+### Pista do Arthur
+
+O desenho do Arthur, em um mundo de bloquinhos.
+
+![Pista do Arthur](docs/telas/arthur.jpg)
+
+### Noite no Polo Norte
+
+Outro desenho dele, com aurora, luzes de Natal e três laços que passam por túneis de gelo.
+
+![Noite no Polo Norte](docs/telas/polo.jpg)
 
 ## Jogar em dupla
 
@@ -62,3 +92,7 @@ node servidor.mjs
 Depois, abra http://localhost:8080. O terminal também mostra o endereço para abrir em outros aparelhos da mesma rede.
 
 O jogo usa JavaScript puro e [Three.js](https://threejs.org). Os cenários, os karts, as músicas e os sons são todos criados por código. Cada push na branch `main` publica a nova versão no GitHub Pages.
+
+## Licença
+
+[MIT](LICENSE). O Three.js, na pasta `vendor`, também é MIT e tem a [licença dele](vendor/LICENSE-three.txt).

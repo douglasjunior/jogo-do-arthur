@@ -26,9 +26,9 @@ export function* montar(grupo, T) {
     estrada: (i, x) => ladrilho[((i >> 1) * 12 + x) % 997],
     zebra: (i) => ((i >> 1) % 2 ? 0xf4f4f4 : 0xe0503c),
     risco: 0xf6d743, largada: [0xffffff, 0x2b2d36],
-    paredes: (faixa, l, G) => {
-      faixa(l * G, -0.06, l * G, -0.9, (i) => ((i >> 1) % 3 ? 0x5da63d : 0x559a37));
-      faixa(l * G, -0.9, l * G, { chao: CHAO }, (i) => ((i >> 1) % 2 ? 0x94663f : 0x875b37));
+    paredes: (faixa, l, mureta) => {
+      faixa(mureta(l), -0.06, mureta(l), -0.9, (i) => ((i >> 1) % 3 ? 0x5da63d : 0x559a37));
+      faixa(mureta(l), -0.9, mureta(l), { chao: CHAO }, (i) => ((i >> 1) % 2 ? 0x94663f : 0x875b37));
     },
   });
   yield;
@@ -45,7 +45,7 @@ export function* montar(grupo, T) {
   const topos = [], terras = [], aguas = [], areias = [];
   for (let x = -312; x <= 312; x += LADO) {
     for (let z = -312; z <= 312; z += LADO) {
-      const longe = distanciaDaPista(T, x, z) - T.GRAMA;
+      const longe = distanciaDaPista(T, x, z);
       if (longe < 9) continue;
       const h = altura(x, z), n = Math.min(Math.floor(h + (longe > 70 ? 1.5 : 0)), Math.floor((longe - 9) / 9) + 1, 5);
       if (n >= 1) {
@@ -75,11 +75,10 @@ export function* montar(grupo, T) {
 
   // Cerquinha de madeira
   const madeira = material([255, 255, 255], 0.2);
-  const passo = T.COMPRIMENTO / Math.floor(T.COMPRIMENTO / 4);
   yield* espalhar(grupo, [
     { material: madeira, cor: 0xa9743f, y: 0.55, l: 0.45, a: 1.3 },
-    { material: madeira, cor: 0xc08a50, y: 0.85, z: passo / 2, l: 0.22, a: 0.24, p: passo },
-    { material: madeira, cor: 0xc08a50, y: 0.35, z: passo / 2, l: 0.22, a: 0.24, p: passo },
+    { material: madeira, cor: 0xc08a50, y: 0.85, z: 2, l: 0.22, a: 0.24, p: 4.05 },
+    { material: madeira, cor: 0xc08a50, y: 0.35, z: 2, l: 0.22, a: 0.24, p: 4.05 },
   ], lugaresDaMureta(T, 4, 0));
 
   // Árvores quadradas

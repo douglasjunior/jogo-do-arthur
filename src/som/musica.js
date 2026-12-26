@@ -1,7 +1,13 @@
-import { criarMusicaDaCorrida, PASSO_DA_CORRIDA } from './musicaDaCorrida.js';
+import * as nuvens from './pistas/nuvens.js';
+import * as doces from './pistas/doces.js';
+import * as blocos from './pistas/blocos.js';
+import * as polo from './pistas/polo.js';
+import { emPassos, freq } from './pistas/instrumentos.js';
+
+const DAS_PISTAS = { nuvens, doces, blocos, polo }; // cada pista tem a sua, com o mesmo nome dela
 
 // Músicas originais do jogo, tocadas nota por nota. A primeira é a do menu: baixo, violãozinho, melodia e percussão leve.
-// A da corrida fica em musicaDaCorrida.js.
+// As das corridas ficam na pasta pistas.
 // O tempo é contado em passos: 16 por compasso.
 const PASSO = 0.125; // segundos, no andamento normal
 
@@ -11,7 +17,6 @@ const MIm = [28, 55, 59, 64], REm = [38, 57, 62, 65];
 const ACORDES = [DO, LAm, FA, SOL, DO, MIm, FA, SOL, LAm, FA, DO, SOL, REm, LAm, FA, SOL];
 
 // Melodia, um compasso por linha: [tecla, duração em passos]; 0 é silêncio
-const emPassos = (compassos) => compassos.flatMap((c) => c.flatMap(([tecla, dura]) => [{ tecla, dura }, ...Array(dura - 1).fill(null)]));
 const MELODIA = emPassos([
   [[64, 3], [67, 3], [69, 2], [67, 4], [64, 2], [62, 2]],
   [[60, 3], [62, 3], [64, 2], [57, 6], [0, 2]],
@@ -67,7 +72,6 @@ const TRISTE = {
 
 const LEVADA = [0, 3, 6, 10, 12]; // passos em que o violãozinho toca
 const BAIXO = { 0: 0, 6: 0, 8: 7, 14: 12 }; // passo -> distância da nota do acorde
-const freq = (tecla) => 440 * 2 ** ((tecla - 69) / 12);
 
 export function criarMusica(ctx, destino) {
   // O filtro tira o brilho que cansa o ouvido
@@ -153,19 +157,20 @@ export function criarMusica(ctx, destino) {
   }
   const TEMAS = {
     menu: { toca: tocarPassoMenu, passo: PASSO },
-    corrida: { toca: criarMusicaDaCorrida(ctx, destino), passo: PASSO_DA_CORRIDA },
     cometa: { toca: tocarPassoCometa, passo: PASSO },
     feliz: { toca: tocarPassoFeliz, passo: 0.115 },
     triste: { toca: tocarPassoTriste, passo: 0.19 },
   };
+  // Na escolha da pista toca uma prévia, que é um tema à parte para a corrida começar a música do início
+  for (const [id, m] of Object.entries(DAS_PISTAS)) TEMAS[id] = TEMAS[`previa-${id}`] = { toca: m.criar(ctx, destino), passo: m.PASSO, compasso: m.COMPASSO };
 
   return {
     // Agenda as notas até o instante pedido. Cada tema começa do início, mas a corrida
     // continua de onde estava depois da música do cometa ou da pausa
     tocar(ate, andamento, tema) {
       if (tema !== temaAtual) {
-        if (tema !== 'corrida') posicao[tema] = 0;
-        if (tema !== 'corrida' && tema !== 'cometa') posicao.corrida = 0;
+        if (!(tema in DAS_PISTAS)) posicao[tema] = 0;
+        if (!(tema in DAS_PISTAS) && tema !== 'cometa') for (const id in DAS_PISTAS) posicao[id] = 0;
         temaAtual = tema;
       }
       if (proxima < ctx.currentTime - 0.3) this.parar();
@@ -178,7 +183,7 @@ export function criarMusica(ctx, destino) {
     // Ao voltar, recomeça do início do compasso
     parar() {
       proxima = ctx.currentTime + 0.05;
-      for (const t in posicao) posicao[t] -= posicao[t] % 16;
+      for (const t in posicao) posicao[t] -= posicao[t] % (TEMAS[t].compasso ?? 16);
     },
   };
 }
