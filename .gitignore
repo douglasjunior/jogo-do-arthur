@@ -1,0 +1,22 @@
+.DS_Store
+node_modules/
+
+# Backups, fotos e referências: nunca sobem para o repositório
+/privado/
+
+# Imagens, vídeos e fotos soltas: o jogo não usa nenhuma, então qualquer uma aqui é referência
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.webp
+*.gif
+*.mov
+*.mp4
+*.zip
+
+# Segredos e ajustes só deste computador
+.env*
+*.pem
+*.key
+.claude/settings.local.json
