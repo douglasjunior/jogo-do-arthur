@@ -59,6 +59,27 @@ export function* espalhar(grupo, pecas, lugares) {
   }
 }
 
+// Junta várias peças em uma forma só, com a cor de cada uma nos pontos. Use com repetir() e corNosPontos
+export const corNosPontos = () => lambert({ vertexColors: true });
+export function moldar(pecas) {
+  const v = [], n = [], c = [];
+  for (const b of pecas) {
+    o.position.set(b.x ?? 0, b.y ?? 0, b.z ?? 0);
+    o.rotation.set(b.rx ?? 0, b.giro ?? 0, b.rz ?? 0, 'YXZ');
+    o.scale.set(b.l ?? 1, b.a ?? b.l ?? 1, b.p ?? b.l ?? 1);
+    o.updateMatrix();
+    const g = (b.geo ?? CUBO).clone().applyMatrix4(o.matrix), t = g.index ? g.toNonIndexed() : g;
+    cr.setHex(b.cor ?? 0xffffff);
+    v.push(...t.attributes.position.array); n.push(...t.attributes.normal.array);
+    for (let i = 0; i < t.attributes.position.count; i++) c.push(cr.r, cr.g, cr.b);
+  }
+  const junta = new THREE.BufferGeometry();
+  junta.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  junta.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+  junta.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  return junta;
+}
+
 // Desenho feito na hora, que serve de pintura
 export function pintura(l, a, desenhar, { repete = false, pixels = false } = {}) {
   const tela = document.createElement('canvas');

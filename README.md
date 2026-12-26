@@ -1,6 +1,6 @@
 # Jogo do Arthur
 
-Um jogo de kart em 3D que eu fiz junto com o meu filho, o Arthur. Muitas das ideias vieram dele, e uma das pistas ele mesmo desenhou no papel. O código foi desenvolvido com o [Claude](https://claude.com/claude-code).
+Um jogo de kart em 3D que eu fiz junto com o meu filho, o Arthur. Muitas das ideias vieram dele, e duas das pistas ele mesmo desenhou no papel. O código foi desenvolvido com o [Claude](https://claude.com/claude-code).
 
 É inspirado em Mario Kart, mas com personagens, pistas, músicas e sons próprios.
 
@@ -12,10 +12,15 @@ Roda direto no navegador, sem instalar nada: computador, iPad, iPhone, tablet ou
 
 ## As pistas
 
-| Turbo nas Nuvens | Coração de Doces | Pista do Arthur |
-|---|---|---|
-| ![Turbo nas Nuvens](docs/telas/nuvens.jpg) | ![Coração de Doces](docs/telas/doces.jpg) | ![Pista do Arthur](docs/telas/arthur.jpg) |
-| Entre ilhas de nuvem e árvores em tons pastéis | Em forma de coração, no mundo dos doces | O desenho do Arthur, em um mundo de bloquinhos |
+| Turbo nas Nuvens | Coração de Doces |
+|---|---|
+| ![Turbo nas Nuvens](docs/telas/nuvens.jpg) | ![Coração de Doces](docs/telas/doces.jpg) |
+| Entre ilhas de nuvem e árvores em tons pastéis | Em forma de coração, no mundo dos doces |
+
+| Pista do Arthur | Noite no Polo Norte |
+|---|---|
+| ![Pista do Arthur](docs/telas/arthur.jpg) | ![Noite no Polo Norte](docs/telas/polo.jpg) |
+| O desenho do Arthur, em um mundo de bloquinhos | Outro desenho dele, com aurora, luzes de Natal e quatro túneis de gelo |
 
 ![Escolha de pista](docs/telas/pistas.jpg)
 

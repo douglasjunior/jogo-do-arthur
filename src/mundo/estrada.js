@@ -7,11 +7,11 @@ export function* criarEstrada(grupo, T, cores) {
   const { pos, dir, MEIA_ESTRADA: M, GRAMA: G } = T, material = lambert({ vertexColors: true, side: THREE.DoubleSide });
   let v = [], c = [];
   const q = [0, 1, 2, 3].map(() => new THREE.Vector3()), cr = new THREE.Color();
-  // y é a altura a partir da estrada; { chao } desce até uma altura fixa do mundo
+  // y é a altura a partir da estrada; { chao } desce até uma altura do mundo, fixa ou uma função do pedaço
   const por = (alvo, i, d, y) => {
     const k = i % N;
     alvo.copy(pos[k]).addScaledVector(dir[k], d);
-    alvo.y = typeof y === 'object' ? y.chao : pos[k].y + y;
+    alvo.y = typeof y === 'object' ? (typeof y.chao === 'function' ? y.chao(k) : y.chao) : pos[k].y + y;
   };
   const faixa = (d0, y0, d1, y1, corDe) => {
     for (let i = 0; i < N; i++) {

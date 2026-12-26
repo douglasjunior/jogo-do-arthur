@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'rounded-box';
+import { chamasNaPele } from './pinturas-rock.js';
 
 const geos = new Map(), mats = new Map();
 export const caixa = (x, y, z) => {
@@ -37,10 +38,17 @@ export function membro(pai, h, corDele, de, ate, grossura) {
   if (h.redondo) m.scale.set(grossura, tam / 3, grossura);
   else m.scale.set(grossura * 1.8, tam + grossura, grossura * 1.8);
   m.quaternion.setFromUnitVectors(EIXO_Y, sentido.normalize());
+  return m;
 }
 
 // Rolinho de pelo no fim da manga
 export const punhoDePelo = (pai, corDele, x, y, z) => peca(pai, bola, corDele, x, y, z).scale.setScalar(0.235);
+
+// Quem tem tatuagem ganha chamas pintadas na pele dos antebraços e das mãos
+export function tatuar(m, h) {
+  if (h.tatuagem) m.material = chamasNaPele(h.cores.pele);
+  return m;
+}
 
 // Tamanho do corpo: quanto a cabeça e os ombros sobem, quanto os ombros abrem,
 // a grossura dos braços e das pernas e o tamanho da cabeça
@@ -58,7 +66,7 @@ export function bracosEPernas(p, h) {
   for (const x of [-1, 1]) {
     const pai = x < 0 ? direito : p, cotovelo = [x * (0.62 + largo), 0.6 + alto * 0.3, 0.5];
     membro(pai, h, c.roupa, [x * (0.56 + largo), 0.88 + alto * 0.7, 0.05], cotovelo, 0.17 * grosso);
-    membro(pai, h, antebraco, cotovelo, [x * punho[0], punho[1], punho[2]], 0.15 * grosso);
+    tatuar(membro(pai, h, antebraco, cotovelo, [x * punho[0], punho[1], punho[2]], 0.15 * grosso), h);
     if (c.pelo) punhoDePelo(pai, c.pelo, x * punho[0] * 1.06, punho[1], punho[2] - 0.13);
     membro(p, h, calca, [x * 0.24, 0.16, 0.05], [x * 0.3, 0.36, 0.6], 0.21 * grosso);
     membro(p, h, calca, [x * 0.3, 0.36, 0.6], [x * 0.3, 0.05, 1.0], 0.19 * grosso);

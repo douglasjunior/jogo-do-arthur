@@ -93,6 +93,18 @@ export const HEROIS = [
     redondo: true,
     poder: null,
   },
+  {
+    nome: 'Chester',
+    velocidade: 5, arrancada: 3,
+    cores: { roupa: 0x1b1b22, detalhe: 0xf3c3a0, pele: 0xf3c3a0, corado: 0xe2a183, labio: 0xc77f72, cabelo: 0xffe98f, ponta: 0xfff8d2, raiz: 0xd9b04c, raspado: 0x8b6a55, sobrancelha: 0x4d3527, olhos: 0x1c1416, iris: 0x4a2d1c, dobra: 0xcf987a, calca: 0x343a52, bota: 0x17171d, metal: 0xd5dae6, estampa: 0xe8332a, kart: 0x1d1d25, parachoque: 0x2b2c38, roda: 0xd5dae6, miolo: 0xd8262c, farol: 0xeaf0ff },
+    porte: { alto: 0.16, grosso: 0.92 },
+    roqueiro: true,  // moicano descolorido, camiseta preta e kart com guitarra e caixas de som
+    tatuagem: true,  // chamas nos antebraços e nas mãos
+    mangaCurta: true,
+    adesivo: 'raio',
+    redondo: true,
+    poder: null,
+  },
 ];
 
 // Os robozinhos guardam lugar: cada herói novo na lista acima tira do jogo o último que ainda aparece.

@@ -4,14 +4,18 @@ import { tracado } from './pista.js';
 import * as nuvens from './temas/nuvens.js';
 import * as doces from './temas/doces.js';
 import * as blocos from './temas/blocos.js';
+import * as polo from './temas/polo.js';
 
 // Cada pista tem o seu mundo. Ele é montado uma vez só, aos pedaços, e depois fica guardado
-const TEMAS = { nuvens, doces, blocos };
+const TEMAS = { nuvens, doces, blocos, polo };
 const mundos = PISTAS.map((p) => ({ tema: TEMAS[p.tema], grupo: new THREE.Group(), obra: null, pronto: false }));
 
 export const mundoPronto = (i) => mundos[i].pronto;
 export const ceuDoMundo = (i) => mundos[i].tema.ceu;
 export const grupoDoMundo = (i) => mundos[i].grupo;
+
+// Luzes que piscam e neve que cai, nos mundos que têm
+export const animarMundo = (i, tempo) => mundos[i].grupo.userData.animar?.(tempo);
 
 // Trabalha no mundo até a hora marcada. Devolve true quando ele fica pronto
 export function adiantarMundo(i, ate = Infinity) {

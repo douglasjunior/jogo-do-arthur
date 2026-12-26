@@ -32,11 +32,13 @@ export function mostrarPista(i) {
   if (mundo) cena.remove(mundo);
   mundo = grupoDoMundo(i);
   cena.add(mundo);
-  const { fundo, nevoa, de, ate, alto, baixo } = ceuDoMundo(i);
+  const { fundo, nevoa, de, ate, alto, baixo, luz = 2.1, forcaDoSol = 2.4, corDoSol = 0xfff1d0 } = ceuDoMundo(i);
   cena.background.setHex(fundo);
   cena.fog.color.setHex(nevoa);
   cena.fog.near = de; cena.fog.far = ate;
   luzDoCeu.color.setHex(alto); luzDoCeu.groundColor.setHex(baixo);
+  luzDoCeu.intensity = luz;
+  sol.intensity = forcaDoSol; sol.color.setHex(corDoSol);
 }
 mostrarPista(atual);
 

@@ -8,8 +8,9 @@ import { pilotoNoel } from './piloto-noel.js';
 import { pilotoSpino } from './piloto-spino.js';
 import { pilotoShihTzu } from './piloto-shihtzu.js';
 import { pilotoJudoca } from './piloto-judoca.js';
+import { pilotoRoqueiro } from './piloto-roqueiro.js';
 
 export function montarPiloto(p, cabeca, h) {
-  const montar = h.judoca ? pilotoJudoca : h.shihtzu ? pilotoShihTzu : h.noel ? pilotoNoel : h.spino ? pilotoSpino : h.ptero ? pilotoPtero : h.raptor ? pilotoRaptor : h.dino ? pilotoDino : h.redondo ? pilotoRedondo : pilotoDeBlocos;
+  const montar = h.roqueiro ? pilotoRoqueiro : h.judoca ? pilotoJudoca : h.shihtzu ? pilotoShihTzu : h.noel ? pilotoNoel : h.spino ? pilotoSpino : h.ptero ? pilotoPtero : h.raptor ? pilotoRaptor : h.dino ? pilotoDino : h.redondo ? pilotoRedondo : pilotoDeBlocos;
   montar(p, cabeca, h);
 }

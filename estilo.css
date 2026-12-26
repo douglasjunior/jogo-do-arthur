@@ -229,7 +229,7 @@ body:not(.no-menu) #topo #b-voltas, body:not(.no-menu) #topo #b-dupla, body.dupl
 #pistas h2 { font-size: clamp(26px, 5vh, 44px); color: var(--creme); text-shadow: 0 4px 0 var(--tinta), 0 0 8px var(--tinta); }
 #pistas-lista { display: flex; justify-content: center; gap: clamp(8px, 2vw, 22px); width: 100%; }
 .pista { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; flex: 0 1 230px; min-width: 0; padding: 12px 8px; border: 6px solid #fffaf0; border-radius: 26px; background: #a9dcff; line-height: 1.1; }
-.pista.doces { background: #ffb9d8; } .pista.blocos { background: #a5d883; }
+.pista.doces { background: #ffb9d8; } .pista.blocos { background: #a5d883; } .pista.polo { background: #8fa3ea; }
 .pista .mapa { width: 100%; height: clamp(84px, 24vh, 190px); }
 .pista span { font-size: clamp(15px, 2.4vh, 21px); font-weight: 900; }
 .pista[aria-pressed="true"] { border-color: var(--fogo); background-color: var(--sol); transform: translateY(-6px); }
@@ -242,3 +242,9 @@ body:not(.no-menu) #topo #b-voltas, body:not(.no-menu) #topo #b-dupla, body.dupl
 #pistas-espera[data-pista="blocos"] { background: radial-gradient(circle at 50% 25%, #f2ffe0 0, #86c95d 60%); }
 #pistas-espera .mapa { height: 34vh; width: 70vw; }
 #pistas-espera .corre { fill: var(--fogo); stroke: none; }
+#pistas-espera[data-pista="polo"] { background: radial-gradient(circle at 50% 25%, #5f7fd6 0, #14225c 60%); }
+/* No celular em pé, duas pistas por linha */
+@media (max-width: 620px) and (orientation: portrait) {
+  #pistas-lista { display: grid; grid-template-columns: 1fr 1fr; }
+  .pista { padding: 8px; } .pista .mapa { height: 13vh; }
+}

@@ -1,6 +1,6 @@
 // Braço que gira no ombro, com a mão de cada personagem: para o pódio e para comemorar na corrida.
 import * as THREE from 'three';
-import { caixa, bola, peca, membro, porteDe, punhoDePelo } from './pecas.js';
+import { caixa, bola, peca, membro, porteDe, punhoDePelo, tatuar } from './pecas.js';
 import { maoDeDino } from './piloto-dino.js';
 import { asaNoBraco } from './piloto-ptero.js';
 
@@ -14,11 +14,11 @@ export function bracoSolto(p, h, x) {
   braco.scale.setScalar(grosso);
   ombro.add(braco);
   membro(braco, h, c.roupa, [0, 0, 0], [0, -0.36, 0], 0.17);
-  membro(braco, h, h.mangaCurta ? c.pele : c.roupa, [0, -0.36, 0], [0, -0.7, 0], 0.15);
+  tatuar(membro(braco, h, h.mangaCurta ? c.pele : c.roupa, [0, -0.36, 0], [0, -0.7, 0], 0.15), h);
   if (c.pelo) punhoDePelo(braco, c.pelo, 0, -0.64, 0);
   if (h.ptero) asaNoBraco(braco, h, x);
   if (h.dino || h.raptor || h.ptero || h.spino) maoDeDino(braco, h, 0, -0.84, 0);
-  else if (h.redondo) peca(braco, bola, c.detalhe, 0, -0.84, 0).scale.setScalar(0.2);
+  else if (h.redondo) tatuar(peca(braco, bola, c.detalhe, 0, -0.84, 0), h).scale.setScalar(0.2);
   else peca(braco, caixa(0.34, 0.34, 0.34), c.detalhe, 0, -0.84, 0);
   return ombro;
 }

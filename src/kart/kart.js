@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { caixa, cor, cilindro, bola, aro, peca, bracosEPernas, porteDe } from './pecas.js';
+import { caixa, cor, cilindro, bola, aro, peca, bracosEPernas, porteDe, tatuar } from './pecas.js';
 import { montarPiloto } from './piloto.js';
 import { maoDeDino, bocaNoParachoque } from './piloto-dino.js';
 import { raboDeRaptor, garrasNoParachoque, vestirEscamas } from './piloto-raptor.js';
@@ -9,12 +9,14 @@ import { acenderFarois } from './farois.js';
 import { velaNasCostas } from './piloto-spino.js';
 import { laco, raboDeShihTzu } from './piloto-shihtzu.js';
 import { vestirKartDeJudo } from './piloto-judoca.js';
+import { vestirKartDeRock } from './kart-rock.js';
+import { desenhoDoRaio, chamasNaPorta } from './pinturas-rock.js';
 import { bracoSolto } from './braco.js';
 import { montarTreno } from './treno.js';
 import { criarBandeira, corDaBandeira } from './bandeira.js';
 import { comMolde } from './juntar.js';
 
-const ADESIVOS = { espada: desenhoDaEspada, pegada: desenhoDaPegada, voo: desenhoDoVoo, floco: desenhoDoFloco, patinha: desenhoDaPatinha, sol: desenhoDoSol };
+const ADESIVOS = { espada: desenhoDaEspada, pegada: desenhoDaPegada, voo: desenhoDoVoo, floco: desenhoDoFloco, patinha: desenhoDaPatinha, sol: desenhoDoSol, raio: desenhoDoRaio };
 
 // Kart com piloto. A frente aponta para +Z.
 export const copiarKart = comMolde((h) => {
@@ -37,7 +39,7 @@ export const copiarKart = comMolde((h) => {
   peca(corpo, caixa(1.6, 0.34, 0.3), 0x2c3048, 0, 1.12, 0.78);
   peca(corpo, caixa(1.5, 0.08, 1.7), 0x2c3048, 0, 0.86, -0.15);
   peca(corpo, caixa(1.2, 1.0, 0.24), 0x3c4260, 0, 1.38, -0.95);
-  if (!h.treno && !h.judoca) for (const x of [-0.55, 0.55]) {
+  if (!h.treno && !h.judoca && !h.roqueiro) for (const x of [-0.55, 0.55]) {
     peca(corpo, caixa(0.4, 0.4, 0.8), 0x37415c, x, 0.75, -1.95);
   }
 
@@ -75,8 +77,11 @@ export const copiarKart = comMolde((h) => {
     for (const l of [-1, 1]) colar(letras, 1.04, 0.52, l * 1.062, 0.985, 0.05, 0, (l * Math.PI) / 2); // nas portas
   }
 
+  if (h.roqueiro) for (const l of [-1, 1]) colar(chamasNaPorta(l), 1.5, 0.56, l * 1.066, 0.95, 0.05, 0, (l * Math.PI) / 2);
+
   if (h.treno) montarTreno(corpo, h);
   if (h.judoca) vestirKartDeJudo(corpo, h);
+  if (h.roqueiro) vestirKartDeRock(corpo, h);
   if (h.shihtzu) laco(corpo, h, 0, 0.62, 2.2, 1.15);
   if (h.dino) bocaNoParachoque(corpo);
   if (h.raptor || h.spino) garrasNoParachoque(corpo, h);
@@ -141,7 +146,11 @@ export const copiarKart = comMolde((h) => {
     const pai = x < 0 ? maoDireita : volante;
     if (h.ptero || h.spino) maoNoVolante(pai, h, Math.sign(x), 0.43);
     else if (h.dino || h.raptor) maoDeDino(pai, h, x, 0, 0);
-    else if (h.redondo) peca(pai, bola, c.detalhe, x, 0, 0).scale.set(0.2, 0.22, 0.2);
+    else if (h.redondo) {
+      const mao = tatuar(peca(pai, bola, c.detalhe, x, 0, 0), h);
+      mao.scale.set(0.2, 0.22, 0.2);
+      if (h.tatuagem) mao.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sign(x) * 0.35, -0.1, -0.93).normalize()); // as chamas saem do punho
+    }
     else peca(pai, caixa(0.34, 0.38, 0.34), c.detalhe, x, 0, 0);
   }
   const coluna = peca(suporte, cilindro, 0x3c4260, 0, -0.02, 0.24);

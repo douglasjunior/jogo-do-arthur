@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as P from '../mundo/pista.js';
 import { VOLTAS, JOGADORES, ALTURA_RODA, suave } from '../util.js';
 import { render, cena, iluminar } from '../mundo/cena.js';
+import { animarMundo } from '../mundo/cenario.js';
 import { moverParts } from '../mundo/particulas.js';
 import { escalaGigante } from '../poderes/transformacoes.js';
 import { desenharPodio } from '../tela/podio.js';
@@ -71,6 +72,7 @@ function passear() {
 export function desenhar(dt) {
   moverParts(corrida.estado === 'pausa' ? 0 : dt);
   render.setScissorTest(true);
+  animarMundo(P.atual, corrida.relogio);
   if (corrida.estado === 'podio') return desenharPodio(dt, L, A);
   if (corrida.estado === 'menu' && corrida.passeio != null) return passear();
   if (corrida.estado === 'menu') {
