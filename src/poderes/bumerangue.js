@@ -6,7 +6,7 @@ import { imune, derrubar, PULO } from './transformacoes.js';
 
 const VELOCIDADE = 64, DURACAO = 12, QUIQUES = 10;
 const SAINDO_DO_DONO = 1.2; // segundos até poder sumir ao encostar em quem jogou
-const BEIRADA = P.LIMITE - 0.6;
+const beirada = () => P.LIMITE - 0.6;
 
 // Um "V" de pontas redondas, deitado, com as pontas brancas
 function braco(de, ate) {
@@ -58,8 +58,8 @@ export function criarSistemaBumerangues(ctx) {
     b.d += VELOCIDADE * Math.sin(b.a) * dt;
     b.s += anda;
     b.a -= ctx.q.k * anda;
-    if (Math.abs(b.d) < BEIRADA) return;
-    b.d = Math.sign(b.d) * BEIRADA;
+    if (Math.abs(b.d) < beirada()) return;
+    b.d = Math.sign(b.d) * beirada();
     if (Math.sin(b.a) * b.d <= 0) return;
     b.a = -b.a;
     b.quiques++;

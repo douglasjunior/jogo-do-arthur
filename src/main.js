@@ -14,6 +14,7 @@ import { resultadoAberto, podeFecharResultado } from './tela/resultado.js';
 import { tocouNaTela, cuidarDaTela } from './tela/telaAcesa.js';
 import { ligarTelaInteira } from './tela/telaInteira.js';
 import { ligarDupla, abrirDupla, fecharDupla, duplaAberta, confirmarDupla, moverAparelho, atualizarDupla, lembrarDupla, cuidarDaDupla } from './tela/dupla.js';
+import { ligarPistas, abrirPistas, fecharPistas, pistasAbertas, trocarPista, confirmarPista, cuidarDasPistas } from './tela/pistas.js';
 import { temaDoPodio, podeSairDoPodio } from './tela/podio.js';
 
 const botaoPoder = document.querySelector('[data-acao="poder"]');
@@ -46,14 +47,21 @@ function correr() {
   if (C.semControle() < 0) return largar();
   irMenu();
 }
-// Na tela de início: sozinho, começa na hora; em dupla, cada um confirma no seu aparelho
+// Na tela de início: sozinho, vai direto para as pistas; em dupla, cada um confirma no seu aparelho
 function confirmarHeroi(aparelho) {
-  if (!C.dupla.donos) {
-    C.sozinho.controle = Number.isInteger(aparelho) ? aparelho : null;
-    return correr();
-  }
+  if (!C.dupla.donos) return abrirPistas();
   const j = C.dupla.donos.indexOf(aparelho);
-  if (j >= 0 && darPronto(j)) correr();
+  if (j >= 0 && darPronto(j)) abrirPistas();
+}
+// Quem confirma a pista sozinho corre com o aparelho que usou
+function correrNaPista(aparelho) {
+  if (!confirmarPista(aparelho)) return;
+  if (!C.dupla.donos) C.sozinho.controle = Number.isInteger(aparelho) ? aparelho : null;
+  correr();
+}
+function voltarDasPistas() {
+  fecharPistas();
+  mostrarVitrine();
 }
 let ultimo = performance.now(), desenhadoEm = 0;
 const QUADRO_CURTO = 10, DESENHO_NA_PAUSA = 250; // milissegundos
@@ -69,7 +77,8 @@ function quadroDoJogo(agora) {
   cuidarDosControles();
   cuidarDaDupla(corrida.estado === 'menu');
   atualizarProntos();
-  if (corrida.estado === 'menu') cuidarDaVitrine();
+  if (pistasAbertas()) cuidarDasPistas();
+  else if (corrida.estado === 'menu') cuidarDaVitrine();
   if (corrida.estado !== 'pausa') for (let r = dt; r > 0; r -= 1 / 60) { passo(Math.min(r, 1 / 60)); C.fimDoQuadro(); }
   // Na pausa nada se mexe: redesenha só de vez em quando, para poupar bateria
   if (corrida.estado !== 'pausa' || agora - desenhadoEm > DESENHO_NA_PAUSA) { desenhar(dt); desenhadoEm = agora; }
@@ -98,7 +107,11 @@ $('b-voltas').onclick = () => { trocarVoltas(); mostrarVoltas(); };
 mostrarVoltas();
 $('b-pausa').onclick = () => pausar();
 $('b-continuar').onclick = () => pausar();
-$('b-jogar').onclick = $('b-denovo').onclick = correr;
+$('b-jogar').onclick = abrirPistas;
+$('b-denovo').onclick = correr; // repete a mesma pista
+$('b-pista-ok').onclick = correrNaPista;
+$('b-pista-voltar').onclick = voltarDasPistas;
+ligarPistas(correrNaPista);
 $('b-podio').onclick = verPodio;
 $('b-menu').onclick = $('b-menu2').onclick = irMenu;
 ['', '2'].forEach((fim, j) => {
@@ -106,7 +119,7 @@ $('b-menu').onclick = $('b-menu2').onclick = irMenu;
   $(`prox${fim}`).onclick = () => trocarHeroi(1, j);
   $(`pronto${fim}`).onclick = () => {
     if (C.faltaControle(j)) abrirDupla(); // ali dá para ligar o controle ou escolher jogar sozinho
-    else if (darPronto(j)) correr();
+    else if (darPronto(j)) abrirPistas();
   };
 });
 const alternarAjuda = () => {
@@ -122,6 +135,7 @@ C.eventos.pausar = (origem, aparelho) => {
   if (ajudaAberta()) fecharAjuda();
   else if (duplaAberta()) { if (origem === 'controle') confirmarDupla(); else fecharDupla(); }
   else if (resultadoAberto()) { if (podeFecharResultado()) verPodio(); }
+  else if (pistasAbertas()) { if (origem === 'controle') correrNaPista(aparelho); else voltarDasPistas(); }
   // Fora da corrida, o botão de menu do controle também começa
   else if (origem === 'controle' && corrida.estado === 'menu') confirmarHeroi(aparelho);
   else if (origem === 'controle' && noPodio()) correr();
@@ -131,15 +145,17 @@ C.eventos.pausar = (origem, aparelho) => {
 C.eventos.escolher = (lado, aparelho) => {
   if (corrida.estado !== 'menu' || ajudaAberta()) return;
   if (duplaAberta()) return moverAparelho(aparelho, lado);
+  if (pistasAbertas()) return trocarPista(lado); // em dupla, qualquer um dos dois escolhe
   const j = C.dupla.donos ? C.dupla.donos.indexOf(aparelho) : 0;
   if (j >= 0) trocarHeroi(lado, j);
 };
-C.eventos.sair = () => { if (duplaAberta()) fecharDupla(); else if (!ajudaAberta() && (corrida.estado === 'pausa' || noPodio())) irMenu(); };
+C.eventos.sair = () => { if (duplaAberta()) fecharDupla(); else if (pistasAbertas() && !ajudaAberta()) voltarDasPistas(); else if (!ajudaAberta() && (corrida.estado === 'pausa' || noPodio())) irMenu(); };
 C.eventos.confirmar = (origem, aparelho) => {
   // Com a ajuda aberta, o botão A do controle só acende no desenho
   if (ajudaAberta()) { if (origem !== 'controle') fecharAjuda(); return; }
   if (duplaAberta()) confirmarDupla();
   else if (resultadoAberto()) { if (podeFecharResultado()) verPodio(); }
+  else if (pistasAbertas()) correrNaPista(aparelho);
   else if (corrida.estado === 'menu') confirmarHeroi(aparelho);
   else if (noPodio()) correr();
   else if (corrida.estado === 'pausa') pausar();
@@ -163,6 +179,7 @@ ligarDupla((donos) => {
   document.body.classList.toggle('dupla', !!donos);
   $('b-dupla').setAttribute('aria-pressed', !!donos);
   mostrarToque();
+  fecharPistas();
   mostrarVitrine();
 });
 mostrarToque();

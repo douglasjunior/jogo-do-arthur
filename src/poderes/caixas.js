@@ -55,10 +55,9 @@ export function criarSistemaCaixas(ctx) {
     return { malha };
   }
 
-  for (const f of [0.115, 0.34, 0.58, 0.765])
-    for (const d of [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].map((n) => n * P.MEIA_ESTRADA * 0.31)) {
-      mapaCaixas.push({ ...criarCaixa(false), s: f * P.COMPRIMENTO, d, some: 0 });
-    }
+  // Quatro fileiras de seis, no mesmo ponto da volta em qualquer pista
+  for (const fracao of [0.115, 0.34, 0.58, 0.765])
+    for (const lado of [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]) mapaCaixas.push({ ...criarCaixa(false), fracao, lado, some: 0 });
 
   function animarCaixa(c, tempo) {
     ctx.posicao(c.s, c.d, 2 + (c.h ?? 0) + Math.sin(tempo * 3 + c.d) * 0.28, c.malha.position);
@@ -75,7 +74,7 @@ export function criarSistemaCaixas(ctx) {
 
   function preparar(tempo) {
     caixas.push(...mapaCaixas);
-    caixas.forEach((c) => { c.some = 0; });
+    caixas.forEach((c) => { c.some = 0; c.s = c.fracao * P.COMPRIMENTO; c.d = c.lado * P.MEIA_ESTRADA * 0.31; });
     ctx.grupo.add(...caixas.map((c) => c.malha));
     animarCaixas(tempo);
   }

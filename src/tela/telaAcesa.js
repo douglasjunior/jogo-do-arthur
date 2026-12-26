@@ -10,7 +10,7 @@ let trava = null, video = null, tentouEm = -TENTAR_DE_NOVO, usoEm = 0;
 function criarVideo() {
   video = document.createElement('video');
   video.setAttribute('playsinline', '');
-  video.title = 'Turbo nas Nuvens';
+  video.title = 'Jogo do Arthur';
   video.src = VIDEO_VAZIO;
   video.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none';
   video.addEventListener('timeupdate', () => { if (video.currentTime > VOLTAR_EM) video.currentTime = 0; });

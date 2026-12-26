@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Turbo nas Nuvens</title>
+<title>Jogo do Arthur</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="estilo.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","rounded-box":"./vendor/RoundedBoxGeometry.js"}}</script>
@@ -42,7 +42,7 @@
 </div>
 
 <section id="menu" class="painel">
-  <h1>Turbo<br>nas Nuvens</h1>
+  <h1>Jogo do<br>Arthur</h1>
   <div class="jogador">
     <p class="rotulo">Jogador 1</p>
     <div class="escolha">
@@ -63,7 +63,17 @@
     <div id="notas2" class="notas"></div>
     <button id="pronto2" class="pronto"></button>
   </div>
-  <button id="b-jogar" class="grande" data-controle="A" data-teclado="Enter">Correr!</button>
+  <button id="b-jogar" class="grande" data-controle="A" data-teclado="Enter">Pronto!</button>
+</section>
+
+<section id="pistas" class="painel" hidden>
+  <div id="pistas-espera" aria-hidden="true"></div>
+  <h2>Escolha a pista</h2>
+  <div id="pistas-lista"></div>
+  <div class="botoes">
+    <button id="b-pista-ok" class="grande" data-controle="A" data-teclado="Enter">Correr!</button>
+    <button id="b-pista-voltar" data-controle="Y" data-teclado="Esc">Voltar</button>
+  </div>
 </section>
 
 <section id="pausa" class="painel" hidden>

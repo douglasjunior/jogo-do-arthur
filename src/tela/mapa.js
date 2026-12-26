@@ -10,21 +10,22 @@ const criar = (pai, nome, atributos) => {
   return el;
 };
 
-// O traçado é calculado uma vez só
-const pontos = Array.from({ length: 160 }, (_, i) => {
-  P.quadro((i / 160) * P.COMPRIMENTO, q);
-  return [q.p.x, q.p.z];
-});
-const [x0, x1, z0, z1] = [0, 1].flatMap((e) => [Math.min(...pontos.map((p) => p[e])), Math.max(...pontos.map((p) => p[e]))]);
-const FOLGA = 24, TRACO = `M${pontos.map((p) => p.map((n) => n.toFixed(1)).join(' ')).join('L')}Z`;
+// Desenha a silhueta de uma pista vista de cima, com a linha de largada
+export function desenharPista(pai, { quadro, COMPRIMENTO }) {
+  const pontos = Array.from({ length: 200 }, (_, i) => { quadro((i / 200) * COMPRIMENTO, q); return [q.p.x, q.p.z]; });
+  const [x0, x1, z0, z1] = [0, 1].flatMap((e) => [Math.min(...pontos.map((p) => p[e])), Math.max(...pontos.map((p) => p[e]))]);
+  const FOLGA = 24, d = `M${pontos.map((p) => p.map((n) => n.toFixed(1)).join(' ')).join('L')}Z`;
+  const svg = criar(pai, 'svg', { class: 'mapa', 'aria-hidden': 'true', viewBox: `${x0 - FOLGA} ${z0 - FOLGA} ${x1 - x0 + FOLGA * 2} ${z1 - z0 + FOLGA * 2}` });
+  criar(svg, 'path', { d, class: 'borda' });
+  criar(svg, 'path', { d, class: 'estrada' });
+  quadro(0, q);
+  criar(svg, 'line', { class: 'largada', x1: q.p.x - q.r.x * 13, y1: q.p.z - q.r.z * 13, x2: q.p.x + q.r.x * 13, y2: q.p.z + q.r.z * 13 });
+  return svg;
+}
 
 // Devolve a função que atualiza os pontinhos. "donos" são os karts de quem está jogando.
 export function criarMapa(pai, karts, donos) {
-  const svg = criar(pai, 'svg', { class: 'mapa', 'aria-hidden': 'true', viewBox: `${x0 - FOLGA} ${z0 - FOLGA} ${x1 - x0 + FOLGA * 2} ${z1 - z0 + FOLGA * 2}` });
-  criar(svg, 'path', { d: TRACO, class: 'borda' });
-  criar(svg, 'path', { d: TRACO, class: 'estrada' });
-  P.quadro(0, q);
-  criar(svg, 'line', { class: 'largada', x1: q.p.x - q.r.x * 13, y1: q.p.z - q.r.z * 13, x2: q.p.x + q.r.x * 13, y2: q.p.z + q.r.z * 13 });
+  const svg = desenharPista(pai, P);
   // Os donos vão por último para ficar por cima dos outros
   const meu = (k) => donos.includes(k);
   const pinos = [...karts].sort((a, b) => meu(a) - meu(b)).map((k) => {

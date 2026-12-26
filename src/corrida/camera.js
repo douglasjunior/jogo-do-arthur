@@ -54,10 +54,25 @@ export function moverCamera(k, dt) {
   cam.updateProjectionMatrix();
 }
 
+// Na escolha da pista, a câmera passeia por cima dela
+function passear() {
+  const s = 12 + (corrida.relogio - corrida.passeio) * 24;
+  P.quadro(s, q);
+  iluminar(q.p);
+  camMenu.aspect = L / A; camMenu.updateProjectionMatrix();
+  camMenu.position.copy(q.p); camMenu.position.y += 17;
+  P.quadro(s + 34, q);
+  camMenu.lookAt(q.p.x, q.p.y + 8, q.p.z);
+  corrida.vitrines.forEach((v) => { v.grupo.visible = false; });
+  render.setViewport(0, 0, L, A); render.setScissor(0, 0, L, A);
+  render.render(cena, camMenu);
+}
+
 export function desenhar(dt) {
   moverParts(corrida.estado === 'pausa' ? 0 : dt);
   render.setScissorTest(true);
   if (corrida.estado === 'podio') return desenharPodio(dt, L, A);
+  if (corrida.estado === 'menu' && corrida.passeio != null) return passear();
   if (corrida.estado === 'menu') {
     P.quadro(P.COMPRIMENTO - 14, q);
     iluminar(q.p);

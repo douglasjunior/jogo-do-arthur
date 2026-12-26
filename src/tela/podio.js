@@ -126,7 +126,7 @@ function mudarFase(nova) {
   const ganhou = lugarDoJogador <= 3;
   $('fim-botoes').hidden = true;
   $('fim-titulo').textContent = nova === 'trofeu' ? `Troféu de ${METAL[lugarDoJogador]}!` : lugarDoJogador === 1 ? 'Vitória!' : `${lugarDoJogador}º lugar${ganhou ? '!' : ''}`;
-  $('fim-texto').textContent = nova === 'trofeu' ? '' : textoDaDupla ? textoDaDupla : lugarDoJogador === 1 ? 'Você foi o mais rápido das nuvens!' : ganhou ? 'Mandou bem, subiu no pódio!' : 'Não foi dessa vez. Bora tentar de novo?';
+  $('fim-texto').textContent = nova === 'trofeu' ? '' : textoDaDupla ? textoDaDupla : lugarDoJogador === 1 ? 'Você foi o mais rápido da pista!' : ganhou ? 'Mandou bem, subiu no pódio!' : 'Não foi dessa vez. Bora tentar de novo?';
   if (nova === 'trofeu') sons.trofeu();
 }
 
