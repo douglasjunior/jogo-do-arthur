@@ -55,6 +55,16 @@ function comemorar(k) {
   if (festa && m.asas.length) m.asas[1].rotation.z = sobe * Math.sin(passou * 17) * 0.3;
 }
 
+// Quanto a roda gira neste quadro. Devagar, ela rola certinho com o asfalto. Rápido, o giro de verdade passaria de um
+// raio da calota para o outro entre dois quadros, e a roda pareceria parada ou girando para trás, como em filmes.
+// Por isso, acima de ROLA_CERTO ele continua subindo com a velocidade, só que mais devagar
+const ROLA_CERTO = 11, SOBE = 0.15; // radianos por segundo, e quanto do resto aparece
+const MAIOR_PASSO = 0.44; // menos da metade do espaço entre dois raios, mesmo em aparelho lento
+function giroDaRoda(v, raio, dt) {
+  const real = Math.abs(v) / raio, visto = real < ROLA_CERTO ? real : ROLA_CERTO + (real - ROLA_CERTO) * SOBE;
+  return Math.sign(v) * Math.min(visto * dt, MAIOR_PASSO);
+}
+
 export function vestirKart(k, dt) {
   const m = k.m, g = m.grupo;
   const escala = escalaGigante(k), forma = recuperarForma(k);
@@ -74,7 +84,7 @@ export function vestirKart(k, dt) {
   m.corpo.rotation.x = k.turbo > 0 ? -0.09 : 0;
   m.cabeca.rotation.y = -k.giro * 0.4;
   m.volante.rotation.z = k.giro * 0.55;
-  m.rodas.forEach((r) => { r.rotation.x += k.v * dt * 1.6; });
+  m.rodas.forEach((r) => { r.rotation.x += giroDaRoda(k.v, r.parent.position.y, dt); });
   m.frente.forEach((r) => { r.rotation.y = -k.giro * 0.45; });
   for (const p of g.children)
     if (p.isMesh && !p.material.depthWrite) p.visible = k.cambalhota <= 0;
