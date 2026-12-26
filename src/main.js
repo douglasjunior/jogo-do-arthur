@@ -171,9 +171,9 @@ irMenu();
 arrumarTela();
 requestAnimationFrame(quadroDoJogo);
 // Recarrega sozinho quando o jogo muda, mas nunca no meio de uma corrida.
-// Só o servidor de casa (http) avisa das mudanças; na página publicada (https) não há quem avise
+// Só o servidor de casa, que usa uma porta no endereço, avisa das mudanças; na página publicada não há quem avise
 let versaoAberta = null;
-if (location.protocol === 'http:') new EventSource('/novidades').onmessage = (e) => {
+if (location.port) new EventSource('/novidades').onmessage = (e) => {
   versaoAberta ??= e.data;
   if (e.data === versaoAberta) return;
   corrida.temNovidade = true;

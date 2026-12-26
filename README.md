@@ -2,7 +2,7 @@
 
 Joguinho de kart em 3D para o navegador, feito em família com [Three.js](https://threejs.org).
 
-**Jogar:** https://douglasjunior.github.io/jogo-do-arthur/
+**Jogar:** https://douglasjunior.work/jogo-do-arthur/
 
 Funciona no computador, tablet e celular, com teclado, toque ou controle Bluetooth. Dá para jogar sozinho ou em dupla, com a tela dividida.
 
