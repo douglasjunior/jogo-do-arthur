@@ -135,11 +135,9 @@ The room server is a NestJS 12 / TypeScript service with `ws` and `zod`, keeping
 
 ### Deployment
 
-The server runs at `wss://jogo-do-arthur-sala.arc.douglasjunior.work/rooms`, in the CapRover app `jogo-do-arthur-sala`, built from `captain-definition-server` and `Dockerfile.server`. A push to `main` does not deploy it. The environment variables live only in CapRover. Deploying ends the open rooms, because they exist only in memory. To deploy the committed code:
+The server runs at `wss://jogo-do-arthur-sala.arc.douglasjunior.work/rooms`, in the CapRover app `jogo-do-arthur-sala`, built from `captain-definition-server` and `Dockerfile.server`. The environment variables live only in CapRover.
 
-```bash
-git archive --format=tar -o /tmp/room-server.tar HEAD && caprover deploy --caproverName arc --caproverApp jogo-do-arthur-sala --tarFile /tmp/room-server.tar
-```
+A push to `main` that changes something in the server image runs `.github/workflows/deploy-server.yml`: it checks types, lint, and tests, then calls the CapRover webhook, and CapRover builds `main` from GitHub. Deploying ends the open rooms, because they exist only in memory, so changes to the game alone deploy nothing. To deploy by hand, run the "Deploy room server" workflow.
 
 ## Before committing and publishing
 

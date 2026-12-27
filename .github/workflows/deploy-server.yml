@@ -1,0 +1,61 @@
+# Deploys the room server on CapRover when something that goes into its image changes on main. Deploying ends the open
+# rooms, so changes to the game alone deploy nothing. The webhook makes CapRover build the main branch with
+# captain-definition-server.
+#
+# One-time setup in GitHub → Settings → Secrets and variables → Actions:
+#   CAPROVER_SERVER_WEBHOOK_URL: build webhook of the jogo-do-arthur-sala app (Deployment tab of CapRover)
+
+name: Deploy room server
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - packages/server/**
+      - Dockerfile.server
+      - captain-definition-server
+      - .dockerignore
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.base.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-room-server
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Type check, lint and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm ts
+      - run: pnpm lint
+      - run: pnpm test:cov
+
+  deploy:
+    name: Deploy
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger the CapRover build
+        env:
+          WEBHOOK_URL: ${{ secrets.CAPROVER_SERVER_WEBHOOK_URL }}
+        run: |
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "::error::The secret CAPROVER_SERVER_WEBHOOK_URL is not set"
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 60 --request POST "$WEBHOOK_URL" > /dev/null
