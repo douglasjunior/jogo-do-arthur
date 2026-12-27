@@ -278,6 +278,10 @@ body:not(.in-menu) #top #b-laps, body:not(.in-menu) #top #b-duo, body.duo #top #
 #online #online-players [aria-pressed="true"] { background: var(--sun); }
 #online-entry { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 #online input { width: 170px; padding: 8px 12px; border: 3px solid var(--ink); border-radius: 14px; font: inherit; color: inherit; text-align: center; text-transform: uppercase; user-select: text; -webkit-user-select: text; touch-action: auto; }
+#online-letters { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; width: 100%; }
+#online #online-letters button { padding: 0; font-size: 24px; font-weight: 900; }
+.typing-code #online-entry { width: 100%; }
+.typing-code h2, .typing-code #online-players, .typing-code #b-online-create, .typing-code #online-entry > p { display: none; }
 #online-code { display: block; font-size: 44px; line-height: 1.1; letter-spacing: .12em; margin-right: -.12em; }
 #online-devices { margin: 10px 0 0; padding: 0; list-style: none; }
 #online-devices li + li { margin-top: 6px; }
@@ -293,4 +297,4 @@ body:not(.in-menu) #top #b-online, .choosing-track #top #b-online, .choosing-duo
 .in-room #top #b-duo, .room-guest #b-play, .room-guest #top #b-laps, .room-guest .ready, .room-guest #b-retry-race { display: none; }
 @media (max-width: 460px) { .with-online #top .icon { min-width: 46px; padding: 8px 7px; } .in-room #b-online svg { display: none; } }
 @media (max-height: 700px) { #online { width: min(660px, 94vw); } #online-devices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 16px; line-height: 1.15; } #online-devices li + li { margin: 0; } #online-devices li:only-child { grid-column: 1 / -1; } }
-@media (max-height: 460px) { #online { padding: 10px; gap: 8px; } #online h2 { font-size: 24px; } #online-entry { flex-direction: row; gap: 12px; } #online-code { font-size: 32px; } #online-devices { margin-top: 4px; } #online-guest { padding: 6px 14px; font-size: 16px; } }
+@media (max-height: 460px) { #online { padding: 10px; gap: 8px; } #online h2 { font-size: 24px; } #online-entry { flex-direction: row; gap: 12px; } .typing-code #online-entry { flex-direction: column; gap: 8px; } #online-letters { grid-template-columns: repeat(11, 1fr); gap: 6px; } #online-code { font-size: 32px; } #online-devices { margin-top: 4px; } #online-guest { padding: 6px 14px; font-size: 16px; } }

@@ -18,7 +18,7 @@ const ASLEEP_MS = 1000; // A longer gap between frames means this device was asl
 
 // The grid is the one in the start message. Send(device, channel, bytes) and now() come from the session.
 // Silence is measured with localNow() because now() shifts as the clocks synchronize.
-export function createOnlineRace({ number, grid, me, host, now, localNow, send, track, estimateTimes, onResults, onLost }) {
+export function createOnlineRace({ number, grid, me, host, now, localNow, send, track, estimateTimes, onResults, onCancelled, onLost }) {
   const isHost = me === host, startedAt = localNow();
   const devices = [...new Set(grid.filter((entry) => !entry.bot).map((entry) => entry.device))];
   const others = devices.filter((device) => device !== me);
@@ -150,6 +150,7 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
       if (event.type === 'finish' && attached && control.owner(event.id) === from && event.control === control.control(event.id) && event.time > 0 && raceTime() > 0 && event.time <= raceTime() + 1) recordFinish(event.id, event.time);
     } else if (from === host) {
       if (event.type === 'go') greenLightAt = event.greenLightAt;
+      if (event.type === 'cancel' && !ended) { ended = true; onCancelled(); }
       if (event.type === 'results' && !ended) {
         if (attached) applyResults(event.standings);
         else ended = true; // The race finished before this device could join it.
@@ -230,6 +231,12 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
       const karts = slots.map(sample);
       if (isHost) broadcast('state', encodeHostMotion({ race: number, time: now(), karts }));
       else send(host, 'state', encodeClientMotion({ race: number, time: now(), karts: karts.filter(({ id }) => mine(id)) }));
+    },
+
+    // The host ends the race for everyone, with no results.
+    cancel() {
+      ended = true;
+      broadcast('events', encodeEvent({ type: 'cancel', race: number }));
     },
 
     // The world goes on during a pause, so a bot drives this device's karts.

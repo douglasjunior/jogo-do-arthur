@@ -81,6 +81,7 @@
       <input id="online-code-input" maxlength="6" placeholder="Código" aria-label="Código da sala" autocomplete="off" autocapitalize="characters" spellcheck="false">
       <button id="b-online-join">Entrar</button>
     </div>
+    <div id="online-letters" hidden></div>
   </div>
   <div id="online-room" hidden>
     <p>Código da sala <b id="online-code"></b></p>
@@ -110,6 +111,7 @@
   <p id="pause-warning" role="alert" hidden></p>
   <button id="b-resume" class="large" data-controller="A" data-keyboard="Enter">Continuar</button>
   <button id="b-menu" data-controller="Y">Sair da corrida</button>
+  <button id="b-leave-room" hidden>Sair da sala</button>
 </section>
 
 <section id="help" class="panel" hidden>

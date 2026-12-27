@@ -23,12 +23,12 @@ function createRoom(names = ['host', 'ana', 'bia'], startAt = 1000) {
     devices[to]?.online.receive(from, channel, bytes);
   };
   for (const name of names) {
-    const calls = { results: 0, lost: 0 };
+    const calls = { results: 0, cancelled: 0, lost: 0 };
     devices[name] = { calls, karts: [], online: createOnlineRace({
       number: 7, grid: GRID, me: name, host: 'host', now: () => time + (devices[name]?.skew ?? 0), localNow: () => time, send: send(name),
       track: { curvatureAt: () => 0, limitAt: () => 20 },
       estimateTimes: (karts, elapsed) => karts.map((kart, i) => kart.time || elapsed + i),
-      onResults: () => { calls.results++; }, onLost: () => { calls.lost++; },
+      onResults: () => { calls.results++; }, onCancelled: () => { calls.cancelled++; }, onLost: () => { calls.lost++; },
     }) };
   }
   const attach = (name) => {
@@ -351,5 +351,25 @@ describe('losing the host', () => {
     advance(HOST_SILENCE_MS + 3000);
     devices.ana.online.update();
     expect(devices.ana.calls.lost).toBe(0);
+  });
+
+  it('ends the race everywhere, without results, when the host cancels it', () => {
+    const { devices, attach, run } = createRoom();
+    ['host', 'ana'].forEach(attach);
+    run(1);
+    devices.host.online.cancel();
+    for (const name of ['ana', 'bia']) expect(devices[name].calls).toEqual({ results: 0, cancelled: 1, lost: 0 });
+    devices.ana.online.receive('host', 'events', encodeEvent({ type: 'cancel', race: 7 }));
+    expect(devices.ana.calls.cancelled).toBe(1);
+  });
+
+  it('ignores a cancellation from anyone but the host', () => {
+    const { devices, start } = createRoom();
+    start();
+    const news = encodeEvent({ type: 'cancel', race: 7 });
+    devices.ana.online.receive('bia', 'events', news);
+    devices.host.online.receive('ana', 'events', news);
+    expect(devices.ana.online.ended).toBe(false);
+    expect(devices.host.online.ended).toBe(false);
   });
 });

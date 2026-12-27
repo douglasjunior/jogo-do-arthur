@@ -80,6 +80,11 @@ function validateReady(raw) {
   return { type: 'ready', race: raw.race };
 }
 
+function validateCancel(raw) {
+  if (!isIntInRange(raw.race, 1, MAX_RACE)) return null;
+  return { type: 'cancel', race: raw.race };
+}
+
 function validateGo(raw) {
   if (!isIntInRange(raw.race, 1, MAX_RACE)) return null;
   if (!isNonNegativeFinite(raw.greenLightAt)) return null;
@@ -128,6 +133,7 @@ export function validateEvent(raw) {
     case 'chars': return validateChars(raw);
     case 'start': return validateStart(raw);
     case 'ready': return validateReady(raw);
+    case 'cancel': return validateCancel(raw);
     case 'go': return validateGo(raw);
     case 'finish': return validateFinish(raw);
     case 'results': return validateResults(raw);

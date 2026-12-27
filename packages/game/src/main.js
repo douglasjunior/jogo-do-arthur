@@ -20,7 +20,7 @@ import { initFullscreen } from './ui/fullscreen.js';
 import { initTouchToggle, showTouch } from './ui/touch.js';
 import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
-import { closeOnline, confirmOnline, initOnline, leaveRoom, onlineOpen, showOnlinePlayers, startOnlineRace, updateOnline } from './ui/online.js';
+import { cancelOnlineRace, closeOnline, confirmOnline, initOnline, leaveRoom, onlineOpen, showOnlinePlayers, startOnlineRace, updateOnline } from './ui/online.js';
 import { podiumTheme, canLeavePodium } from './ui/podium.js';
 
 const powerButton = document.querySelector('[data-action="power"]');
@@ -69,9 +69,10 @@ function raceOnTrack(device) {
   if (!C.duo.owners) C.solo.controller = Number.isInteger(device) ? device : null;
   runRace();
 }
-// Leaving an online race also leaves the room, and a bot takes over.
+// A guest that leaves an online race also leaves the room, and a bot takes over. The host ends the race for everyone.
 function leaveRace() {
-  if (race.inRoom) leaveRoom();
+  if (race.online?.isHost) cancelOnlineRace();
+  else if (race.inRoom) leaveRoom();
   else goToMenu();
 }
 function returnFromTracks() {
@@ -129,6 +130,7 @@ $('b-track-back').onclick = returnFromTracks;
 initTrackPicker(raceOnTrack);
 $('b-podium').onclick = showPodium;
 $('b-menu').onclick = leaveRace;
+$('b-leave-room').onclick = () => leaveRoom();
 $('b-menu2').onclick = goToMenu;
 ['', '2'].forEach((finished, j) => {
   $(`prev${finished}`).onclick = () => changeHero(-1, j);

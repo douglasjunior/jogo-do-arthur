@@ -38,6 +38,7 @@ let session = null, seats = 1, network = null, refreshedAt = 0;
 let pending = null; // The race waiting for this device to build the track.
 let ownChoices = null; // This device's track and laps, back after a race with the host's.
 let lastNumber = 0;
+let cancelledNumber = null; // The race this host ended early, for devices that missed the news.
 let invitingSince = null; // When the host asked to start, while a device is still connecting.
 const characters = new Map(), sentCharacters = new Map(); // By device.
 const frame = P.newFrame();
@@ -47,6 +48,21 @@ const track = {
   steeringRate: STEERING_RATE,
 };
 
+// On touch screens the window shows its own letters, because the device's keyboard covers most of a phone on its side.
+const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', touchScreen = matchMedia('(pointer: coarse)');
+const typingCode = () => !$('online-letters').hidden;
+function showLetters(on) {
+  $('online-letters').hidden = !on;
+  $('online').classList.toggle('typing-code', on);
+}
+function letterButton(text, name, change) {
+  const button = document.createElement('button'), input = $('online-code-input');
+  button.textContent = text;
+  button.setAttribute('aria-label', name);
+  button.onclick = () => { input.value = change(input.value).slice(0, input.maxLength); };
+  return button;
+}
+
 export const onlineOpen = () => !$('online').hidden;
 export function openOnline() {
   $('online').hidden = false;
@@ -55,6 +71,7 @@ export function openOnline() {
 }
 export function closeOnline() {
   $('online-code-input').blur(); // Closes the on-screen keyboard.
+  showLetters(false);
   $('online').hidden = true;
   document.body.classList.remove('choosing-online');
 }
@@ -93,7 +110,9 @@ function showRoom() {
   $('b-online').setAttribute('aria-pressed', race.inRoom);
   $('b-resume').textContent = race.inRoom ? 'Voltar à corrida' : 'Continuar';
   $('b-menu').textContent = race.inRoom ? 'Sair da sala' : 'Sair da corrida';
+  $('b-leave-room').hidden = true;
   if (!race.inRoom) return;
+  showLetters(false);
   $('online-code').textContent = session.code;
   let player = 0;
   $('online-devices').replaceChildren(...session.info().map((device) => {
@@ -129,7 +148,9 @@ function receive(from, channel, bytes) {
   const event = channel === 'events' ? decodeEvent(bytes) : null;
   if (event?.type === 'chars') characters.set(from, event.chars);
   else if (event?.type === 'start') { if (from === session.hostId && isNewStart(event, from)) prepare(event, from); }
-  else (pending?.online ?? race.online)?.receive(from, channel, bytes);
+  else if (pending || race.online) (pending?.online ?? race.online).receive(from, channel, bytes);
+  // This device is back at the menu, so the sender is still in the race that was cancelled.
+  else if (cancelledNumber !== null) send(from, 'events', encodeEvent({ type: 'cancel', race: cancelledNumber }));
 }
 
 // The grid must seat exactly the players of this device, and a repeated message must not restart the race.
@@ -179,20 +200,32 @@ function prepare(start, host) {
   if (race.state !== 'menu') goToMenu();
   endRace();
   lastNumber = start.race;
+  cancelledNumber = null;
   const current = session;
   pending = {
     start, track: TRACKS.findIndex(({ id }) => id === start.track),
     online: createOnlineRace({
       number: start.race, grid: start.grid, me: session.deviceId, host, track, send,
-      now: () => current.timeOf(host), localNow: () => performance.now(), estimateTimes: finishTimes, onResults: finishOnline, onLost: lostHost,
+      now: () => current.timeOf(host), localNow: () => performance.now(), estimateTimes: finishTimes, onResults: finishOnline, onCancelled: returnToMenu, onLost: lostHost,
     }),
   };
   showWaiting('Montando a pista…');
 }
 
-function lostHost() {
+function returnToMenu() {
   goToMenu();
   endRace();
+}
+
+// The host takes everyone back to the character selection, still in the room.
+export function cancelOnlineRace() {
+  race.online.cancel();
+  cancelledNumber = race.online.number;
+  returnToMenu();
+}
+
+function lostHost() {
+  returnToMenu();
   showHint('A conexão com quem criou a sala caiu.');
 }
 
@@ -209,6 +242,9 @@ function buildPending() {
   $('countdown').hidden = true;
   online.attach(race.karts);
   if (helpOpen()) closeHelp();
+  // The host can also end the race for everyone and stay in the room.
+  $('b-menu').textContent = online.isHost ? 'Sair da corrida' : 'Sair da sala';
+  $('b-leave-room').hidden = !online.isHost;
   // The race does not wait for a hidden page or for a device that still has to be turned.
   if (document.hidden || !$('tilt').hidden || !$('no-sensor').hidden) pause(true);
 }
@@ -234,7 +270,7 @@ export function updateOnline(frameTime) {
 
 export function leaveRoom(reason = '') {
   const previous = session;
-  session = null;
+  session = cancelledNumber = null;
   network?.clear();
   previous?.leave();
   characters.clear();
@@ -270,6 +306,7 @@ const join = () => enter((entering) => entering.join($('online-code-input').valu
 // The main button of the window, also pressed from a controller or the keyboard.
 export function confirmOnline() {
   if (race.inRoom) closeOnline();
+  else if (typingCode()) { if (!$('b-online-join').disabled) join(); }
   else if (!$('b-online-create').disabled && document.activeElement !== $('online-code-input')) create();
 }
 
@@ -287,7 +324,12 @@ export function initOnline() {
     else if (e.key === 'Escape') closeOnline();
   });
   $('b-online').onclick = () => (onlineOpen() ? closeOnline() : openOnline());
-  $('b-online-ok').onclick = $('b-online-close').onclick = closeOnline;
+  $('b-online-ok').onclick = closeOnline;
+  $('b-online-close').onclick = () => (typingCode() ? showLetters(false) : closeOnline());
+  $('online-letters').replaceChildren(...[...CODE_LETTERS].map((letter) => letterButton(letter, letter, (code) => code + letter)),
+    letterButton('⌫', 'Apagar', (code) => code.slice(0, -1)));
+  input.addEventListener('pointerdown', () => { input.inputMode = touchScreen.matches ? 'none' : 'text'; });
+  input.addEventListener('click', () => { if (touchScreen.matches) showLetters(true); });
   $('b-online-one').onclick = () => { if (PLAYERS === 2) chooseSolo(); };
   $('b-online-two').onclick = chooseTwo;
   $('b-online-create').onclick = create;

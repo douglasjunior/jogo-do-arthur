@@ -57,6 +57,7 @@ Open the game with `?online` to see the globe button, which opens the room windo
 - All times are in the host's clock. Finishers are ordered by when they crossed the line, not by when the news arrived. The race ends when every person finishes or 30 s after the first one.
 - After 1 s without news from a device, the host drives its karts with a bot and raises their control number. The device sees the higher number, continues from the host's position, and gets the kart back (`control.js`).
 - A dropped link loses messages, so the news that decides a race (ready, green light, finish, and results) is repeated every second until the other side shows that it arrived.
+- From the pause panel, the host can end the race and take everyone back to the character selection, still in the room. A guest can only leave the room.
 - The world never pauses online. During a pause, a bot drives.
 - Raise `VERSION` in `messages.js` when a message changes, so devices on different versions cannot share a room.
 - On local addresses, `?online&delay=150&jitter=50&loss=5` simulates a bad network, and `&server=ws://localhost:3200/rooms` uses the local room server.

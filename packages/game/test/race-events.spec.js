@@ -41,6 +41,7 @@ describe('race-events', () => {
       makeStart(),
       { type: 'ready', race: 2 },
       { type: 'go', race: 2, greenLightAt: 12345.6 },
+      { type: 'cancel', race: 2 },
       { type: 'finish', race: 2, id: 4, time: 91.25, control: 0 },
       makeResults(),
     ];
@@ -118,6 +119,7 @@ describe('race-events', () => {
     expect(validateEvent({ type: 'go', race: 1, greenLightAt: Infinity })).toBeNull();
 
     // finish
+    expect(validateEvent({ type: 'cancel', race: 0 })).toBeNull();
     expect(validateEvent({ type: 'finish', race: 0, id: 0, time: 10, control: 0 })).toBeNull();
     expect(validateEvent({ type: 'finish', race: 1, id: 6, time: 10, control: 0 })).toBeNull();
     expect(validateEvent({ type: 'finish', race: 1, id: 0, time: -1, control: 0 })).toBeNull();
