@@ -8,9 +8,16 @@ const RAD = Math.PI / 180;
 let enabled = false, on = false, hasReading = false, hasOrientationReading = false, side = 0;
 const average = [0, 0, 0];
 
+// Degrees the screen has turned from the position the sensor axes follow. Apple's axes always follow portrait, but some
+// iPads count screen.orientation.angle from landscape, so only window.orientation matches the axes there.
+function screenAngle() {
+  const angle = screen.orientation?.angle, legacy = window.orientation;
+  return (isApple ? legacy ?? angle : angle ?? legacy) ?? 0;
+}
+
 // The vector (x, y, z) points up in device coordinates. On an upright device x points right and y points toward the top.
 function sampleTilt(x, y, z) {
-  const a = (screen.orientation?.angle ?? window.orientation ?? 0) * RAD, size = Math.hypot(x, y, z);
+  const a = screenAngle() * RAD, size = Math.hypot(x, y, z);
   if (!size) return;
   const degrees = -Math.asin(Math.max(-1, Math.min(1, (x * Math.cos(a) - y * Math.sin(a)) / size))) / RAD;
   side = Math.sign(degrees) * Math.min(1, Math.max(0, Math.abs(degrees) - DEAD_ZONE) / (FULL_TURN - DEAD_ZONE));
