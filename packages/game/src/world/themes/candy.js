@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { createSeededRandom, replay, scatter, paintwork, roadsidePoints, offTrackPoints, BALL, SMALL_BALL, lambert } from '../workshop.js';
 import { createRoad, createStartGate, barrierWallPositions } from '../road.js';
+import { HORIZON, buildCandySky } from './candy-sky.js';
 
 // Candy world with pink frosting ground, a chocolate road, and giant sweets along the sides.
-export const sky = { backgroundColor: 0xffc9e3, fogColor: 0xffdcec, fogNear: 130, fogFar: 460, high: 0xffffff, low: 0xe8a3bd };
+// The light comes from beside the start line, so the gate and the faces on the podium stay bright.
+export const sky = { backgroundColor: HORIZON, fogColor: HORIZON, fogNear: 130, fogFar: 460, high: 0xffffff, low: 0xe8a3bd, sunOffset: [-15, 70, 42] };
 const GROUND = -5, HAPPY_THEMES = [0xff4f7b, 0xffc22e, 0x35c4ff, 0x9b6bff, 0x4fd47a, 0xff8a3c];
 
 const spiral = (a, b) => paintwork(256, 256, (x) => {
@@ -110,15 +112,10 @@ export function* build(group, T) {
     { geo: BALL, tint: 'cream', y: 4.7, l: 3.7, a: 1.7 }, { geo: BALL, tint: 'cream', y: 6.2, l: 2.6, a: 1.4 }, { geo: BALL, tint: 'cream', y: 7.4, l: 1.5, a: 1.2 }, { geo: BALL, tint: 0xe8203f, y: 8.8, l: 0.85 },
   ], candy.cupcake.map((d, i) => ({ ...d, cream: [0xfff6e6, 0xffc0da, 0xc7f2dd][i % 3] })));
   yield;
-  // Small candies scattered on the ground and clouds of cotton candy.
+  // Small candies scattered on the ground.
   replay(group, SMALL_BALL, lambert(), roadsidePoints(T, luck, { each: 5, fromOffset: 4, until: 24, clearance: 4 }).map((m, i) => ({ ...m, y: GROUND + 0.3, l: luck.between(0.5, 1.1), a: 0.5, tint: HAPPY_THEMES[i % 6] })));
   yield;
-  const clouds = [];
-  for (let i = 0; i < 26; i++) {
-    const a = luck() * 6.28, r = luck.between(90, 400), y = luck.between(55, 90), tint = luck.one([0xffffff, 0xffb8dc, 0xc4e6ff]);
-    for (let n = 0; n < 4; n++) { const l = luck.between(10, 17); clouds.push({ x: Math.cos(a) * r + n * 11, y: y + luck() * 4, z: Math.sin(a) * r + luck() * 10, l, a: l * 0.5, tint }); }
-  }
-  replay(group, BALL, lambert({ emissive: 0xc987a8, emissiveIntensity: 0.5 }), clouds);
+  group.userData.animate = yield* buildCandySky(group, T, luck);
   yield;
   const sweet = striped('#ffffff', '#f0325a', 2, 5);
   createStartGate(group, T, (gate, x) => {
