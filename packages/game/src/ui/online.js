@@ -8,7 +8,7 @@ import { showTrack } from '../world/scene.js';
 import { race } from '../race/state.js';
 import { startRace, finishOnline, openRacePodium, pause } from '../race/race.js';
 import { buildGrid } from '../race/grid.js';
-import { VERSION } from '../net/messages.js';
+import { GAME_VERSION } from '../version.js';
 import { createSession } from '../net/session.js';
 import { createOnlineRace, ASLEEP_MS, HOST_SILENCE_MS } from '../net/online-race.js';
 import { createBadNetwork, parseBadNetwork } from '../net/bad-network.js';
@@ -31,7 +31,7 @@ const ENTRY_BUTTONS = ['b-online-create', 'b-online-join', 'b-online-one', 'b-on
 const ERRORS = {
   'room-full': 'A sala está cheia.',
   'room-not-found': 'Não achei essa sala. Confira o código.',
-  'version-mismatch': 'O jogo mudou. Atualize a página nos aparelhos.',
+  'version-mismatch': 'Os aparelhos estão com versões diferentes do jogo. Atualize a página nos dois.',
   'rejoin-refused': 'Não deu para voltar para a sala.',
   'too-many-attempts': 'Muitas tentativas. Espere um minutinho.',
   'server-full': 'Muita gente jogando agora. Tente daqui a pouco.',
@@ -378,7 +378,7 @@ async function enter(action) {
   leaveRoom();
   seats = PLAYERS;
   const entering = session = createSession({
-    version: VERSION, seats, url: parameters.get('server') || undefined,
+    version: GAME_VERSION, seats, url: parameters.get('server') || undefined,
     onMessage: (...args) => { if (session === entering) receive(...args); },
     onLost: () => { if (session === entering) leaveRoom('A conexão com a sala caiu.'); },
   });

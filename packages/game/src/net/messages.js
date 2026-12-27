@@ -1,7 +1,7 @@
 import { RACE_FIELDS, KART_FIELDS } from '../race/snapshot.js';
 import { TYPES } from '../powers/types.js';
 
-export const VERSION = 5;
+const SNAPSHOT = 3; // The first byte, different from the session's ping and pong and from the kinds in motion-codec.js.
 const STATES = ['menu', 'countdown', 'racing', 'paused', 'finished', 'podium'];
 const POWERS = ['', ...TYPES];
 const BARRIER = {
@@ -239,7 +239,7 @@ function validateKart(k) {
 
 export function writeState(snapshot) {
   const io = writer(), base = { race: snapshot.race.clock, powers: snapshot.powers.time };
-  io.byte(VERSION);
+  io.byte(SNAPSHOT);
   writeFields(io, RACE_FIELDS, snapshot.race, base);
   writeFields(io, POWER_FIELDS, snapshot.powers, base);
   io.byte(snapshot.karts.length);
@@ -253,7 +253,7 @@ export function writeState(snapshot) {
 }
 
 export function readState(bytes) {
-  if (!(bytes instanceof Uint8Array) || !bytes.length || bytes[0] !== VERSION) return null;
+  if (!(bytes instanceof Uint8Array) || !bytes.length || bytes[0] !== SNAPSHOT) return null;
   const io = reader(bytes), base = { references: new Set() };
   io.byte();
   try {

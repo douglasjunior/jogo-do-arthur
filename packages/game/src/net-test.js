@@ -1,6 +1,6 @@
 // Standalone network test page for verifying real-device WebRTC and TURN connectivity.
 
-import { VERSION } from './net/messages.js';
+import { GAME_VERSION } from './version.js';
 import { createSession } from './net/session.js';
 
 const KIND_CLIENT_STATE = 16; // 150 B at 30/s from each non-host to host
@@ -306,7 +306,7 @@ async function startSession(mode) {
   setStatus('Conectando...');
 
   session = createSession({
-    version: VERSION,
+    version: GAME_VERSION,
     seats: 1,
     url: customServer,
     forceRelay: relayCheckbox.checked,

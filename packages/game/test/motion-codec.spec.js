@@ -111,7 +111,7 @@ describe('motion-codec', () => {
       return copy;
     };
 
-    // Unknown kind (including ping=1, pong=2, snapshot VERSION=2)
+    // Unknown kind (including ping=1, pong=2, full state=3)
     expect(decodeMotion(mutate(baseClient, (v) => v.setUint8(0, 1)))).toBeNull();
     expect(decodeMotion(mutate(baseClient, (v) => v.setUint8(0, 2)))).toBeNull();
     expect(decodeMotion(mutate(baseClient, (v) => v.setUint8(0, 99)))).toBeNull();

@@ -1,5 +1,5 @@
 // Compact binary packets for kart motion on the unreliable 'state' channel.
-// Kind bytes start at 16 because 1 and 2 are the session's ping/pong and lower values are snapshot versions.
+// Kind bytes start at 16 because 1 and 2 are the session's ping/pong and 3 is the full state in messages.js.
 
 export const KIND_CLIENT = 16;
 export const KIND_HOST = 17;

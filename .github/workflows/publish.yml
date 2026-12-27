@@ -34,6 +34,9 @@ jobs:
         run: |
           mkdir -p site/vendor
           cp -r packages/game/{index.html,network-test.html,style.css,src} site/
+          # Each published version gets its own number, so devices on different versions cannot share a room
+          sed -i "s/GAME_VERSION = 1;/GAME_VERSION = $GITHUB_RUN_NUMBER;/" site/src/version.js
+          grep -q "GAME_VERSION = $GITHUB_RUN_NUMBER;" site/src/version.js
           three=packages/game/node_modules/three
           cp "$three"/build/three.{module,core}.js "$three"/examples/jsm/geometries/RoundedBoxGeometry.js site/vendor/
           cp "$three"/LICENSE site/vendor/LICENSE-three.txt
