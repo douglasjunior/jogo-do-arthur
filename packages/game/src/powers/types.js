@@ -1,9 +1,10 @@
 export const NAMES = { missile: 'Míssil', web: 'Teia', trap: 'Caixa falsa', turbo: 'Turbo', turbo3: 'Turbo triplo', giant: 'Gigante', goldenTurbo: 'Turbo dourado', comet: 'Cometa', rocket: 'Foguete', shield: 'Escudo', boomerang: 'Bumerangue' };
 // Higher weights make a power more likely to be drawn.
-const WEIGHTS = { missile: 20, boomerang: 20, web: 20, trap: 18, turbo: 20, turbo3: 11, giant: 7, goldenTurbo: 4 };
+const WEIGHTS = { missile: 20, boomerang: 20, web: 20, trap: 18, turbo: 20, giant: 7, goldenTurbo: 4 };
 // Weights vary by position from first to sixth. Rockets and comets help karts catch up,
-// while shields mostly protect the karts in front.
-const WEIGHTS_BY_PLACE = { rocket: [0, 0, 0, 8, 17, 30], comet: [0, 0, 0, 4, 9, 16], shield: [28, 25, 22, 10, 8, 6] };
+// while shields mostly protect the karts in front. The leader never gets the triple turbo,
+// and second and third almost never do.
+const WEIGHTS_BY_PLACE = { turbo3: [0, 1, 1, 11, 11, 11], rocket: [0, 0, 0, 8, 17, 30], comet: [0, 0, 0, 4, 9, 16], shield: [28, 25, 22, 10, 8, 6] };
 export function powerWeight(kind, place) {
   return WEIGHTS_BY_PLACE[kind]?.[Math.min(place, 6) - 1] ?? WEIGHTS[kind];
 }
