@@ -28,7 +28,7 @@ const CARROSSEL = [
 ];
 const MUSICA = [...RODA, ...RODA, ...CARROSSEL, ...RODA];
 const NOTAS = emPassos(MUSICA.map(([, m]) => m));
-const VOLUME = 0.69; // na mesma altura da música do menu
+const VOLUME = 0.4; // na altura das outras pistas em alto-falante de tablet
 
 export const PASSO = 0.1; // segundos, no andamento normal
 export const COMPASSO = 12;

@@ -46,7 +46,7 @@ const MUSICA = [...TEMA, ...VOLTA, ...TEMA, ...FECHO, ...PONTE, ...TEMA, ...FECH
 const NOTAS = emPassos(MUSICA.map(([, m]) => m));
 const BALANCO = 0.3; // atraso dos contratempos, que dá o jeito saltitante
 
-const VOLUME = 0.74; // na mesma altura da música do menu
+const VOLUME = 0.67; // na altura das outras pistas em alto-falante de tablet
 
 export const PASSO = 0.108; // segundos, no andamento normal
 export const COMPASSO = 16;

@@ -28,7 +28,7 @@ const AURORA = [
 ];
 const MUSICA = [...TRENO, ...TRENO, ...AURORA, ...TRENO];
 const NOTAS = emPassos(MUSICA.map(([, m]) => m));
-const VOLUME = 0.65; // na mesma altura da música do menu
+const VOLUME = 0.48; // na altura das outras pistas em alto-falante de tablet
 
 export const PASSO = 0.112; // segundos, no andamento normal
 export const COMPASSO = 16;

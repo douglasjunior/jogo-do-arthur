@@ -37,7 +37,7 @@ const MUSICA = [
 ];
 const NOTAS = emPassos(MUSICA.map(([, m]) => m));
 const ONDINHA = { 2: 0, 4: 1, 6: 2, 10: 1, 12: 2, 14: 1 }; // passo -> nota do acorde que o piano toca
-const VOLUME = 0.69; // na mesma altura da música do menu
+const VOLUME = 0.46; // na altura das outras pistas em alto-falante de tablet
 
 export const PASSO = 0.128; // segundos, no andamento normal
 export const COMPASSO = 16;

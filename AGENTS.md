@@ -47,7 +47,7 @@ As pistas ficam em `src/mundo/pistas.js`, e a conta do traçado em `src/mundo/pi
 - Cada pista tem a sua em `src/som/pistas/`, com o mesmo nome do `id` da pista. O arquivo exporta `PASSO`, `COMPASSO` e `criar`.
 - Ela também toca na escolha da pista, e começa do início na largada.
 - Na última volta a música corre 18% mais e sobe um tom. Ela precisa continuar boa assim.
-- Todas ficam na mesma altura da música do menu. Ajuste em `VOLUME`.
+- Todas ficam na mesma altura, sem cobrir os efeitos. Ajuste em `VOLUME`, comparando só o que passa de 350 Hz: alto-falante de tablet e celular quase não toca grave, e uma música aguda parece bem mais alta.
 
 ## Pista nova, passo a passo
 
