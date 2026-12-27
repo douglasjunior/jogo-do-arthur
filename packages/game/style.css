@@ -141,8 +141,8 @@ body:not(.duo) #menu .logo { grid-area: logo; align-self: start; width: clamp(13
 body:not(.duo) #menu .selection { display: contents; }
 .selection > div { grid-area: name; justify-self: center; }
 body:not(.duo) #menu h2 { font-size: clamp(24px, min(8vmin, 4vw), 64px); line-height: 1; white-space: nowrap; }
-/* A turning kart may pass behind the arrows, which lets it be larger. */
-#stage { grid-area: stage; align-self: stretch; margin: -20px -40px 0; }
+/* The flag reaches the top of the screen, between the logo and the buttons, and a turning kart may pass behind the arrows. */
+#stage { grid-area: stage; align-self: stretch; margin: -56px -40px 0; }
 body:not(.duo) :is(#prev, #next) { --depth: 7px; align-self: center; width: clamp(60px, 11vmin, 88px); height: clamp(60px, 11vmin, 88px); padding: 0; border-radius: 26px; font-size: clamp(24px, 4.5vmin, 36px); }
 #prev { grid-area: prev; justify-self: end; } #next { grid-area: next; justify-self: start; }
 #ratings { grid-area: ratings; justify-self: start; } #b-play { grid-area: play; justify-self: end; }

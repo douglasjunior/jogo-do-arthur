@@ -7,6 +7,7 @@ import { moveParts } from '../world/particles.js';
 import { giantScale } from '../powers/transformations.js';
 import { drawPodium } from '../ui/podium.js';
 import { scaleNameTag } from '../ui/name-tag.js';
+import { CHARACTERS } from '../heroes.js';
 import { race } from './state.js';
 import { applyPaintwork } from './animation.js';
 import { newView, followView } from './camera-follow.js';
@@ -15,7 +16,8 @@ const ORBIT_SPEED = (2 * Math.PI) / 10; // Once around the kart every ten second
 const ORBIT_DISTANCE = 7.2, ORBIT_HEIGHT = 2.8, MIN_CLEARANCE = 1.6; // Meters.
 
 const q = P.newFrame(), below = P.newFrame(), orbit = new THREE.Vector3(), aimed = new THREE.Vector3(), forward = new THREE.Vector3(), support = new THREE.Vector3();
-const STAGE_WIDTH = 4.8, STAGE_HEIGHT = 4.4, STAGE_MIDDLE = 1.75; // The space a turning kart takes in the menu, in meters.
+const STAGE_WIDTH = 4.8, STAGE_HEIGHT = 5.4; // The space a turning kart takes in the menu, up to the tip of its flag, in meters.
+const SLEIGH_FLAG = 0.8; // The flag of a sleigh stands this much higher.
 const STAGE_TILT = 0.2; // How far the menu camera rises for each meter it moves away.
 const menuHeight = new THREE.Vector3(0, 3.6, 0);
 
@@ -108,10 +110,11 @@ function flyOver() {
 // Alone, the kart fills the space that the menu leaves free for it.
 function frameOnStage() {
   const { left, top, width, height } = $('stage').getBoundingClientRect();
-  const distance = (A / (2 * Math.tan((menuCamera.fov * Math.PI) / 360))) * Math.max(STAGE_WIDTH / width, STAGE_HEIGHT / height);
+  const tall = STAGE_HEIGHT + (CHARACTERS[race.chosen[0]].sleigh ? SLEIGH_FLAG : 0), middle = tall / 2;
+  const distance = (A / (2 * Math.tan((menuCamera.fov * Math.PI) / 360))) * Math.max(STAGE_WIDTH / width, tall / height);
   menuCamera.position.copy(q.p).addScaledVector(q.t, -distance);
-  menuCamera.position.y += STAGE_MIDDLE + distance * STAGE_TILT;
-  menuCamera.lookAt(q.p.x, q.p.y + STAGE_MIDDLE, q.p.z);
+  menuCamera.position.y += middle + distance * STAGE_TILT;
+  menuCamera.lookAt(q.p.x, q.p.y + middle, q.p.z);
   menuCamera.setViewOffset(L, A, L / 2 - left - width / 2, A / 2 - top - height / 2, L, A);
 }
 
