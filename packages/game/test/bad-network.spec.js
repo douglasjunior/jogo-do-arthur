@@ -64,7 +64,7 @@ describe('bad-network', () => {
 
   it('parses delay, jitter, and loss only on local addresses', () => {
     expect(parseBadNetwork('?delay=150&jitter=50&loss=5', 'douglasjunior.work')).toBeNull();
-    expect(parseBadNetwork('?online', 'localhost')).toBeNull();
+    expect(parseBadNetwork('', 'localhost')).toBeNull();
     expect(parseBadNetwork('?delay=-5&jitter=abc&loss=', 'localhost')).toBeNull();
     expect(parseBadNetwork('?delay=150&jitter=50&loss=5', 'localhost')).toEqual({
       delay: 150,

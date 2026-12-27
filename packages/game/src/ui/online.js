@@ -1,5 +1,4 @@
-// The room window, available with ?online. It connects the devices, and the host starts each race
-// with the character, track, and lap screens the game already has.
+// The room window connects devices when a player creates or joins a room.
 import { $, LAPS, PLAYERS, STEERING_RATE, setLaps } from '../util.js';
 import { CHARACTERS } from '../heroes.js';
 import * as P from '../world/track.js';
@@ -10,6 +9,8 @@ import { startRace, finishOnline, openRacePodium, pause } from '../race/race.js'
 import { buildGrid } from '../race/grid.js';
 import { GAME_VERSION } from '../version.js';
 import { createSession } from '../net/session.js';
+import { buildRoomLink, readRoomCode, readServer } from '../net/room-link.js';
+import { startSound } from '../sound/sound.js';
 import { createOnlineRace, ASLEEP_MS, HOST_SILENCE_MS } from '../net/online-race.js';
 import { createBadNetwork, parseBadNetwork } from '../net/bad-network.js';
 import { decodeEvent, encodeEvent } from '../net/race-events.js';
@@ -26,8 +27,9 @@ import { showHint } from './fullscreen.js';
 import { preloadWorld } from './preload.js';
 
 const LOADING_FRAME_BUDGET = 9, PORTRAIT_FRAME_BUDGET = 3, REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_RELAY_MS = 2000; // Milliseconds.
-const parameters = new URLSearchParams(location.search);
-const ENTRY_BUTTONS = ['b-online-create', 'b-online-join', 'b-online-one', 'b-online-two'];
+const server = readServer(location.href);
+const ENTRY_BUTTONS = ['b-online-create', 'b-online-join', 'b-online-invite', 'b-online-one', 'b-online-two'];
+const BRAVE_NOTICE_KEY = 'online-brave-notice';
 const ERRORS = {
   'room-full': 'A sala está cheia.',
   'room-not-found': 'Não achei essa sala. Confira o código.',
@@ -38,6 +40,7 @@ const ERRORS = {
 };
 
 let session = null, seats = 1, network = null, refreshedAt = 0;
+let inviteCode = null, braveNoticeSeen = false, copyTimer = null;
 let pending = null; // The race waiting for this device to build the track.
 let ownChoices = null; // This device's track and laps, back after a race with the host's.
 let lastNumber = 0;
@@ -70,13 +73,41 @@ export const onlineOpen = () => !$('online').hidden;
 export function openOnline() {
   $('online').hidden = false;
   document.body.classList.add('choosing-online');
+  showBraveNotice();
   showRoom();
 }
-export function closeOnline() {
+function hideOnline() {
   $('online-code-input').blur(); // Closes the on-screen keyboard.
   showCodeBar(false);
   $('online').hidden = true;
   document.body.classList.remove('choosing-online');
+}
+export function closeOnline() {
+  hideOnline();
+  $('online-brave').hidden = true;
+  inviteCode = null;
+  clearInviteAddress();
+  if (session && !session.code) leaveRoom();
+  if (!session) say('');
+}
+
+function clearInviteAddress() {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('sala')) return;
+  url.searchParams.delete('sala');
+  history.replaceState(history.state, '', url);
+}
+
+function showBraveNotice() {
+  if (braveNoticeSeen || !navigator.brave || !/Android/i.test(navigator.userAgent)) return;
+  braveNoticeSeen = true;
+  try {
+    if (localStorage.getItem(BRAVE_NOTICE_KEY)) return;
+    localStorage.setItem(BRAVE_NOTICE_KEY, '1');
+  } catch {
+    // The in-memory flag still applies when the browser blocks storage.
+  }
+  $('online-brave').hidden = false;
 }
 // A device enters the room with as many players as it has now, one or two.
 export function showOnlinePlayers() {
@@ -86,7 +117,7 @@ export function showOnlinePlayers() {
 // The second player needs a controller, so the duo setup opens first and then returns here.
 function chooseTwo() {
   if (PLAYERS === 2) return;
-  closeOnline();
+  hideOnline();
   openDuo(openOnline);
 }
 const say = (text) => { $('online-status').textContent = text; };
@@ -106,7 +137,10 @@ function showRoom() {
   race.inRoom = !!session?.code;
   document.body.classList.toggle('in-room', race.inRoom);
   updateRoomControls();
-  $('online-entry').hidden = $('online-players').hidden = race.inRoom;
+  $('online-title').textContent = inviteCode ? `Entrar na sala ${inviteCode}` : 'Jogar online';
+  $('online-entry').hidden = race.inRoom || !!inviteCode;
+  $('b-online-invite').hidden = race.inRoom || !inviteCode;
+  $('online-players').hidden = race.inRoom;
   showOnlinePlayers();
   $('online-room').hidden = $('b-online-ok').hidden = $('b-online-leave').hidden = !race.inRoom;
   $('b-online-close').hidden = race.inRoom;
@@ -130,7 +164,40 @@ function showRoom() {
     li.append(who, how);
     return li;
   }));
-  if (race.state === 'menu') say(session.isHost ? 'Passe o código para quem vai jogar.' : 'Escolha seu herói e espere a corrida começar.');
+  if (race.state === 'menu') say(session.isHost ? 'Mande o link para quem vai jogar.' : 'Escolha seu herói e espere a corrida começar.');
+}
+
+async function shareRoomLink() {
+  const current = session;
+  const url = buildRoomLink(location.href, current.code);
+  if (navigator.maxTouchPoints > 0 && navigator.share) {
+    try {
+      await navigator.share({ url });
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  if (session !== current || !onlineOpen()) return;
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(url);
+      if (session !== current) return;
+      $('online-link').hidden = true;
+      $('b-online-share').textContent = 'Link copiado!';
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => { $('b-online-share').textContent = 'Copiar link'; }, 2000);
+      return;
+    } catch {
+      // The browser can expose the clipboard API without granting access.
+    }
+  }
+  if (session !== current || !onlineOpen()) return;
+  const field = $('online-link');
+  field.value = url;
+  field.hidden = false;
+  field.focus();
+  field.select();
 }
 
 const ownCharacters = () => race.chosen.slice(0, seats);
@@ -362,6 +429,12 @@ export function updateOnline(frameTime) {
 export function leaveRoom(reason = '') {
   const previous = session;
   session = roomScreen = sentScreen = heardScreenAt = previousStart = updatedAt = hostGoneAt = null;
+  inviteCode = null;
+  clearInviteAddress();
+  clearTimeout(copyTimer);
+  $('online-link').hidden = true;
+  $('b-online-share').textContent = 'Copiar link';
+  for (const id of ENTRY_BUTTONS) $(id).disabled = false;
   sentChoicesAt = sentScreenAt = -Infinity;
   $('room-heroes').hidden = true;
   network?.clear();
@@ -375,10 +448,12 @@ export function leaveRoom(reason = '') {
 }
 
 async function enter(action) {
-  leaveRoom();
+  if (session) return;
+  startSound();
+  clearInviteAddress();
   seats = PLAYERS;
   const entering = session = createSession({
-    version: GAME_VERSION, seats, url: parameters.get('server') || undefined,
+    version: GAME_VERSION, seats, url: server,
     onMessage: (...args) => { if (session === entering) receive(...args); },
     onLost: () => { if (session === entering) leaveRoom('A conexão com a sala caiu.'); },
   });
@@ -386,35 +461,52 @@ async function enter(action) {
   say('Conectando…');
   try {
     await action(entering);
-    if (session === entering) showRoom();
-  } catch (error) {
-    if (session === entering) leaveRoom(ERRORS[error?.code ?? error?.message] ?? 'Não deu para conectar. Tente de novo.');
-  } finally {
+    if (session !== entering) return;
+    inviteCode = null;
     for (const id of ENTRY_BUTTONS) $(id).disabled = false;
+    showRoom();
+  } catch (error) {
+    if (session !== entering) return;
+    if (inviteCode) $('online-code-input').value = inviteCode;
+    leaveRoom(ERRORS[error?.code ?? error?.message] ?? 'Não deu para conectar. Tente de novo.');
   }
 }
 
 const create = () => enter((entering) => entering.create());
 function join() {
-  $('online-code-input').blur(); // Without the keyboard, the whole window is back to show how it went.
-  return enter((entering) => entering.join($('online-code-input').value.trim().toUpperCase()));
+  const input = $('online-code-input');
+  const code = inviteCode ?? input.value.trim().toUpperCase();
+  input.blur(); // Without the keyboard, the whole window is back to show how it went.
+  return enter((entering) => entering.join(code));
+}
+function primaryOnlineButton() {
+  if (race.inRoom) return $('b-online-ok');
+  if (inviteCode) return $('b-online-invite');
+  return $(typingCode() ? 'b-online-join' : 'b-online-create');
+}
+export function moveOnlineFocus(side) {
+  const buttons = [...$('online').querySelectorAll('button:enabled')].filter((button) => button.getClientRects().length);
+  if (!buttons.length) return;
+  const active = buttons.indexOf(document.activeElement);
+  const from = active < 0 ? buttons.indexOf(primaryOnlineButton()) : active;
+  buttons[(from + side + buttons.length) % buttons.length].focus({ focusVisible: true });
 }
 // The main button of the window, also pressed from a controller or the keyboard.
 export function confirmOnline() {
-  if (race.inRoom) closeOnline();
-  else if (typingCode()) { if (!$('b-online-join').disabled) join(); }
-  else if (!$('b-online-create').disabled && document.activeElement !== $('online-code-input')) create();
+  const active = document.activeElement;
+  if (active.matches('#online button') && active.getClientRects().length) active.click();
+  else if (!active.matches('#online input')) primaryOnlineButton().click();
 }
 
 export function initOnline() {
-  if (!parameters.has('online')) return;
   const settings = parseBadNetwork(location.search, location.hostname);
   if (settings) network = createBadNetwork(settings);
-  $('b-online').hidden = false;
-  document.body.classList.add('with-online');
   const input = $('online-code-input');
   // Typing the code must not drive the menu.
-  for (const type of ['keydown', 'keyup']) input.addEventListener(type, (e) => e.stopPropagation());
+  for (const type of ['keydown', 'keyup']) {
+    for (const field of [input, $('online-link')]) field.addEventListener(type, (e) => e.stopPropagation());
+  }
+  $('online-link').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOnline(); });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !$('b-online-join').disabled) join();
     else if (e.key === 'Escape') closeOnline();
@@ -433,6 +525,9 @@ export function initOnline() {
   $('b-online-one').onclick = () => { if (PLAYERS === 2) chooseSolo(); };
   $('b-online-two').onclick = chooseTwo;
   $('b-online-create').onclick = create;
-  $('b-online-join').onclick = join;
+  $('b-online-join').onclick = $('b-online-invite').onclick = join;
   $('b-online-leave').onclick = () => leaveRoom();
+  $('b-online-share').onclick = shareRoomLink;
+  inviteCode = readRoomCode(location.href);
+  if (inviteCode) openOnline();
 }

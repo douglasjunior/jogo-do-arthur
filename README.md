@@ -10,6 +10,12 @@ Roda direto no navegador, sem instalar nada: computador, iPad, iPhone, tablet ou
 
 ![Escolha de personagem](docs/screenshots/character-selection.jpg)
 
+## Jogar online
+
+Toque no globo 🌐, escolha quantos vão jogar neste aparelho e toque em **Criar sala**. Toque em **Copiar link** e mande o link para quem vai jogar. Quem receber só precisa abrir o link, escolher 1 ou 2 jogadores e tocar em **Entrar**.
+
+Na sala cabem até 6 pessoas, com 1 ou 2 jogadores por aparelho.
+
 ## Os personagens
 
 Cada kart tem a sua força. Quem tem mais velocidade final vai mais rápido na reta; quem tem mais arrancada volta a correr antes, depois de uma batida ou de uma curva.

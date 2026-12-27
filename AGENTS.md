@@ -54,7 +54,7 @@ Each kart has an `id` from 0 to 5 and three roles. Choose the field based on the
 
 ## Online race
 
-Open the game with `?online` to see the globe button, which opens the room window (`src/ui/online.js`). Without it, the button stays hidden and the game never connects. A device enters a room with one or two players, chosen in that window or taken from the duo setup. `race.online` holds the race in progress and is null offline, and `race.inRoom` says whether this device is in a room.
+The globe button in the menu opens the room window (`src/ui/online.js`). A device connects only when a player creates or joins a room. A room holds up to six players, with one or two per device. Share the room link to open the window with the code from `?sala=CODE` already filled in. `race.online` holds the race in progress and is null offline, and `race.inRoom` says whether this device is in a room.
 
 - The room host chooses the laps and track, advances from the results to the podium, and decides whether to replay or return to the heroes. Guests can change heroes while the host chooses the track. The hero menu shows everyone's choices, and the guest's own saved laps stay on their device.
 - The host repeats the current screen with the server's host epoch and a revision. Guests follow it, including after reconnection, and the next host can take over the results or podium. A guest can leave from the podium, and returns to the menu if the results screen loses its host.
@@ -72,7 +72,7 @@ Open the game with `?online` to see the globe button, which opens the room windo
 - From the pause panel, the host can end the race and take everyone back to the character selection, still in the room. A guest can only leave the room.
 - The world never pauses online. During a pause, a bot drives.
 - Devices on different versions of the game cannot share a room. The server compares `GAME_VERSION` (`src/version.js`) when someone enters, and each publish gives it a new number.
-- On local addresses, `?online&delay=150&jitter=50&loss=5` simulates a bad network, and `&server=ws://localhost:3200/rooms` uses the local room server.
+- On local addresses, `?delay=150&jitter=50&loss=5` simulates a bad network. There, `?server=ws://localhost:3200/rooms` also overrides the room server, and room links keep it.
 
 ## Power rules and effects
 

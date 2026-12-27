@@ -21,7 +21,7 @@ import { initFullscreen } from './ui/fullscreen.js';
 import { initTouchToggle, showTouch } from './ui/touch.js';
 import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
-import { cancelOnlineRace, closeOnline, confirmOnline, initOnline, leaveRoom, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, showOnlinePlayers, startOnlineRace, updateOnline } from './ui/online.js';
+import { cancelOnlineRace, closeOnline, confirmOnline, initOnline, leaveRoom, moveOnlineFocus, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, showOnlinePlayers, startOnlineRace, updateOnline } from './ui/online.js';
 import { podiumTheme, canLeavePodium } from './ui/podium.js';
 
 const powerButton = document.querySelector('[data-action="power"]');
@@ -180,7 +180,8 @@ C.events.pause = (origin, device) => {
 };
 // In duo, each device only changes its owner's character.
 C.events.choose = (side, device) => {
-  if (race.state !== 'menu' || helpOpen() || onlineOpen()) return;
+  if (race.state !== 'menu' || helpOpen()) return;
+  if (onlineOpen()) return moveOnlineFocus(side);
   if (duoOpen()) return moveDevice(device, side);
   if (tracksOpen()) return changeTrack(side); // Either player can choose the track.
   const j = C.duo.owners ? C.duo.owners.indexOf(device) : 0;
@@ -215,7 +216,7 @@ document.addEventListener('click', (e) => e.target.closest('button')?.blur());
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); S.setAudioHidden(document.hidden); });
 addEventListener('pageshow', () => S.setAudioHidden(false));
 document.addEventListener('gesturestart', (e) => e.preventDefault());
-document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('contextmenu', (e) => { if (e.target.id !== 'online-link') e.preventDefault(); });
 
 C.enableMouse(screen);
 C.enableTouch();

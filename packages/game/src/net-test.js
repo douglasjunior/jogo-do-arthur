@@ -2,6 +2,7 @@
 
 import { GAME_VERSION } from './version.js';
 import { createSession } from './net/session.js';
+import { readServer } from './net/room-link.js';
 
 const KIND_CLIENT_STATE = 16; // 150 B at 30/s from each non-host to host
 const KIND_HOST_STATE = 17;   // 200 B at 20/s from host to everyone
@@ -39,7 +40,7 @@ const roomCard = $('room-card');
 const devicesEl = $('devices');
 const diagnosticsEl = $('diagnostics');
 
-const customServer = new URLSearchParams(location.search).get('server') || undefined;
+const customServer = readServer(location.href);
 
 let session = null;
 let trafficTimers = [];
