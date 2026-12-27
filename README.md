@@ -1,6 +1,6 @@
 <h1 align="center"><img src="packages/game/brand/logo.svg" alt="Karthur" width="640"></h1>
 
-Um jogo de kart em 3D que eu fiz junto com o meu filho, o Arthur. Muitas das ideias vieram dele, e três das pistas ele mesmo desenhou no papel. O código foi desenvolvido com o [Claude](https://claude.com/claude-code).
+Um jogo de kart em 3D que eu fiz junto com o meu filho, o Arthur. Todas as ideias vieram dele, e três das pistas ele mesmo desenhou no papel. Eu só ajudei no balanceamento dos karts e dos poderes e nos detalhes técnicos, como jogar em dupla e online. Fizemos tudo com inteligência artificial.
 
 É inspirado em Mario Kart, mas com personagens, pistas, músicas e sons próprios.
 
@@ -12,7 +12,7 @@ Roda direto no navegador, sem instalar nada: computador, iPad, iPhone, tablet ou
 
 ## Jogar online
 
-Toque em **Jogar com amigos**, escolha **Online**, marque se neste aparelho jogam 1 ou 2 e toque em **Criar sala**. Toque em **Copiar link** e mande o link para quem vai jogar. Quem receber só precisa abrir o link, escolher 1 ou 2 jogadores e tocar em **Entrar**. Se a página recarregar, o jogo volta sozinho para a sala. Quando todo mundo tocar em **Pronto!**, todos vão para a tela das pistas: quem criou a sala escolhe, e os outros veem a escolha.
+Toque em **Jogar com amigos**, escolha **Online** e toque em **Criar sala**. Toque em **Copiar link** e mande o link para quem vai jogar. Quem receber só precisa abrir o link e tocar em **Entrar**. Para jogar em dois no mesmo aparelho, escolham **Em dupla** antes de entrar na sala. Se a página recarregar, o jogo volta sozinho para a sala. Quando todo mundo tocar em **Pronto!**, todos vão para a tela das pistas: quem criou a sala escolhe, e os outros veem a escolha.
 
 Na sala cabem até 6 pessoas, com 1 ou 2 jogadores por aparelho.
 

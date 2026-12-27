@@ -23,7 +23,7 @@ import { initTouchToggle, showTouch } from './ui/touch.js';
 import { initTopBar } from './ui/top-bar.js';
 import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
-import { cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveOnlineFocus, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, showOnlinePlayers, startOnlineRace, updateOnline } from './ui/online.js';
+import { cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveOnlineFocus, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, startOnlineRace, updateOnline } from './ui/online.js';
 import { changeMode, confirmMode, dismissEntry, entryOpen, initEntry, openFirstEntry } from './ui/entry.js';
 import { podiumTheme, canLeavePodium } from './ui/podium.js';
 
@@ -247,7 +247,6 @@ initDuo((owners) => {
   setPlayers(owners ? 2 : 1);
   document.body.classList.toggle('duo', !!owners);
   showPlayersButton();
-  showOnlinePlayers();
   showTouch();
   closeTracks();
   showShowcase();

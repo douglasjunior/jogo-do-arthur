@@ -25,13 +25,13 @@ import { finishTimes } from './results.js';
 import { clearReady, goToMenu, readyPlayers, replaceHeroes, showPlayersButton } from './menu.js';
 import { closeTracks, openTracks, selectedTrack, tracksOpen, watchTracks, watchingTracks } from './tracks.js';
 import { closeHelp, helpOpen } from './help.js';
-import { chooseSolo, closeDuo, duoOpen, openDuo } from './duo.js';
+import { closeDuo, duoOpen } from './duo.js';
 import { showHint } from './fullscreen.js';
 import { preloadWorld } from './preload.js';
 
 const LOADING_FRAME_BUDGET = 9, PORTRAIT_FRAME_BUDGET = 3, REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_SILENCE_MS = 5000; // Milliseconds.
 const server = readServer(location.href);
-const ENTRY_BUTTONS = ['b-online-create', 'b-online-join', 'b-online-invite', 'b-online-one', 'b-online-two'];
+const ENTRY_BUTTONS = ['b-online-create', 'b-online-join', 'b-online-invite'];
 const BRAVE_NOTICE_KEY = 'online-brave-notice';
 const ERRORS = {
   'room-full': 'A sala está cheia.',
@@ -128,18 +128,6 @@ function showBraveNotice() {
   }
   $('online-brave').hidden = false;
 }
-// A device enters the room with as many players as it has now, one or two.
-export function showOnlinePlayers() {
-  $('b-online-one').setAttribute('aria-pressed', PLAYERS === 1);
-  $('b-online-two').setAttribute('aria-pressed', PLAYERS === 2);
-}
-// The second player needs a controller, so the duo setup opens first and then returns here.
-function chooseTwo() {
-  if (PLAYERS === 2) return;
-  hideOnline();
-  const back = onBack;
-  openDuo(() => openOnline(back));
-}
 const say = (text) => { $('online-status').textContent = text; };
 export function showWaiting(text) {
   if ($('online-waiting').textContent === text) return;
@@ -162,9 +150,7 @@ function showRoom() {
   showPlayersButton();
   $('online-entry').hidden = race.inRoom || !!inviteCode;
   $('b-online-invite').hidden = race.inRoom || !inviteCode;
-  $('online-players').hidden = race.inRoom;
-  showOnlinePlayers();
-  $('online-room').hidden = $('online-actions').hidden = !race.inRoom;
+  $('online-room').hidden = $('b-online-ok').hidden = $('b-online-leave').hidden = !race.inRoom;
   $('b-online-close').hidden = race.inRoom;
   $('b-resume').textContent = race.inRoom ? 'Voltar à corrida' : 'Continuar';
   $('b-menu').textContent = race.inRoom ? 'Sair da sala' : 'Sair da corrida';
@@ -540,7 +526,7 @@ export function leaveRoom(reason = '') {
 
 async function enter(action, code) {
   if (session) return;
-  seats = PLAYERS;
+  seats = PLAYERS; // A device enters with the players it has: two after choosing to play as a duo.
   const entering = session = createSession({
     version: GAME_VERSION, seats, url: server,
     onMessage: (...args) => { if (session === entering) receive(...args); },
@@ -639,8 +625,6 @@ export function initOnline(back) {
   // Pressing a button of the bar would close the keyboard and move the button away before the tap counts.
   $('online').addEventListener('mousedown', (e) => { if (typingCode() && e.target !== input) e.preventDefault(); });
   for (const type of ['resize', 'scroll']) window.visualViewport?.addEventListener(type, followKeyboard);
-  $('b-online-one').onclick = () => { if (PLAYERS === 2) chooseSolo(); };
-  $('b-online-two').onclick = chooseTwo;
   $('b-online-create').onclick = create;
   $('b-online-join').onclick = $('b-online-invite').onclick = join;
   $('b-online-leave').onclick = () => leaveRoom();

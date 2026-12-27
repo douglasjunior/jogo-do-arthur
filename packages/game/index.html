@@ -99,20 +99,14 @@
   <button id="b-play" class="large" data-controller="A" data-keyboard="Enter">Pronto!</button>
 </section>
 
-<section id="online" class="panel" hidden>
+<section id="online" class="panel window" hidden>
   <h2 id="online-title"></h2>
-  <button id="b-online-close" data-controller="Y" data-keyboard="Esc" aria-label="Voltar"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button>
   <div id="online-entry">
     <button id="b-online-create" class="large" data-controller="A" data-keyboard="Enter">Criar sala</button>
     <div id="online-join">
       <input id="online-code-input" maxlength="6" placeholder="Código" aria-label="Código da sala" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false">
       <button id="b-online-join">Entrar</button>
     </div>
-  </div>
-  <button id="b-online-invite" class="large" data-controller="A" data-keyboard="Enter" hidden>Entrar</button>
-  <div id="online-players" role="group" aria-label="Quantos vão jogar neste aparelho">
-    <button id="b-online-one" aria-label="1 jogador"><svg aria-hidden="true"><use href="#icon-one"/></svg></button>
-    <button id="b-online-two" aria-label="2 jogadores"><svg aria-hidden="true"><use href="#icon-two"/></svg></button>
   </div>
   <div id="online-room" hidden>
     <b id="online-code" aria-label="Código da sala"></b>
@@ -122,9 +116,11 @@
   </div>
   <p id="online-status" role="status"></p>
   <p id="online-brave" hidden>No Chrome o jogo online fica mais rápido!</p>
-  <div id="online-actions" class="buttons" hidden>
-    <button id="b-online-ok" class="large" data-controller="A" data-keyboard="Enter">Escolher herói</button>
-    <button id="b-online-leave">Sair da sala</button>
+  <div class="buttons">
+    <button id="b-online-invite" class="large" data-controller="A" data-keyboard="Enter" hidden>Entrar</button>
+    <button id="b-online-ok" class="large" data-controller="A" data-keyboard="Enter" hidden>Escolher herói</button>
+    <button id="b-online-leave" hidden>Sair da sala</button>
+    <button id="b-online-close" data-controller="Y" data-keyboard="Esc">Voltar</button>
   </div>
 </section>
 <div id="online-waiting" role="status" hidden></div>
@@ -139,28 +135,30 @@
   </div>
 </section>
 
-<section id="pause" class="panel" hidden>
+<section id="pause" class="panel window" hidden>
   <h2>Pausa</h2>
   <h2 id="reconnecting" role="status">Tentando reconectar…</h2>
-  <p id="pause-warning" role="alert" hidden></p>
-  <button id="b-resume" class="large" data-controller="A" data-keyboard="Enter">Continuar</button>
-  <button id="b-menu" data-controller="Y">Sair da corrida</button>
-  <button id="b-leave-room" hidden>Sair da sala</button>
+  <p id="pause-warning" class="notice" role="alert" hidden></p>
+  <div class="buttons">
+    <button id="b-resume" class="large" data-controller="A" data-keyboard="Enter">Continuar</button>
+    <button id="b-menu" data-controller="Y">Sair da corrida</button>
+    <button id="b-leave-room" hidden>Sair da sala</button>
+  </div>
 </section>
 
-<section id="help" class="panel" hidden>
+<section id="help" class="panel window" hidden>
   <h2 id="help-title"></h2>
   <p>Aperte e veja acender!</p>
   <div id="help-diagram"></div>
-  <button id="b-help-ok" class="large" data-controller="☰" data-keyboard="Enter">Entendi!</button>
+  <div class="buttons"><button id="b-help-ok" class="large" data-controller="☰" data-keyboard="Enter">Entendi!</button></div>
 </section>
 
-<section id="duo" class="panel" hidden>
+<section id="duo" class="panel window" hidden>
   <h2>Dois jogadores</h2>
-  <p id="duo-warning" role="alert">Para jogar em dupla, conectem <b>dois controles</b>, ou <b>um controle e um teclado</b>.</p>
+  <p id="duo-warning" class="notice" role="alert">Para jogar em dupla, conectem <b>dois controles</b>, ou <b>um controle e um teclado</b>.</p>
   <div id="duo-slots">
-    <div class="slot"><h3>Jogador 1</h3><div id="slot-1"></div></div>
-    <div class="slot"><h3>Jogador 2</h3><div id="slot-2"></div></div>
+    <div class="slot"><h3 class="label">Jogador 1</h3><div id="slot-1"></div></div>
+    <div class="slot"><h3 class="label">Jogador 2</h3><div id="slot-2"></div></div>
   </div>
   <div id="duo-reserve"></div>
   <p id="duo-hint">Vire para um lado no controle ou no teclado para trocar de jogador. Também dá para arrastar.</p>
@@ -185,17 +183,17 @@
 
 <div id="screen-hint" role="status" hidden></div>
 
-<section id="results" class="panel" hidden>
+<section id="results" class="panel window" hidden>
   <h2>Chegada</h2>
   <ol id="results-list"></ol>
-  <button id="b-podium" class="large" data-controller="A" data-keyboard="Enter">Continuar</button>
+  <div class="buttons"><button id="b-podium" class="large" data-controller="A" data-keyboard="Enter">Continuar</button></div>
 </section>
 
 <section id="finish" class="panel" hidden>
   <div id="podium-map"></div>
   <h2 id="finish-title"></h2>
   <p id="finish-text"></p>
-  <div id="finish-buttons" hidden>
+  <div id="finish-buttons" class="buttons" hidden>
     <button id="b-menu2" class="large" data-controller="A" data-keyboard="Enter">Voltar ao início</button>
     <button id="b-podium-leave" data-controller="Y" hidden>Sair da sala</button>
     <button id="b-retry-race" data-controller="Y" data-keyboard="R">De novo!</button>
