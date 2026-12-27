@@ -10,17 +10,9 @@ Roda direto no navegador, sem instalar nada: computador, iPad, iPhone, tablet ou
 
 ![Escolha de personagem](docs/screenshots/character-selection.jpg)
 
-## Jogar online
-
-Toque em **Jogar com amigos**, escolha **Online** e toque em **Criar sala**. Toque em **Copiar link** e mande o link para quem vai jogar. Quem receber só precisa abrir o link e tocar em **Entrar**. Para jogar em dois no mesmo aparelho, escolham **Em dupla** antes de entrar na sala. Se a página recarregar, o jogo volta sozinho para a sala. Quando todo mundo tocar em **Pronto!**, todos vão para a tela das pistas: quem criou a sala escolhe, e os outros veem a escolha.
-
-Na sala cabem até 6 pessoas, com 1 ou 2 jogadores por aparelho.
-
-Se a conexão com o anfitrião cair, aparece **Tentando reconectar…**. A corrida para e volta de onde parou quando ele voltar ou outro aparelho assumir.
-
 ## Os personagens
 
-Cada kart tem a sua força. Quem tem mais velocidade final vai mais rápido na reta; quem tem mais arrancada volta a correr antes, depois de uma batida ou de uma curva.
+Uns correm mais na reta, outros arrancam mais rápido.
 
 | Macaco Noturno | Aventureiro | Dinoboy | Velocicar | Kartidátilo |
 |:---:|:---:|:---:|:---:|:---:|
@@ -34,7 +26,7 @@ Cada kart tem a sua força. Quem tem mais velocidade final vai mais rápido na r
 
 ## As pistas
 
-Todas têm a mesma largura, e cada uma tem a sua música. Na grama o kart fica bem mais lento, mas com o turbo ligado dá para cortar caminho por dentro das curvas.
+Cada uma tem a sua música. Na grama o kart fica lento, mas com o turbo dá para cortar caminho.
 
 ![Escolha de pista](docs/screenshots/track-selection.jpg)
 
@@ -46,31 +38,57 @@ Um oito com ponte, entre ilhas de nuvem e árvores em tons pastéis.
 
 ### Coração de Doces
 
-Em forma de coração, no mundo dos doces. É a que tem mais espaço para cortar caminho.
+Um coração no mundo dos doces.
 
 ![Coração de Doces](docs/screenshots/candy-heart.jpg)
 
 ### Pista do Arthur
 
-O desenho do Arthur, em um mundo de bloquinhos, ao pôr do sol.
+Desenhada pelo Arthur, em um mundo de bloquinhos.
 
 ![Pista do Arthur](docs/screenshots/arthurs-track.jpg)
 
 ### Noite no Polo Norte
 
-Outro desenho dele, com aurora, luzes de Natal e três laços que passam por túneis de gelo.
+Desenhada pelo Arthur, com aurora, luzes de Natal e túneis de gelo.
 
 ![Noite no Polo Norte](docs/screenshots/north-pole-night.jpg)
 
 ### Corrida nas Estrelas
 
-Mais um desenho do Arthur: uma base no espaço, no meio de uma batalha, com naves, tiros de laser e planetas no céu.
+Desenhada pelo Arthur, no meio de uma batalha no espaço.
 
 ![Corrida nas Estrelas](docs/screenshots/star-race.jpg)
 
+## Os poderes
+
+Pegue as caixas na pista para ganhar um poder. Quem está atrás ganha os mais fortes.
+
+| | Poder | O que faz |
+|:---:|---|---|
+| <img src="docs/powers/turbo.svg" alt="" width="48"> | **Turbo** | Dá um impulso. |
+| <img src="docs/powers/triple-turbo.svg" alt="" width="48"> | **Turbo triplo** | Três turbos para usar quando quiser. |
+| <img src="docs/powers/golden-turbo.svg" alt="" width="48"> | **Turbo dourado** | Turbo sem parar por 7 segundos. |
+| <img src="docs/powers/missile.svg" alt="" width="48"> | **Míssil** | Persegue um kart e joga ele para o alto. |
+| <img src="docs/powers/boomerang.svg" alt="" width="48"> | **Bumerangue** | Bate nas bordas da pista e derruba quem estiver no caminho. |
+| <img src="docs/powers/web.svg" alt="" width="48"> | **Teia** | Prende quem passar por cima. |
+| <img src="docs/powers/trap.svg" alt="" width="48"> | **Caixa falsa** | Parece um bônus, mas faz o kart capotar. |
+| <img src="docs/powers/shield.svg" alt="" width="48"> | **Escudo** | Protege de uma batida. |
+| <img src="docs/powers/giant.svg" alt="" width="48"> | **Gigante** | O kart cresce e amassa os outros. |
+| <img src="docs/powers/comet.svg" alt="" width="48"> | **Cometa** | Mais velocidade, e nenhum poder atinge você. |
+| <img src="docs/powers/rocket.svg" alt="" width="48"> | **Foguete** | Vira um foguete que corre sozinho e derruba quem estiver na frente. |
+
+## Jogar online
+
+Até 6 pessoas, cada uma no seu aparelho ou em dupla.
+
+1. Toque em **Jogar com amigos**, **Online** e **Criar sala**.
+2. Mande o link para os amigos.
+3. Quando todos tocarem em **Pronto!**, quem criou a sala escolhe a pista.
+
 ## Jogar em dupla
 
-Dois jogadores correm juntos, com a tela dividida.
+Toque em **Jogar com amigos** e em **Em dupla**. A tela se divide em duas.
 
 ![Dois jogadores com a tela dividida](docs/screenshots/split-screen.jpg)
 
@@ -79,11 +97,7 @@ Dois jogadores correm juntos, com a tela dividida.
 | Computador | Um teclado e um controle, ou dois controles |
 | iPad, iPhone, tablet ou celular Android | Dois controles Bluetooth |
 
-Na tela de início, toque em **Jogar com amigos** e em **Em dupla** para escolher quem usa cada controle.
-
-## Jogar sozinho
-
-Dá para usar a tela de toque, o teclado, o mouse ou um controle.
+## Os controles
 
 | | Teclado | Controle |
 |---|---|---|
@@ -93,14 +107,7 @@ Dá para usar a tela de toque, o teclado, o mouse ou um controle.
 | Usar o poder | Espaço | X ou Y |
 | Lançar para a frente ou para trás | R ou F | Direcional para cima ou para baixo |
 
-No toque, há dois jeitos de dirigir. O botão com o desenho da mão, no alto da tela, troca entre eles:
-
-- **Bolinha na tela:** arraste a bolinha para os lados. Puxe pouco para virar pouquinho e puxe tudo para virar bastante.
-- **Virando o aparelho:** segure o celular ou o tablet deitado, como um volante, e vire para os lados. O acelerador e o freio ficam na direita, e o poder na esquerda. Na primeira vez, o iPhone e o iPad pedem permissão para usar o sensor. No Android não há pergunta. O Chrome já vem liberado, e no Brave é preciso permitir em Configurações, Configurações do site, Sensores de movimento.
-
-No celular, o jogo é sempre deitado. Em pé, ele pede para virar o aparelho.
-
-Se a tela girar sozinha no meio da corrida, trave a rotação do aparelho na horizontal.
+No celular e no tablet, dá para dirigir com a bolinha na tela ou virando o aparelho, como um volante. O botão com a mão, no alto da tela, troca entre os dois. No Brave do Android, libere antes os sensores de movimento nas configurações do site.
 
 ## Rodar no seu computador
 
@@ -114,7 +121,7 @@ pnpm dev:game
 
 Depois, abra http://localhost:8080. O terminal também mostra o endereço para abrir em outros aparelhos da mesma rede.
 
-O jogo usa JavaScript puro e [Three.js](https://threejs.org). Os cenários, os karts, as músicas e os sons são todos criados por código. Cada push na branch `main` publica a nova versão no GitHub Pages.
+Feito com JavaScript puro e [Three.js](https://threejs.org). Os cenários, os karts, as músicas e os sons são todos criados por código.
 
 ## Licença
 
