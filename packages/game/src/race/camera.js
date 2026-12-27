@@ -85,7 +85,7 @@ function orbitKart(k, g, dt) {
   const ground = below.p.y + below.r.y * inside;
   orbit.y = Math.max(g.y + ORBIT_HEIGHT + 3.4 * k.extra, ground + MIN_CLEARANCE) + missing * 0.7;
   k.camera.position.lerp(orbit, k.arrival);
-  // Looking above the kart keeps it clear of the banner at the top.
+  // Looking above the kart keeps it clear of the place at the top.
   aimed.lerp(support.set(g.x, g.y + 2.7 + 1.8 * k.extra, g.z), k.arrival);
 }
 
