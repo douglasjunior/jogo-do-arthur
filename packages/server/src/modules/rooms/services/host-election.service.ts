@@ -15,19 +15,26 @@ type CandidateScore = {
 @Injectable()
 export class HostElectionService {
   /**
-   * Picks the next host among online devices other than the current one: most reachable online peers with direct
-   * links counting first, then lowest worst ping, then joining order.
+   * Picks the next host among online devices other than the current one, preferring those on the outgoing host's
+   * version so an active race can keep going: most reachable online peers with direct links counting first, then
+   * lowest worst ping, then joining order.
    */
-  selectNextHost(room: Room): RoomDevice | undefined {
+  selectNextHost(room: Room, outgoingVersion?: number): RoomDevice | undefined {
     const online = room.devices.filter(device => device.socket !== null);
     const candidates = online.filter(device => device.id !== room.hostId);
     if (candidates.length === 0) {
       return undefined;
     }
 
-    let best = this.scoreCandidate(candidates[0]!, online);
-    for (let index = 1; index < candidates.length; index += 1) {
-      const challenger = this.scoreCandidate(candidates[index]!, online);
+    const hostVersion = outgoingVersion ?? room.devices.find(device => device.id === room.hostId)?.version;
+    const sameVersion = hostVersion === undefined
+      ? []
+      : candidates.filter(device => device.version === hostVersion);
+    const pool = sameVersion.length > 0 ? sameVersion : candidates;
+
+    let best = this.scoreCandidate(pool[0]!, online);
+    for (let index = 1; index < pool.length; index += 1) {
+      const challenger = this.scoreCandidate(pool[index]!, online);
       if (this.isBetter(challenger, best)) {
         best = challenger;
       }

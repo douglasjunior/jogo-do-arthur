@@ -26,12 +26,8 @@ export class RejoinRoomUseCase {
       socket.send({ type: 'error', code: 'room-not-found' });
       return false;
     }
-    if (room.version !== message.version) {
-      socket.send({ type: 'error', code: 'version-mismatch' });
-      return false;
-    }
     const device = room.devices.find(candidate => candidate.id === message.deviceId);
-    if (!device || !this.registry.verifyToken(device.token, message.token)) {
+    if (!device || !this.registry.verifyToken(device.tokenHash, message.token)) {
       this.registry.recordFailedJoin(socket.address);
       socket.send({ type: 'error', code: 'rejoin-refused' });
       return false;
@@ -44,6 +40,10 @@ export class RejoinRoomUseCase {
       const previous = device.socket;
       this.registry.detachSocket(previous);
       previous.close(1000, 'replaced');
+    }
+    device.version = message.version;
+    if (message.version > room.version) {
+      room.version = message.version;
     }
     if (message.reloaded) {
       device.page += 1;
@@ -59,7 +59,7 @@ export class RejoinRoomUseCase {
       type: 'room.joined',
       code: room.code,
       deviceId: device.id,
-      token: device.token,
+      token: message.token,
       iceServers: this.iceServers.stunOnly(),
     });
     this.registry.broadcastState(room);

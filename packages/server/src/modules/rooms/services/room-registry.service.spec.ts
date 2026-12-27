@@ -1,16 +1,22 @@
+import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 
+import { FakeRoomStore } from '../testing/fake-room-store.js';
 import { FakeRoomSocket } from '../testing/fake-room-transport.js';
+import { RejoinRoomUseCase } from '../use-cases/rejoin-room.use-case.js';
 
 import { HostElectionService } from './host-election.service.js';
+import { IceServersService } from './ice-servers.service.js';
 import { RoomRegistryService } from './room-registry.service.js';
 
 
 describe('RoomRegistryService', () => {
+  let store: FakeRoomStore;
   let registry: RoomRegistryService;
 
   beforeEach(() => {
-    registry = new RoomRegistryService(new HostElectionService());
+    store = new FakeRoomStore();
+    registry = new RoomRegistryService(new HostElectionService(), store);
   });
 
   afterEach(() => {
@@ -29,10 +35,32 @@ describe('RoomRegistryService', () => {
     expect(registry.membership(socket)).toEqual({ code: room.code, deviceId: device.id });
   });
 
-  it('should verify tokens in constant time', () => {
-    expect(registry.verifyToken('abc123', 'abc123')).toBe(true);
-    expect(registry.verifyToken('abc123', 'abc124')).toBe(false);
-    expect(registry.verifyToken('abc123', 'short')).toBe(false);
+  it('should verify tokens in constant time against their stored hash', () => {
+    const { device, token } = registry.createRoom(1, 1, new FakeRoomSocket());
+    expect(device.tokenHash).not.toBe(token);
+    expect(registry.verifyToken(device.tokenHash, token)).toBe(true);
+    expect(registry.verifyToken(device.tokenHash, 'wrong-token')).toBe(false);
+    expect(registry.verifyToken('short', token)).toBe(false);
+  });
+
+  it('should keep rooms working when the store fails', () => {
+    const logged = rs.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    store.save = () => {
+      throw new Error('disk full');
+    };
+    store.remove = () => {
+      throw new Error('disk full');
+    };
+    const socket = new FakeRoomSocket();
+    const { room, device } = registry.createRoom(1, 1, socket);
+
+    registry.broadcastState(room);
+    expect(socket.sent).toEqual([expect.objectContaining({ type: 'room.state', code: room.code })]);
+
+    registry.removeDevice(room, device.id);
+    expect(registry.roomCount()).toBe(0);
+    expect(logged).toHaveBeenCalledTimes(2);
+    logged.mockRestore();
   });
 
   it('should enforce per-address creation and failed-join sliding windows', () => {
@@ -72,8 +100,10 @@ describe('RoomRegistryService', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
     const { room, device: d1 } = registry.createRoom(1, 1, s1);
-    const d2 = registry.addDevice(room, 1, s2);
+    const { device: d2 } = registry.addDevice(room, 1, 1, s2);
     d2.peers.set(d1.id, { pingMs: 20, relayed: false });
+    registry.broadcastState(room);
+    expect(store.has(room.code)).toBe(true);
 
     registry.removeDevice(room, 'non-existent');
     registry.removeDevice(room, d1.id);
@@ -83,9 +113,11 @@ describe('RoomRegistryService', () => {
     expect(room.epoch).toBe(2);
     expect(d2.peers.has(d1.id)).toBe(false);
     expect(s2.sent.at(-1)).toMatchObject({ type: 'room.state', hostId: d2.id, ownerId: d2.id, epoch: 2 });
+    expect(store.get(room.code)?.epoch).toBe(2);
 
     registry.removeDevice(room, d2.id);
     expect(registry.room(room.code)).toBeUndefined();
+    expect(store.has(room.code)).toBe(false);
   });
 
   it('should destroy the room when the host leaves and only offline devices remain', () => {
@@ -93,13 +125,15 @@ describe('RoomRegistryService', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
     const { room, device: d1 } = registry.createRoom(1, 1, s1);
-    const d2 = registry.addDevice(room, 1, s2);
+    const { device: d2 } = registry.addDevice(room, 1, 1, s2);
+    registry.broadcastState(room);
     d2.socket = null;
     d2.disconnectTimer = setTimeout(() => undefined, 10_000);
     d1.disconnectTimer = setTimeout(() => undefined, 10_000);
 
     registry.removeDevice(room, d1.id);
     expect(registry.room(room.code)).toBeUndefined();
+    expect(store.has(room.code)).toBe(false);
   });
 
   it('should clear pending disconnect timers on module destroy', () => {
@@ -120,5 +154,69 @@ describe('RoomRegistryService', () => {
       registry.createRoom(1, 1, new FakeRoomSocket());
     }
     expect(registry.isServerFull()).toBe(true);
+  });
+
+  it('should load stored rooms on init, delete empty ones, and let a device rejoin as host with the same epoch', () => {
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const s1 = new FakeRoomSocket();
+    const { room, device, token } = registry.createRoom(3, 2, s1);
+    registry.appointHost(room, device.id);
+    registry.broadcastState(room);
+    store.save({
+      code: 'MNPQRS',
+      version: 1,
+      epoch: 1,
+      hostId: 'gone',
+      ownerId: 'gone',
+      devices: [],
+    });
+
+    const restarted = new RoomRegistryService(new HostElectionService(), store);
+    try {
+      restarted.onModuleInit();
+      expect(store.has('MNPQRS')).toBe(false);
+      const loaded = restarted.room(room.code);
+      expect(loaded).toBeDefined();
+      expect(loaded?.epoch).toBe(2);
+      expect(loaded?.hostId).toBe(device.id);
+      expect(loaded?.devices[0]?.socket).toBeNull();
+
+      const rejoin = new RejoinRoomUseCase(restarted, new IceServersService());
+      const returning = new FakeRoomSocket();
+      expect(rejoin.execute(returning, {
+        type: 'room.rejoin',
+        version: 3,
+        code: room.code,
+        deviceId: device.id,
+        token,
+        reloaded: false,
+      })).toBe(true);
+
+      expect(returning.sent[0]).toMatchObject({ type: 'room.joined', code: room.code, deviceId: device.id, token });
+      expect(returning.sent[1]).toMatchObject({
+        type: 'room.state',
+        code: room.code,
+        version: 3,
+        epoch: 2,
+        hostId: device.id,
+        devices: [{ id: device.id, online: true, version: 3 }],
+      });
+    } finally {
+      restarted.onModuleDestroy();
+    }
+  });
+
+  it('should expire unloaded-then-absent devices after two minutes and replace an existing disconnect timer', () => {
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { room, device } = registry.createRoom(1, 1, new FakeRoomSocket());
+    registry.broadcastState(room);
+
+    registry.scheduleDisconnect(room, device, false);
+    registry.scheduleDisconnect(room, device, true);
+    rs.advanceTimersByTime(29_999);
+    expect(registry.room(room.code)).toBe(room);
+    rs.advanceTimersByTime(1);
+    expect(registry.room(room.code)).toBeUndefined();
+    expect(store.has(room.code)).toBe(false);
   });
 });

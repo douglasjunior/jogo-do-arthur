@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 
 import { createTestingModule } from '../../../../test/testing-module.js';
 import type { ServerMessage } from '../models/room-message.model.js';
+import { IRoomStorePort } from '../ports/room-store.port.js';
 import { IRoomTransportPort } from '../ports/room-transport.port.js';
 import { HostElectionService } from '../services/host-election.service.js';
 import { IceServersService } from '../services/ice-servers.service.js';
 import { RoomRegistryService } from '../services/room-registry.service.js';
+import { FakeRoomStore } from '../testing/fake-room-store.js';
 import { FakeRoomTransport } from '../testing/fake-room-transport.js';
 import { CreateRoomUseCase } from '../use-cases/create-room.use-case.js';
 import { DisconnectDeviceUseCase } from '../use-cases/disconnect-device.use-case.js';
@@ -33,6 +35,7 @@ describe('RoomConnectionHandler', () => {
     moduleRef = await createTestingModule({
       providers: [
         { provide: IRoomTransportPort, useValue: transport },
+        { provide: IRoomStorePort, useValue: new FakeRoomStore() },
         IceServersService,
         HostElectionService,
         RoomRegistryService,
@@ -63,6 +66,14 @@ describe('RoomConnectionHandler', () => {
     const socket = transport.connect();
     rs.advanceTimersByTime(10_000);
     expect(socket.closed).toEqual({ code: 1008, reason: 'no join' });
+  });
+
+  it('should clear pending join timers on module destroy', async () => {
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const socket = transport.connect();
+    await moduleRef.close();
+    rs.advanceTimersByTime(10_000);
+    expect(socket.closed).toBeUndefined();
   });
 
   it('should close with 1008 on invalid messages, room messages before join, or joining twice, and ignore further messages', () => {

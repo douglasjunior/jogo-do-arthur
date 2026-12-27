@@ -1,7 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { connect as netConnect, type AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import request from 'supertest';
 import { WebSocket } from 'ws';
 
@@ -62,6 +65,7 @@ describe('AppModule', () => {
   afterEach(async () => {
     sockets.splice(0).forEach(socket => socket.terminate());
     await app.close();
+    rs.unstubAllEnvs();
   });
 
   it('should answer /health', async () => {
@@ -89,38 +93,38 @@ describe('AppModule', () => {
 
   it('should create a room, join with duo seats, exchange offer and answer, enforce limits, and switch host', async () => {
     const host = await connect();
-    host.send({ type: 'room.create', version: 1, seats: 2 });
+    host.send({ type: 'room.create', version: 2, seats: 2 });
     const hostJoined = await host.next() as Extract<ServerMessage, { type: 'room.joined' }>;
     const hostState1 = await host.next() as Extract<ServerMessage, { type: 'room.state' }>;
     expect(hostJoined.type).toBe('room.joined');
     expect(hostState1).toMatchObject({
       type: 'room.state',
       code: hostJoined.code,
-      version: 1,
+      version: 2,
       epoch: 1,
       hostId: hostJoined.deviceId,
       ownerId: hostJoined.deviceId,
-      devices: [{ id: hostJoined.deviceId, seats: 2, online: true, page: 1 }],
+      devices: [{ id: hostJoined.deviceId, seats: 2, online: true, page: 1, version: 2 }],
     });
 
     const wrongVersion = await connect();
-    wrongVersion.send({ type: 'room.join', version: 2, code: hostJoined.code, seats: 1 });
+    wrongVersion.send({ type: 'room.join', version: 1, code: hostJoined.code, seats: 1 });
     expect(await wrongVersion.next()).toEqual({ type: 'error', code: 'version-mismatch' });
 
     const duo1 = await connect();
-    duo1.send({ type: 'room.join', version: 1, code: hostJoined.code.toLowerCase(), seats: 2 });
+    duo1.send({ type: 'room.join', version: 2, code: hostJoined.code.toLowerCase(), seats: 2 });
     const duo1Joined = await duo1.next() as Extract<ServerMessage, { type: 'room.joined' }>;
     const duo1State = await duo1.next() as Extract<ServerMessage, { type: 'room.state' }>;
     await host.next();
     expect(duo1State.devices).toHaveLength(2);
 
     const duo2 = await connect();
-    duo2.send({ type: 'room.join', version: 1, code: hostJoined.code, seats: 2 });
+    duo2.send({ type: 'room.join', version: 2, code: hostJoined.code, seats: 2 });
     const duo2Joined = await duo2.next() as Extract<ServerMessage, { type: 'room.joined' }>;
     await Promise.all([duo2.next(), duo1.next(), host.next()]);
 
     const extra = await connect();
-    extra.send({ type: 'room.join', version: 1, code: hostJoined.code, seats: 1 });
+    extra.send({ type: 'room.join', version: 2, code: hostJoined.code, seats: 1 });
     expect(await extra.next()).toEqual({ type: 'error', code: 'room-full' });
 
     host.send({ type: 'signal.send', to: duo1Joined.deviceId, page: 1, signal: { kind: 'offer', sdp: 'v=0-offer' } });
@@ -157,5 +161,86 @@ describe('AppModule', () => {
     expect(hostStateAfter.ownerId).toBe(hostJoined.deviceId);
     expect(duo1StateAfter.hostId).toBe(duo2Joined.deviceId);
     expect(duo2StateAfter.hostId).toBe(duo2Joined.deviceId);
+  });
+
+  it('should preserve persisted rooms across graceful shutdown without electing or removing devices', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'jogo-app-'));
+    const dbPath = join(dir, 'rooms.db');
+    rs.stubEnv('ROOMS_DB_PATH', dbPath);
+
+    let firstApp: INestApplication | undefined;
+    let secondApp: INestApplication | undefined;
+    const extraSockets: WebSocket[] = [];
+    const connectTo = async (target: INestApplication): Promise<WsClient> => {
+      const { port } = target.getHttpServer().address() as AddressInfo;
+      const socket = new WebSocket(`ws://127.0.0.1:${port}/rooms`, {
+        headers: { origin: 'http://localhost:8080' },
+      });
+      extraSockets.push(socket);
+      const client = new WsClient(socket);
+      await new Promise<void>(resolve => socket.once('open', () => resolve()));
+      return client;
+    };
+
+    try {
+      firstApp = await NestFactory.create(AppModule, { logger: false });
+      await firstApp.listen(0, '127.0.0.1');
+
+      const host = await connectTo(firstApp);
+      host.send({ type: 'room.create', version: 2, seats: 1 });
+      const hostJoined = await host.next() as Extract<ServerMessage, { type: 'room.joined' }>;
+      await host.next();
+
+      const guest = await connectTo(firstApp);
+      guest.send({ type: 'room.join', version: 2, code: hostJoined.code, seats: 1 });
+      const guestJoined = await guest.next() as Extract<ServerMessage, { type: 'room.joined' }>;
+      await Promise.all([guest.next(), host.next()]);
+
+      // Hand over once so epoch > 1, then shut down with both sockets live.
+      host.send({ type: 'host.handover', epoch: 1 });
+      await Promise.all([host.next(), guest.next()]);
+
+      await firstApp.close();
+      firstApp = undefined;
+
+      secondApp = await NestFactory.create(AppModule, { logger: false });
+      await secondApp.listen(0, '127.0.0.1');
+
+      const rejoinedGuest = await connectTo(secondApp);
+      rejoinedGuest.send({
+        type: 'room.rejoin',
+        version: 2,
+        code: hostJoined.code,
+        deviceId: guestJoined.deviceId,
+        token: guestJoined.token,
+        reloaded: false,
+      });
+      const rejoinAck = await rejoinedGuest.next() as Extract<ServerMessage, { type: 'room.joined' }>;
+      const state = await rejoinedGuest.next() as Extract<ServerMessage, { type: 'room.state' }>;
+
+      expect(rejoinAck).toMatchObject({
+        type: 'room.joined',
+        code: hostJoined.code,
+        deviceId: guestJoined.deviceId,
+        token: guestJoined.token,
+      });
+      expect(state).toMatchObject({
+        type: 'room.state',
+        code: hostJoined.code,
+        version: 2,
+        epoch: 2,
+        hostId: guestJoined.deviceId,
+        ownerId: hostJoined.deviceId,
+        devices: [
+          { id: hostJoined.deviceId, online: false, version: 2 },
+          { id: guestJoined.deviceId, online: true, version: 2 },
+        ],
+      });
+    } finally {
+      extraSockets.splice(0).forEach(socket => socket.terminate());
+      await firstApp?.close();
+      await secondApp?.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

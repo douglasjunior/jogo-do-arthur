@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 
+import { SqliteRoomStoreAdapter } from './adapters/sqlite-room-store.adapter.js';
 import { WsRoomTransportAdapter } from './adapters/ws-room-transport.adapter.js';
 import { RoomConnectionHandler } from './handlers/room-connection.handler.js';
+import { IRoomStorePort } from './ports/room-store.port.js';
 import { IRoomTransportPort } from './ports/room-transport.port.js';
 import { HostElectionService } from './services/host-election.service.js';
 import { IceServersService } from './services/ice-servers.service.js';
@@ -21,6 +23,7 @@ import { RequestTurnUseCase } from './use-cases/request-turn.use-case.js';
 @Module({
   providers: [
     { provide: IRoomTransportPort, useClass: WsRoomTransportAdapter },
+    { provide: IRoomStorePort, useClass: SqliteRoomStoreAdapter },
     IceServersService,
     HostElectionService,
     RoomRegistryService,

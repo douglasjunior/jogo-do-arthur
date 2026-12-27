@@ -5,6 +5,9 @@ node_modules
 .github
 .eslintcache
 **/*.tsbuildinfo
+**/*.db
+**/*.db-wal
+**/*.db-shm
 .env*
 privado
 docs

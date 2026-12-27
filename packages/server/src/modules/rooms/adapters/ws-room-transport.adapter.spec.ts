@@ -211,4 +211,17 @@ describe('WsRoomTransportAdapter', () => {
     await outcome(open('/rooms', 'https://douglasjunior.work'));
     expect(extra).not.toHaveBeenCalled();
   });
+
+  it('should drop socket listeners before terminating on module destroy', async () => {
+    const socket = open('/rooms', 'https://douglasjunior.work');
+    await outcome(socket);
+    const onClose = rs.fn();
+    const onMessage = rs.fn();
+    accepted[0]!.onClose(onClose);
+    accepted[0]!.onMessage(onMessage);
+
+    await adapter.onModuleDestroy();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onMessage).not.toHaveBeenCalled();
+  });
 });

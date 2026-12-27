@@ -1,5 +1,5 @@
-# Deploys the room server on CapRover when something that goes into its image changes on main. Deploying ends the open
-# rooms, so changes to the game alone deploy nothing. The webhook makes CapRover build the main branch with
+# Deploys the room server on CapRover when something that goes into its image changes on main. Changes to the
+# game alone deploy nothing. The webhook makes CapRover build the main branch with
 # captain-definition-server.
 #
 # One-time setup in GitHub → Settings → Secrets and variables → Actions:

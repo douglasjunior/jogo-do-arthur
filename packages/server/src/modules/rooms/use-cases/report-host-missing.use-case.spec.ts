@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 
 import { HostElectionService } from '../services/host-election.service.js';
 import { RoomRegistryService } from '../services/room-registry.service.js';
+import { FakeRoomStore } from '../testing/fake-room-store.js';
 import { FakeRoomSocket } from '../testing/fake-room-transport.js';
 
 import { ReportHostMissingUseCase } from './report-host-missing.use-case.js';
@@ -13,7 +14,7 @@ describe('ReportHostMissingUseCase', () => {
 
   beforeEach(() => {
     const election = new HostElectionService();
-    registry = new RoomRegistryService(election);
+    registry = new RoomRegistryService(election, new FakeRoomStore());
     useCase = new ReportHostMissingUseCase(registry, election);
   });
 
@@ -25,7 +26,7 @@ describe('ReportHostMissingUseCase', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
     const { room, device: d1 } = registry.createRoom(1, 1, s1);
-    registry.addDevice(room, 1, s2);
+    registry.addDevice(room, 1, 1, s2);
 
     useCase.execute(new FakeRoomSocket(), { type: 'host.missing', epoch: 1 });
     useCase.execute(s1, { type: 'host.missing', epoch: 1 });
@@ -40,8 +41,8 @@ describe('ReportHostMissingUseCase', () => {
     const s2 = new FakeRoomSocket();
     const s3 = new FakeRoomSocket();
     const { room, device: d1 } = registry.createRoom(1, 1, s1);
-    const d2 = registry.addDevice(room, 1, s2);
-    registry.addDevice(room, 1, s3);
+    const { device: d2 } = registry.addDevice(room, 1, 1, s2);
+    registry.addDevice(room, 1, 1, s3);
 
     useCase.execute(s2, { type: 'host.missing', epoch: 1 });
     expect(room.hostId).toBe(d1.id);

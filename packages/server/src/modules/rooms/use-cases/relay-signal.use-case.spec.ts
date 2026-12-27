@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 
 import { HostElectionService } from '../services/host-election.service.js';
 import { RoomRegistryService } from '../services/room-registry.service.js';
+import { FakeRoomStore } from '../testing/fake-room-store.js';
 import { FakeRoomSocket } from '../testing/fake-room-transport.js';
 
 import { RelaySignalUseCase } from './relay-signal.use-case.js';
@@ -12,7 +13,7 @@ describe('RelaySignalUseCase', () => {
   let useCase: RelaySignalUseCase;
 
   beforeEach(() => {
-    registry = new RoomRegistryService(new HostElectionService());
+    registry = new RoomRegistryService(new HostElectionService(), new FakeRoomStore());
     useCase = new RelaySignalUseCase(registry);
   });
 
@@ -24,7 +25,7 @@ describe('RelaySignalUseCase', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
     const { room, device: d1 } = registry.createRoom(1, 1, s1);
-    const d2 = registry.addDevice(room, 1, s2);
+    const { device: d2 } = registry.addDevice(room, 1, 1, s2);
 
     useCase.execute(s1, { type: 'signal.send', to: d2.id, page: 1, signal: { kind: 'offer', sdp: 'v=0' } });
     expect(s2.sent).toEqual([{ type: 'signal.received', from: d1.id, signal: { kind: 'offer', sdp: 'v=0' } }]);
@@ -34,7 +35,7 @@ describe('RelaySignalUseCase', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
     const { room } = registry.createRoom(1, 1, s1);
-    const d2 = registry.addDevice(room, 1, s2);
+    const { device: d2 } = registry.addDevice(room, 1, 1, s2);
     d2.page = 2;
 
     useCase.execute(s1, { type: 'signal.send', to: d2.id, page: 1, signal: { kind: 'offer', sdp: 'v=0' } });
@@ -47,7 +48,7 @@ describe('RelaySignalUseCase', () => {
     const s2 = new FakeRoomSocket();
     const otherRoomSocket = new FakeRoomSocket();
     const { room, device: d1 } = registry.createRoom(1, 1, s1);
-    const d2 = registry.addDevice(room, 1, s2);
+    const { device: d2 } = registry.addDevice(room, 1, 1, s2);
     const { device: outsider } = registry.createRoom(1, 1, otherRoomSocket);
     d2.socket = null;
 

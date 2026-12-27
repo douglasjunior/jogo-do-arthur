@@ -21,6 +21,7 @@ const POLICY_VIOLATION = 1008;
 @Injectable()
 export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RoomConnectionHandler.name);
+  private readonly pendingTimers = new Set<ReturnType<typeof setTimeout>>();
   private unsubscribe?: () => void;
 
   constructor(
@@ -44,14 +45,24 @@ export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy(): void {
     this.unsubscribe?.();
     this.unsubscribe = undefined;
+    for (const timer of this.pendingTimers) {
+      clearTimeout(timer);
+    }
+    this.pendingTimers.clear();
   }
 
   private handleConnection(socket: IRoomSocket): void {
     let state: 'new' | 'joined' | 'closed' = 'new';
     const timer = setTimeout(() => {
+      this.pendingTimers.delete(timer);
       state = 'closed';
       this.reject(socket, 'no join');
     }, FIRST_MESSAGE_TIMEOUT_MS);
+    this.pendingTimers.add(timer);
+    const clearTimer = () => {
+      clearTimeout(timer);
+      this.pendingTimers.delete(timer);
+    };
 
     socket.onMessage((data) => {
       if (state === 'closed') {
@@ -60,6 +71,7 @@ export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
       const parsed = parseClientMessage(data);
       if (!parsed.ok) {
         state = 'closed';
+        clearTimer();
         this.reject(socket, 'invalid message');
         return;
       }
@@ -77,12 +89,13 @@ export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
             : this.rejoinRoom.execute(socket, message);
         if (ok) {
           state = 'joined';
-          clearTimeout(timer);
+          clearTimer();
         }
         return;
       }
       if (state !== 'joined') {
         state = 'closed';
+        clearTimer();
         this.reject(socket, 'not in room');
         return;
       }
@@ -116,7 +129,7 @@ export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
     });
 
     socket.onClose(() => {
-      clearTimeout(timer);
+      clearTimer();
       if (state === 'joined') {
         state = 'closed';
         this.disconnectDevice.execute(socket);

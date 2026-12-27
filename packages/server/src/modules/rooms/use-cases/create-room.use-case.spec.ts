@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { HostElectionService } from '../services/host-election.service.js';
 import { IceServersService } from '../services/ice-servers.service.js';
 import { RoomRegistryService } from '../services/room-registry.service.js';
+import { FakeRoomStore } from '../testing/fake-room-store.js';
 import { FakeRoomSocket } from '../testing/fake-room-transport.js';
 
 import { CreateRoomUseCase } from './create-room.use-case.js';
@@ -13,7 +14,7 @@ describe('CreateRoomUseCase', () => {
   let useCase: CreateRoomUseCase;
 
   beforeEach(() => {
-    registry = new RoomRegistryService(new HostElectionService());
+    registry = new RoomRegistryService(new HostElectionService(), new FakeRoomStore());
     useCase = new CreateRoomUseCase(registry, new IceServersService());
   });
 

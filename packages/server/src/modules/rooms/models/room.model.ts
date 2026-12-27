@@ -11,9 +11,10 @@ export type PeerLink = {
 export type RoomDevice = {
   readonly id: string;
   readonly seats: Seats;
-  readonly token: string;
+  readonly tokenHash: string;
   /** Grows when the device reloads the game, because the page that held its peer connections is gone. */
   page: number;
+  version: number;
   socket: IRoomSocket | null;
   peers: Map<string, PeerLink>;
   disconnectTimer: ReturnType<typeof setTimeout> | null;
@@ -21,7 +22,7 @@ export type RoomDevice = {
 
 export type Room = {
   readonly code: string;
-  readonly version: number;
+  version: number;
   epoch: number;
   hostId: string;
   ownerId: string;

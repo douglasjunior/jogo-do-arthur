@@ -4,6 +4,9 @@ dist/
 coverage/
 .eslintcache/
 *.tsbuildinfo
+*.db
+*.db-wal
+*.db-shm
 
 # Keep backups, photos, and references out of the repository
 /privado/

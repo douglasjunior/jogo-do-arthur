@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 
 import { HostElectionService } from '../services/host-election.service.js';
 import { RoomRegistryService } from '../services/room-registry.service.js';
+import { FakeRoomStore } from '../testing/fake-room-store.js';
 import { FakeRoomSocket } from '../testing/fake-room-transport.js';
 
 import { HandoverHostUseCase } from './handover-host.use-case.js';
@@ -13,7 +14,7 @@ describe('HandoverHostUseCase', () => {
 
   beforeEach(() => {
     const election = new HostElectionService();
-    registry = new RoomRegistryService(election);
+    registry = new RoomRegistryService(election, new FakeRoomStore());
     useCase = new HandoverHostUseCase(registry, election);
   });
 
@@ -25,7 +26,7 @@ describe('HandoverHostUseCase', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
     const { room } = registry.createRoom(1, 1, s1);
-    const d2 = registry.addDevice(room, 1, s2);
+    const { device: d2 } = registry.addDevice(room, 1, 1, s2);
 
     useCase.execute(s1, { type: 'host.handover', epoch: 1 });
     expect(room.hostId).toBe(d2.id);
@@ -43,7 +44,7 @@ describe('HandoverHostUseCase', () => {
     expect(room.hostId).toBe(d1.id);
 
     const s2 = new FakeRoomSocket();
-    registry.addDevice(room, 1, s2);
+    registry.addDevice(room, 1, 1, s2);
     useCase.execute(s2, { type: 'host.handover', epoch: 1 });
     expect(room.hostId).toBe(d1.id);
   });

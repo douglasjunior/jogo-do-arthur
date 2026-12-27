@@ -26,7 +26,7 @@ export class JoinRoomUseCase {
       socket.send({ type: 'error', code: 'room-not-found' });
       return false;
     }
-    if (room.version !== message.version) {
+    if (message.version < room.version) {
       socket.send({ type: 'error', code: 'version-mismatch' });
       return false;
     }
@@ -34,12 +34,15 @@ export class JoinRoomUseCase {
       socket.send({ type: 'error', code: 'room-full' });
       return false;
     }
-    const device = this.registry.addDevice(room, message.seats, socket);
+    const { device, token } = this.registry.addDevice(room, message.version, message.seats, socket);
+    if (message.version > room.version) {
+      room.version = message.version;
+    }
     socket.send({
       type: 'room.joined',
       code: room.code,
       deviceId: device.id,
-      token: device.token,
+      token,
       iceServers: this.iceServers.stunOnly(),
     });
     this.registry.broadcastState(room);

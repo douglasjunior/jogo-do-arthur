@@ -24,12 +24,12 @@ export class CreateRoomUseCase {
       socket.send({ type: 'error', code: 'too-many-attempts' });
       return false;
     }
-    const { room, device } = this.registry.createRoom(message.version, message.seats, socket);
+    const { room, device, token } = this.registry.createRoom(message.version, message.seats, socket);
     socket.send({
       type: 'room.joined',
       code: room.code,
       deviceId: device.id,
-      token: device.token,
+      token,
       iceServers: this.iceServers.stunOnly(),
     });
     this.registry.broadcastState(room);

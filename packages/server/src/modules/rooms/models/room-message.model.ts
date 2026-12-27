@@ -97,6 +97,7 @@ export type RoomDeviceSummary = {
   readonly seats: Seats;
   readonly online: boolean;
   readonly page: number;
+  readonly version: number;
 };
 
 export type ErrorCode =

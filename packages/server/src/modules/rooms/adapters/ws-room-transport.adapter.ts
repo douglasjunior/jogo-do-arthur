@@ -54,12 +54,19 @@ type AddressUsage = { sockets: number; readonly upgrades: TokenBucket };
 class WsRoomSocket implements IRoomSocket {
   readonly id = randomUUID();
   private readonly messageListeners = new Set<(data: unknown) => void>();
+  private readonly closeListeners = new Set<() => void>();
   private closing = false;
 
-  constructor(private readonly socket: WebSocket, readonly address: string, rate: Rate, logger: Logger) {
+  constructor(
+    private readonly socket: WebSocket,
+    readonly address: string,
+    rate: Rate,
+    logger: Logger,
+    private readonly isShuttingDown: () => boolean,
+  ) {
     const bucket = new TokenBucket(rate);
     socket.on('message', (raw: RawData) => {
-      if (this.closing) {
+      if (this.closing || this.isShuttingDown()) {
         return;
       }
       if (!bucket.take()) {
@@ -69,6 +76,12 @@ class WsRoomSocket implements IRoomSocket {
       }
       const data = this.parseJson(raw.toString());
       this.messageListeners.forEach(listener => listener(data));
+    });
+    socket.on('close', () => {
+      if (this.isShuttingDown()) {
+        return;
+      }
+      this.closeListeners.forEach(listener => listener());
     });
   }
 
@@ -84,8 +97,8 @@ class WsRoomSocket implements IRoomSocket {
   }
 
   onClose(listener: () => void): () => void {
-    this.socket.on('close', listener);
-    return () => this.socket.off('close', listener);
+    this.closeListeners.add(listener);
+    return () => this.closeListeners.delete(listener);
   }
 
   close(code?: number, reason?: string): void {
@@ -113,6 +126,7 @@ export class WsRoomTransportAdapter implements IRoomTransportPort, OnModuleInit,
   private readonly alive = new WeakSet<WebSocket>();
   private readonly addresses = new Map<string, AddressUsage>();
   private heartbeat?: ReturnType<typeof setInterval>;
+  private shuttingDown = false;
   private readonly onUpgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     this.handleUpgrade(request, socket, head);
   };
@@ -130,6 +144,8 @@ export class WsRoomTransportAdapter implements IRoomTransportPort, OnModuleInit,
   }
 
   async onModuleDestroy(): Promise<void> {
+    // Silence app listeners before terminating so graceful shutdown leaves persisted rooms untouched.
+    this.shuttingDown = true;
     clearInterval(this.heartbeat);
     this.httpAdapterHost.httpAdapter.getHttpServer().off('upgrade', this.onUpgrade);
     for (const client of this.server.clients) {
@@ -203,7 +219,7 @@ export class WsRoomTransportAdapter implements IRoomTransportPort, OnModuleInit,
       });
       this.alive.add(webSocket);
       webSocket.on('pong', () => this.alive.add(webSocket));
-      const roomSocket = new WsRoomSocket(webSocket, address, MESSAGE_RATE, this.logger);
+      const roomSocket = new WsRoomSocket(webSocket, address, MESSAGE_RATE, this.logger, () => this.shuttingDown);
       this.connectionListeners.forEach(listener => listener(roomSocket));
     });
   }

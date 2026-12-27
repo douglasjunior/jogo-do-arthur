@@ -25,7 +25,10 @@ RUN pnpm --filter @jogo-do-arthur/server deploy --prod /deploy
 # Runs the compiled room server as a non-root user
 FROM base AS runner
 ENV NODE_ENV=production \
-  PORT=3200
+  PORT=3200 \
+  ROOMS_DB_PATH=/data/rooms.db
+
+RUN mkdir -p /data && chown node:node /data
 
 COPY --chown=node:node --from=prod-deps /deploy/node_modules ./node_modules
 COPY --chown=node:node --from=prod-deps /deploy/package.json ./package.json

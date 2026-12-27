@@ -5,10 +5,6 @@ import { HostElectionService } from '../services/host-election.service.js';
 import { RoomRegistryService } from '../services/room-registry.service.js';
 
 
-const DISCONNECT_GRACE_MS = 2 * 60 * 1000;
-/** A closing page may only be reloading, which takes seconds. */
-const CLOSED_PAGE_GRACE_MS = 30 * 1000;
-
 @Injectable()
 export class DisconnectDeviceUseCase {
   constructor(
@@ -27,10 +23,7 @@ export class DisconnectDeviceUseCase {
       return;
     }
     device.socket = null;
-    device.disconnectTimer = setTimeout(() => {
-      device.disconnectTimer = null;
-      this.registry.removeDevice(room, device.id);
-    }, pageClosed ? CLOSED_PAGE_GRACE_MS : DISCONNECT_GRACE_MS);
+    this.registry.scheduleDisconnect(room, device, pageClosed);
 
     if (device.id === room.hostId && this.hostElection.shouldReplaceHostOnMissing(room)) {
       const nextHost = this.hostElection.selectNextHost(room);

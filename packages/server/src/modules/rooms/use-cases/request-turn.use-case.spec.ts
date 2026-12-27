@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { HostElectionService } from '../services/host-election.service.js';
 import { IceServersService } from '../services/ice-servers.service.js';
 import { RoomRegistryService } from '../services/room-registry.service.js';
+import { FakeRoomStore } from '../testing/fake-room-store.js';
 import { FakeRoomSocket } from '../testing/fake-room-transport.js';
 
 import { RequestTurnUseCase } from './request-turn.use-case.js';
@@ -12,7 +13,7 @@ describe('RequestTurnUseCase', () => {
   let registry: RoomRegistryService;
 
   beforeEach(() => {
-    registry = new RoomRegistryService(new HostElectionService());
+    registry = new RoomRegistryService(new HostElectionService(), new FakeRoomStore());
   });
 
   afterEach(() => {
@@ -29,7 +30,7 @@ describe('RequestTurnUseCase', () => {
     useCase.execute(s1);
     expect(s1.sent).toEqual([{ type: 'error', code: 'turn-unavailable' }]);
 
-    registry.addDevice(room, 1, new FakeRoomSocket());
+    registry.addDevice(room, 1, 1, new FakeRoomSocket());
     useCase.execute(s1);
     expect(s1.sent.at(-1)).toEqual({ type: 'error', code: 'turn-unavailable' });
   });
@@ -40,7 +41,7 @@ describe('RequestTurnUseCase', () => {
     const useCase = new RequestTurnUseCase(registry, new IceServersService());
     const s1 = new FakeRoomSocket();
     const { room, device } = registry.createRoom(1, 1, s1);
-    registry.addDevice(room, 1, new FakeRoomSocket());
+    registry.addDevice(room, 1, 1, new FakeRoomSocket());
 
     useCase.execute(s1);
     expect(s1.sent).toEqual([

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { HostElectionService } from '../services/host-election.service.js';
 import { IceServersService } from '../services/ice-servers.service.js';
 import { RoomRegistryService } from '../services/room-registry.service.js';
+import { FakeRoomStore } from '../testing/fake-room-store.js';
 import { FakeRoomSocket } from '../testing/fake-room-transport.js';
 
 import { RejoinRoomUseCase } from './rejoin-room.use-case.js';
@@ -13,7 +14,7 @@ describe('RejoinRoomUseCase', () => {
   let useCase: RejoinRoomUseCase;
 
   beforeEach(() => {
-    registry = new RoomRegistryService(new HostElectionService());
+    registry = new RoomRegistryService(new HostElectionService(), new FakeRoomStore());
     useCase = new RejoinRoomUseCase(registry, new IceServersService());
   });
 
@@ -25,7 +26,7 @@ describe('RejoinRoomUseCase', () => {
   it('should rejoin an offline device, cancel its disconnect timer, and broadcast online state', () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const oldSocket = new FakeRoomSocket();
-    const { room, device } = registry.createRoom(1, 1, oldSocket);
+    const { room, device, token } = registry.createRoom(1, 1, oldSocket);
     device.socket = null;
     const expired = rs.fn();
     device.disconnectTimer = setTimeout(() => {
@@ -38,25 +39,28 @@ describe('RejoinRoomUseCase', () => {
       version: 1,
       code: room.code.toLowerCase(),
       deviceId: device.id,
-      token: device.token,
+      token,
       reloaded: false,
     })).toBe(true);
 
     rs.advanceTimersByTime(120_000);
     expect(expired).not.toHaveBeenCalled();
-    expect(newSocket.sent[0]).toMatchObject({ type: 'room.joined', code: room.code, deviceId: device.id, token: device.token });
-    expect(newSocket.sent[1]).toMatchObject({ type: 'room.state', devices: [{ id: device.id, online: true }] });
+    expect(newSocket.sent[0]).toMatchObject({ type: 'room.joined', code: room.code, deviceId: device.id, token });
+    expect(newSocket.sent[1]).toMatchObject({ type: 'room.state', devices: [{ id: device.id, online: true, version: 1 }] });
   });
 
   it('should give a reloaded host a new page and epoch, and a reloaded guest only a new page', () => {
-    const { room, device: host } = registry.createRoom(1, 1, new FakeRoomSocket());
-    const guest = registry.addDevice(room, 1, new FakeRoomSocket());
+    const { room, device: host, token: hostToken } = registry.createRoom(1, 1, new FakeRoomSocket());
+    const { device: guest, token: guestToken } = registry.addDevice(room, 1, 1, new FakeRoomSocket());
     guest.peers.set(host.id, { pingMs: 10, relayed: false });
 
-    for (const device of [guest, host]) {
-      const { id: deviceId, token } = device;
+    for (const entry of [
+      { device: guest, token: guestToken },
+      { device: host, token: hostToken },
+    ]) {
+      const { device, token } = entry;
       expect(useCase.execute(new FakeRoomSocket(), {
-        type: 'room.rejoin', version: 1, code: room.code, deviceId, token, reloaded: true,
+        type: 'room.rejoin', version: 1, code: room.code, deviceId: device.id, token, reloaded: true,
       })).toBe(true);
       expect(device.page).toBe(2);
       expect(room.epoch).toBe(device === guest ? 1 : 2);
@@ -65,35 +69,45 @@ describe('RejoinRoomUseCase', () => {
     expect(guest.peers.size).toBe(0);
   });
 
-  it('should replace an older live socket of the same device', () => {
+  it('should replace an older live socket and update device and room versions without lowering room version', () => {
     const oldSocket = new FakeRoomSocket();
-    const { room, device } = registry.createRoom(1, 1, oldSocket);
+    const { room, device, token } = registry.createRoom(2, 1, oldSocket);
     const newSocket = new FakeRoomSocket();
 
     expect(useCase.execute(newSocket, {
       type: 'room.rejoin',
-      version: 1,
+      version: 3,
       code: room.code,
       deviceId: device.id,
-      token: device.token,
+      token,
       reloaded: false,
     })).toBe(true);
 
     expect(oldSocket.closed).toEqual({ code: 1000, reason: 'replaced' });
     expect(registry.membership(oldSocket)).toBeUndefined();
     expect(registry.membership(newSocket)).toEqual({ code: room.code, deviceId: device.id });
+    expect(device.version).toBe(3);
+    expect(room.version).toBe(3);
+
+    const olderSocket = new FakeRoomSocket();
+    expect(useCase.execute(olderSocket, {
+      type: 'room.rejoin',
+      version: 1,
+      code: room.code,
+      deviceId: device.id,
+      token,
+      reloaded: false,
+    })).toBe(true);
+    expect(device.version).toBe(1);
+    expect(room.version).toBe(3);
   });
 
-  it('should reject missing room, version mismatch, wrong token, and rate-limited addresses', () => {
-    const { room, device } = registry.createRoom(2, 1, new FakeRoomSocket());
+  it('should reject missing room, wrong token, and rate-limited addresses', () => {
+    const { room, device, token } = registry.createRoom(2, 1, new FakeRoomSocket());
 
     const missing = new FakeRoomSocket('198.51.100.5');
-    expect(useCase.execute(missing, { type: 'room.rejoin', version: 2, code: 'ZZZZZZ', deviceId: device.id, token: device.token, reloaded: false })).toBe(false);
+    expect(useCase.execute(missing, { type: 'room.rejoin', version: 2, code: 'ZZZZZZ', deviceId: device.id, token, reloaded: false })).toBe(false);
     expect(missing.sent).toEqual([{ type: 'error', code: 'room-not-found' }]);
-
-    const wrongVersion = new FakeRoomSocket('198.51.100.5');
-    expect(useCase.execute(wrongVersion, { type: 'room.rejoin', version: 1, code: room.code, deviceId: device.id, token: device.token, reloaded: false })).toBe(false);
-    expect(wrongVersion.sent).toEqual([{ type: 'error', code: 'version-mismatch' }]);
 
     for (let i = 0; i < 9; i += 1) {
       const badToken = new FakeRoomSocket('198.51.100.5');
@@ -102,7 +116,7 @@ describe('RejoinRoomUseCase', () => {
     }
 
     const blocked = new FakeRoomSocket('198.51.100.5');
-    expect(useCase.execute(blocked, { type: 'room.rejoin', version: 2, code: room.code, deviceId: device.id, token: device.token, reloaded: false })).toBe(false);
+    expect(useCase.execute(blocked, { type: 'room.rejoin', version: 2, code: room.code, deviceId: device.id, token, reloaded: false })).toBe(false);
     expect(blocked.sent).toEqual([{ type: 'error', code: 'too-many-attempts' }]);
   });
 });

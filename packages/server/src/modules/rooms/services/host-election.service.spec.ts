@@ -6,12 +6,13 @@ import { FakeRoomSocket } from '../testing/fake-room-transport.js';
 import { HostElectionService } from './host-election.service.js';
 
 
-function makeDevice(id: string, online = true, peers: [string, PeerLink][] = []): RoomDevice {
+function makeDevice(id: string, online = true, peers: [string, PeerLink][] = [], version = 1): RoomDevice {
   return {
     id,
     seats: 1,
     page: 1,
-    token: `tok-${id}`,
+    version,
+    tokenHash: `hash-${id}`,
     socket: online ? new FakeRoomSocket() : null,
     peers: new Map(peers),
     disconnectTimer: null,
@@ -106,5 +107,21 @@ describe('HostElectionService', () => {
 
     room.hostMissingReports.set('b', 10_000);
     expect(service.shouldReplaceHostOnMissing(room, 10_000)).toBe(true);
+  });
+
+  it('should prefer candidates on the outgoing host version and fall back when none match', () => {
+    const host = makeDevice('host', true, [], 2);
+    const newerWithLinks = makeDevice('newer', true, [['same', { pingMs: 10, relayed: false }]], 3);
+    const sameVersion = makeDevice('same', true, [], 2);
+    const room = makeRoom([host, newerWithLinks, sameVersion], 'host');
+
+    expect(service.selectNextHost(room)?.id).toBe('same');
+
+    const onlyDifferent = makeRoom([host, newerWithLinks], 'host');
+    expect(service.selectNextHost(onlyDifferent)?.id).toBe('newer');
+
+    const afterRemoval = makeRoom([newerWithLinks, sameVersion], 'host');
+    expect(service.selectNextHost(afterRemoval, 2)?.id).toBe('same');
+    expect(service.selectNextHost(afterRemoval)?.id).toBe('newer');
   });
 });
