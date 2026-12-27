@@ -27,11 +27,11 @@ export function abrirResultado(ordem, agora) {
   const tempos = temposDe(ordem, agora);
   $('resultado-lista').replaceChildren(...ordem.map((k, i) => {
     const li = document.createElement('li'), cor = document.createElement('i'), nome = document.createElement('span'), tempo = document.createElement('b');
-    li.className = k.humano ? 'eu' : '';
+    li.className = k.local ? 'eu' : '';
     li.style.setProperty('--ordem', i);
     li.dataset.lugar = i + 1;
     cor.style.background = `#${k.heroi.cores.roupa.toString(16).padStart(6, '0')}`;
-    nome.textContent = k.heroi.nome + (k.humano && JOGADORES > 1 ? ` (Jogador ${k.indice + 1})` : '');
+    nome.textContent = k.heroi.nome + (k.local && JOGADORES > 1 ? ` (Jogador ${k.indice + 1})` : '');
     tempo.textContent = relogio(tempos[i]);
     li.append(cor, nome, tempo);
     return li;

@@ -37,12 +37,13 @@ function voarSozinho(k, dt) {
 }
 
 function dirigir(k, dt) {
-  let cmd = k.humano && !k.fim ? C.comando(k.indice) 
-    : comandoRival(k, { dt, relogio: corrida.relogio, lider: Math.max(...corrida.humanos.map((h) => h.s)), poderes: corrida.poderes });
+  const comandaAqui = k.piloto === 'aqui' && !k.fim;
+  const cmd = comandaAqui ? C.comando(k.indice)
+    : comandoRival(k, { dt, relogio: corrida.relogio, lider: Math.max(...corrida.pessoas.map((k) => k.s)), poderes: corrida.poderes });
   k.apertouPoder = cmd.poder;
   k.mira = cmd.mira;
   // Logo depois da batida o rival perde um pouco a direção, senão ele volta na hora para cima do outro
-  if (!k.humano) cmd.lado *= 1 - 0.85 * Math.min(1, Math.abs(k.empurrao) / 5);
+  if (k.piloto === 'robo') cmd.lado *= 1 - 0.85 * Math.min(1, Math.abs(k.empurrao) / 5);
   if (k.fim) cmd.ritmo = 0.6;
   const acelera = k.acelerando = !cmd.freia && cmd.acelera;
   let max = k.turbo > 0 ? VEL_TURBO : velocidadeFinal(k.heroi) * (cmd.ritmo ?? 1);
@@ -67,7 +68,7 @@ function dirigir(k, dt) {
   if (k.amassado > 0) k.v = Math.max(-10, Math.min(k.v, 10));
 
   k.giro += (cmd.lado - k.giro) * suave(14, dt);
-  if (k.humano && !k.fim) {
+  if (comandaAqui) {
     // Direção livre: o kart aponta para onde o jogador virar, até na contramão.
     // Parado ele não vira; de ré, vira ao contrário, como um carro.
     const embalo = k.v / (Math.abs(k.v) + 5), forca = cmd.acelera && k.v >= 0 ? Math.max(0.45, embalo) : embalo;
@@ -91,17 +92,17 @@ function dirigir(k, dt) {
 
 function contarVoltas(k, aoTerminar) {
   const volta = limitar(Math.floor(k.s / P.COMPRIMENTO) + 1, 1, VOLTAS);
-  if (volta > k.volta) { k.volta = volta; if (k.humano) S.sons[volta === VOLTAS ? 'ultimaVolta' : 'volta'](); }
+  if (volta > k.volta) { k.volta = volta; if (k.local) S.sons[volta === VOLTAS ? 'ultimaVolta' : 'volta'](); }
   if (!k.fim && k.s >= VOLTAS * P.COMPRIMENTO) {
     k.fim = ++corrida.chegaram;
     k.tempo = corrida.relogio - corrida.verdeEm;
-    if (k.humano) aoTerminar(k);
+    if (k.pessoa) aoTerminar(k);
   }
 }
 
 export function darTurbo(k, t) {
   if (k.tonto > 0 || k.grudado > 0 || k.cambalhota > 0 || k.amassado > 0 || k.foguete > 0) return false;
   k.turbo = Math.max(k.turbo, t);
-  if (k.humano) S.sons.turbo();
+  if (k.local) S.sons.turbo();
   return true;
 }

@@ -25,7 +25,7 @@ export function criarSistemaEscudos(ctx) {
   function ligar(k, tempo) {
     k.escudo = DURACAO_ESCUDO;
     k.inicioEscudo = tempo;
-    if (k.humano) sons.escudo();
+    if (k.local) sons.escudo();
   }
   function apagar(k) {
     const bolha = bolhas.get(k);
@@ -42,7 +42,7 @@ export function criarSistemaEscudos(ctx) {
     ctx.posicao(k.s, k.d, 1.6, ponto);
     ctx.soltar(ponto, corDaBandeira(k.heroi), 18, 17);
     ctx.soltar(ponto, 0xffffff, 8, 12);
-    if (k.humano) sons.escudoQuebrou();
+    if (k.local) sons.escudoQuebrou();
     return true;
   }
   function atualizar(k, tempo) {

@@ -83,7 +83,7 @@ export function criarSistemaCaixas(ctx) {
     c.some = tempo + 5;
     c.malha.visible = false;
     for (const cor of CORES_CAIXA) ctx.soltar(c.malha.position, cor, 5, 14);
-    if (k.humano) sons.caixa();
+    if (k.local) sons.caixa();
     if (!k.poder && !k.sorteio) k.sorteio = tempo + 0.8;
   }
 
@@ -97,7 +97,7 @@ export function criarSistemaCaixas(ctx) {
 
   function virarDeCabeca(k, c, tempo, salto = PULO) {
     derrubar(k, tempo, salto);
-    if (c.dono.humano || k.humano) sons.armadilha();
+    if (c.dono.local || k.local) sons.armadilha();
     for (const cor of CORES_CAIXA) ctx.soltar(c.malha.position, cor, 5, 14);
   }
 

@@ -23,7 +23,7 @@ export function arrumarTela() {
   L = innerWidth; A = innerHeight;
   render.setPixelRatio(Math.min(devicePixelRatio, 2));
   render.setSize(L, A, false);
-  corrida.humanos.forEach((k) => {
+  corrida.locais.forEach((k) => {
     const [x, y, l, a] = janela(k.indice);
     k.camera.aspect = l / a; k.camera.updateProjectionMatrix();
     k.placar.style.setProperty('--larg', `${l}px`);
@@ -100,11 +100,11 @@ export function desenhar(dt) {
   }
   corrida.karts.forEach((k) => vestirKart(k, corrida.estado === 'pausa' || corrida.estado === 'contagem' ? 0 : dt));
   corrida.mapa();
-  corrida.humanos.forEach((k) => {
+  corrida.locais.forEach((k) => {
     moverCamera(k, dt);
     const [x, y, l, a] = janela(k.indice);
     render.setViewport(x, A - y - a, l, a); render.setScissor(x, A - y - a, l, a);
-    corrida.humanos.forEach((outro) => { if (outro !== k) arrumarEtiqueta(outro, k); });
+    corrida.locais.forEach((outro) => { if (outro !== k) arrumarEtiqueta(outro, k); });
     iluminar(k.m.grupo.position);
     render.render(cena, k.camera);
     const [lugar, info] = k.placar.children;

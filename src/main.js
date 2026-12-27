@@ -29,7 +29,7 @@ function musicaDoMomento() {
   if (corrida.estado === 'menu') return [pistasAbertas() ? `previa-${pistaEscolhida()}` : 'menu'];
   if (corrida.estado === 'podio') return [temaDoPodio()];
   if (corrida.estado !== 'corrida') return [''];
-  const correndo = corrida.humanos.filter((k) => !k.fim);
+  const correndo = corrida.locais.filter((k) => !k.fim);
   if (correndo.some((k) => k.cometa > 0)) return ['cometa', 1.35];
   return [PISTAS[atual].id, correndo.some((k) => k.volta === VOLTAS) ? 1.18 : 1];
 }
@@ -37,7 +37,7 @@ function musicaDoMomento() {
 let caiu = false; // o controle de quem joga sozinho
 C.eventos.desligou = () => { pausar(true); caiu = corrida.estado === 'pausa'; };
 function cuidarDosControles() {
-  const j = C.semControle(), k = corrida.humanos[j];
+  const j = C.semControle(), k = corrida.locais[j];
   if (corrida.estado !== 'pausa' || C.sozinho.controle !== null) caiu = false;
   $('pausa-aviso').hidden = j < 0 && !caiu;
   if (caiu) $('pausa-aviso').textContent = 'O controle desligou. Ligue de novo e aperte um botão nele.';
@@ -87,8 +87,8 @@ function quadroDoJogo(agora) {
   if (corrida.estado !== 'pausa' || agora - desenhadoEm > DESENHO_NA_PAUSA) { desenhar(dt); desenhadoEm = agora; }
   // Na contagem já dá para ouvir o motor e acelerar parado
   const livre = corrida.estado === 'contagem';
-  S.somDosMotores(corrida.humanos.map((k) => ({
-    vel: k.v, acelera: livre ? C.comando(k.indice).acelera : k.acelerando, livre, foguete: k.foguete > 0,
+  S.somDosMotores(corrida.locais.map((k) => ({
+    vel: k.v, acelera: livre && k.piloto === 'aqui' ? C.comando(k.indice).acelera : k.acelerando, livre, foguete: k.foguete > 0,
     ativo: livre || corrida.estado === 'corrida', alto: JOGADORES === 1 ? 1 : 0.7,
   })));
   S.cuidarDoSom();

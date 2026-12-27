@@ -19,7 +19,7 @@ function mostrar(n) {
 
 export function prepararLargada() {
   corrida.contagem = DURACAO; // segundos até o verde; depois dele, fica negativa
-  corrida.humanos.forEach((k) => { k.pisando = k.largouBem = false; k.soltouEm = Infinity; k.pisouEm = Infinity; });
+  corrida.locais.forEach((k) => { k.pisando = k.largouBem = false; k.soltouEm = Infinity; k.pisouEm = Infinity; });
   mostrar(3);
 }
 
@@ -41,11 +41,11 @@ export function passoDaLargada(dt) {
   if (verde) {
     S.sons.vai();
     // Os rivais craques também acertam a largada de vez em quando
-    for (const k of corrida.karts) if (!k.humano && Math.random() < 0.5 * k.habilidade) darTurbo(k, ARRANCADINHA);
+    for (const k of corrida.karts) if (!k.pessoa && Math.random() < 0.5 * k.habilidade) darTurbo(k, ARRANCADINHA);
   }
   if (corrida.contagem > -DEPOIS)
-    for (const k of corrida.humanos)
-      if (pisouNaHora(k) && n === 0 && !k.largouBem) k.largouBem = darTurbo(k, ARRANCADINHA);
+    for (const k of corrida.locais)
+      if (k.piloto === 'aqui' && pisouNaHora(k) && n === 0 && !k.largouBem) k.largouBem = darTurbo(k, ARRANCADINHA);
   if (corrida.contagem <= -0.8) $('contagem').hidden = true;
   else mostrar(Math.min(3, n));
   return verde;

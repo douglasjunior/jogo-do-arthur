@@ -43,7 +43,7 @@ function bater(a, b, lado, atras, frente) {
   meio.y += 0.8;
   soltar(meio, 0xffd23f, 5, 9, 0.35);
   soltar(meio, 0xfffaf0, 4, 7, 0.3);
-  if (a.humano || b.humano) S.sons.batida(Math.max(va, vb));
+  if (a.local || b.local) S.sons.batida(Math.max(va, vb));
 }
 
 // Desencosta os dois; se um não pode sair do lugar, o outro sai por ele

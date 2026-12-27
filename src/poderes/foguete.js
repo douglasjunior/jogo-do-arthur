@@ -55,7 +55,7 @@ export function criarSistemaFoguetes(ctx) {
     }
     voando.get(k).inicio = tempo;
     estourar(k);
-    if (k.humano) sons.foguete();
+    if (k.local) sons.foguete();
   }
 
   function atualizar(k, tempo) {
@@ -66,7 +66,7 @@ export function criarSistemaFoguetes(ctx) {
       voando.delete(k);
       estourar(k);
       k.protegidoAte = tempo + 2;
-      if (k.humano) sons.desamassar();
+      if (k.local) sons.desamassar();
       return;
     }
     const t = Math.min(1, (tempo - f.inicio) / TRANSFORMA), volta = 1 - t;

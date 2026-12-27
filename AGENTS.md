@@ -31,6 +31,14 @@ Jogo de kart em 3D para o navegador, feito por um pai e o filho de 6 anos. Este 
 | `src/som/` | Motor, efeitos e músicas |
 | `src/tela/` | Menu, escolha de pista, dupla, pódio e ajuda |
 
+## Papéis de um kart
+
+Cada kart tem um `id` de 0 a 5 e três papéis. Escolha pelo que o código decide:
+
+- `pessoa`: é de alguém, não um rival. Serve para as regras, como o fim da corrida. Lista em `corrida.pessoas`.
+- `local`: joga neste aparelho. Serve para câmera, placar e som. Lista em `corrida.locais`.
+- `piloto`: quem dirige agora, `'aqui'`, `'robo'` ou `'rede'` (outro aparelho).
+
 ## Pistas
 
 As pistas ficam em `src/mundo/pistas.js`, e a conta do traçado em `src/mundo/pista.js`.

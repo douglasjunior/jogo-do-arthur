@@ -45,7 +45,7 @@ export function criarTransformacoes(ctx) {
     k.turbo = 0;
     k.v = Math.min(k.v, 10);
     perderPoder(k);
-    k.somAmassado = dono.humano || k.humano;
+    k.somAmassado = dono.local || k.local;
   }
 
   function restaurarCometa(k) {

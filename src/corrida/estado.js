@@ -3,7 +3,8 @@ export const corrida = {
   estado: 'menu',
   antes: 'corrida',
   karts: [],
-  humanos: [],
+  locais: [],
+  pessoas: [],
   relogio: 0,
   contagem: 0,
   escolhidos: [0, 1], // personagem do jogador 1 e do jogador 2

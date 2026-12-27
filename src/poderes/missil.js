@@ -17,7 +17,7 @@ const tintas = new Map();
 
 export function criarSistemaMisseis(ctx) {
   const misseis = [], ponto = new THREE.Vector3();
-  let ultimoMissilContraHumano = -Infinity;
+  let ultimoMissilContraPessoa = -Infinity;
 
   // Na contramão, a frente do kart aponta para trás na pista
   const rumoDe = (k, sentido) => (Math.cos(k.a) < 0 ? -sentido : sentido);
@@ -47,7 +47,7 @@ export function criarSistemaMisseis(ctx) {
   const alvoDe = (k, karts, sentido) => maisPerto(k, rumoDe(k, sentido), karts);
 
   function podeLancar(k, alvo, tempo) {
-    return !(!k.humano && alvo?.humano && tempo - ultimoMissilContraHumano < 15);
+    return !(!k.pessoa && alvo?.pessoa && tempo - ultimoMissilContraPessoa < 15);
   }
 
   // sentido: 1 para frente, -1 para trás. O míssil sai reto e só persegue quando chega perto de alguém
@@ -60,18 +60,18 @@ export function criarSistemaMisseis(ctx) {
     for (let i = 0; i < 4; i++) ctx.peca(malha, aleta, tinta).rotation.z = i * Math.PI / 2;
     const chama = ctx.peca(malha, esfera, fogo, 0, 0, -0.9);
     chama.scale.set(0.18, 0.18, 0.5);
-    const rumo = rumoDe(k, sentido), contraHumano = !!proximo?.humano;
+    const rumo = rumoDe(k, sentido), contraPessoa = !!proximo?.pessoa;
+    const envolveLocal = k.local || !!proximo?.local;
     // Com alguém ou algum poder colado no kart, o míssil sai mais perto para não nascer depois dele
     const contra = vindoContra(k, k, rumo, 4.2);
     if (contra) proximo = contra;
     const saida = proximo ? Math.max(0, Math.min(3.2, P.distCurta(proximo.s, k.s) * rumo - 1)) : 3.2;
-    const envolveHumano = k.humano || contraHumano;
-    const m = { dono: k, alvo: null, envolveHumano, rumo, s: k.s + saida * rumo, d: k.d, vida: 10, rastro: 0, malha, chama, cor };
+    const m = { dono: k, alvo: null, envolveLocal, rumo, s: k.s + saida * rumo, d: k.d, vida: 10, rastro: 0, malha, chama, cor };
     ctx.colocar(m, 1);
     ctx.grupo.add(malha);
     misseis.push(m);
-    if (!k.humano && contraHumano) ultimoMissilContraHumano = tempo;
-    if (envolveHumano) sons.lancarMissil();
+    if (!k.pessoa && contraPessoa) ultimoMissilContraPessoa = tempo;
+    if (envolveLocal) sons.lancarMissil();
   }
 
   // Parado pela teia ou pela caixinha armadilha, o míssil explode ali mesmo
@@ -84,7 +84,7 @@ export function criarSistemaMisseis(ctx) {
       }
     ctx.soltar(m.malha.position, 0xfffcf4, 22, 22);
     ctx.soltar(m.malha.position, 0xff7a2b, 18, 28);
-    if (m.envolveHumano || barreira.dono.humano) sons.explosao();
+    if (m.envolveLocal || barreira.dono.local) sons.explosao();
   }
 
   function mover(dt, ativos, tempo, podeAcertar, barreiras) {
@@ -95,7 +95,7 @@ export function criarSistemaMisseis(ctx) {
       m.vida -= dt;
       m.alvo ??= maisPerto(m, m.rumo, ativos.filter((k) => podeAcertar(k) && !k.cambalhota), FARO);
       if (m.alvo) {
-        m.envolveHumano ||= m.alvo.humano;
+        m.envolveLocal ||= m.alvo.local;
         const passou = P.distCurta(m.s, m.alvo.s) * m.rumo;
         if (passou >= 2.3 && passou < 10) m.alvo = null;
       }
@@ -120,7 +120,7 @@ export function criarSistemaMisseis(ctx) {
         }
         ctx.soltar(m.malha.position, m.cor, 16, 24);
         ctx.soltar(m.malha.position, 0xffba62, 14, 20);
-        if (m.envolveHumano || atingido?.humano) sons.explosao();
+        if (m.envolveLocal || atingido?.local) sons.explosao();
         ctx.grupo.remove(m.malha);
         misseis.splice(i, 1);
       } else if (m.rastro <= tempo) {
@@ -143,7 +143,7 @@ export function criarSistemaMisseis(ctx) {
       if (!misseis.includes(m)) continue;
       const outro = misseis.find((x) => encostou(m, x)), b = outro ? null : ctx.bumerangues.find((x) => encostou(m, x));
       if (!outro && !b) continue;
-      if (m.envolveHumano || outro?.envolveHumano || b?.dono.humano) sons.explosao();
+      if (m.envolveLocal || outro?.envolveLocal || b?.dono.local) sons.explosao();
       estourar(m, misseis);
       estourar(outro ?? b, outro ? misseis : ctx.bumerangues);
     }
@@ -157,7 +157,7 @@ export function criarSistemaMisseis(ctx) {
 
   function limpar() {
     misseis.length = 0;
-    ultimoMissilContraHumano = -Infinity;
+    ultimoMissilContraPessoa = -Infinity;
   }
 
   return { misseis, alvoDe, podeLancar, lancar, mover, baterNoAr, perseguindo, limpar };

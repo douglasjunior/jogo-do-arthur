@@ -23,11 +23,11 @@ export function desenharPista(pai, { quadro, COMPRIMENTO }) {
   return svg;
 }
 
-// Devolve a função que atualiza os pontinhos. "donos" são os karts de quem está jogando.
-export function criarMapa(pai, karts, donos) {
+// Devolve a função que atualiza os pontinhos.
+export function criarMapa(pai, karts, locais) {
   const svg = desenharPista(pai, P);
-  // Os donos vão por último para ficar por cima dos outros
-  const meu = (k) => donos.includes(k);
+  // Os karts locais vão por último para ficar por cima dos outros
+  const meu = (k) => locais.includes(k);
   const pinos = [...karts].sort((a, b) => meu(a) - meu(b)).map((k) => {
     return [k, criar(svg, 'circle', { r: meu(k) ? 15 : 9, class: meu(k) ? 'eu' : '', fill: `#${corDaBandeira(k.heroi).toString(16).padStart(6, '0')}` })];
   });

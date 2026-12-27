@@ -9,7 +9,7 @@ export function sortearPilotos(karts) {
   const niveis = [...NIVEIS];
   for (const k of karts) {
     k.habilidade = 0.6;
-    if (!k.humano) {
+    if (!k.pessoa) {
       const [nivel] = niveis.splice(Math.floor(Math.random() * niveis.length), 1);
       k.habilidade = limitar((nivel ?? Math.random()) + entre(-0.1, 0.1), 0, 1);
     }

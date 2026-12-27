@@ -46,10 +46,10 @@ export function criarSistemaBumerangues(ctx) {
     ctx.colocar(b, 1.5);
     ctx.grupo.add(malha);
     bumerangues.push(b);
-    if (k.humano) sons.bumerangue();
+    if (k.local) sons.bumerangue();
   }
 
-  const perto = (b, karts) => karts.some((k) => k.humano && Math.abs(P.distCurta(k.s, b.s)) < 60);
+  const perto = (b, karts) => karts.some((k) => k.local && Math.abs(P.distCurta(k.s, b.s)) < 60);
 
   // "a" é medido a partir da pista: descontar a curva faz ele voar reto de verdade
   function voar(b, dt, ativos) {

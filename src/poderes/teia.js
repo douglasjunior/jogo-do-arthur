@@ -52,7 +52,7 @@ export function criarSistemaTeias(ctx) {
     k.grudado = 1.8;
     k.protegidoAte = tempo + 1.8 + 2;
     k.v = Math.min(k.v, 8);
-    if (c.dono.humano || k.humano) sons.teia();
+    if (c.dono.local || k.local) sons.teia();
     ctx.soltar(c.malha.position, 0xfffcf4, 10, 8);
   }
 

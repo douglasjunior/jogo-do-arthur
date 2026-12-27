@@ -115,7 +115,7 @@ export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrar
     const lista = k.poder === 'teia' ? teias : armadilhas;
     if (k.poder === 'teia') sistemaTeias.largar(k, saidaDe(k, sentido));
     else sistemaCaixas.largarArmadilha(k, saidaDe(k, sentido), tempo);
-    if (sentido > 0 && k.humano) sons.arremesso();
+    if (sentido > 0 && k.local) sons.arremesso();
     // Com o míssil ou o bumerangue já colado atrás, ela nasce em cima dele
     if (sentido < 0 && distancia > 0 && distancia < 7) Object.assign(lista.at(-1), { s: m.s, d: m.d });
   }
@@ -230,7 +230,7 @@ export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrar
     return quadros[Math.floor((0.8 + tempo - k.sorteio) / 0.1) % quadros.length];
   }
   function atualizarPlacar(k, dt) {
-    if (!k.humano) return;
+    if (!k.local) return;
     const tipo = poderNaTela(k);
     mostrarIcone(k.iconePoder, tipo, k.sorteio ? 3 : k.usos, cargaOuro(k));
     avisarPerigo(k, karts(), misseis, sistemaBumerangues.vindoAtras(k), dt);
@@ -241,7 +241,7 @@ export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrar
     posicao(k.s, k.d, 2.4, ponto);
     soltar(ponto, 0xb07cff, 8, 13);
     soltar(ponto, 0xffd23f, 5, 10);
-    if (!k.humano) return;
+    if (!k.local) return;
     sons.perderPoder();
     const caindo = k.iconePoder.cloneNode(true);
     caindo.classList.add('perdido');
@@ -251,7 +251,7 @@ export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrar
     k.placar.append(caindo);
   }
   function mostrarToque(k, ativo) {
-    const tipo = ativo && k ? poderNaTela(k) : '';
+    const tipo = ativo && k?.piloto === 'aqui' ? poderNaTela(k) : '';
     botao.hidden = !tipo;
     mostrarIcone(botao, tipo, k?.sorteio ? 3 : k?.usos, cargaOuro(k), true);
     // Ao lado, um botão menor lança para o lado contrário do normal
@@ -276,7 +276,11 @@ export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrar
     for (const k of ativos) {
       if (k.poder === 'turboOuro' && k.ouroAte && k.ouroAte <= tempo) k.poder = '';
       if (k.sorteio && k.sorteio <= tempo) dar(k, sortear(k.lugar));
-      if (k.humano ? k.apertouPoder : k.usarEm <= tempo || defender(k)) usar(k, k.humano ? k.mira : k.poder === 'bumerangue' ? sistemaBumerangues.miraDoRival(k, ativos) : 0);
+      if (k.piloto === 'aqui') {
+        if (k.apertouPoder) usar(k, k.mira);
+      } else if (k.piloto === 'robo' && (k.usarEm <= tempo || defender(k))) {
+        usar(k, k.poder === 'bumerangue' ? sistemaBumerangues.miraDoRival(k, ativos) : 0);
+      }
       for (const c of caixas)
         if (c.some <= tempo && tocaBonus(c, k)) sistemaCaixas.pegar(k, c, tempo);
     }
