@@ -28,8 +28,7 @@ h1, h2, p { margin: 0; }
 body:not(.racing) #top :is(#b-pause, #b-more), body.racing:not(.top-open) #top > :not(#b-more) { display: none; }
 
 .panel { position: absolute; z-index: 4; display: flex; flex-direction: column; gap: 16px; }
-#menu { left: calc(5vw + env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); width: min(400px, 44vw); align-items: flex-start; }
-.logo { width: 100%; line-height: 0; } .logo img { width: 100%; height: auto; } #menu .logo { width: 125%; }
+.logo { width: 100%; line-height: 0; } .logo img { width: 100%; height: auto; }
 h2 { font-size: 30px; font-weight: 900; line-height: 1.1; }
 
 /* ---------- Windows ----------
@@ -48,7 +47,6 @@ h2 { font-size: 30px; font-weight: 900; line-height: 1.1; }
 input { min-height: 48px; padding: 8px 12px; border: 0; border-radius: 16px; box-shadow: inset 0 4px 0 #2b24561f, 0 0 0 3px var(--ink); font: inherit; color: inherit; background: #fff; text-align: center; user-select: text; -webkit-user-select: text; touch-action: auto; }
 @media (max-height: 460px) { .window { --pad: 16px; padding-bottom: 20px; gap: 12px; } .window > header { --check: 5px; min-height: 46px; padding: 4px 12px calc(8px + 2 * var(--check)); } .window > header h2 { font-size: 24px; } .window .back { min-height: 42px; } .buttons { gap: 14px 16px; } }
 
-.selection { display: flex; align-items: center; gap: 14px; }
 body:not(.reconnecting) #reconnecting,
 body.reconnecting :is(#top, #touch, #countdown, #pause h2:not(#reconnecting), #pause-warning, #pause button:not(#b-leave-room)) { display: none; }
 /* Keep the podium title above and the buttons below so neither covers a character. */
@@ -94,10 +92,8 @@ body.racing.with-touch:not(.arrived) #touch { display: flex; }
 
 @media (orientation: portrait) {
   #finish { padding-top: calc(80px + env(safe-area-inset-top)); }
-  #menu .logo { width: min(560px, 100%); }
-  #menu { width: 90vw; top: auto; bottom: calc(5vh + env(safe-area-inset-bottom)); transform: none; align-items: center; text-align: center; }
 }
-@media (max-height: 460px) { #finish { padding-top: 8px; padding-bottom: 20px; } #finish h2 { font-size: 30px; } #finish p { font-size: 16px; } #menu { gap: 8px; } #menu h1 { display: none; } .large { font-size: 24px; padding: 8px 28px; } }
+@media (max-height: 460px) { #finish { padding-top: 8px; padding-bottom: 20px; } #finish h2 { font-size: 30px; } #finish p { font-size: 16px; } .large { font-size: 24px; padding: 8px 28px; } }
 #menu h2 { color: var(--cream); text-shadow: 0 2px 0 var(--ink), 0 0 6px var(--ink); }
 
 /* Each action has its own color in controller and keyboard help. */
@@ -136,12 +132,32 @@ body.racing.with-touch:not(.arrived) #touch { display: flex; }
 .with-controller [data-controller="Y"]::after { background: #7138bb; }
 .with-keyboard [data-keyboard]::after { content: attr(data-keyboard); padding: 0 .5em; border-radius: 10px; background: #39415f; font-size: .62em; }
 
+/* ---------- Choosing the hero alone ----------
+   The kart is drawn in the space of #stage, with an arrow on each side and the name below. The corners hold everything else,
+   and in a room the list of players takes the right side. */
+body:not(.duo) #menu { inset: 0; display: grid; grid-template: "logo logo . . ." 56px "prev prev stage next next" 1fr "ratings ratings name play play" auto / 1fr auto minmax(0, 46vw) auto 1fr; align-items: end; gap: 0; padding: calc(12px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left)); pointer-events: none; }
+body:not(.duo) #menu button { pointer-events: auto; }
+body:not(.duo) #menu .logo { grid-area: logo; align-self: start; width: clamp(130px, 22vw, 300px); }
+body:not(.duo) #menu .selection { display: contents; }
+.selection > div { grid-area: name; justify-self: center; }
+body:not(.duo) #menu h2 { font-size: clamp(24px, min(8vmin, 4vw), 64px); line-height: 1; white-space: nowrap; }
+/* A turning kart may pass behind the arrows, which lets it be larger. */
+#stage { grid-area: stage; align-self: stretch; margin: -20px -40px 0; }
+body:not(.duo) :is(#prev, #next) { --depth: 7px; align-self: center; width: clamp(60px, 11vmin, 88px); height: clamp(60px, 11vmin, 88px); padding: 0; border-radius: 26px; font-size: clamp(24px, 4.5vmin, 36px); }
+#prev { grid-area: prev; justify-self: end; } #next { grid-area: next; justify-self: start; }
+#ratings { grid-area: ratings; justify-self: start; } #b-play { grid-area: play; justify-self: end; }
+@media (orientation: landscape) { .in-room:not(.duo) #menu { grid-template-columns: 1fr auto minmax(0, 36vw) auto minmax(calc(var(--roster-width) + 90px), 1fr); } }
+/* On a small phone, a long name beside the list only fits in two lines. */
+@media (max-width: 740px) { .in-room:not(.duo) #menu h2 { width: min-content; white-space: normal; text-align: center; } }
+@media (max-height: 460px) { body:not(.duo) #menu { padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); } }
+
 /* Kart ratings during character selection. */
-.ratings { display: grid; grid-template-columns: auto auto; gap: 8px 14px; align-items: center; padding: 12px 16px; border-radius: 18px; background: var(--cream); box-shadow: 0 0 0 3px var(--ink); font-size: 18px; text-align: left; }
+.ratings { display: grid; gap: 4px; align-items: center; padding: 12px 16px; border-radius: 18px; background: var(--cream); box-shadow: 0 0 0 3px var(--ink); font-size: 18px; text-align: left; white-space: nowrap; }
+.duo .ratings { grid-template-columns: auto auto; gap: 8px 14px; white-space: normal; }
 .ratings i { display: flex; gap: 4px; }
 .ratings b { width: 24px; height: 16px; border-radius: 5px; background: #2b245626; }
 .ratings .full { background: #2fae66; } .ratings i:last-child .full { background: var(--fire); }
-@media (max-height: 460px) { .ratings { padding: 6px 12px; gap: 3px 12px; font-size: 15px; } .ratings b { height: 12px; } }
+@media (max-height: 460px) { .ratings { padding: 6px 12px; gap: 3px; font-size: 15px; } .ratings b { width: 16px; height: 12px; } }
 
 .hud .power.lost { animation: drop-power .9s ease-in forwards; }
 @keyframes drop-power { 25% { transform: translate(14px, -22px) rotate(40deg); opacity: 1; } 100% { transform: translate(60px, 130px) rotate(300deg); opacity: 0; } }
@@ -229,12 +245,12 @@ body.in-results :is(#touch, #huds, #countdown, #top #b-pause) { display: none; }
 body:not(.in-menu) #top #b-laps, body.duo #top #b-touch { display: none; }
 #top #b-laps { opacity: 1; white-space: nowrap; }
 /* On the main menu, each player has half the screen below their own kart. */
-.duo #menu { left: 0; right: 0; top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); width: auto; transform: none; display: grid; grid-template-columns: 1fr 1fr; justify-items: center; gap: 16px 0; text-align: center; }
-.duo #menu h1 { display: none; }
+.duo #menu { left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr; justify-items: center; gap: 16px 0; text-align: center; }
+.duo :is(#menu h1, #stage) { display: none; }
 .duo .player { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
 .duo .label, .slot .label { display: block; width: fit-content; padding: 4px 18px; border-radius: 14px; color: #fff; background: var(--player-one); font-size: 20px; font-weight: 900; }
 .duo .second .label { background: var(--player-two); } .slot .label { background: var(--slot); }
-.duo .selection { gap: 8px; } .duo .selection h2 { font-size: clamp(18px, 3vw, 30px); min-width: 5.4em; }
+.duo .selection { display: flex; align-items: center; gap: 8px; } .duo .selection h2 { font-size: clamp(18px, 3vw, 30px); min-width: 5.4em; }
 .duo #b-play { grid-column: 1 / -1; }
 .duo.in-menu::after, .duo.racing::after { content: ''; position: absolute; z-index: 1; background: var(--cream); pointer-events: none; }
 .duo.in-menu::after { left: calc(50% - 3px); top: 0; bottom: 0; width: 6px; }

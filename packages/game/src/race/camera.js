@@ -15,6 +15,8 @@ const ORBIT_SPEED = (2 * Math.PI) / 10; // Once around the kart every ten second
 const ORBIT_DISTANCE = 7.2, ORBIT_HEIGHT = 2.8, MIN_CLEARANCE = 1.6; // Meters.
 
 const q = P.newFrame(), below = P.newFrame(), orbit = new THREE.Vector3(), aimed = new THREE.Vector3(), forward = new THREE.Vector3(), support = new THREE.Vector3();
+const STAGE_WIDTH = 4.8, STAGE_HEIGHT = 4.4, STAGE_MIDDLE = 1.75; // The space a turning kart takes in the menu, in meters.
+const STAGE_TILT = 0.2; // How far the menu camera rises for each meter it moves away.
 const menuHeight = new THREE.Vector3(0, 3.6, 0);
 
 // ---------- Rendering, one viewport per player ----------
@@ -103,6 +105,16 @@ function flyOver() {
   render.render(scene, menuCamera);
 }
 
+// Alone, the kart fills the space that the menu leaves free for it.
+function frameOnStage() {
+  const { left, top, width, height } = $('stage').getBoundingClientRect();
+  const distance = (A / (2 * Math.tan((menuCamera.fov * Math.PI) / 360))) * Math.max(STAGE_WIDTH / width, STAGE_HEIGHT / height);
+  menuCamera.position.copy(q.p).addScaledVector(q.t, -distance);
+  menuCamera.position.y += STAGE_MIDDLE + distance * STAGE_TILT;
+  menuCamera.lookAt(q.p.x, q.p.y + STAGE_MIDDLE, q.p.z);
+  menuCamera.setViewOffset(L, A, L / 2 - left - width / 2, A / 2 - top - height / 2, L, A);
+}
+
 export function draw(dt) {
   moveParts(race.state === 'paused' ? 0 : dt);
   render.setScissorTest(true);
@@ -112,16 +124,15 @@ export function draw(dt) {
   if (race.state === 'menu') {
     P.frame(P.LENGTH - 14, q);
     illuminate(q.p);
-    // In duo, each player's kart appears in their own half.
-    const n = race.showcases.length, landscape = n === 1 && L > A;
-    const roster = $('room-heroes'), gutter = roster.hidden || L < A ? 0 : L - roster.offsetLeft + 6;
-    const l = (L - gutter) / n, aspect = l / A;
-    menuCamera.aspect = aspect; menuCamera.updateProjectionMatrix();
-    const distance = n > 1 ? 12.5 * Math.max(1, 0.6 / aspect) : 10.5 * (gutter ? Math.max(1, 0.52 / aspect) : 1);
-    menuCamera.position.copy(q.p).addScaledVector(q.t, -distance).add(menuHeight);
-    // In solo, offset the camera so the hero sits to the right of the title.
-    forward.copy(q.p).addScaledVector(q.r, landscape ? -2.6 : 0);
-    menuCamera.lookAt(forward.x, forward.y + (landscape ? 1.7 : n > 1 ? 0.2 : -0.6), forward.z);
+    const n = race.showcases.length, roster = $('room-heroes');
+    // In duo, each player's kart appears in their own half, beside the room list.
+    const gutter = n === 1 || roster.hidden || L < A ? 0 : L - roster.offsetLeft + 6;
+    const l = (L - gutter) / n;
+    menuCamera.aspect = l / A; menuCamera.updateProjectionMatrix();
+    if (n > 1) {
+      menuCamera.position.copy(q.p).addScaledVector(q.t, -12.5 * Math.max(1, 0.6 / menuCamera.aspect)).add(menuHeight);
+      menuCamera.lookAt(q.p.x, q.p.y + 0.2, q.p.z);
+    } else frameOnStage();
     race.showcases.forEach(({ group: g, flag }, j) => {
       // Follow the track's tilt first, then turn on its surface.
       g.position.copy(q.p);
@@ -135,7 +146,7 @@ export function draw(dt) {
       if (extra) menuCamera.setViewOffset(l, A, 0, 0, l + extra, A);
       render.setViewport(j * l, 0, l + extra, A); render.setScissor(j * l, 0, l + extra, A);
       render.render(scene, menuCamera);
-      if (extra) menuCamera.clearViewOffset();
+      menuCamera.clearViewOffset();
     });
     return;
   }
