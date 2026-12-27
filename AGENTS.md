@@ -30,7 +30,9 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/world/themes/` | Each track's world |
 | `src/race/` | Start, steering, collisions, rivals, and camera |
 | `src/race/snapshot.js` | Capturing and restoring race state |
-| `src/net/messages.js` | Reading and writing state as bytes |
+| `src/net/` | Room WebSocket client (`room.js`), WebRTC links (`link.js`, `path.js`), clock sync (`clock.js`), session (`session.js`), and binary state encoding (`messages.js`) |
+| `network-test.html`, `src/net-test.js` | Standalone page for testing real-device WebRTC and TURN connectivity |
+| `test/` | Rstest unit specs for `src/net/` (not published to GitHub Pages) |
 | `src/powers/` | Power rules, draws, and track items |
 | `src/powers/effects/` | Meshes, sparks, sounds, icons, and power warnings |
 | `src/sound/` | Engine sounds, effects, and music |
@@ -131,7 +133,7 @@ The room server is a NestJS 12 / TypeScript service with `ws` and `zod`, keeping
 - `pnpm build` — build `packages/server`
 - `pnpm ts` — type-check `packages/server`
 - `pnpm lint`, `pnpm lint:fix` — lint `packages/server` and root config files (`packages/game` is excluded)
-- `pnpm test`, `pnpm test:cov` — run Rstest specs (100% lines, statements, and functions required)
+- `pnpm test`, `pnpm test:cov` — run Rstest specs for `packages/server` and `packages/game/src/net/` (100% lines, statements, and functions required for `packages/server/src` and `packages/game/src/net/{clock,room,link,path,session}.js`)
 
 ### Deployment
 
@@ -142,7 +144,7 @@ A push to `main` that changes something in the server image runs `.github/workfl
 ## Before committing and publishing
 
 - For `packages/server`: run `pnpm build`, `pnpm ts`, `pnpm lint`, and `pnpm test:cov` (100% coverage).
-- For `packages/game`: run `node --check` on changed files.
+- For `packages/game`: run `node --check` on changed files and `pnpm test:cov` when changing `src/net/`.
 - Tilt sensors require a secure address, either HTTPS or localhost. To test from an iPad on the home network, use the published page.
 - Run a full race on every changed track. Check that the console is clear and that the karts stay within the track limits.
 - Check desktop, portrait phone, and landscape phone layouts. Check split screen if the camera changed.

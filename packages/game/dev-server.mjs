@@ -10,7 +10,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT_NUMBER = Number(process.env.PORT) || 8080;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 // Only these paths are served so the rest of the folder stays private.
-const ALLOWED_PATHS = /^(?!.*\.\.)\/(index\.html|style\.css|src\/([\w-]+\/)*[\w.-]+\.js|vendor\/[\w.-]+\.js)$/;
+const ALLOWED_PATHS = /^(?!.*\.\.)\/(index\.html|network-test\.html|style\.css|src\/([\w-]+\/)*[\w.-]+\.js|vendor\/[\w.-]+\.js)$/;
 
 // Open game pages get a notification when a game file changes.
 const screens = new Set();
@@ -18,6 +18,7 @@ async function version() {
   const entries = await readdir(path.join(ROOT, 'src'), { recursive: true, withFileTypes: true });
   const files = [
     path.join(ROOT, 'index.html'),
+    path.join(ROOT, 'network-test.html'),
     path.join(ROOT, 'style.css'),
     ...entries.filter((e) => e.isFile()).map((e) => path.join(e.parentPath ?? e.path, e.name)),
   ];
@@ -32,7 +33,9 @@ const notify = () => {
   }, 1000);
 };
 watch(path.join(ROOT, 'src'), { recursive: true }, notify);
-watch(ROOT, (_, changedFile) => { if (changedFile === 'index.html' || changedFile === 'style.css') notify(); });
+watch(ROOT, (_, changedFile) => {
+  if (changedFile === 'index.html' || changedFile === 'network-test.html' || changedFile === 'style.css') notify();
+});
 setInterval(() => screens.forEach((t) => t.write(': hi\n\n')), 20000);
 
 createServer(async (req, res) => {

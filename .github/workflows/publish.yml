@@ -27,7 +27,7 @@ jobs:
       - name: Stage game files
         run: |
           mkdir site
-          cp -r packages/game/{index.html,style.css,src,vendor} site/
+          cp -r packages/game/{index.html,network-test.html,style.css,src,vendor} site/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
