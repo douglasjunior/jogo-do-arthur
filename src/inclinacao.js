@@ -3,7 +3,7 @@
 import { daApple } from './util.js';
 
 const RETO = 3, TUDO = 24; // graus: até RETO o kart vai reto, em TUDO ele vira o máximo
-const ESPERA = 1500; // milissegundos até desistir de um aparelho sem sensor
+const ESPERAS = 30; // esperas de 50 ms até desistir. Conta as esperas, e não o relógio, porque montar a pista pode atrasar a leitura
 const RAD = Math.PI / 180;
 let valendo = false, ligado = false, leu = false, temGiro = false, lado = 0;
 const media = [0, 0, 0];
@@ -39,7 +39,7 @@ export async function ligarSensor() {
   // Quem decide é a leitura chegar ou não: a resposta só serve para explicar o motivo
   addEventListener('deviceorientation', girou);
   addEventListener('devicemotion', acelerou);
-  for (const fim = performance.now() + ESPERA; !leu && performance.now() < fim;) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; !leu && i < ESPERAS; i++) await new Promise((r) => setTimeout(r, 50));
   ligado = leu;
   if (ligado) return '';
   removeEventListener('deviceorientation', girou);

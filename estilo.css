@@ -132,8 +132,15 @@ body.com-toque .placar:first-child .poder { display: none; }
 body.inclina #toque [data-acao="esq"], body.inclina #toque [data-acao="dir"] { display: none; }
 body.inclina #toque [data-acao="poder"] { position: static; width: clamp(92px, 17vmin, 150px); height: clamp(92px, 17vmin, 150px); }
 body.inclina #toque #b-contrario { position: static; width: clamp(76px, 13vmin, 120px); }
-#virar { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; text-align: center; color: var(--creme); background: var(--tinta); }
+.cobre { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; text-align: center; color: var(--creme); background: var(--tinta); }
 #virar svg { width: 150px; fill: none; stroke: var(--sol); stroke-width: 4; stroke-linecap: round; animation: virar 2.2s ease-in-out infinite; }
+#sem-sensor { justify-content: safe center; gap: 18px; overflow-y: auto; }
+#sem-sensor ol { display: grid; gap: 10px; margin: 0; padding-left: 1.4em; max-width: 34em; text-align: left; font-size: 1.1rem; line-height: 1.35; }
+#sem-sensor li::marker { color: var(--sol); font-weight: bold; }
+#sem-sensor.um-so ol { padding: 0; list-style: none; text-align: center; }
+#sem-sensor .botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+#b-tentar { background: var(--sol); }
+#b-tentar:disabled { opacity: 0.6; }
 @keyframes virar { 0%, 20% { transform: none; } 60%, 100% { transform: rotate(-90deg); } }
 #b-toque svg { width: 38px; } #b-toque .riscado { display: none; stroke: var(--fogo); } #b-toque[aria-pressed="false"] .riscado { display: block; }
 

@@ -12,17 +12,20 @@ const ICONES = {
   inclina: '<svg viewBox="2 2 36 28" aria-hidden="true"><g transform="rotate(-18 20 17)"><rect x="8" y="10" width="24" height="14" rx="3"/><path d="M28 16v2"/></g><path d="M4 13q0-6 5-9m0 0-5 .5M9 4l.5 5M36 19q0 6-5 9m0 0 5-.5m-5 .5-.5-5"/></svg>',
 };
 // No Android ninguém pergunta: com o sensor bloqueado, como o Brave já vem, só a pessoa libera, nas configurações.
-// E o navegador nem sempre conta que bloqueou, então o aviso é o mesmo para quando a leitura não chega
-const LIBERAR = `${navigator.brave ? 'O Brave bloqueia o sensor de virar. Para liberar, abra o menu do Brave' : 'O navegador não deixou usar o sensor. Para liberar, abra o menu ⋮ do navegador'} e vá em Configurações → Configurações do site → Sensores de movimento. Permita, volte ao jogo e toque na mãozinha de novo.`;
+// E o navegador nem sempre conta que bloqueou, então a explicação é a mesma para quando a leitura não chega
+const LIBERAR = {
+  titulo: navigator.brave ? 'O Brave bloqueou o sensor de virar' : 'O navegador bloqueou o sensor de virar',
+  passos: [`Abra o menu ${navigator.brave ? 'do Brave' : '⋮ do navegador'} e toque em Configurações`, 'Toque em Configurações do site', 'Toque em Sensores de movimento e permita', 'Volte ao jogo e toque em Tentar de novo'],
+};
 const MOTIVOS = {
-  endereco: 'Para dirigir virando o aparelho, abra o jogo pelo endereço da internet, que começa com https.',
-  negado: daApple ? 'O aparelho não deixou usar o sensor. Feche o jogo, abra de novo e toque em Permitir.' : LIBERAR,
-  sem: daApple ? 'Este aparelho não tem o sensor de virar. Use os botões da tela.' : LIBERAR,
+  endereco: { titulo: 'Aqui não dá para virar o aparelho', passos: ['Abra o jogo pelo endereço da internet, que começa com https'], semVolta: true },
+  negado: daApple ? { titulo: 'O aparelho não deixou usar o sensor', passos: ['Toque em Tentar de novo e depois em Permitir', 'Se ele não perguntar, feche o navegador e abra o jogo outra vez'] } : LIBERAR,
+  sem: daApple ? { titulo: 'Este aparelho não tem o sensor de virar', passos: [], semVolta: true } : LIBERAR,
 };
 
 const guardado = localStorage.getItem('toque');
 let modo = daParaVirar ? (guardado === 'inclina' ? 'inclina' : 'toque') : guardado === '1' ? 'toque' : 'nada';
-let pausar = () => {}, pedindo = false, travada = false;
+let pausar = () => {}, pedindo = false, falha = '', travada = false;
 const inclinando = () => modo === 'inclina' && usandoToque() && !C.dupla.donos;
 
 // No Android em tela inteira dá para prender a tela deitada. Nos outros, quem segura a corrida é o aviso de virar
@@ -30,10 +33,20 @@ function prenderDeitada() {
   if (inclinando()) screen.orientation?.lock?.('landscape').then(() => { travada = true; if (!inclinando()) prenderDeitada(); }, () => {});
   else if (travada) { travada = false; screen.orientation.unlock(); }
 }
-function conferirPosicao() {
-  const virar = inclinando() && emPe.matches;
+// As telas que cobrem o jogo: a do sensor que não funcionou e a de virar o aparelho
+function conferirTelas() {
+  const semSensor = inclinando() && !!falha, virar = inclinando() && !falha && emPe.matches;
+  $('sem-sensor').hidden = !semSensor;
   $('virar').hidden = !virar;
-  if (virar) pausar();
+  if (semSensor || virar) pausar();
+}
+function explicarFalha() {
+  const { titulo, passos, semVolta } = MOTIVOS[falha];
+  $('sem-sensor').querySelector('h2').textContent = titulo;
+  $('sem-sensor').querySelector('ol').replaceChildren(...passos.map((p) => Object.assign(document.createElement('li'), { textContent: p })));
+  $('sem-sensor').classList.toggle('um-so', passos.length < 2);
+  $('b-tentar').hidden = !!semVolta;
+  $('dica-tela').hidden = true;
 }
 // Quem está com controle ou teclado não precisa dos botões na tela
 export function mostrarToque() {
@@ -45,23 +58,25 @@ export function mostrarToque() {
   b.setAttribute('aria-pressed', modo !== 'nada');
   b.setAttribute('aria-label', modo === 'inclina' ? 'Dirigir virando o aparelho' : 'Dirigir com os botões da tela');
   prenderDeitada();
-  conferirPosicao();
+  conferirTelas();
 }
 function trocar(novo) {
   modo = novo;
+  falha = '';
   localStorage.setItem('toque', { nada: '0', toque: '1' }[modo] ?? modo);
   C.soltarTudo();
   mostrarToque();
 }
-async function pedirSensor() {
-  if (pedindo || !inclinando()) return;
+async function tentarSensor() {
+  if (pedindo) return;
   pedindo = true;
   const motivo = await ligarSensor();
   pedindo = false;
-  if (!motivo || modo !== 'inclina') return;
-  trocar('toque');
-  mostrarDica(MOTIVOS[motivo], 30);
+  falha = inclinando() ? motivo : '';
+  if (falha) explicarFalha();
+  conferirTelas();
 }
+const pedirSensor = () => { if (!falha && inclinando()) tentarSensor(); };
 
 export function ligarBotaoDoToque(aoFicarEmPe) {
   pausar = aoFicarEmPe;
@@ -70,9 +85,18 @@ export function ligarBotaoDoToque(aoFicarEmPe) {
     trocar(modo === 'toque' ? 'inclina' : 'toque');
     if (modo === 'inclina') mostrarDica('Segure o aparelho como um volante e vire para os lados.');
   };
-  $('b-virar').onclick = () => trocar('toque');
+  $('b-virar').onclick = $('b-setas').onclick = () => trocar('toque');
+  // Tenta na hora, para não perder a corrida. Se não der, recarrega: a permissão nova pode só valer na página aberta de novo
+  $('b-tentar').onclick = async ({ currentTarget: b }) => {
+    b.disabled = true;
+    await tentarSensor();
+    if (falha) location.reload();
+    else b.disabled = false;
+  };
   // Quem já tinha escolhido virar o aparelho dá a permissão no primeiro toque depois de abrir o jogo
   document.addEventListener('click', pedirSensor);
-  emPe.addEventListener('change', conferirPosicao);
+  emPe.addEventListener('change', conferirTelas);
   for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, prenderDeitada);
+  // Só a Apple exige um toque para pedir o sensor. Nos outros, ele já liga ao abrir
+  if (!daApple && !document.hidden) pedirSensor();
 }
