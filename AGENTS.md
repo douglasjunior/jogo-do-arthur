@@ -14,7 +14,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 
 ## Code
 
-- Use plain JavaScript modules with Three.js in `vendor/`. The game has no build step or dependencies.
+- Use plain JavaScript modules. The game has no build step, and its only dependency is Three.js from the npm package `three`. The browser loads it through the import map from `vendor/` URLs: `dev-server.mjs` serves those files from `node_modules`, and `.github/workflows/publish.yml` copies them into the published site, with Three.js's license. A new Three.js file must be listed in both places.
 - Use English throughout the repository. The README and everything the player reads or hears from a screen reader stay in Brazilian Portuguese. Write commit messages in English using Conventional Commits.
 - Comments explain why and describe the code as it works today. Keep change history out of comments.
 - Code generates the models, paintwork, music, and sounds. The game loads no external image or audio files.

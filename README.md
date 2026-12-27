@@ -88,10 +88,12 @@ Se a tela girar sozinha no meio da corrida, trave a rotação do aparelho na hor
 
 ## Rodar no seu computador
 
-Precisa só do [Node.js](https://nodejs.org). Não tem instalação nem build:
+Precisa do [Node.js](https://nodejs.org) 24. Não tem build, só a instalação das dependências:
 
 ```bash
-node packages/game/dev-server.mjs
+corepack enable
+pnpm install
+pnpm dev:game
 ```
 
 Depois, abra http://localhost:8080. O terminal também mostra o endereço para abrir em outros aparelhos da mesma rede.
@@ -100,4 +102,4 @@ O jogo usa JavaScript puro e [Three.js](https://threejs.org). Os cenários, os k
 
 ## Licença
 
-[MIT](LICENSE). O Three.js, na pasta `packages/game/vendor`, também é MIT e tem a [licença dele](packages/game/vendor/LICENSE-three.txt).
+[MIT](LICENSE). O Three.js, instalado pelo npm, também é MIT e tem a [licença dele](https://douglasjunior.work/jogo-do-arthur/vendor/LICENSE-three.txt), publicada junto com o jogo.

@@ -10,7 +10,15 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT_NUMBER = Number(process.env.PORT) || 8080;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 // Only these paths are served so the rest of the folder stays private.
-const ALLOWED_PATHS = /^(?!.*\.\.)\/(index\.html|network-test\.html|style\.css|src\/([\w-]+\/)*[\w.-]+\.js|vendor\/[\w.-]+\.js)$/;
+const ALLOWED_PATHS = /^(?!.*\.\.)\/(index\.html|network-test\.html|style\.css|src\/([\w-]+\/)*[\w.-]+\.js)$/;
+// The vendor/ URLs exist only as this list here and as copies in the published site (.github/workflows/publish.yml).
+// Matching exact names keeps the rest of node_modules private.
+const THREE = path.join(ROOT, 'node_modules/three');
+const VENDOR = new Map([
+  ['/vendor/three.module.js', 'build/three.module.js'],
+  ['/vendor/three.core.js', 'build/three.core.js'],
+  ['/vendor/RoundedBoxGeometry.js', 'examples/jsm/geometries/RoundedBoxGeometry.js'],
+]);
 
 // Open game pages get a notification when a game file changes.
 const screens = new Set();
@@ -48,9 +56,10 @@ createServer(async (req, res) => {
     return;
   }
   const file = route === '/' ? '/index.html' : route;
-  if (!ALLOWED_PATHS.test(file)) return res.writeHead(404).end('Not found');
+  const source = VENDOR.has(file) ? path.join(THREE, VENDOR.get(file)) : ALLOWED_PATHS.test(file) && path.join(ROOT, file);
+  if (!source) return res.writeHead(404).end('Not found');
   try {
-    const data = await readFile(path.join(ROOT, file));
+    const data = await readFile(source);
     res.writeHead(200, {
       'Content-Type': `${TYPES[path.extname(file)]}; charset=utf-8`,
       'Cache-Control': 'no-cache',
