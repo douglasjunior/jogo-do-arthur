@@ -33,6 +33,7 @@ const LOADING_FRAME_BUDGET = 9, PORTRAIT_FRAME_BUDGET = 3, REFRESH_INTERVAL = 50
 const server = readServer(location.href);
 const ENTRY_BUTTONS = ['b-online-create', 'b-online-join', 'b-online-invite'];
 const BRAVE_NOTICE_KEY = 'online-brave-notice';
+const ROOM_SEATS = 6;
 const ERRORS = {
   'room-full': 'A sala está cheia.',
   'room-not-found': 'Não achei essa sala. Confira o código.',
@@ -158,18 +159,30 @@ function showRoom() {
   if (!race.inRoom) return;
   showCodeBar(false);
   $('online-code').textContent = session.code;
-  $('online-devices').replaceChildren(...session.info().map((device) => {
+  const places = session.info().flatMap((device) => {
     const chosen = device.self ? ownCharacters() : characters.get(device.id) ?? [];
-    const trouble = device.self ? '' : device.updating ? 'atualizando…' : !device.online ? 'caiu' : device.state !== 'connected' ? 'conectando…' : '';
-    const li = document.createElement('li'), who = document.createElement('b'), how = document.createElement('small');
-    for (let seat = 0; seat < device.seats; seat++) {
-      const hero = CHARACTERS[chosen[seat]];
-      who.append(seat ? ' e ' : '', createPortrait(hero), ` ${hero?.name ?? 'Escolhendo…'}`);
-    }
-    how.textContent = device.self ? 'você' : trouble;
-    li.append(who, how);
-    return li;
-  }));
+    const note = device.self ? 'você' : device.updating ? 'atualizando' : !device.online ? 'caiu' : device.state !== 'connected' ? 'entrando' : '';
+    return Array.from({ length: device.seats }, (_, seat) => createPlace(CHARACTERS[chosen[seat]], note, device.self));
+  });
+  while (places.length < ROOM_SEATS) places.push(createPlace());
+  $('online-players').replaceChildren(...places);
+}
+// One of the six places of the room: a face with a short note below, or an empty circle.
+function createPlace(hero, note = '', self = false) {
+  const place = document.createElement('li'), caption = document.createElement('small');
+  place.className = self ? 'self' : note ? 'away' : '';
+  caption.textContent = note;
+  if (hero || note) {
+    const face = createPortrait(hero);
+    face.setAttribute('role', 'img');
+    face.setAttribute('aria-label', hero?.name ?? 'Escolhendo…');
+    place.append(face, caption);
+  } else {
+    place.classList.add('empty');
+    place.setAttribute('aria-hidden', 'true');
+    place.append(createPortrait(), caption);
+  }
+  return place;
 }
 
 async function shareRoomLink() {
@@ -188,7 +201,6 @@ async function shareRoomLink() {
     try {
       await navigator.clipboard.writeText(url);
       if (session !== current) return;
-      $('online-link').hidden = true;
       $('b-online-share').textContent = 'Link copiado!';
       clearTimeout(copyTimer);
       copyTimer = setTimeout(() => { $('b-online-share').textContent = 'Copiar link'; }, 2000);
@@ -200,7 +212,8 @@ async function shareRoomLink() {
   if (session !== current || !onlineOpen()) return;
   const field = $('online-link');
   field.value = url;
-  field.hidden = false;
+  field.hidden = false; // Takes the button's place, ready to be copied by hand.
+  $('b-online-share').hidden = true;
   field.focus();
   field.select();
 }
@@ -506,6 +519,7 @@ export function leaveRoom(reason = '') {
   forgetSeat(sessionStorage);
   clearTimeout(copyTimer);
   $('online-link').hidden = true;
+  $('b-online-share').hidden = false;
   $('b-online-share').textContent = 'Copiar link';
   for (const id of ENTRY_BUTTONS) $(id).disabled = false;
   sentChoicesAt = sentScreenAt = -Infinity;

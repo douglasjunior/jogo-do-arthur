@@ -100,19 +100,31 @@
 </section>
 
 <section id="online" class="panel window" hidden>
-  <h2 id="online-title"></h2>
-  <div id="online-entry">
-    <button id="b-online-create" class="large" data-controller="A" data-keyboard="Enter">Criar sala</button>
-    <div id="online-join">
-      <input id="online-code-input" maxlength="6" placeholder="Código" aria-label="Código da sala" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false">
-      <button id="b-online-join">Entrar</button>
+  <header><button id="b-online-close" class="back icon" data-controller="Y" data-keyboard="Esc" aria-label="Voltar"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2 id="online-title"></h2></header>
+  <div id="online-entry" class="slots">
+    <div class="slot">
+      <h3 class="label">Sala nova</h3>
+      <button id="b-online-create" class="primary" data-controller="A" data-keyboard="Enter">Criar sala</button>
+    </div>
+    <div class="slot">
+      <h3 class="label">Tenho um código</h3>
+      <div id="online-join">
+        <input id="online-code-input" maxlength="6" placeholder="Código" aria-label="Código da sala" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false">
+        <button id="b-online-join">Entrar</button>
+      </div>
     </div>
   </div>
-  <div id="online-room" hidden>
-    <b id="online-code" aria-label="Código da sala"></b>
-    <button id="b-online-share">Copiar link</button>
-    <input id="online-link" type="text" aria-label="Link da sala" readonly hidden>
-    <ul id="online-devices"></ul>
+  <div id="online-room" class="slots" hidden>
+    <div class="slot">
+      <h3 class="label">Chame os amigos</h3>
+      <b id="online-code" aria-label="Código da sala"></b>
+      <button id="b-online-share">Copiar link</button>
+      <input id="online-link" type="text" aria-label="Link da sala" readonly hidden>
+    </div>
+    <div class="slot">
+      <h3 class="label">Quem já entrou</h3>
+      <ul id="online-players"></ul>
+    </div>
   </div>
   <p id="online-status" role="status"></p>
   <p id="online-brave" hidden>No Chrome o jogo online fica mais rápido!</p>
@@ -120,24 +132,22 @@
     <button id="b-online-invite" class="large" data-controller="A" data-keyboard="Enter" hidden>Entrar</button>
     <button id="b-online-ok" class="large" data-controller="A" data-keyboard="Enter" hidden>Escolher herói</button>
     <button id="b-online-leave" hidden>Sair da sala</button>
-    <button id="b-online-close" data-controller="Y" data-keyboard="Esc">Voltar</button>
   </div>
 </section>
 <div id="online-waiting" role="status" hidden></div>
 
 <section id="tracks" class="panel" hidden>
   <div id="tracks-loading" aria-hidden="true"></div>
+  <button id="b-track-back" class="back icon" data-controller="Y" data-keyboard="Esc" aria-label="Voltar"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button>
   <h2 id="tracks-title" role="status"></h2>
   <div id="track-list"></div>
   <div class="buttons">
     <button id="b-track-confirm" class="large" data-controller="A" data-keyboard="Enter">Correr!</button>
-    <button id="b-track-back" data-controller="Y" data-keyboard="Esc">Voltar</button>
   </div>
 </section>
 
 <section id="pause" class="panel window" hidden>
-  <h2>Pausa</h2>
-  <h2 id="reconnecting" role="status">Tentando reconectar…</h2>
+  <header><h2>Pausa</h2><h2 id="reconnecting" role="status">Tentando reconectar…</h2></header>
   <p id="pause-warning" class="notice" role="alert" hidden></p>
   <div class="buttons">
     <button id="b-resume" class="large" data-controller="A" data-keyboard="Enter">Continuar</button>
@@ -147,25 +157,24 @@
 </section>
 
 <section id="help" class="panel window" hidden>
-  <h2 id="help-title"></h2>
+  <header><h2 id="help-title"></h2></header>
   <p>Aperte e veja acender!</p>
   <div id="help-diagram"></div>
   <div class="buttons"><button id="b-help-ok" class="large" data-controller="☰" data-keyboard="Enter">Entendi!</button></div>
 </section>
 
 <section id="duo" class="panel window" hidden>
-  <h2>Dois jogadores</h2>
+  <header><button id="b-duo-close" class="back icon" data-controller="Y" data-keyboard="Esc" aria-label="Voltar"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2>Dois jogadores</h2></header>
   <p id="duo-warning" class="notice" role="alert">Para jogar em dupla, conectem <b>dois controles</b>, ou <b>um controle e um teclado</b>.</p>
-  <div id="duo-slots">
+  <div id="duo-slots" class="slots">
     <div class="slot"><h3 class="label">Jogador 1</h3><div id="slot-1"></div></div>
     <div class="slot"><h3 class="label">Jogador 2</h3><div id="slot-2"></div></div>
   </div>
   <div id="duo-reserve"></div>
-  <p id="duo-hint">Vire para um lado no controle ou no teclado para trocar de jogador. Também dá para arrastar.</p>
+  <p id="duo-hint">Vire para um lado para trocar de jogador.</p>
   <div class="buttons">
     <button id="b-duo-ok" class="large" data-controller="A" data-keyboard="Enter">Pronto!</button>
     <button id="b-solo">Jogar sozinho</button>
-    <button id="b-duo-close" data-controller="Y" data-keyboard="Esc">Voltar</button>
   </div>
 </section>
 
@@ -184,7 +193,7 @@
 <div id="screen-hint" role="status" hidden></div>
 
 <section id="results" class="panel window" hidden>
-  <h2>Chegada</h2>
+  <header><h2>Chegada</h2></header>
   <ol id="results-list"></ol>
   <div class="buttons"><button id="b-podium" class="large" data-controller="A" data-keyboard="Enter">Continuar</button></div>
 </section>
