@@ -18,7 +18,7 @@ export function createBoomerangSystem(ctx) {
   }
 
   // The angle a is relative to the track. Subtract curvature to keep it flying straight.
-  function fly(b, dt) {
+  function fly(b, dt, predict = false) {
     P.frame(b.s, ctx.q);
     const advance = VELOCITY * Math.cos(b.a) * dt / Math.max(0.4, 1 - ctx.q.k * b.d);
     b.d += VELOCITY * Math.sin(b.a) * dt;
@@ -29,8 +29,10 @@ export function createBoomerangSystem(ctx) {
     if (Math.sin(b.a) * b.d <= 0) return;
     b.a = -b.a;
     b.bounces++;
-    ctx.notify({ kind: 'bounced', s: b.s, d: b.d, h: 1.5 });
+    if (!predict) ctx.notify({ kind: 'bounced', s: b.s, d: b.d, h: 1.5 });
   }
+
+  const expired = (b, time) => time - b.spawned > DURATION || b.bounces > BOUNCES;
 
   function move(dt, activeKarts, time, canHit, barriers) {
     for (let i = boomerangs.length - 1; i >= 0; i--) {
@@ -44,7 +46,7 @@ export function createBoomerangSystem(ctx) {
         ctx.hit(b.owner, hitKart);
       }
       if (barrier) barriers.take(barrier);
-      if (hitKart || barrier || age > DURATION || b.bounces > BOUNCES) {
+      if (hitKart || barrier || expired(b, time)) {
         ctx.notify({ kind: 'burst', withPower: 'boomerang', n: b.n, owner: b.owner, collided: !!(hitKart || barrier), s: b.s, d: b.d, h: 1.5 });
         boomerangs.splice(i, 1);
       }
@@ -58,7 +60,7 @@ export function createBoomerangSystem(ctx) {
   }
 
   const reset = () => { boomerangs.length = 0; };
-  return { boomerangs, launch, move, rivalAim, reset };
+  return { boomerangs, launch, fly, expired, move, rivalAim, reset };
 }
 
 // The closest boomerang coming up behind the kart and heading toward it.

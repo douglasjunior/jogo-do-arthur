@@ -285,7 +285,7 @@ function buildPending() {
   startRace(start.grid.map((entry) => ({ ...entry,
     driver: entry.device === session.deviceId ? 'local' : entry.bot && online.isHost ? 'bot' : 'remote' })));
   $('countdown').hidden = true;
-  online.attach(race.karts);
+  online.attach(race.karts, race.powers);
   if (helpOpen()) closeHelp();
   // The host can also end the race for everyone and stay in the room.
   $('b-menu').textContent = online.isHost ? 'Sair da corrida' : 'Sair da sala';

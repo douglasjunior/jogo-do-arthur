@@ -180,3 +180,56 @@ describe('race-events', () => {
     expect(badResults((r) => { r.standings[4].finished = 5; })).toBeNull();
   });
 });
+
+describe('power events', () => {
+  const position = { s: -21, d: 3.5, h: 0 };
+  const missile = { kind: 'burst', n: 8, owner: 4, withPower: 'missile', ...position, h: 1 };
+  const boomerang = { ...missile, withPower: 'boomerang', h: 1.5 };
+  const power = (event) => ({ type: 'power', race: 1, event });
+
+  it('accepts exactly the fields of each rule notification', () => {
+    for (const event of [
+      { kind: 'picked', who: 1, ...position },
+      { kind: 'launched', withPower: 'missile', n: 1, owner: 1, target: -1 },
+      { kind: 'launched', withPower: 'boomerang', owner: 3 },
+      { kind: 'launched', withPower: 'web', owner: 4 },
+      { kind: 'targeted', n: 1, who: 0 },
+      { kind: 'bounced', ...position, h: 1.5 },
+      { ...missile, who: -1 }, { ...missile, barrier: 3 },
+      { ...boomerang, collided: false },
+      { ...missile, air: true, other: 7, boomerangOwner: -1 },
+      { ...missile, air: true, other: -1, boomerangOwner: 3 },
+      { ...boomerang, air: true, other: -1, boomerangOwner: -1 },
+      { kind: 'landed', withPower: 'web', ...position },
+      { kind: 'recovered', withPower: 'trap', ...position },
+      { kind: 'hit', withPower: 'web', who: 5, owner: 3, ...position, h: 0.6 },
+      { kind: 'hit', withPower: 'rocket', who: 0, owner: 3 },
+      { kind: 'blocked', who: 2, ...position, h: 1.6 },
+      { kind: 'activated', who: 2, withPower: 'shield' },
+      { kind: 'activated', who: 1, withPower: 'turbo' },
+      { kind: 'activated', who: 0, withPower: 'rocket', ...position, h: 1.4 },
+      { kind: 'ended', who: 0, withPower: 'rocket', ...position, h: 1.4 },
+      { kind: 'ended', who: 0, owner: 2, withPower: 'squashed' },
+      { kind: 'lost', who: 1 },
+    ]) {
+      expect(decodeEvent(encodeEvent(power(event)))).toEqual(power(event));
+      expect(validateEvent(power({ ...event, extra: true }))).toBeNull();
+      for (const key of Object.keys(event)) {
+        const incomplete = { ...event };
+        delete incomplete[key];
+        expect(validateEvent(power(incomplete))).toBeNull();
+      }
+    }
+  });
+
+  it('rejects bad ids, non-finite values, invalid variants and malformed requests', () => {
+    for (const event of [null, { kind: '__proto__' }, { kind: 'lost', who: -1 }, { kind: 'lost', who: 6 },
+      { ...missile, who: -2 }, { ...missile, barrier: -1 }, { ...missile, who: 2, s: NaN },
+      { ...missile, who: 2, d: Infinity }, { ...missile, who: 2, n: 0 }, { ...boomerang, collided: 1 },
+      { ...missile, air: true, other: 3, boomerangOwner: 1 }]) expect(validateEvent(power(event))).toBeNull();
+    const use = { type: 'use', race: 1, id: 0, control: 0, seq: 1, aim: -1 };
+    for (const patch of [{ race: 0 }, { id: 6 }, { control: -1 }, { aim: 0.5 }, { seq: 0 }, { seq: 256 }])
+      expect(validateEvent({ ...use, ...patch })).toBeNull();
+    expect(validateEvent({ type: 'pick', race: 1, id: 4, control: 0, box: 24 })).toBeNull();
+  });
+});

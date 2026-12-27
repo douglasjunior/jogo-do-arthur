@@ -54,13 +54,17 @@ Each kart has an `id` from 0 to 5 and three roles. Choose the field based on the
 
 ## Online race
 
-Open the game with `?online` to see the globe button, which opens the room window (`src/ui/online.js`). Without it, the button stays hidden and the game never connects. A device enters a room with one or two players, chosen in that window or taken from the duo setup. Online races have no bonus boxes or powers yet. `race.online` holds the race in progress and is null offline, and `race.inRoom` says whether this device is in a room.
+Open the game with `?online` to see the globe button, which opens the room window (`src/ui/online.js`). Without it, the button stays hidden and the game never connects. A device enters a room with one or two players, chosen in that window or taken from the duo setup. `race.online` holds the race in progress and is null offline, and `race.inRoom` says whether this device is in a room.
 
 - The room host chooses the laps and track, advances from the results to the podium, and decides whether to replay or return to the heroes. Guests can change heroes while the host chooses the track. The hero menu shows everyone's choices, and the guest's own saved laps stay on their device.
 - The host repeats the current screen with the server's host epoch and a revision. Guests follow it, including after reconnection, and the next host can take over the results or podium. A guest can leave from the podium, and returns to the menu if the results screen loses its host.
 - People are told apart by their character's face and name, in the room window, the hero list, the live ranking, and the tag above each person's kart. Everyone in a race has a different character. In duo, "Jogador 1" and "Jogador 2" are the two players of this device.
 - **Each device simulates the karts played on it.** The host also simulates the rivals and decides the green light, the finishing order, and the end. The device that starts a race stays its simulation host until the end.
 - Devices send their karts 30 times per second, and the host sends all six 20 times per second (`motion-codec.js`, `state` channel). Rare messages use the `events` channel (`race-events.js`). Everything is validated on arrival, because one broken device must not stop the race for the others.
+- The race host runs all 11 powers, including draws, item collisions and hits between two remote karts. Only karts it drives as bots use powers automatically. A paused guest's bot just drives.
+- The host sends power state (kind 19, `power-codec.js`) on `state` at 10 Hz and on the next share after a rule event. Reliable `power` events carry the same notifications used by the local effects. The race ignores power messages after results or cancellation.
+- Each device detects its own box contacts. A guest shows the pickup immediately and sends `pick`. The host checks ownership, control, availability and distance (35 m along the track and 12 m sideways to allow for delay). Without confirmation the box reappears after one second.
+- A guest sends `use` with the kart's control number, aim and a sequence from 1 to 255. It keeps its held power and waits for the host to echo the sequence or for two seconds to pass. Only turbos start locally on the press. The guest plays predicted effects once.
 - `remote-motion.js` predicts the other karts between packets and fades corrections. A device settles only its own half of a collision.
 - All times are in the host's clock. Finishers are ordered by when they crossed the line, not by when the news arrived. The race ends when every person finishes or 30 s after the first one.
 - After 1 s without news from a device, the host drives its karts with a bot and raises their control number. The device sees the higher number, continues from the host's position, and gets the kart back (`control.js`).
@@ -73,6 +77,8 @@ Open the game with `?online` to see the globe button, which opens the room windo
 ## Power rules and effects
 
 `race.powers` holds the items and decides what happens. `race.effects` builds the scene from that state. **Every power has a sound that nearby players hear, whoever uses it.** Players hear in full what happens to them and what they throw, and `hear` in `effects.js` plays the rest by distance. Powers that last keep sounding through `updatePowerSounds` in `main.js`. The rules call `ctx.notify` for one-off events. At each step, the effects update meshes and trails from the state. Events carry only numbers, strings, and booleans. Karts use their `id`, items use an `n` unique within the race, and positions use `s`, `d`, and `h`.
+
+On a guest, `race.powers` follows the latest host sample until reset. It predicts projectile and barrier motion with the same functions as the host. Items keep their identity by `n`, and a burst prevents a delayed sample from reviving an item. Box positions are fixed, so only their hidden deadlines travel. The guest derives powers time from the host clock, the step's remaining lag and the sample's clock offset. Timers use deadlines in powers time, including the end of a jump. The local driver applies the movement penalty once per hit. Tumble height and spin follow the jump on every device.
 
 | Event | When it fires |
 |---|---|

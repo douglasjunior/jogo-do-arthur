@@ -1,5 +1,5 @@
 export const TRANSFORMATION_DURATION = 8;
-const RECOVERY = 0.4;
+export const RECOVERY = 0.4;
 const smooth = (t) => t * t * (3 - 2 * t);
 
 export function giantProgress(k) {
@@ -28,8 +28,23 @@ export function knockDown(k, time, jump, ctx) {
   k.jump = jump;
   k.tumbleStartHeight = k.h;
   k.protectedUntil = time + jump.duration + 2;
-  k.v = k.turbo = k.dizzy = 0;
+  stopForTumble(k);
   losePower(k, ctx);
+}
+
+export function stopForTumble(k) {
+  k.v = k.turbo = k.dizzy = 0;
+}
+
+export function slowForSquash(k) {
+  k.turbo = 0;
+  k.v = Math.min(k.v, 10);
+}
+
+export function stepTumble(k, dt) {
+  k.tumble = Math.max(0, k.tumble - dt / k.jump.duration);
+  const arc = Math.sin(Math.PI * k.tumble);
+  k.h = k.tumbleStartHeight * k.tumble ** 2 + k.jump.height * arc ** 2;
 }
 
 export function createTransformations(ctx) {
@@ -37,8 +52,7 @@ export function createTransformations(ctx) {
     if (owner.finished || !(owner.giant > 0) || immune(k) || !vulnerable(k)) return;
     k.squashed = 2;
     k.recoveryTimer = 0;
-    k.turbo = 0;
-    k.v = Math.min(k.v, 10);
+    slowForSquash(k);
     losePower(k, ctx);
     k.squashedBy = owner.id;
   }

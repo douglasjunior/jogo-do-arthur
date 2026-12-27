@@ -84,7 +84,7 @@ export function startRace(grid) {
   // In duo, the players share one minimap in the middle of the screen.
   race.minimap = createMinimap(PLAYERS > 1 ? $('huds') : race.locals[0].hud, race.karts, race.locals);
   assignRivalSkills(race.karts);
-  if (!race.online) race.powers.prepareReset(); // Online races have no bonus boxes.
+  race.powers.prepareReset();
   race.effects.draw(race.powers, 0, false);
   race.standings = null;
   race.finishCount = 0; race.clock = 0; race.state = 'countdown';
@@ -189,6 +189,7 @@ export function step(dt, roomHost = false) {
   if (race.state !== 'menu' && race.state !== 'podium') {
     const inMotion = race.state === 'racing' || race.state === 'finished';
     race.powers.step(dt, inMotion);
+    if (race.state === 'racing') race.online?.powerInput();
     race.effects.draw(race.powers, dt, inMotion);
     race.effects.showTouch(race.locals[0], race.state === 'racing');
   }

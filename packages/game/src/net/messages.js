@@ -8,7 +8,7 @@ const BARRIER = {
   n: 'short', owner: 'id', s: 'float', d: 'float', h: 'float', airborne: 'float',
   spawned: 'powerTimestamp', vs: 'float?', vd: 'float?', dodges: 'dodges',
 };
-const ITEMS = {
+export const ITEMS = {
   boxes: { s: 'float', d: 'float', hiddenUntil: 'powerTimestamp' },
   traps: BARRIER,
   webs: BARRIER,
@@ -18,13 +18,13 @@ const ITEMS = {
 
 const LIMITS = {
   kart: [0, 5], id: [0, 5], finish: [0, 6], place: [1, 6], lap: [1, 9],
-  uses: [0, 3], jump: [0, 2], bounces: [0, 10],
+  seq: [0, 255], uses: [0, 3], jump: [0, 2], bounces: [0, 10],
 };
 // One reserved finite value represents both unbounded deadlines.
 const NO_DEADLINE = Math.fround(3.4028234663852886e38);
 const POWER_FIELDS = { time: 'clock', number: 'short', lastMissileAgainstHuman: 'lastMissile' };
 
-function writer() {
+export function writer() {
   let bytes = new Uint8Array(1200), view = new DataView(bytes.buffer), pos = 0;
   function allocate(n) {
     if (pos + n > bytes.length) {
@@ -58,7 +58,7 @@ function writer() {
   };
 }
 
-function reader(bytes) {
+export function reader(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let pos = 0;
   function advance(n) {
@@ -93,7 +93,7 @@ function absolute(value, base, noDeadline) {
   return value === undefined ? undefined : base + value;
 }
 
-function writeFields(io, fields, data, base) {
+export function writeFields(io, fields, data, base) {
   for (const [field, format] of Object.entries(fields)) {
     const kind = format.replace(/\?$/, ''), v = data[field];
     if (Object.hasOwn(LIMITS, kind)) {
@@ -218,7 +218,7 @@ function readField(io, kind, base, optional) {
   }
 }
 
-function readFields(io, fields, base, clock) {
+export function readFields(io, fields, base, clock) {
   const data = {};
   for (const [field, format] of Object.entries(fields)) {
     const optional = format.endsWith('?'), kind = optional ? format.slice(0, -1) : format;
@@ -229,7 +229,7 @@ function readFields(io, fields, base, clock) {
   return data;
 }
 
-function validateKart(k) {
+export function validateKart(k) {
   require(!(k.tumble > 0) || (k.jump !== 0 && k.tumbleStartHeight !== undefined));
   require(!(k.distracted > 0) || k.mistakeSide !== undefined);
   require(!(k.shield > 0) || k.shieldStartedAt !== undefined);

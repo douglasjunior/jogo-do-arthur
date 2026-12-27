@@ -138,6 +138,8 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
 
   function show(e) {
     const k = kart(e.who);
+    if (e.who >= 0 && !k) return;
+    if (e.kind === 'launched' && !kart(e.owner)) return;
     switch (e.kind) {
       case 'launched':
         launch(e);

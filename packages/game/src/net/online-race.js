@@ -5,6 +5,9 @@ import { createHostControl, isNewer } from './control.js';
 import { createFinishBook, createReadyGate } from './host.js';
 import { decodeMotion, encodeClientMotion, encodeHostMotion } from './motion-codec.js';
 import { decodeEvent, encodeEvent } from './race-events.js';
+import { KIND_POWERS } from './power-codec.js';
+import { guestPowers, hostPowers } from './online-powers.js';
+import { stepTumble } from '../powers/transformations.js';
 import { createRemoteMotion } from './remote-motion.js';
 
 export const START_DELAY_MS = 4200; // The countdown plus time for the message to reach everyone.
@@ -30,6 +33,7 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
   for (const entry of grid) if (!entry.bot && entry.device !== host) control.own(entry.id, entry.device);
   let greenLightAt = null, order = null, standings = null, heardHostAt = null, silenceFrom = startedAt, updatedAt = startedAt, repeatedAt = startedAt, attached = false, paused = false, ended = false, sinceSent = 0;
 
+  let powerSync;
   const broadcast = (channel, bytes) => { for (const device of others) send(device, channel, bytes); };
   const raceTime = (lag = 0) => (greenLightAt === null ? 0 : Math.max(0, (now() - greenLightAt) / 1000 - lag));
   const sayGo = (device) => send(device, 'events', encodeEvent({ type: 'go', race: number, greenLightAt }));
@@ -43,7 +47,7 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
   function repeatNews() {
     if (localNow() - repeatedAt < REPEAT_INTERVAL_MS) return;
     repeatedAt = localNow();
-    if (isHost) { if (ended) sayResults(); return; }
+    if (isHost) { if (standings) sayResults(); return; }
     if (ended) return;
     if (greenLightAt === null) sayReady();
     slots.forEach(({ kart, latest }, id) => { if (mine(id) && kart.finished && !latest?.finished) sayFinish(id); });
@@ -51,7 +55,8 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
 
   function place(kart, motion) {
     const { s, d, a, v, steering, h } = motion;
-    Object.assign(kart, { s, d, a, v, steering, h });
+    Object.assign(kart, { s, d, a, v, steering });
+    if (!kart.tumble) kart.h = h;
   }
 
   function recordFinish(id, time) {
@@ -110,10 +115,11 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
   }
 
   function sample(slot, id) {
-    const { lap, finished, driver } = slot.kart;
-    const { s, d, a, v, h, turbo, steering } = (driver === 'remote' && slot.motion.target()) || slot.kart;
-    return { id, control: isHost ? control.control(id) : slot.control, s, d, a, v, h, turbo: turbo > 0,
-      steering, guided: driver === 'remote' ? slot.motion.target()?.guided ?? true : driver === 'bot' || finished > 0, lap, finished };
+    const { lap, finished, driver, rocket } = slot.kart;
+    const remote = driver === 'remote' ? slot.motion.target() : null;
+    const { s, d, a, v, h, turbo, steering } = remote ?? slot.kart;
+    const guided = rocket > 0 || (driver === 'remote' ? remote?.guided ?? true : driver === 'bot' || finished > 0);
+    return { id, control: isHost ? control.control(id) : slot.control, s, d, a, v, h: slot.kart.tumble ? 0 : h, turbo: turbo > 0, steering, guided, lap, finished };
   }
 
   function receiveDevice(from, { time, karts }) {
@@ -147,9 +153,11 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
 
   function receiveEvent(from, event) {
     if (isHost) {
+      if (!ended && raceTime() > 0 && (event.type === 'pick' || event.type === 'use')) powerSync?.request(from, event);
       if (event.type === 'ready') { gate.ready(from); if (greenLightAt !== null && devices.includes(from)) sayGo(from); }
       if (event.type === 'finish' && attached && control.owner(event.id) === from && event.control === control.control(event.id) && event.time > 0 && raceTime() > 0 && event.time <= raceTime() + 1) recordFinish(event.id, event.time);
     } else if (from === host) {
+      if (!ended && event.type === 'power') powerSync?.effect(event.event);
       if (event.type === 'go') greenLightAt = event.greenLightAt;
       if (event.type === 'cancel' && !ended) { ended = true; onCancelled(); }
       if (event.type === 'results' && !ended) {
@@ -176,8 +184,13 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
     missing: () => gate.missing().length,
 
     // The karts exist once this device has built the track.
-    attach(karts) {
+    attach(karts, powers) {
       karts.forEach((kart) => { slots[kart.id].kart = kart; });
+      const options = { race: number, powers, karts, now };
+      powerSync = isHost
+        ? hostPowers({ ...options, broadcast, control, active: () => !ended })
+        : guestPowers({ ...options, localNow, slots, clock: () => now() / 1000 - this.lag,
+          send: (bytes) => send(host, 'events', bytes) });
       attached = true;
       if (isHost) gate.ready(me);
       else sayReady();
@@ -189,6 +202,11 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
         if (event?.race !== number) return;
         hear(from);
         receiveEvent(from, event);
+        return;
+      }
+      if (channel !== 'state') return;
+      if (bytes?.[0] === KIND_POWERS) {
+        if (!isHost && from === host && !ended && powerSync?.state(bytes)) hear(from);
         return;
       }
       const packet = decodeMotion(bytes);
@@ -213,8 +231,9 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
     moveRemote(kart, dt) {
       kart.knockback *= Math.exp(-4 * dt);
       const motion = slots[kart.id].motion.step(dt);
+      if (motion) place(kart, motion);
+      if (kart.tumble > 0 && isHost) stepTumble(kart, dt);
       if (!motion) return;
-      place(kart, motion);
       kart.turbo = motion.turbo ? FLAME : Math.max(0, kart.turbo - dt);
     },
 
@@ -228,9 +247,14 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
       sayFinish(kart.id);
     },
 
+    powerInput() {
+      if (attached && !isHost && !ended) powerSync.input();
+    },
+
     // Runs once per frame, after the steps.
     share(dt) {
       if (!attached) return;
+      if (isHost && !ended) powerSync.share(dt);
       sinceSent += dt;
       const interval = isHost ? HOST_INTERVAL : DEVICE_INTERVAL;
       if (sinceSent < interval) return;

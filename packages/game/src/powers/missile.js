@@ -63,25 +63,29 @@ export function createMissileSystem(ctx) {
     ctx.notify({ kind: 'burst', withPower: 'missile', n: m.n, owner: m.owner, barrier: barrier.owner, s: m.s, d: m.d, h: 1 });
   }
 
+  function fly(m, dt, activeKarts, canHit, predict = false) {
+    let target = ctx.kart(m.target);
+    if (target?.finished) target = null;
+    m.s += MISSILE_SPEED * m.heading * dt;
+    m.life -= dt;
+    target ??= closest(m, m.heading, activeKarts.filter((k) => canHit(k) && !k.tumble), SEEK_RANGE);
+    if (target) {
+      if (!predict && m.target !== target.id) ctx.notify({ kind: 'targeted', n: m.n, who: target.id });
+      const passed = P.signedTrackDistance(m.s, target.s) * m.heading;
+      if (passed >= 2.3 && passed < 10) target = null;
+    }
+    m.target = target?.id ?? -1;
+    // A missile launched backward can also defend by intercepting threats before reaching its target.
+    const against = m.heading < 0 && comingToward(m, m.owner, m.heading, target ? Math.abs(P.signedTrackDistance(target.s, m.s)) : SEEK_RANGE);
+    const aim = against || target;
+    // Backward targets close the gap much faster, so the missile needs to turn faster.
+    if (aim) m.d += (aim.d - m.d) * (1 - Math.exp((m.heading < 0 ? -20 : -8) * dt));
+  }
+
   function move(dt, activeKarts, time, canHit, barriers) {
     for (let i = missiles.length - 1; i >= 0; i--) {
       const m = missiles[i];
-      let target = ctx.kart(m.target);
-      if (target?.finished) target = null;
-      m.s += MISSILE_SPEED * m.heading * dt;
-      m.life -= dt;
-      target ??= closest(m, m.heading, activeKarts.filter((k) => canHit(k) && !k.tumble), SEEK_RANGE);
-      if (target) {
-        if (m.target !== target.id) ctx.notify({ kind: 'targeted', n: m.n, who: target.id });
-        const passed = P.signedTrackDistance(m.s, target.s) * m.heading;
-        if (passed >= 2.3 && passed < 10) target = null;
-      }
-      m.target = target?.id ?? -1;
-      // A missile launched backward can also defend by intercepting threats before reaching its target.
-      const against = m.heading < 0 && comingToward(m, m.owner, m.heading, target ? Math.abs(P.signedTrackDistance(target.s, m.s)) : SEEK_RANGE);
-      const aim = against || target;
-      // Backward targets close the gap much faster, so the missile needs to turn faster.
-      if (aim) m.d += (aim.d - m.d) * (1 - Math.exp((m.heading < 0 ? -20 : -8) * dt));
+      fly(m, dt, activeKarts, canHit);
       const hitKart = activeKarts.find((k) => k.id !== m.owner && canHit(k) && !k.tumble && ctx.overlaps(m, k, 2.3, 1.65, 1.5));
       const barrier = !hitKart && barriers.targetInPath(m);
       if (hitKart || barrier || m.life <= 0) {
@@ -127,7 +131,7 @@ export function createMissileSystem(ctx) {
     lastMissileAgainstHuman = -Infinity;
   }
 
-  return { missiles, findTarget, canLaunch, launch, move, projectileCollision, homing, reset,
+  return { missiles, findTarget, canLaunch, launch, fly, move, projectileCollision, homing, reset,
     get lastMissileAgainstHuman() { return lastMissileAgainstHuman; },
     set lastMissileAgainstHuman(value) { lastMissileAgainstHuman = value; } };
 }

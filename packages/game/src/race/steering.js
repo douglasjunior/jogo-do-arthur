@@ -4,6 +4,7 @@ import * as S from '../sound/sound.js';
 import { LAPS, topSpeed, launchForce, TURBO_SPEED, ROCKET_SPEED, STEERING_RATE, limit, smooth } from '../util.js';
 import { race } from './state.js';
 import { rivalInput } from './rivals.js';
+import { stepTumble } from '../powers/transformations.js';
 import { skid } from './collisions.js';
 
 const q = P.newFrame();
@@ -12,9 +13,7 @@ export function moveKart(k, dt, onFinish) {
   if (k.tumble > 0 || k.rocket > 0) k.knockback = 0;
   if (k.tumble > 0) {
     k.accelerating = false;
-    k.tumble = Math.max(0, k.tumble - dt / k.jump.duration);
-    const arc = Math.sin(Math.PI * k.tumble);
-    k.h = k.tumbleStartHeight * k.tumble ** 2 + k.jump.height * arc ** 2;
+    if (!race.online || race.online.isHost) stepTumble(k, dt);
     k.dizzy = Math.max(0, k.dizzy - dt);
     k.powerPressed = false;
     return;

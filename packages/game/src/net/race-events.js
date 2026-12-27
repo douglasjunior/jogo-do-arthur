@@ -146,8 +146,66 @@ function validateRoomScreen(raw) {
   return results && results.race === start.race ? { ...base, raceHost, start, results } : null;
 }
 
+const id = (value) => isIntInRange(value, 0, RACERS - 1);
+const target = (value) => value === -1 || id(value);
+const item = (value) => isIntInRange(value, 1, 65535);
+const position = {
+  s: (v) => Number.isFinite(v) && Math.abs(v) <= 105_000,
+  d: (v) => Number.isFinite(v) && Math.abs(v) <= 200,
+  h: (v) => isNonNegativeFinite(v, 4),
+};
+const barrier = (v) => v === 'web' || v === 'trap';
+const burst = { n: item, owner: id, ...position };
+
+// Some events have several distinct shapes, especially the two bursts from an interception.
+const effects = {
+  picked: [{ who: id, ...position, h: 0 }],
+  launched: [
+    { withPower: 'missile', owner: id, target, n: item },
+    { withPower: (v) => barrier(v) || v === 'boomerang', owner: id },
+  ],
+  targeted: [{ n: item, who: id }],
+  bounced: [{ ...position, h: 1.5 }],
+  burst: [
+    { ...burst, withPower: 'missile', h: 1, barrier: id },
+    { ...burst, withPower: 'missile', h: 1, who: target },
+    { ...burst, withPower: 'boomerang', h: 1.5, collided: (v) => typeof v === 'boolean' },
+    { ...burst, withPower: 'missile', h: 1, air: true, other: (v) => item(v) || v === -1, boomerangOwner: -1 },
+    { ...burst, withPower: 'missile', h: 1, air: true, other: -1, boomerangOwner: id },
+    { ...burst, withPower: 'boomerang', h: 1.5, air: true, other: -1, boomerangOwner: -1 },
+  ],
+  landed: [{ withPower: barrier, ...position, h: 0 }],
+  recovered: [{ withPower: barrier, ...position, h: 0 }],
+  hit: [{ who: id, owner: id, withPower: barrier, ...position }, { who: id, owner: id, withPower: 'rocket' }],
+  blocked: [{ who: id, ...position, h: 1.6 }],
+  activated: [
+    { who: id, withPower: (v) => v === 'turbo' || v === 'shield' },
+    { who: id, withPower: 'rocket', ...position, h: 1.4 },
+  ],
+  ended: [{ who: id, withPower: 'rocket', ...position, h: 1.4 }, { who: id, owner: id, withPower: 'squashed' }],
+  lost: [{ who: id }],
+};
+
+function matches(value, fields) {
+  return Object.keys(value).length === Object.keys(fields).length && Object.entries(fields).every(([key, rule]) =>
+    Object.hasOwn(value, key) && (typeof rule === 'function' ? rule(value[key]) : rule === value[key]));
+}
+
+function validEffect(event) {
+  if (!isPlainObject(event) || typeof event.kind !== 'string' || !Object.hasOwn(effects, event.kind)) return false;
+  return effects[event.kind].some((shape) => matches(event, { kind: event.kind, ...shape }));
+}
+
+const request = { race: (v) => isIntInRange(v, 1, MAX_RACE), id, control: (v) => isIntInRange(v, 0, 255) };
+const powerMessages = {
+  use: { type: 'use', ...request, aim: (v) => isIntInRange(v, -1, 1), seq: (v) => isIntInRange(v, 1, 255) },
+  pick: { type: 'pick', ...request, box: (v) => isIntInRange(v, 0, 23) },
+  power: { type: 'power', race: request.race, event: validEffect },
+};
+
 export function validateEvent(raw) {
   if (!isPlainObject(raw) || typeof raw.type !== 'string') return null;
+  if (Object.hasOwn(powerMessages, raw.type)) return matches(raw, powerMessages[raw.type]) ? raw : null;
   switch (raw.type) {
     case 'chars': return validateChars(raw);
     case 'room-screen': return validateRoomScreen(raw);

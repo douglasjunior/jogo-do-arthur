@@ -18,7 +18,7 @@ export const KART_FIELDS = {
   celebration: 'float', knockback: 'float', collisions: 'collisions', gotLaunchBoost: 'boolean?',
 };
 
-const JUMPS = [undefined, HOP, BIG_JUMP];
+export const JUMPS = [undefined, HOP, BIG_JUMP];
 
 function select(object, fields) {
   const data = {};

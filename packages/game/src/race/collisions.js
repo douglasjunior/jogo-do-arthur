@@ -67,8 +67,6 @@ export function handleCollisions(dt) {
   for (let i = 0; i < karts.length; i++)
     for (let j = i + 1; j < karts.length; j++) {
       const a = karts[i], b = karts[j];
-      // Each device settles its own half of a collision, and other devices settle the rest.
-      if (a.driver === 'remote' && b.driver === 'remote') continue;
       const ds = P.signedTrackDistance(a.s, b.s), dd = a.d - b.d;
       const scale = (size(a) + size(b)) / 2;
       const lateralOverlap = WIDTH * scale - Math.abs(dd), longitudinalOverlap = LENGTH * scale - Math.abs(ds);
@@ -77,6 +75,8 @@ export function handleCollisions(dt) {
       powers.squash(b, a);
       powers.runOver(a, b);
       powers.runOver(b, a);
+      // The host decides hits even when both shoves belong to other devices.
+      if (a.driver === 'remote' && b.driver === 'remote') continue;
       if (a.tumble || b.tumble) continue;
       const side = Math.sign(dd) || 1, noseToTail = longitudinalOverlap < lateralOverlap;
       if (!(clock - a.collisions.get(b) < COLLISION_COOLDOWN)) {

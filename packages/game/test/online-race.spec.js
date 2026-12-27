@@ -1,8 +1,13 @@
-import { describe, expect, it } from '@rstest/core';
+import { beforeAll, describe, expect, it } from '@rstest/core';
 
 import { encodeClientMotion, encodeHostMotion } from '../src/net/motion-codec.js';
 import { HOST_SILENCE_MS, START_DELAY_MS, START_SILENCE_MS, createOnlineRace } from '../src/net/online-race.js';
 import { encodeEvent } from '../src/net/race-events.js';
+
+import { initialPowers, loadPowerRules } from './power-fixture.js';
+
+let createPowers;
+beforeAll(async () => { createPowers = await loadPowerRules(); });
 
 const FRAME = 1 / 60;
 const GRID = [
@@ -34,10 +39,12 @@ function createRoom(names = ['host', 'ana', 'bia'], startAt = 1000) {
   const attach = (name) => {
     const device = devices[name];
     device.karts = GRID.map(({ id, bot, device: owner }) => ({
-      id, driver: owner === name ? 'local' : bot && name === 'host' ? 'bot' : 'remote',
+      id, ...initialPowers(), local: owner === name, driver: owner === name ? 'local' : bot && name === 'host' ? 'bot' : 'remote',
       s: -6 - id * 4, d: 0, a: 0, v: 0, h: 0, steering: 0, turbo: 0, knockback: 0, lap: 1, finished: 0, time: 0,
     }));
-    device.online.attach(device.karts);
+    const powers = createPowers(() => device.karts, () => true, () => true, () => {});
+    powers.prepareReset();
+    device.online.attach(device.karts, powers);
   };
   function frame(sleeping = []) {
     time += FRAME * 1000;
