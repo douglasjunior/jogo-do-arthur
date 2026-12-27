@@ -140,7 +140,7 @@ C.eventos.pausar = (origem, aparelho) => {
   else if (pistasAbertas()) { if (origem === 'controle') correrNaPista(aparelho); else voltarDasPistas(); }
   // Fora da corrida, o botão de menu do controle também começa
   else if (origem === 'controle' && corrida.estado === 'menu') confirmarHeroi(aparelho);
-  else if (origem === 'controle' && noPodio()) correr();
+  else if (origem === 'controle' && noPodio()) irMenu();
   else pausar();
 };
 // Em dupla, cada aparelho mexe só no personagem do seu dono
@@ -151,7 +151,15 @@ C.eventos.escolher = (lado, aparelho) => {
   const j = C.dupla.donos ? C.dupla.donos.indexOf(aparelho) : 0;
   if (j >= 0) trocarHeroi(lado, j);
 };
-C.eventos.sair = () => { if (duplaAberta()) fecharDupla(); else if (pistasAbertas() && !ajudaAberta()) voltarDasPistas(); else if (!ajudaAberta() && (corrida.estado === 'pausa' || noPodio())) irMenu(); };
+// Repete a corrida com a mesma pista e os mesmos personagens
+C.eventos.repetir = () => { if (noPodio() && !ajudaAberta()) correr(); };
+C.eventos.sair = () => {
+  if (duplaAberta()) fecharDupla();
+  else if (ajudaAberta()) return;
+  else if (pistasAbertas()) voltarDasPistas();
+  else if (corrida.estado === 'pausa') irMenu();
+  else C.eventos.repetir(); // no pódio, o segundo botão é o de repetir
+};
 C.eventos.confirmar = (origem, aparelho) => {
   // Com a ajuda aberta, o botão A do controle só acende no desenho
   if (ajudaAberta()) { if (origem !== 'controle') fecharAjuda(); return; }
@@ -159,7 +167,7 @@ C.eventos.confirmar = (origem, aparelho) => {
   else if (resultadoAberto()) { if (podeFecharResultado()) verPodio(); }
   else if (pistasAbertas()) correrNaPista(aparelho);
   else if (corrida.estado === 'menu') confirmarHeroi(aparelho);
-  else if (noPodio()) correr();
+  else if (noPodio()) irMenu(); // depois do pódio, o normal é escolher tudo de novo
   else if (corrida.estado === 'pausa') pausar();
 };
 // O navegador só libera o som depois de um toque ou de uma tecla, e o controle pode não contar

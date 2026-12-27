@@ -7,7 +7,7 @@ const toques = new Map(); // id do dedo -> ação
 const toqueNovo = new Set();
 const botoesAntes = new Map();
 // "usou" avisa se a pessoa mexeu no teclado ou no controle
-export const eventos = { confirmar: () => {}, pausar: () => {}, usou: () => {}, mexeu: () => {}, escolher: () => {}, sair: () => {}, ajuda: () => {}, desligou: () => {} };
+export const eventos = { confirmar: () => {}, pausar: () => {}, usou: () => {}, mexeu: () => {}, escolher: () => {}, sair: () => {}, repetir: () => {}, ajuda: () => {}, desligou: () => {} };
 
 // Em dupla, "donos" diz o aparelho de cada jogador: 'teclado' ou o número do controle. Sozinho, é null
 export const dupla = { donos: null };
@@ -30,6 +30,7 @@ addEventListener('keydown', (e) => {
   apertou.add(e.code);
   if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') eventos.confirmar('teclado', 'teclado');
   if (e.code === 'Escape') eventos.pausar();
+  if (e.code === 'KeyR') eventos.repetir();
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') eventos.escolher(-1, 'teclado');
   if (e.code === 'ArrowRight' || e.code === 'KeyD') eventos.escolher(1, 'teclado');
 });
