@@ -1,211 +1,211 @@
-import * as C from './controles.js';
-import * as S from './som/som.js';
-import { $, VOLTAS, trocarVoltas, JOGADORES, definirJogadores } from './util.js';
-import { tela, cena } from './mundo/cena.js';
-import { atual } from './mundo/pista.js';
-import { PISTAS } from './mundo/pistas.js';
-import { soltar } from './mundo/particulas.js';
-import { criarPoderes } from './poderes/poderes.js';
-import { criarEfeitos } from './poderes/efeitos/efeitos.js';
-import { corrida } from './corrida/estado.js';
-import { tirarCopia, porCopia } from './corrida/copia.js';
-import { darTurbo } from './corrida/direcao.js';
-import { largar, pausar, passo, verPodio } from './corrida/corrida.js';
-import { arrumarTela, desenhar } from './corrida/camera.js';
-import { irMenu, trocarHeroi, mostrarVitrine, darPronto, atualizarProntos, cuidarDaVitrine } from './tela/menu.js';
-import { ligarAjuda, abrirAjuda, fecharAjuda, ajudaAberta, atualizarAjuda } from './tela/ajuda.js';
-import { resultadoAberto, podeFecharResultado } from './tela/resultado.js';
-import { tocouNaTela, cuidarDaTela } from './tela/telaAcesa.js';
-import { ligarTelaInteira } from './tela/telaInteira.js';
-import { ligarBotaoDoToque, mostrarToque } from './tela/toque.js';
-import { ligarDupla, abrirDupla, fecharDupla, duplaAberta, confirmarDupla, moverAparelho, atualizarDupla, lembrarDupla, cuidarDaDupla } from './tela/dupla.js';
-import { ligarPistas, abrirPistas, fecharPistas, pistasAbertas, pistaEscolhida, trocarPista, confirmarPista, cuidarDasPistas } from './tela/pistas.js';
-import { temaDoPodio, podeSairDoPodio } from './tela/podio.js';
+import * as C from './controls.js';
+import * as S from './sound/sound.js';
+import { $, LAPS, changeLaps, PLAYERS, setPlayers } from './util.js';
+import { screen, scene } from './world/scene.js';
+import { current } from './world/track.js';
+import { TRACKS } from './world/tracks.js';
+import { release } from './world/particles.js';
+import { createPowers } from './powers/powers.js';
+import { createEffects } from './powers/effects/effects.js';
+import { race } from './race/state.js';
+import { takeSnapshot, applySnapshot } from './race/snapshot.js';
+import { giveTurbo } from './race/steering.js';
+import { startRace, pause, step, showPodium } from './race/race.js';
+import { resizeViewports, draw } from './race/camera.js';
+import { goToMenu, changeHero, showShowcase, markReady, updateReadyPlayers, updateShowcase } from './ui/menu.js';
+import { initHelp, openHelp, closeHelp, helpOpen, updateHelp } from './ui/help.js';
+import { resultsOpen, canCloseResults } from './ui/results.js';
+import { onUserGesture, keepScreenAwake } from './ui/keep-awake.js';
+import { initFullscreen } from './ui/fullscreen.js';
+import { initTouchToggle, showTouch } from './ui/touch.js';
+import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
+import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
+import { podiumTheme, canLeavePodium } from './ui/podium.js';
 
-const botaoPoder = document.querySelector('[data-acao="poder"]');
-corrida.efeitos = criarEfeitos(cena, () => corrida.karts, () => corrida.poderes,
-  (p, cor, n, forca, vida) => soltar(p, cor, n, forca, vida, true), botaoPoder, $('b-contrario'));
-corrida.poderes = criarPoderes(() => corrida.karts, () => corrida.estado === 'corrida' || corrida.estado === 'fim',
-  darTurbo, corrida.efeitos.mostrar);
+const powerButton = document.querySelector('[data-action="power"]');
+race.effects = createEffects(scene, () => race.karts, () => race.powers,
+  (p, color, n, force, life) => release(p, color, n, force, life, true), powerButton, $('b-reverse-launch'));
+race.powers = createPowers(() => race.karts, () => race.state === 'racing' || race.state === 'finished',
+  giveTurbo, race.effects.show);
 
-// Qual música toca agora e em que velocidade
-function musicaDoMomento() {
-  if (corrida.estado === 'menu') return [pistasAbertas() ? `previa-${pistaEscolhida()}` : 'menu'];
-  if (corrida.estado === 'podio') return [temaDoPodio()];
-  if (corrida.estado !== 'corrida') return [''];
-  const correndo = corrida.locais.filter((k) => !k.fim);
-  if (correndo.some((k) => k.cometa > 0)) return ['cometa', 1.35];
-  return [PISTAS[atual].id, correndo.some((k) => k.volta === VOLTAS) ? 1.18 : 1];
+// Chooses the music and playback speed for the current state.
+function currentMusic() {
+  if (race.state === 'menu') return [tracksOpen() ? `preview-${selectedTrack()}` : 'menu'];
+  if (race.state === 'podium') return [podiumTheme()];
+  if (race.state !== 'racing') return [''];
+  const racing = race.locals.filter((k) => !k.finished);
+  if (racing.some((k) => k.comet > 0)) return ['comet', 1.35];
+  return [TRACKS[current].id, racing.some((k) => k.lap === LAPS) ? 1.18 : 1];
 }
-// A corrida para se o controle de alguém desligar
-let caiu = false; // o controle de quem joga sozinho
-C.eventos.desligou = () => { pausar(true); caiu = corrida.estado === 'pausa'; };
-function cuidarDosControles() {
-  const j = C.semControle(), k = corrida.locais[j];
-  if (corrida.estado !== 'pausa' || C.sozinho.controle !== null) caiu = false;
-  $('pausa-aviso').hidden = j < 0 && !caiu;
-  if (caiu) $('pausa-aviso').textContent = 'O controle desligou. Ligue de novo e aperte um botão nele.';
+// Pause the race if a player's controller disconnects.
+let controllerDisconnected = false; // The solo player's controller.
+C.events.disconnected = () => { pause(true); controllerDisconnected = race.state === 'paused'; };
+function checkControllers() {
+  const j = C.playerWithoutController(), k = race.locals[j];
+  if (race.state !== 'paused' || C.solo.controller !== null) controllerDisconnected = false;
+  $('pause-warning').hidden = j < 0 && !controllerDisconnected;
+  if (controllerDisconnected) $('pause-warning').textContent = 'O controle desligou. Ligue de novo e aperte um botão nele.';
   if (j < 0) return;
-  $('pausa-aviso').textContent = `O controle do Jogador ${j + 1} desligou. Ligue de novo e aperte um botão nele.`;
-  if (k && !k.fim) pausar(true);
+  $('pause-warning').textContent = `O controle do Jogador ${j + 1} desligou. Ligue de novo e aperte um botão nele.`;
+  if (k && !k.finished) pause(true);
 }
-// Se faltar um controle, volta para o início, que espera por ele ou passa para um jogador só
-function correr() {
-  if (C.semControle() < 0) return largar();
-  irMenu();
+// When a controller is missing, the main menu lets players reconnect or switch to solo.
+function runRace() {
+  if (C.playerWithoutController() < 0) return startRace();
+  goToMenu();
 }
-// Na tela de início: sozinho, vai direto para as pistas; em dupla, cada um confirma no seu aparelho
-function confirmarHeroi(aparelho) {
-  if (!C.dupla.donos) return abrirPistas();
-  const j = C.dupla.donos.indexOf(aparelho);
-  if (j >= 0 && darPronto(j)) abrirPistas();
+// Solo goes straight to track selection. In duo, each player confirms on their own device.
+function confirmHero(device) {
+  if (!C.duo.owners) return openTracks();
+  const j = C.duo.owners.indexOf(device);
+  if (j >= 0 && markReady(j)) openTracks();
 }
-// Quem confirma a pista sozinho corre com o aparelho que usou
-function correrNaPista(aparelho) {
-  if (!confirmarPista(aparelho)) return;
-  if (!C.dupla.donos) C.sozinho.controle = Number.isInteger(aparelho) ? aparelho : null;
-  correr();
+// In solo, the device that confirms the track is the one used for the race.
+function raceOnTrack(device) {
+  if (!confirmTrack(device)) return;
+  if (!C.duo.owners) C.solo.controller = Number.isInteger(device) ? device : null;
+  runRace();
 }
-function voltarDasPistas() {
-  fecharPistas();
-  mostrarVitrine();
+function returnFromTracks() {
+  closeTracks();
+  showShowcase();
 }
-let ultimo = performance.now(), desenhadoEm = 0;
-const QUADRO_CURTO = 10, DESENHO_NA_PAUSA = 250; // milissegundos
-function quadroDoJogo(agora) {
-  requestAnimationFrame(quadroDoJogo);
-  // Telas de 120 quadros por segundo gastariam o dobro da bateria: 60 já bastam
-  if (agora - ultimo < QUADRO_CURTO) return;
-  const dt = Math.min(0.05, Math.max(0, (agora - ultimo) / 1000));
-  ultimo = agora;
-  C.lerControles(corrida.estado === 'menu');
-  atualizarAjuda();
-  atualizarDupla();
-  cuidarDosControles();
-  cuidarDaDupla(corrida.estado === 'menu');
-  atualizarProntos();
-  if (pistasAbertas()) cuidarDasPistas();
-  else if (corrida.estado === 'menu') cuidarDaVitrine();
-  if (corrida.estado !== 'pausa') for (let r = dt; r > 0; r -= 1 / 60) { passo(Math.min(r, 1 / 60)); C.fimDoQuadro(); }
-  // Na pausa nada se mexe: redesenha só de vez em quando, para poupar bateria
-  if (corrida.estado !== 'pausa' || agora - desenhadoEm > DESENHO_NA_PAUSA) { desenhar(dt); desenhadoEm = agora; }
-  // Na contagem já dá para ouvir o motor e acelerar parado
-  const livre = corrida.estado === 'contagem';
-  S.somDosMotores(corrida.locais.map((k) => ({
-    vel: k.v, acelera: livre && k.piloto === 'aqui' ? C.comando(k.indice).acelera : k.acelerando, livre, foguete: k.foguete > 0,
-    ativo: livre || corrida.estado === 'corrida', alto: JOGADORES === 1 ? 1 : 0.7,
+let last = performance.now(), lastDrawAt = 0;
+const MIN_FRAME_INTERVAL = 10, PAUSED_RENDER_INTERVAL = 250; // Milliseconds.
+function gameLoop(frameTime) {
+  requestAnimationFrame(gameLoop);
+  // 60 frames per second is enough and saves battery on 120 Hz screens.
+  if (frameTime - last < MIN_FRAME_INTERVAL) return;
+  const dt = Math.min(0.05, Math.max(0, (frameTime - last) / 1000));
+  last = frameTime;
+  C.pollControllers(race.state === 'menu');
+  updateHelp();
+  updateDuo();
+  checkControllers();
+  pollDuo(race.state === 'menu');
+  updateReadyPlayers();
+  if (tracksOpen()) updateTrackSelection();
+  else if (race.state === 'menu') updateShowcase();
+  if (race.state !== 'paused') for (let r = dt; r > 0; r -= 1 / 60) { step(Math.min(r, 1 / 60)); C.endFrame(); }
+  // A paused scene stays still, so rendering it occasionally saves battery.
+  if (race.state !== 'paused' || frameTime - lastDrawAt > PAUSED_RENDER_INTERVAL) { draw(dt); lastDrawAt = frameTime; }
+  // During the countdown the player can hear and rev the engine while stationary.
+  const available = race.state === 'countdown';
+  S.updateEngineSounds(race.locals.map((k) => ({
+    speed: k.v, throttle: available && k.driver === 'local' ? C.input(k.slot).throttle : k.accelerating, available, rocket: k.rocket > 0,
+    active: available || race.state === 'racing', high: PLAYERS === 1 ? 1 : 0.7,
   })));
-  S.cuidarDoSom();
-  cuidarDaTela(!['menu', 'pausa', 'podio'].includes(corrida.estado), C.uso.em);
-  S.tocarMusica(...musicaDoMomento());
+  S.updateAudio();
+  keepScreenAwake(!['menu', 'paused', 'podium'].includes(race.state), C.lastInput.at);
+  S.playMusic(...currentMusic());
 }
 
-// ---------- Botões ----------
-$('b-som').onclick = () => { S.iniciarSom(); $('b-som').setAttribute('aria-pressed', S.alternarSom()); };
-const mostrarVoltas = () => { $('b-voltas').textContent = `${VOLTAS} voltas`; };
-$('b-voltas').onclick = () => { trocarVoltas(); mostrarVoltas(); };
-mostrarVoltas();
-$('b-pausa').onclick = () => pausar();
-$('b-continuar').onclick = () => pausar();
-$('b-jogar').onclick = abrirPistas;
-$('b-denovo').onclick = correr; // repete a mesma pista
-$('b-pista-ok').onclick = correrNaPista;
-$('b-pista-voltar').onclick = voltarDasPistas;
-ligarPistas(correrNaPista);
-$('b-podio').onclick = verPodio;
-$('b-menu').onclick = $('b-menu2').onclick = irMenu;
-['', '2'].forEach((fim, j) => {
-  $(`ant${fim}`).onclick = () => trocarHeroi(-1, j);
-  $(`prox${fim}`).onclick = () => trocarHeroi(1, j);
-  $(`pronto${fim}`).onclick = () => {
-    if (C.faltaControle(j)) abrirDupla(); // ali dá para ligar o controle ou escolher jogar sozinho
-    else if (darPronto(j)) abrirPistas();
+// ---------- Buttons ----------
+$('b-sound').onclick = () => { S.startSound(); $('b-sound').setAttribute('aria-pressed', S.toggleSound()); };
+const showLaps = () => { $('b-laps').textContent = `${LAPS} voltas`; };
+$('b-laps').onclick = () => { changeLaps(); showLaps(); };
+showLaps();
+$('b-pause').onclick = () => pause();
+$('b-resume').onclick = () => pause();
+$('b-play').onclick = openTracks;
+$('b-retry-race').onclick = runRace; // Replays the same track.
+$('b-track-confirm').onclick = raceOnTrack;
+$('b-track-back').onclick = returnFromTracks;
+initTrackPicker(raceOnTrack);
+$('b-podium').onclick = showPodium;
+$('b-menu').onclick = $('b-menu2').onclick = goToMenu;
+['', '2'].forEach((finished, j) => {
+  $(`prev${finished}`).onclick = () => changeHero(-1, j);
+  $(`next${finished}`).onclick = () => changeHero(1, j);
+  $(`ready${finished}`).onclick = () => {
+    if (C.needsController(j)) openDuo(); // The duo setup lets players connect a controller or switch to solo.
+    else if (markReady(j)) openTracks();
   };
 });
-const alternarAjuda = () => {
-  if (ajudaAberta()) return fecharAjuda();
-  if (duplaAberta()) return;
-  pausar(true);
-  abrirAjuda();
+const toggleHelp = () => {
+  if (helpOpen()) return closeHelp();
+  if (duoOpen()) return;
+  pause(true);
+  openHelp();
 };
-$('b-ajuda').onclick = C.eventos.ajuda = alternarAjuda;
-$('b-ajuda-ok').onclick = fecharAjuda;
-const noPodio = () => corrida.estado === 'podio' && podeSairDoPodio();
-C.eventos.pausar = (origem, aparelho) => {
-  if (ajudaAberta()) fecharAjuda();
-  else if (duplaAberta()) { if (origem === 'controle') confirmarDupla(); else fecharDupla(); }
-  else if (resultadoAberto()) { if (podeFecharResultado()) verPodio(); }
-  else if (pistasAbertas()) { if (origem === 'controle') correrNaPista(aparelho); else voltarDasPistas(); }
-  // Fora da corrida, o botão de menu do controle também começa
-  else if (origem === 'controle' && corrida.estado === 'menu') confirmarHeroi(aparelho);
-  else if (origem === 'controle' && noPodio()) irMenu();
-  else pausar();
+$('b-help').onclick = C.events.help = toggleHelp;
+$('b-help-ok').onclick = closeHelp;
+const isOnPodium = () => race.state === 'podium' && canLeavePodium();
+C.events.pause = (origin, device) => {
+  if (helpOpen()) closeHelp();
+  else if (duoOpen()) { if (origin === 'controller') confirmDuo(); else closeDuo(); }
+  else if (resultsOpen()) { if (canCloseResults()) showPodium(); }
+  else if (tracksOpen()) { if (origin === 'controller') raceOnTrack(device); else returnFromTracks(); }
+  // Outside a race, the controller's menu button also starts the game.
+  else if (origin === 'controller' && race.state === 'menu') confirmHero(device);
+  else if (origin === 'controller' && isOnPodium()) goToMenu();
+  else pause();
 };
-// Em dupla, cada aparelho mexe só no personagem do seu dono
-C.eventos.escolher = (lado, aparelho) => {
-  if (corrida.estado !== 'menu' || ajudaAberta()) return;
-  if (duplaAberta()) return moverAparelho(aparelho, lado);
-  if (pistasAbertas()) return trocarPista(lado); // em dupla, qualquer um dos dois escolhe
-  const j = C.dupla.donos ? C.dupla.donos.indexOf(aparelho) : 0;
-  if (j >= 0) trocarHeroi(lado, j);
+// In duo, each device only changes its owner's character.
+C.events.choose = (side, device) => {
+  if (race.state !== 'menu' || helpOpen()) return;
+  if (duoOpen()) return moveDevice(device, side);
+  if (tracksOpen()) return changeTrack(side); // Either player can choose the track.
+  const j = C.duo.owners ? C.duo.owners.indexOf(device) : 0;
+  if (j >= 0) changeHero(side, j);
 };
-// Repete a corrida com a mesma pista e os mesmos personagens
-C.eventos.repetir = () => { if (noPodio() && !ajudaAberta()) correr(); };
-C.eventos.sair = () => {
-  if (duplaAberta()) fecharDupla();
-  else if (ajudaAberta()) return;
-  else if (pistasAbertas()) voltarDasPistas();
-  else if (corrida.estado === 'pausa') irMenu();
-  else C.eventos.repetir(); // no pódio, o segundo botão é o de repetir
+// Replays the same track with the same characters.
+C.events.replay = () => { if (isOnPodium() && !helpOpen()) runRace(); };
+C.events.leave = () => {
+  if (duoOpen()) closeDuo();
+  else if (helpOpen()) return;
+  else if (tracksOpen()) returnFromTracks();
+  else if (race.state === 'paused') goToMenu();
+  else C.events.replay(); // On the podium, the secondary button replays the race.
 };
-C.eventos.confirmar = (origem, aparelho) => {
-  // Com a ajuda aberta, o botão A do controle só acende no desenho
-  if (ajudaAberta()) { if (origem !== 'controle') fecharAjuda(); return; }
-  if (duplaAberta()) confirmarDupla();
-  else if (resultadoAberto()) { if (podeFecharResultado()) verPodio(); }
-  else if (pistasAbertas()) correrNaPista(aparelho);
-  else if (corrida.estado === 'menu') confirmarHeroi(aparelho);
-  else if (noPodio()) irMenu(); // depois do pódio, o normal é escolher tudo de novo
-  else if (corrida.estado === 'pausa') pausar();
+C.events.confirm = (origin, device) => {
+  // When help is open, pressing A on the controller only lights up the diagram.
+  if (helpOpen()) { if (origin !== 'controller') closeHelp(); return; }
+  if (duoOpen()) confirmDuo();
+  else if (resultsOpen()) { if (canCloseResults()) showPodium(); }
+  else if (tracksOpen()) raceOnTrack(device);
+  else if (race.state === 'menu') confirmHero(device);
+  else if (isOnPodium()) goToMenu(); // Confirming on the podium takes players back to character selection.
+  else if (race.state === 'paused') pause();
 };
-// O navegador só libera o som depois de um toque ou de uma tecla, e o controle pode não contar
-for (const t of ['pointerup', 'keydown']) { addEventListener(t, S.iniciarSom); addEventListener(t, tocouNaTela); }
-// Um clique solta o foco, para o Espaço soltar o poder em vez de apertar o botão de novo
+// The browser needs a tap or keypress to enable audio. A controller press may not count.
+for (const t of ['pointerup', 'keydown']) { addEventListener(t, S.startSound); addEventListener(t, onUserGesture); }
+// A click clears focus so Space fires the power instead of pressing the same button again.
 document.addEventListener('click', (e) => e.target.closest('button')?.blur());
-document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(true); S.esconderSom(document.hidden); });
-addEventListener('pageshow', () => S.esconderSom(false));
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); S.setAudioHidden(document.hidden); });
+addEventListener('pageshow', () => S.setAudioHidden(false));
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-C.ligarMouse(tela);
-C.ligarToque();
-ligarTelaInteira();
-ligarBotaoDoToque(() => pausar(true));
-ligarAjuda(() => { C.soltarToques(); mostrarToque(); });
-ligarDupla((donos) => {
-  C.dupla.donos = donos;
-  definirJogadores(donos ? 2 : 1);
-  document.body.classList.toggle('dupla', !!donos);
-  $('b-dupla').setAttribute('aria-pressed', !!donos);
-  mostrarToque();
-  fecharPistas();
-  mostrarVitrine();
+C.enableMouse(screen);
+C.enableTouch();
+initFullscreen();
+initTouchToggle(() => pause(true));
+initHelp(() => { C.releaseTouches(); showTouch(); });
+initDuo((owners) => {
+  C.duo.owners = owners;
+  setPlayers(owners ? 2 : 1);
+  document.body.classList.toggle('duo', !!owners);
+  $('b-duo').setAttribute('aria-pressed', !!owners);
+  showTouch();
+  closeTracks();
+  showShowcase();
 });
-mostrarToque();
-lembrarDupla();
-irMenu();
-arrumarTela();
-requestAnimationFrame(quadroDoJogo);
-// Recarrega sozinho quando o jogo muda, mas nunca no meio de uma corrida.
-// Só o servidor de casa, que usa uma porta no endereço, avisa das mudanças; na página publicada não há quem avise
-let versaoAberta = null;
-if (location.port) new EventSource('/novidades').onmessage = (e) => {
-  versaoAberta ??= e.data;
-  if (e.data === versaoAberta) return;
-  corrida.temNovidade = true;
-  if (corrida.estado === 'menu') location.reload();
+showTouch();
+rememberDuo();
+goToMenu();
+resizeViewports();
+requestAnimationFrame(gameLoop);
+// Reload when the game changes, but wait until the race is over.
+// Only the local server, recognized by its port, sends updates. The published game has no update stream.
+let loadedVersion = null;
+if (location.port) new EventSource('/updates').onmessage = (e) => {
+  loadedVersion ??= e.data;
+  if (e.data === loadedVersion) return;
+  race.hasUpdate = true;
+  if (race.state === 'menu') location.reload();
 };
-// Para testes no console
-const { dar, usar, misseis, bumerangues, teias, armadilhas, caixas } = corrida.poderes;
-globalThis.jogo = { get estado() { return corrida.estado; }, get karts() { return corrida.karts; }, get vitrine() { return corrida.vitrines[0]; }, passo, desenhar,
-  poderes: { dar, usar, misseis, bumerangues, teias, armadilhas, caixas }, copia: { tirarCopia, porCopia } };
+// Console testing hooks.
+const { grant, use, missiles, boomerangs, webs, traps, boxes } = race.powers;
+globalThis.game = { get state() { return race.state; }, get karts() { return race.karts; }, get showcase() { return race.showcases[0]; }, step, draw,
+  powers: { grant, use, missiles, boomerangs, webs, traps, boxes }, snapshot: { takeSnapshot, applySnapshot } };

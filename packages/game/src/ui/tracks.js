@@ -1,0 +1,80 @@
+// Track selection follows character selection. A flyover of the chosen track plays behind the menu.
+import { $ } from '../util.js';
+import { TRACKS } from '../world/tracks.js';
+import { current, trackLayout } from '../world/track.js';
+import { showTrack } from '../world/scene.js';
+import { race } from '../race/state.js';
+import { drawTrackOutline } from './map.js';
+import { worldUploaded, preloadWorld, preloadWorlds } from './preload.js';
+
+const LOADING_FRAME_BUDGET = 9; // Milliseconds per frame to build an unfinished world.
+let selected = current, cards = [], onStartRace, wantsToRace = null;
+
+export const tracksOpen = () => !$('tracks').hidden;
+export const selectedTrack = () => TRACKS[selected].id;
+
+function mark() {
+  cards.forEach((c, i) => c.setAttribute('aria-pressed', i === selected));
+  localStorage.setItem('track', TRACKS[selected].id);
+  wantsToRace = null;
+  showLoading();
+}
+// A kart circles the track outline while the world builds.
+let waiting = -1;
+function showLoading() {
+  const shortfall = selected !== current && !worldUploaded(selected), loadingOverlay = $('tracks-loading');
+  loadingOverlay.classList.toggle('show', shortfall);
+  if (!shortfall || waiting === selected) return;
+  waiting = selected;
+  loadingOverlay.dataset.track = TRACKS[selected].id;
+  loadingOverlay.replaceChildren();
+  const svg = drawTrackOutline(loadingOverlay, trackLayout(selected)), rail = svg.querySelector('.road').getAttribute('d');
+  svg.insertAdjacentHTML('beforeend', [0, 0.05, 0.1, 0.15].map((delay, n) =>
+    `<circle r="${17 - n * 3.5}" class="moving-kart" opacity="${1 - n * 0.22}"><animateMotion dur="2.6s" begin="${delay - 2.6}s" repeatCount="indefinite" path="${rail}"/></circle>`).reverse().join(''));
+}
+// Selecting the already highlighted track again starts the race.
+export function initTrackPicker(runRace) {
+  onStartRace = runRace;
+  cards = TRACKS.map((p, i) => {
+    const b = document.createElement('button'), name = document.createElement('span');
+    b.className = `track ${p.id}`;
+    drawTrackOutline(b, trackLayout(i));
+    name.textContent = p.name;
+    b.append(name);
+    b.onclick = () => { if (i === selected) runRace(); else { selected = i; mark(); } };
+    $('track-list').append(b);
+    return b;
+  });
+}
+export function openTracks() {
+  selected = current;
+  mark();
+  race.trackFlyover = race.clock;
+  $('tracks').hidden = false;
+  document.body.classList.add('choosing-track');
+}
+export function closeTracks() {
+  wantsToRace = null;
+  $('tracks').hidden = true;
+  race.trackFlyover = null;
+  document.body.classList.remove('choosing-track');
+}
+export function changeTrack(n) {
+  selected = (selected + n + TRACKS.length) % TRACKS.length;
+  mark();
+}
+// While track selection is open, show the chosen world as soon as it is ready.
+export function updateTrackSelection() {
+  if (selected === current) { preloadWorlds(); return; }
+  if (!preloadWorld(selected, performance.now() + LOADING_FRAME_BUDGET)) return;
+  showTrack(selected);
+  race.trackFlyover = race.clock;
+  showLoading();
+  if (wantsToRace) onStartRace(...wantsToRace);
+}
+// Returns true if the race can start. If the world is still building, start automatically when it is ready.
+export function confirmTrack(...data) {
+  if (selected !== current) { wantsToRace = data; return false; }
+  closeTracks();
+  return true;
+}

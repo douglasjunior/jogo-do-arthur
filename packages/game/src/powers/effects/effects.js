@@ -1,0 +1,277 @@
+import * as THREE from 'three';
+import * as P from '../../world/track.js';
+import { sounds } from '../../sound/sound.js';
+import { THROW_FLIGHT_TIME } from '../powers.js';
+import { createBoxes } from './boxes.js';
+import { createWeb, createWebStrands } from './web.js';
+import { createMissile, moveMissile } from './missile.js';
+import { createBoomerang, moveBoomerang } from './boomerang.js';
+import { createCometGlow } from './transformations.js';
+import { createRockets } from './rocket.js';
+import { createBubbles } from './shield.js';
+import { createHud } from './hud.js';
+
+export function createEffects(scene, karts, powers, release, button, reverseLaunchButton) {
+  const group = new THREE.Group(), point = new THREE.Vector3(), aim = new THREE.Vector3(), q = P.newFrame();
+  scene.add(group);
+
+  function addMesh(parentGroup, geo, mat, x = 0, y = 0, z = 0) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    parentGroup.add(m);
+    return m;
+  }
+  function trackToWorld(s, d, h, destination) {
+    P.frame(s, q);
+    destination.copy(q.p).addScaledVector(q.r, d);
+    destination.y += h;
+  }
+  function place(mesh, item, h) {
+    trackToWorld(item.s, item.d, h, mesh.position);
+    mesh.lookAt(aim.copy(mesh.position).add(q.t));
+  }
+
+  const ctx = { group, addMesh, trackToWorld, place, release, point };
+  const boxes = createBoxes(ctx), strands = createWebStrands(ctx), sparkles = createCometGlow(ctx);
+  const rockets = createRockets(ctx), bubbles = createBubbles(ctx);
+  const hud = createHud(ctx, button, reverseLaunchButton);
+  const items = new Map(), audibleMissiles = new Set(), losses = new Set(), flightFins = new Map();
+  const trails = new Map();
+  let activeVisuals = [], lastEffectTime = 0;
+
+  const kart = (id) => karts().find((k) => k.id === id);
+  const local = (id) => kart(id)?.local;
+  const near = (s) => karts().some((k) => k.local && !k.finished && Math.abs(P.signedTrackDistance(k.s, s)) < 60);
+  const ownerColor = (owner) => kart(owner)?.hero.colors.headlight ?? 0xffe878;
+
+  function getOrCreate(item, withPower) {
+    const previous = items.get(item.n);
+    if (previous && previous.withPower === withPower && previous.owner === item.owner) return previous;
+    if (previous) removeEffect(item.n);
+
+    let effect;
+    if (withPower === 'missile') effect = createMissile(ctx, ownerColor(item.owner));
+    else if (withPower === 'boomerang') effect = createBoomerang(ctx, ownerColor(item.owner));
+    else effect = { mesh: withPower === 'web' ? createWeb() : boxes.createBox(true) };
+    effect.owner = item.owner;
+    effect.withPower = withPower;
+    group.add(effect.mesh);
+    items.set(item.n, effect);
+    return effect;
+  }
+
+  function removeEffect(n) {
+    const effect = items.get(n);
+    if (effect) group.remove(effect.mesh);
+    items.delete(n);
+    audibleMissiles.delete(n);
+    trails.delete(n);
+  }
+
+  function moveWeb(mesh, item) {
+    place(mesh, item, 0.09 + item.h);
+    if (item.airborne !== undefined) mesh.rotateY((1 - item.airborne / THROW_FLIGHT_TIME) * Math.PI * 2);
+  }
+
+  function drawProjectile(effect, item, withPower, time, emitTrail) {
+    if (withPower === 'missile') moveMissile(ctx, effect, item, time);
+    else moveBoomerang(ctx, effect, item, time);
+    const justLaunched = withPower === 'missile' ? item.life === 10 : item.spawned === time;
+    if (!emitTrail || justLaunched || trails.get(item.n) > time) return;
+
+    const color = ownerColor(effect.owner);
+    if (withPower === 'missile') {
+      trails.set(item.n, time + 0.03);
+      release(point.copy(effect.mesh.position).addScaledVector(q.t, -1.1 * item.heading), color, 2, 3, 0.34);
+    } else {
+      trails.set(item.n, time + 0.05);
+      release(effect.mesh.position, color, 1, 2, 0.3);
+    }
+  }
+
+  function drawBoxes(state, time) {
+    boxes.readyItems.forEach((mesh, i) => {
+      const c = state.boxes[i];
+      if (!c) { group.remove(mesh); return; }
+      if (!mesh.parent) group.add(mesh);
+      mesh.visible = c.hiddenUntil <= time;
+      boxes.animate(c, mesh, time);
+    });
+  }
+
+  function launch(e) {
+    if (e.withPower === 'missile') {
+      if (local(e.owner) || local(e.target)) {
+        audibleMissiles.add(e.n);
+        sounds.launchMissile();
+      }
+    } else if (local(e.owner)) {
+      if (e.withPower === 'boomerang') sounds.boomerang();
+      else sounds.throwItem();
+    }
+  }
+
+  function barrierPosition(e) {
+    trackToWorld(e.s, e.d, (e.withPower === 'trap' ? 2 : 0.09) + e.h, point);
+    return point;
+  }
+
+  function burst(e) {
+    const p = point, wasAudible = audibleMissiles.has(e.n) || local(e.owner);
+    trackToWorld(e.s, e.d, e.h, p);
+    if (e.barrier !== undefined) {
+      release(p, 0xfffcf4, 22, 22);
+      release(p, 0xff7a2b, 18, 28);
+      if (wasAudible || local(e.barrier)) sounds.explosion();
+      return;
+    }
+
+    const color = ownerColor(e.owner);
+    if (e.air && (e.other >= 0 || e.boomerangOwner >= 0)) {
+      if (wasAudible || audibleMissiles.has(e.other) || local(e.boomerangOwner)) sounds.explosion();
+    }
+    if (e.withPower === 'missile' || e.air) {
+      release(p, color, 16, 24);
+      release(p, 0xffba62, 14, 20);
+      if (!e.air && (wasAudible || local(e.who))) sounds.explosion();
+    } else {
+      release(p, color, 14, 18);
+      release(p, 0xfffcf4, 8, 14);
+      if (e.collided && near(e.s)) sounds.trap();
+    }
+  }
+
+  function show(e) {
+    const k = kart(e.who);
+    switch (e.kind) {
+      case 'launched':
+        launch(e);
+        break;
+      case 'targeted':
+        if (k?.local) audibleMissiles.add(e.n);
+        break;
+      case 'bounced':
+        trackToWorld(e.s, e.d, e.h, point);
+        release(point, 0xfffcf4, 7, 12, 0.35);
+        if (near(e.s)) sounds.bounce();
+        break;
+      case 'burst':
+        burst(e);
+        break;
+      case 'landed':
+      case 'recovered':
+        release(barrierPosition(e), 0xfffcf4, 8, 9);
+        break;
+      case 'picked':
+        boxes.pick(k, e, powers().time);
+        break;
+      case 'hit':
+        if (e.withPower === 'web') {
+          if (k?.local || local(e.owner)) sounds.web();
+          release(barrierPosition(e), 0xfffcf4, 10, 8);
+        } else {
+          if (k?.local || local(e.owner)) sounds.trap();
+          boxes.sparks(e.withPower === 'rocket' ? k.m.group.position : barrierPosition(e));
+        }
+        break;
+      case 'blocked':
+        bubbles.burst(k, e);
+        break;
+      case 'activated':
+        if (e.withPower === 'rocket') {
+          // The copied head uses the kart's materials.
+          sparkles.restoreComet(k);
+          rockets.burst(e);
+          if (k?.local) sounds.rocket();
+        } else if (k?.local) sounds[e.withPower]();
+        break;
+      case 'ended':
+        if (e.withPower === 'rocket') flightFins.set(e.who, e);
+        else if (k?.local || local(e.owner)) sounds.unsquash();
+        break;
+      case 'lost':
+        losses.add(e.who);
+        break;
+    }
+  }
+
+  function draw(state, dt = 0, inMotion = true) {
+    const { time, missiles, boomerangs, webs, traps } = state;
+    lastEffectTime = time;
+    drawBoxes(state, time);
+
+    // The state is enough to build the scene even without this frame's events.
+    const liveIds = new Set();
+    for (const [withPower, list] of [['web', webs], ['trap', traps], ['missile', missiles], ['boomerang', boomerangs]]) {
+      for (const item of list) {
+        liveIds.add(item.n);
+        const effect = getOrCreate(item, withPower);
+        if (withPower === 'web') moveWeb(effect.mesh, item);
+        else if (withPower === 'trap') boxes.animate(item, effect.mesh, time);
+        else drawProjectile(effect, item, withPower, time, inMotion && dt > 0);
+        if (withPower === 'missile' && (local(item.owner) || local(item.target))) audibleMissiles.add(item.n);
+      }
+    }
+    for (const n of items.keys()) if (!liveIds.has(n)) removeEffect(n);
+    for (const n of audibleMissiles) if (!liveIds.has(n)) audibleMissiles.delete(n);
+    for (const n of trails.keys()) if (!liveIds.has(n)) trails.delete(n);
+
+    if (!inMotion) return;
+    const racers = karts();
+    for (const k of activeVisuals) {
+      if (racers.includes(k)) continue;
+      sparkles.restoreComet(k);
+      rockets.removeEffect(k);
+      bubbles.removeEffect(k);
+      strands.removeEffect(k);
+      hud.removeEffect(k);
+      k.m.group.visible = true;
+      k.m.group.scale.setScalar(1);
+    }
+    activeVisuals = [...racers];
+    for (const k of racers) {
+      sparkles.update(k, time, dt > 0);
+      rockets.update(k, time, flightFins.get(k.id), dt > 0);
+      bubbles.update(k, time);
+      const remaining = k.protectedUntil - time;
+      k.m.group.visible = !(k.rocket > 0) && (k.finished || remaining <= 0 || remaining > 2 || remaining % 0.28 > 0.035);
+      strands.updateWebStrands(k);
+      if (dt > 0 && losses.has(k.id)) hud.showLostPower(k);
+      hud.updateHud(k, racers, state, dt);
+    }
+    losses.clear();
+    flightFins.clear();
+  }
+
+  function reset(raceOver = false) {
+    sparkles.reset(raceOver);
+    rockets.reset(raceOver);
+    bubbles.reset();
+    strands.reset();
+    for (const k of new Set([...activeVisuals, ...karts()])) {
+      k.m.group.visible = true;
+      k.m.group.scale.setScalar(1);
+    }
+    group.clear();
+    items.clear();
+    losses.clear();
+    flightFins.clear();
+    activeVisuals = [];
+    // Rebuilding the same race preserves the timing of its effects.
+    if (raceOver) {
+      lastEffectTime = 0;
+      audibleMissiles.clear();
+      trails.clear();
+    }
+    hud.reset(raceOver);
+  }
+
+  function restore(state, inMotion) {
+    // Trail timers apply to the current stretch of the race.
+    if (state.time < lastEffectTime || !inMotion) reset(true);
+    draw(state, 0);
+  }
+
+  const showTouch = (k, active) => hud.showTouch(k, active, powers().time);
+  return { show, draw, showTouch, reset, restore };
+}

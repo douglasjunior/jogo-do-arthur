@@ -6,6 +6,6 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "node servidor.mjs"
+    "dev": "node dev-server.mjs"
   }
 }

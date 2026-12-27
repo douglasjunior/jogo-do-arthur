@@ -7,131 +7,131 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Jogo do Arthur</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","rounded-box":"./vendor/RoundedBoxGeometry.js"}}</script>
 </head>
 <body>
-<canvas id="tela"></canvas>
-<div id="placares"></div>
-<div id="contagem" hidden>
-  <div id="semaforo" aria-hidden="true"><i></i><i></i><i></i></div>
-  <div id="numero" aria-live="assertive"></div>
+<canvas id="screen"></canvas>
+<div id="huds"></div>
+<div id="countdown" hidden>
+  <div id="start-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div id="number" aria-live="assertive"></div>
 </div>
 
-<div id="topo">
-  <button id="b-voltas" title="Trocar a quantidade de voltas"></button>
-  <button id="b-dupla" class="icone" aria-pressed="false" aria-label="Dois jogadores"><svg viewBox="0 0 40 32" aria-hidden="true"><circle class="cheio" cx="12" cy="9" r="4.5"/><path class="cheio" d="M4 27q0-10 8-10t8 10z"/><circle class="cheio" cx="28" cy="9" r="4.5"/><path class="cheio" d="M23.500 27q0-6-2-8 2.500-2 6.500-2 8 0 8 10z"/></svg></button>
-  <button id="b-toque" class="icone" aria-pressed="false"></button>
-  <button id="b-ajuda" hidden></button>
-  <button id="b-som" class="icone" aria-pressed="true" aria-label="Som"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="cheio" d="M4 12v8h6l8 7V5l-8 7z"/><path class="ligado" d="M22 11q4 5 0 10m4-14q7 9 0 18"/><path class="mudo" d="m22 12 8 8m0-8-8 8"/></svg></button>
-  <button id="b-tela" class="icone" aria-label="Tela inteira" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path class="abrir" d="M5 12V5h7m8 0h7v7m0 8v7h-7m-8 0H5v-7"/><path class="fechar" d="M12 5v7H5m22 0h-7V5m0 22v-7h7M5 20h7v7"/></svg></button>
-  <button id="b-pausa" class="icone" aria-label="Pausar"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="cheio" d="M8 6h4v20H8zm12 0h4v20h-4z"/></svg></button>
+<div id="top">
+  <button id="b-laps" title="Trocar a quantidade de voltas"></button>
+  <button id="b-duo" class="icon" aria-pressed="false" aria-label="Dois jogadores"><svg viewBox="0 0 40 32" aria-hidden="true"><circle class="filled" cx="12" cy="9" r="4.5"/><path class="filled" d="M4 27q0-10 8-10t8 10z"/><circle class="filled" cx="28" cy="9" r="4.5"/><path class="filled" d="M23.500 27q0-6-2-8 2.500-2 6.500-2 8 0 8 10z"/></svg></button>
+  <button id="b-touch" class="icon" aria-pressed="false"></button>
+  <button id="b-help" hidden></button>
+  <button id="b-sound" class="icon" aria-pressed="true" aria-label="Som"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="filled" d="M4 12v8h6l8 7V5l-8 7z"/><path class="enabled" d="M22 11q4 5 0 10m4-14q7 9 0 18"/><path class="muted" d="m22 12 8 8m0-8-8 8"/></svg></button>
+  <button id="b-fullscreen" class="icon" aria-label="Tela inteira" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path class="enter" d="M5 12V5h7m8 0h7v7m0 8v7h-7m-8 0H5v-7"/><path class="exit" d="M12 5v7H5m22 0h-7V5m0 22v-7h7M5 20h7v7"/></svg></button>
+  <button id="b-pause" class="icon" aria-label="Pausar"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="filled" d="M8 6h4v20H8zm12 0h4v20h-4z"/></svg></button>
 </div>
 
-<div id="toque">
-  <div class="lado">
-    <button data-acao="poder" aria-label="Usar poder" hidden></button>
-    <button data-acao="frente" id="b-contrario" hidden><svg viewBox="0 0 24 24"><path d="M12 3 21 14h-5v7H8v-7H3z"/></svg></button>
-    <button data-acao="esq" aria-label="Esquerda"><svg viewBox="0 0 24 24"><path d="M16 4 7 12l9 8z"/></svg></button>
-    <button data-acao="dir" aria-label="Direita"><svg viewBox="0 0 24 24"><path d="m8 4 9 8-9 8z"/></svg></button>
+<div id="touch">
+  <div class="side">
+    <button data-action="power" aria-label="Usar poder" hidden></button>
+    <button data-action="forward" id="b-reverse-launch" hidden><svg viewBox="0 0 24 24"><path d="M12 3 21 14h-5v7H8v-7H3z"/></svg></button>
+    <button data-action="left" aria-label="Esquerda"><svg viewBox="0 0 24 24"><path d="M16 4 7 12l9 8z"/></svg></button>
+    <button data-action="right" aria-label="Direita"><svg viewBox="0 0 24 24"><path d="m8 4 9 8-9 8z"/></svg></button>
   </div>
-  <div class="lado">
-    <button data-acao="freio" class="menor">Freio</button>
-    <button data-acao="acelera" class="acelera">Acelera</button>
+  <div class="side">
+    <button data-action="brake" class="small">Freio</button>
+    <button data-action="accelerate" class="accelerate">Acelera</button>
   </div>
 </div>
 
-<section id="menu" class="painel">
+<section id="menu" class="panel">
   <h1>Jogo do<br>Arthur</h1>
-  <div class="jogador">
-    <p class="rotulo">Jogador 1</p>
-    <div class="escolha">
-      <button id="ant" aria-label="Herói anterior">&#9664;</button>
-      <div><h2 id="heroi-nome"></h2></div>
-      <button id="prox" aria-label="Próximo herói">&#9654;</button>
+  <div class="player">
+    <p class="label">Jogador 1</p>
+    <div class="selection">
+      <button id="prev" aria-label="Herói anterior">&#9664;</button>
+      <div><h2 id="hero-name"></h2></div>
+      <button id="next" aria-label="Próximo herói">&#9654;</button>
     </div>
-    <div id="notas" class="notas"></div>
-    <button id="pronto" class="pronto"></button>
+    <div id="ratings" class="ratings"></div>
+    <button id="ready" class="ready"></button>
   </div>
-  <div class="jogador segundo">
-    <p class="rotulo">Jogador 2</p>
-    <div class="escolha">
-      <button id="ant2" aria-label="Herói anterior">&#9664;</button>
-      <div><h2 id="heroi-nome2"></h2></div>
-      <button id="prox2" aria-label="Próximo herói">&#9654;</button>
+  <div class="player second">
+    <p class="label">Jogador 2</p>
+    <div class="selection">
+      <button id="prev2" aria-label="Herói anterior">&#9664;</button>
+      <div><h2 id="hero-name2"></h2></div>
+      <button id="next2" aria-label="Próximo herói">&#9654;</button>
     </div>
-    <div id="notas2" class="notas"></div>
-    <button id="pronto2" class="pronto"></button>
+    <div id="ratings2" class="ratings"></div>
+    <button id="ready2" class="ready"></button>
   </div>
-  <button id="b-jogar" class="grande" data-controle="A" data-teclado="Enter">Pronto!</button>
+  <button id="b-play" class="large" data-controller="A" data-keyboard="Enter">Pronto!</button>
 </section>
 
-<section id="pistas" class="painel" hidden>
-  <div id="pistas-espera" aria-hidden="true"></div>
+<section id="tracks" class="panel" hidden>
+  <div id="tracks-loading" aria-hidden="true"></div>
   <h2>Escolha a pista</h2>
-  <div id="pistas-lista"></div>
-  <div class="botoes">
-    <button id="b-pista-ok" class="grande" data-controle="A" data-teclado="Enter">Correr!</button>
-    <button id="b-pista-voltar" data-controle="Y" data-teclado="Esc">Voltar</button>
+  <div id="track-list"></div>
+  <div class="buttons">
+    <button id="b-track-confirm" class="large" data-controller="A" data-keyboard="Enter">Correr!</button>
+    <button id="b-track-back" data-controller="Y" data-keyboard="Esc">Voltar</button>
   </div>
 </section>
 
-<section id="pausa" class="painel" hidden>
+<section id="pause" class="panel" hidden>
   <h2>Pausa</h2>
-  <p id="pausa-aviso" role="alert" hidden></p>
-  <button id="b-continuar" class="grande" data-controle="A" data-teclado="Enter">Continuar</button>
-  <button id="b-menu" data-controle="Y">Sair da corrida</button>
+  <p id="pause-warning" role="alert" hidden></p>
+  <button id="b-resume" class="large" data-controller="A" data-keyboard="Enter">Continuar</button>
+  <button id="b-menu" data-controller="Y">Sair da corrida</button>
 </section>
 
-<section id="ajuda" class="painel" hidden>
-  <h2 id="ajuda-titulo"></h2>
+<section id="help" class="panel" hidden>
+  <h2 id="help-title"></h2>
   <p>Aperte e veja acender!</p>
-  <div id="ajuda-desenho"></div>
-  <button id="b-ajuda-ok" class="grande" data-controle="☰" data-teclado="Enter">Entendi!</button>
+  <div id="help-diagram"></div>
+  <button id="b-help-ok" class="large" data-controller="☰" data-keyboard="Enter">Entendi!</button>
 </section>
 
-<section id="dupla" class="painel" hidden>
+<section id="duo" class="panel" hidden>
   <h2>Dois jogadores</h2>
-  <p id="dupla-aviso" role="alert">Para jogar em dupla, conectem <b>dois controles</b>, ou <b>um controle e um teclado</b>.</p>
-  <div id="dupla-lugares">
-    <div class="vaga"><h3>Jogador 1</h3><div id="lugar-1"></div></div>
-    <div class="vaga"><h3>Jogador 2</h3><div id="lugar-2"></div></div>
+  <p id="duo-warning" role="alert">Para jogar em dupla, conectem <b>dois controles</b>, ou <b>um controle e um teclado</b>.</p>
+  <div id="duo-slots">
+    <div class="slot"><h3>Jogador 1</h3><div id="slot-1"></div></div>
+    <div class="slot"><h3>Jogador 2</h3><div id="slot-2"></div></div>
   </div>
-  <div id="dupla-reserva"></div>
-  <p id="dupla-dica"></p>
-  <div class="botoes">
-    <button id="b-dupla-ok" class="grande" data-controle="A" data-teclado="Enter">Pronto!</button>
-    <button id="b-sozinho">Jogar sozinho</button>
-    <button id="b-dupla-fechar" data-controle="Y" data-teclado="Esc">Voltar</button>
+  <div id="duo-reserve"></div>
+  <p id="duo-hint"></p>
+  <div class="buttons">
+    <button id="b-duo-ok" class="large" data-controller="A" data-keyboard="Enter">Pronto!</button>
+    <button id="b-solo">Jogar sozinho</button>
+    <button id="b-duo-close" data-controller="Y" data-keyboard="Esc">Voltar</button>
   </div>
 </section>
 
-<section id="sem-sensor" class="cobre" role="alert" hidden>
+<section id="no-sensor" class="overlay" role="alert" hidden>
   <h2></h2>
   <ol></ol>
-  <div class="botoes"><button id="b-tentar">Tentar de novo</button><button id="b-setas">Voltar para o toque</button></div>
+  <div class="buttons"><button id="b-retry">Tentar de novo</button><button id="b-arrows">Voltar para o toque</button></div>
 </section>
 
-<section id="virar" class="cobre" role="alert" hidden>
+<section id="tilt" class="overlay" role="alert" hidden>
   <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="19" y="7" width="26" height="50" rx="6"/><path d="M29 50h6"/></svg>
   <h2>Vire o aparelho de lado</h2>
-  <button id="b-virar">Voltar para o toque</button>
+  <button id="b-tilt">Voltar para o toque</button>
 </section>
 
-<div id="dica-tela" role="status" hidden></div>
+<div id="screen-hint" role="status" hidden></div>
 
-<section id="resultado" class="painel" hidden>
+<section id="results" class="panel" hidden>
   <h2>Chegada</h2>
-  <ol id="resultado-lista"></ol>
-  <button id="b-podio" class="grande" data-controle="A" data-teclado="Enter">Continuar</button>
+  <ol id="results-list"></ol>
+  <button id="b-podium" class="large" data-controller="A" data-keyboard="Enter">Continuar</button>
 </section>
 
-<section id="fim" class="painel" hidden>
-  <h2 id="fim-titulo"></h2>
-  <p id="fim-texto"></p>
-  <div id="fim-botoes" hidden>
-    <button id="b-menu2" class="grande" data-controle="A" data-teclado="Enter">Voltar ao início</button>
-    <button id="b-denovo" data-controle="Y" data-teclado="R">De novo!</button>
+<section id="finish" class="panel" hidden>
+  <h2 id="finish-title"></h2>
+  <p id="finish-text"></p>
+  <div id="finish-buttons" hidden>
+    <button id="b-menu2" class="large" data-controller="A" data-keyboard="Enter">Voltar ao início</button>
+    <button id="b-retry-race" data-controller="Y" data-keyboard="R">De novo!</button>
   </div>
 </section>
 <script type="module" src="src/main.js"></script>

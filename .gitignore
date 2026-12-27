@@ -1,10 +1,10 @@
 .DS_Store
 node_modules/
 
-# Backups, fotos e referências: nunca sobem para o repositório
+# Keep backups, photos, and references out of the repository
 /privado/
 
-# Imagens, vídeos e fotos soltas: o jogo não usa nenhuma, então qualquer uma aqui é referência
+# Standalone images and videos are reference material because the game loads none
 *.jpg
 *.jpeg
 *.png
@@ -15,10 +15,10 @@ node_modules/
 *.mp4
 *.zip
 
-# Menos as telas do jogo que aparecem no README
-!/docs/telas/*.jpg
+# Allow the game screenshots used in the README
+!/docs/screenshots/*.jpg
 
-# Segredos e ajustes só deste computador
+# Secrets and local machine settings
 .env*
 *.pem
 *.key

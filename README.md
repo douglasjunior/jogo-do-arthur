@@ -8,7 +8,7 @@ Um jogo de kart em 3D que eu fiz junto com o meu filho, o Arthur. Muitas das ide
 
 Roda direto no navegador, sem instalar nada: computador, iPad, iPhone, tablet ou celular Android.
 
-![Escolha de personagem](docs/telas/personagem.jpg)
+![Escolha de personagem](docs/screenshots/character-selection.jpg)
 
 ## Os personagens
 
@@ -16,49 +16,49 @@ Cada kart tem a sua força. Quem tem mais velocidade final vai mais rápido na r
 
 | Macaco Noturno | Aventureiro | Dinoboy | Velocicar | Kartidátilo |
 |:---:|:---:|:---:|:---:|:---:|
-| ![Macaco Noturno](docs/telas/heroi-macaco-noturno.jpg) | ![Aventureiro](docs/telas/heroi-aventureiro.jpg) | ![Dinoboy](docs/telas/heroi-dinoboy.jpg) | ![Velocicar](docs/telas/heroi-velocicar.jpg) | ![Kartidátilo](docs/telas/heroi-kartidatilo.jpg) |
+| ![Macaco Noturno](docs/screenshots/hero-night-monkey.jpg) | ![Aventureiro](docs/screenshots/hero-adventurer.jpg) | ![Dinoboy](docs/screenshots/hero-dinoboy.jpg) | ![Velocicar](docs/screenshots/hero-velocicar.jpg) | ![Kartidátilo](docs/screenshots/hero-kartidactyl.jpg) |
 | Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ |
 
 | Spinokart | Papai Noel | Nutella | Arthur | Chester |
 |:---:|:---:|:---:|:---:|:---:|
-| ![Spinokart](docs/telas/heroi-spinokart.jpg) | ![Papai Noel](docs/telas/heroi-papai-noel.jpg) | ![Nutella](docs/telas/heroi-nutella.jpg) | ![Arthur](docs/telas/heroi-arthur.jpg) | ![Chester](docs/telas/heroi-chester.jpg) |
+| ![Spinokart](docs/screenshots/hero-spinokart.jpg) | ![Papai Noel](docs/screenshots/hero-santa.jpg) | ![Nutella](docs/screenshots/hero-nutella.jpg) | ![Arthur](docs/screenshots/hero-arthur.jpg) | ![Chester](docs/screenshots/hero-chester.jpg) |
 | Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ |
 
 ## As pistas
 
 Todas têm a mesma largura e o mesmo comprimento, e cada uma tem a sua música. Na grama o kart fica bem mais lento, mas com o turbo ligado dá para cortar caminho por dentro das curvas.
 
-![Escolha de pista](docs/telas/pistas.jpg)
+![Escolha de pista](docs/screenshots/track-selection.jpg)
 
 ### Turbo nas Nuvens
 
 Um oito com ponte, entre ilhas de nuvem e árvores em tons pastéis.
 
-![Turbo nas Nuvens](docs/telas/nuvens.jpg)
+![Turbo nas Nuvens](docs/screenshots/cloud-turbo.jpg)
 
 ### Coração de Doces
 
 Em forma de coração, no mundo dos doces. É a que tem mais espaço para cortar caminho.
 
-![Coração de Doces](docs/telas/doces.jpg)
+![Coração de Doces](docs/screenshots/candy-heart.jpg)
 
 ### Pista do Arthur
 
 O desenho do Arthur, em um mundo de bloquinhos.
 
-![Pista do Arthur](docs/telas/arthur.jpg)
+![Pista do Arthur](docs/screenshots/arthurs-track.jpg)
 
 ### Noite no Polo Norte
 
 Outro desenho dele, com aurora, luzes de Natal e três laços que passam por túneis de gelo.
 
-![Noite no Polo Norte](docs/telas/polo.jpg)
+![Noite no Polo Norte](docs/screenshots/north-pole-night.jpg)
 
 ## Jogar em dupla
 
 Dois jogadores correm juntos, com a tela dividida.
 
-![Dois jogadores com a tela dividida](docs/telas/dupla.jpg)
+![Dois jogadores com a tela dividida](docs/screenshots/split-screen.jpg)
 
 | Onde | Como jogar em dupla |
 |---|---|
@@ -91,7 +91,7 @@ Se a tela girar sozinha no meio da corrida, trave a rotação do aparelho na hor
 Precisa só do [Node.js](https://nodejs.org). Não tem instalação nem build:
 
 ```bash
-node packages/game/servidor.mjs
+node packages/game/dev-server.mjs
 ```
 
 Depois, abra http://localhost:8080. O terminal também mostra o endereço para abrir em outros aparelhos da mesma rede.

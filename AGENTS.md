@@ -1,98 +1,99 @@
-# Guia do projeto
+# Project guide
 
-Jogo de kart em 3D para o navegador, feito por um pai e o filho de 6 anos. Este arquivo guarda as decisões e o jeito de trabalhar no código. O [README](README.md) apresenta o jogo para quem vai jogar.
+A 3D kart game for the browser, made by a father and his six-year-old son. This guide records the project's decisions and coding practices. The [README](README.md) introduces the game to players.
 
-## Decisões do jogo
+## Game decisions
 
-- **Tudo é original.** O jogo se inspira em outros, mas não copia arte, personagens, músicas nem sons de ninguém.
-- **Só entra o que foi pedido.** Nada de obstáculos, itens ou regras por conta própria. Se uma ideia parecer ruim, pergunte antes de trocar.
-- São sempre 6 karts. Os rivais são sorteados e variam sozinhos, sem escolha de dificuldade.
-- O personagem tem só nome, aparência e kart. Velocidade e arrancada vão de 1 a 5 e somam 8 nos heróis.
-- Tem que rodar bem em iPad, celular e computador, com toque, teclado, mouse ou controle, sozinho ou em dupla com a tela dividida.
-- No toque, dá para dirigir com as setas ou virando o aparelho como um volante. Virando, o jogo só anda deitado: em pé, ele pausa e pede para virar.
-- Os textos do jogo são curtos e em português, para uma criança entender.
+- **Everything is original.** The game takes inspiration from other games and uses its own artwork, characters, music, and sounds.
+- **Only add what was requested.** Ask before adding obstacles, items, or rules, or replacing an idea that seems like a poor fit.
+- There are always six karts. The game draws the rivals and varies their driving on its own, with no difficulty setting.
+- A character has a name, an appearance, and a kart. Heroes have speed and acceleration ratings from 1 to 5 that add up to 8.
+- The game should run well on iPad, phones, and computers, with touch, keyboard, mouse, or controller, in solo and two-player split screen.
+- Touch players can steer with on-screen arrows or tilt the device like a steering wheel. Tilt steering requires landscape orientation. In portrait, the game pauses and asks the player to rotate the device.
+- Keep the game's Brazilian Portuguese text short and easy for a child to understand.
 
-## Código
+## Code
 
-- JavaScript puro em módulos, com Three.js em `vendor/`. O jogo não tem build nem dependências.
-- Nomes e comentários em português. O comentário explica o porquê e descreve como o código está hoje, sem contar a história das mudanças.
-- Modelos, pinturas, músicas e sons são criados por código. O jogo não carrega nenhuma imagem nem áudio.
-- Monorepo com pnpm, no padrão do ARC. O jogo fica em `packages/game`, e os caminhos deste guia partem de lá.
-- Rodar: `pnpm dev` e abrir http://localhost:8080. No menu, a página recarrega sozinha quando um arquivo muda.
+- Use plain JavaScript modules with Three.js in `vendor/`. The game has no build step or dependencies.
+- Use English throughout the repository. The README and everything the player reads or hears from a screen reader stay in Brazilian Portuguese. Write commit messages in English using Conventional Commits.
+- Comments explain why and describe the code as it works today. Keep change history out of comments.
+- Code generates the models, paintwork, music, and sounds. The game loads no external image or audio files.
+- The pnpm monorepo follows the ARC layout. The game lives in `packages/game`, and the paths in this guide are relative to that directory.
+- Run `pnpm dev` and open http://localhost:8080. The menu reloads automatically when a game file changes.
 
-| Pasta | O que tem |
+| Path | Contents |
 |---|---|
-| `src/herois.js` | Os heróis e os robozinhos: nome, força e cores |
-| `src/controles.js`, `src/inclinacao.js` | Teclado, mouse, controle, toque e o sensor de virar o aparelho |
-| `src/kart/` | Peças, pinturas e pilotos |
-| `src/mundo/` | Traçado das pistas, estrada, cenário e partículas |
-| `src/mundo/temas/` | O mundo de cada pista |
-| `src/corrida/` | Largada, direção, batidas, rivais e câmera |
-| `src/corrida/copia.js` | Cópia e reposição do estado da corrida |
-| `src/rede/mensagens.js` | Leitura e escrita do estado em bytes |
-| `src/poderes/` | Regra dos poderes, sorteios e itens na pista |
-| `src/poderes/efeitos/` | Malhas, faíscas, sons, ícones e avisos dos poderes |
-| `src/som/` | Motor, efeitos e músicas |
-| `src/tela/` | Menu, escolha de pista, dupla, pódio e ajuda |
+| `src/heroes.js` | Heroes and bots, including names, ratings, and colors |
+| `src/controls.js`, `src/tilt.js` | Keyboard, mouse, controller, touch, and tilt sensor |
+| `src/kart/` | Parts, paintwork, and drivers |
+| `src/world/` | Track layouts, roads, scenery, and particles |
+| `src/world/themes/` | Each track's world |
+| `src/race/` | Start, steering, collisions, rivals, and camera |
+| `src/race/snapshot.js` | Capturing and restoring race state |
+| `src/net/messages.js` | Reading and writing state as bytes |
+| `src/powers/` | Power rules, draws, and track items |
+| `src/powers/effects/` | Meshes, sparks, sounds, icons, and power warnings |
+| `src/sound/` | Engine sounds, effects, and music |
+| `src/ui/` | Menu, track selection, duo setup, podium, and help |
 
-## Papéis de um kart
+## Kart roles
 
-Cada kart tem um `id` de 0 a 5 e três papéis. Escolha pelo que o código decide:
+Each kart has an `id` from 0 to 5 and three roles. Choose the field based on the decision the code makes.
 
-- `pessoa`: é de alguém, não um rival. Serve para as regras, como o fim da corrida. Lista em `corrida.pessoas`.
-- `local`: joga neste aparelho. Serve para câmera, placar e som. Lista em `corrida.locais`.
-- `piloto`: quem dirige agora, `'aqui'`, `'robo'` ou `'rede'` (outro aparelho).
+- `human` marks a player-controlled kart for rules such as when to end a race. See `race.humans`.
+- `local` marks a kart played on this device for the camera, HUD, and sound. See `race.locals`.
+- `driver` identifies who is driving now. The values are `'local'`, `'bot'`, and `'remote'` for another device.
 
-## Regra e efeito dos poderes
+## Power rules and effects
 
-`corrida.poderes` guarda os itens e decide o que acontece. `corrida.efeitos` lê o estado para montar a cena e usa `local` para decidir quem ouve. A regra usa `ctx.avisar` nos acontecimentos pontuais. A cada passo, o efeito atualiza as malhas e os rastros a partir do estado. Cada acontecimento leva só números, textos e booleanos. Karts são identificados pelo `id`, itens pelo `n` único na corrida e posições por `s`, `d` e `h`.
+`race.powers` holds the items and decides what happens. `race.effects` builds the scene from that state and uses `local` to decide who hears the sounds. The rules call `ctx.notify` for one-off events. At each step, the effects update meshes and trails from the state. Events carry only numbers, strings, and booleans. Karts use their `id`, items use an `n` unique within the race, and positions use `s`, `d`, and `h`.
 
-| Acontecimento | Quando sai |
+| Event | When it fires |
 |---|---|
-| `pegou` | Um kart pega uma caixa de bônus |
-| `lancou`, `mirou` | Um projétil sai, uma barreira é arremessada para frente ou um míssil encontra o alvo |
-| `quicou`, `estourou` | Um bumerangue quica ou um projétil estoura |
-| `caiu`, `recolheu` | Uma barreira pousa ou é recolhida pelo próprio dono |
-| `acertou`, `bloqueou` | Teia, caixa falsa ou foguete pega um kart, ou o escudo segura um golpe |
-| `ativou`, `terminou` | Turbo, escudo ou foguete liga, ou termina um voo ou amassado |
-| `perdeu` | Um golpe tira o poder guardado, antes de o placar apagar o ícone |
+| `picked` | A kart picks up a bonus box |
+| `launched`, `targeted` | A projectile launches, a barrier is thrown forward, or a missile acquires its target |
+| `bounced`, `burst` | A boomerang bounces or a projectile bursts |
+| `landed`, `recovered` | A barrier lands or its owner picks it back up |
+| `hit`, `blocked` | A web, fake box, or rocket hits a kart, or a shield blocks a hit |
+| `activated`, `ended` | Turbo, shield, or rocket activates, or a flight or squash ends |
+| `lost` | A hit takes away the stored power before the HUD clears its icon |
 
-Campo novo de kart ou item que a regra usa precisa entrar na lista de campos da cópia e dos bytes.
+When a rule uses a new kart or item field, include it in the snapshot schema and the byte format. The snapshot exports `RACE_FIELDS` and `KART_FIELDS`.
 
-## Pistas
+## Tracks
 
-As pistas ficam em `src/mundo/pistas.js`, e a conta do traçado em `src/mundo/pista.js`.
+Track definitions live in `src/world/tracks.js`. Layout calculations live in `src/world/track.js`.
 
-- **Todas têm 1550 m de volta e 38 m de asfalto.** Pista nova segue as mesmas medidas.
-- Um lugar na pista é `s` (metros desde a largada) e `d` (metros para o lado, negativo à esquerda).
-- **A mureta muda de lugar ao longo da volta.** O campo `grama` diz quanto espaço há nas retas (`base`), por fora das curvas (`fora`), por dentro delas (`atalho`) e a variação ao longo da volta (`onda`). A grama encolhe sozinha perto de pontes, túneis e estradas vizinhas.
-- Para saber até onde dá para ir, use `limiteEm(s, lado)` ou `naPista(s, d)`. Não existe um limite único para a pista.
-- Na grama o kart corre à metade da velocidade. Turbo, cometa e gigante passam direto, e é isso que faz o atalho valer a pena.
-- Onde a estrada passa por cima dela mesma, a diferença de altura precisa caber no túnel. No Polo Norte, cada laço sobe ou desce um andar.
-- Duas superfícies quase no mesmo lugar piscam quando a câmera anda. Deixe uma bem para fora da outra.
-- O mundo é montado aos poucos, com geradores (`yield`), para não travar a tela. Mantenha cada pedaço em poucos milissegundos.
+- **Every track is 1,550 m per lap with 38 m of asphalt.** Use these dimensions for new tracks.
+- Positions use `s` for meters from the start and `d` for meters to the side, negative on the left.
+- **The barrier wall moves in and out around the lap.** In `grass`, `base` sets the width on straights, `outside` adds room on the outside of curves, `shortcut` adds room on the inside, and `wave` varies the width around the lap. Grass automatically narrows near bridges, tunnels, and neighboring roads.
+- Use `limitAt(s, side)` or `onTrack(s, d)` to find the local limits. They vary around the track.
+- Karts slow to half speed on grass. Turbo, comet, and giant powers keep their speed on grass, which makes shortcuts worthwhile.
+- Where the road crosses over itself, the height difference must leave room for the tunnel. At the North Pole, each loop rises or falls by one level.
+- Surfaces that nearly overlap flicker as the camera moves. Give them enough separation.
+- Use generators (`yield`) to build the world in chunks without freezing the screen. Keep each chunk to a few milliseconds.
 
-## Músicas
+## Music
 
-- Cada pista tem a sua em `src/som/pistas/`, com o mesmo nome do `id` da pista. O arquivo exporta `PASSO`, `COMPASSO` e `criar`.
-- Ela também toca na escolha da pista, e começa do início na largada.
-- Na última volta a música corre 18% mais e sobe um tom. Ela precisa continuar boa assim.
-- Todas ficam na mesma altura, sem cobrir os efeitos. Ajuste em `VOLUME`, comparando só o que passa de 350 Hz: alto-falante de tablet e celular quase não toca grave, e uma música aguda parece bem mais alta.
+- Each track has its own music module in `src/sound/tracks/`, named after the track ID in kebab-case. It exports `STEP`, `BAR_LENGTH`, and `create`.
+- The music plays in track selection and starts from the beginning at the start of a race.
+- On the final lap, the music speeds up by 18% and goes up a whole tone. It should still sound good that way.
+- Keep the tracks at the same loudness so the effects remain audible. Adjust `VOLUME` by comparing frequencies above 350 Hz. Tablet and phone speakers reproduce little bass, so music with more treble sounds much louder.
 
-## Pista nova, passo a passo
+## Adding a track
 
-1. Desenhar o traçado: uma função ou uma lista de pontos em `src/mundo/formas.js`, conferindo se a estrada cabe sem se encostar.
-2. Acrescentar a pista em `PISTAS`, com `grama` própria.
-3. Criar o tema em `src/mundo/temas/` e a música em `src/som/pistas/`.
-4. Pôr a cor do cartão e da espera em `estilo.css`.
-5. Pôr a foto e a descrição no README.
+1. Draw the layout as a function or list of points in `src/world/layouts.js`. Check that the road fits without touching itself where it should stay separate.
+2. Add the track to `TRACKS` with its own `grass` settings.
+3. Create its theme in `src/world/themes/` and its music in `src/sound/tracks/`.
+4. Set the card and loading-screen colors in `style.css`.
+5. Add the screenshot and description to the README.
 
-## Antes de publicar
+## Before publishing
 
-- `node --check` nos arquivos alterados.
-- O sensor de virar só funciona em endereço seguro (https ou localhost). No iPad pela rede de casa, teste na página publicada.
-- Uma corrida inteira em cada pista alterada, sem erros no console e sem kart fora do limite.
-- Olhar a tela no computador, no celular em pé e no celular deitado, e em dupla se a câmera mudou.
-- Atualizar o README e este guia quando algo daqui mudar.
+- Run `node --check` on changed files.
+- Tilt sensors require a secure address, either HTTPS or localhost. To test from an iPad on the home network, use the published page.
+- Run a full race on every changed track. Check that the console is clear and that the karts stay within the track limits.
+- Check desktop, portrait phone, and landscape phone layouts. Check split screen if the camera changed.
+- Update the README and this guide when anything documented here changes.
 
-Cada push na `main` publica o jogo no GitHub Pages. A pasta `privado/` guarda backups e referências e nunca vai para o repositório.
+Every push to `main` publishes the game to GitHub Pages. The `privado/` folder holds backups and references and stays out of the repository.

@@ -1,0 +1,227 @@
+// Combines keyboard, mouse, gamepad, touch, and tilt into one input per player.
+//   { side: -1..1, throttle, brake, power, aim }
+// Aim is 1 to launch forward, -1 backward, or 0 for the power's default direction.
+import { tiltSteering } from './tilt.js';
+
+const keys = new Set(), pressedThisFrame = new Set();
+const mouse = { active: false, x: 0 };
+const touches = new Map(); // Maps each finger ID to an action.
+const newTouches = new Set();
+const previousButtons = new Map();
+// Tracks whether someone used the keyboard or a controller.
+export const events = { confirm: () => {}, pause: () => {}, used: () => {}, moved: () => {}, choose: () => {}, leave: () => {}, replay: () => {}, help: () => {}, disconnected: () => {} };
+
+// In duo, owners identifies each player's device as 'keyboard' or a controller number. In solo it is null.
+export const duo = { owners: null };
+export const lastInput = { at: 0 }; // Most recent input from each controller.
+// In solo, the controller that starts the race stays assigned until the main menu.
+// Keyboard and touch players can also pick up a controller. The first button press claims it.
+export const solo = { controller: null };
+const counts = (g) => !!duo.owners || solo.controller === null || g.index === solo.controller;
+// The browser cannot detect a keyboard directly. A mouse or an earlier keypress counts as evidence.
+let keyboardDetected = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+const DRIVING_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Slash', 'ControlRight'];
+addEventListener('keydown', (e) => {
+  if (DRIVING_KEYS.includes(e.code)) e.preventDefault();
+  if (e.repeat || e.metaKey) return;
+  keyboardDetected = true;
+  events.moved('keyboard');
+  if (!e.altKey) events.used('keyboard');
+  keys.add(e.code);
+  pressedThisFrame.add(e.code);
+  if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') events.confirm('keyboard', 'keyboard');
+  if (e.code === 'Escape') events.pause();
+  if (e.code === 'KeyR') events.replay();
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') events.choose(-1, 'keyboard');
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') events.choose(1, 'keyboard');
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+
+export function releaseAll() {
+  keys.clear(); pressedThisFrame.clear(); touches.clear(); newTouches.clear();
+  mouse.active = false;
+  document.querySelectorAll('[data-action]').forEach((b) => b.classList.remove('pressed'));
+}
+// Clear held touches when the on-screen buttons disappear.
+export function releaseTouches() { touches.clear(); newTouches.clear(); }
+addEventListener('blur', releaseAll);
+
+export function enableMouse(screen) {
+  const move = (e) => { mouse.x = (e.clientX / innerWidth) * 2 - 1; };
+  screen.addEventListener('mousedown', (e) => { if (e.button === 2) pressedThisFrame.add('RightMouse'); });
+  // Scroll up to launch forward and down to launch backward. A continuous scroll only counts once.
+  let lastScrollTime = 0;
+  screen.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (e.timeStamp - lastScrollTime > 250 && e.deltaY && !e.ctrlKey)
+      pressedThisFrame.add((e.deltaY < 0) !== !!e.webkitDirectionInvertedFromDevice ? 'WheelForward' : 'WheelBackward');
+    lastScrollTime = e.timeStamp;
+  }, { passive: false });
+  screen.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    mouse.active = true; move(e); screen.setPointerCapture(e.pointerId);
+  });
+  screen.addEventListener('pointermove', (e) => { if (mouse.active) move(e); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) screen.addEventListener(t, () => { mouse.active = false; });
+}
+
+const LAUNCH_ACTIONS = ['power', 'forward', 'backward'];
+export function enableTouch() {
+  const area = document.getElementById('touch'), over = new Map(); // Maps each finger ID to the button beneath it.
+  const paint = () => area.querySelectorAll('[data-action]').forEach((b) =>
+    b.classList.toggle('pressed', [...touches.values(), ...over.values()].includes(b.dataset.action)));
+  const actionAtPointer = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-action]')?.dataset.action;
+  const updateTouchInput = (e, action) => {
+    if (over.get(e.pointerId) === action) return;
+    over.set(e.pointerId, action);
+    if (action) {
+      newTouches.add(action);
+      // Sliding from an arrow onto the power button fires without interrupting steering.
+      if (!LAUNCH_ACTIONS.includes(action) || !touches.has(e.pointerId)) touches.set(e.pointerId, action);
+    }
+    paint();
+  };
+  area.addEventListener('pointerdown', (e) => {
+    const action = e.target.closest('[data-action]')?.dataset.action;
+    if (!action) return;
+    e.preventDefault();
+    // The whole touch area captures the pointer because the power button disappears after use.
+    area.setPointerCapture(e.pointerId);
+    updateTouchInput(e, action);
+  });
+  area.addEventListener('pointermove', (e) => { if (touches.has(e.pointerId)) updateTouchInput(e, actionAtPointer(e)); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    area.addEventListener(t, (e) => { touches.delete(e.pointerId); over.delete(e.pointerId); paint(); });
+}
+
+// The browser reveals all controllers after the first button press.
+export let controllerDetected = false;
+function connectedControllers() {
+  const list = [...(navigator.getGamepads?.() ?? [])].filter((g) => g?.connected);
+  if (list.length) controllerDetected = true;
+  return list;
+}
+export const hasController = () => connectedControllers().length > 0;
+export const devices = () => [
+  ...connectedControllers().map((g, i) => ({ id: g.index, kind: 'controller', name: `Controle ${i + 1}` })),
+  ...(keyboardDetected ? [{ id: 'keyboard', kind: 'keyboard', name: 'Teclado' }] : []),
+];
+// Returns the player without a controller or -1. A button press lets an unassigned controller take over.
+export function playerWithoutController() {
+  const { owners } = duo, controls = connectedControllers();
+  if (!owners) return -1;
+  const j = owners.findIndex((id) => id !== 'keyboard' && !controls.some((g) => g.index === id));
+  if (j < 0) return -1;
+  const available = controls.find((g) => !owners.includes(g.index) && g.buttons.some((b) => b.pressed));
+  if (!available) return j;
+  owners[j] = available.index;
+  return playerWithoutController();
+}
+export const needsController = (j) => !!duo.owners && duo.owners[j] !== 'keyboard' && !connectedControllers().some((g) => g.index === duo.owners[j]);
+// Assigns free controllers to players who need them. Returns false when there are too few.
+export function splitControls() {
+  const { owners } = duo;
+  for (const j of [0, 1]) {
+    if (!needsController(j)) continue;
+    const available = connectedControllers().find((g) => !owners.includes(g.index));
+    if (!available) return false;
+    owners[j] = available.index;
+  }
+  return true;
+}
+export const keyDown = (inputCode) => keys.has(inputCode);
+const stick = (g) => Math.hypot(g.axes[0] ?? 0, g.axes[1] ?? 0) > 0.4;
+// Numbers of buttons held on any controller. 'axis' represents the left stick.
+export function heldButtons() {
+  const r = new Set();
+  for (const g of connectedControllers().filter(counts)) {
+    g.buttons.forEach((b, i) => { if (b.pressed) r.add(String(i)); });
+    if (stick(g)) r.add('axis');
+  }
+  return r;
+}
+
+// The stick and directional buttons move through menus and repeat while held.
+const menuRepeat = new Map(); // Maps a controller to { side, next }.
+function readMenuInput(g) {
+  const b = (i) => g.buttons[i]?.pressed, x = g.axes[0] ?? 0;
+  const side = b(14) || b(4) || x < -0.6 ? -1 : b(15) || b(5) || x > 0.6 ? 1 : 0;
+  const before = menuRepeat.get(g.index), inputTime = performance.now();
+  if (!side) menuRepeat.delete(g.index);
+  else if (before?.side !== side || inputTime >= before.next) {
+    menuRepeat.set(g.index, { side, next: inputTime + (before?.side === side ? 350 : 600) });
+    events.choose(side, g.index);
+  }
+}
+
+// Reads controllers once per frame. Any controller can navigate the menu.
+let newPresses = new Map();
+export function pollControllers(inMenu) {
+  newPresses = new Map();
+  const controls = connectedControllers();
+  if (solo.controller !== null && !controls.some((g) => g.index === solo.controller)) {
+    solo.controller = null;
+    events.disconnected();
+  }
+  for (const g of controls) {
+    const before = previousButtons.get(g.index) ?? [];
+    const pressedButtons = g.buttons.map((b) => b.pressed);
+    newPresses.set(g.index, pressedButtons.map((b, i) => b && !before[i]));
+    previousButtons.set(g.index, pressedButtons);
+    if (!duo.owners && !inMenu && solo.controller === null && newPresses.get(g.index).includes(true)) solo.controller = g.index;
+    if (!counts(g)) continue;
+    if (pressedButtons.includes(true) || stick(g)) { lastInput.at = performance.now(); events.used('controller'); events.moved(g.index); }
+    const justPressed = newPresses.get(g.index);
+    readMenuInput(g);
+    if (justPressed[9]) events.pause('controller', g.index);
+    else if (justPressed[0]) events.confirm('controller', g.index);
+    else if (justPressed[3]) events.leave();
+    else if (justPressed[8]) events.help();
+  }
+}
+export function endFrame() {
+  pressedThisFrame.clear(); newTouches.clear();
+  for (const presses of newPresses.values()) for (const i of [2, 3, 4, 5, 12, 13]) presses[i] = false;
+}
+
+const KEYS = {
+  left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], throttleKey: ['KeyW', 'ArrowUp'], brakeKey: ['KeyS', 'ArrowDown'],
+  power: ['KeyE', 'Space', 'Enter', 'ShiftRight', 'Slash', 'ControlRight'], forward: ['KeyR', 'KeyL'], backward: ['KeyF', 'Period'],
+};
+
+// Solo accepts keyboard, mouse, touch, and the controller that started the race. Each duo player uses their assigned device.
+export function input(slot) {
+  const owner = duo.owners?.[slot], r = { side: 0, throttle: false, brake: false, power: false, aim: 0 };
+  if (!duo.owners || owner === 'keyboard') {
+    const hasInput = (action, collection = keys) => KEYS[action].some((k) => collection.has(k));
+    r.side = hasInput('right') - hasInput('left');
+    r.throttle = hasInput('throttleKey');
+    r.brake = hasInput('brakeKey');
+    r.power = hasInput('power', pressedThisFrame) || pressedThisFrame.has('RightMouse');
+    r.aim = (hasInput('forward', pressedThisFrame) || pressedThisFrame.has('WheelForward')) - (hasInput('backward', pressedThisFrame) || pressedThisFrame.has('WheelBackward'));
+    if (mouse.active) { r.throttle = true; r.side += mouse.x * 1.8; }
+  }
+  if (!duo.owners) {
+    const t = [...touches.values()];
+    r.side += t.includes('right') - t.includes('left') + tiltSteering();
+    r.brake ||= t.includes('brake');
+    r.throttle ||= t.includes('accelerate');
+    r.power ||= newTouches.has('power');
+    r.aim ||= newTouches.has('forward') - newTouches.has('backward');
+  }
+  for (const g of connectedControllers()) {
+    if (g.index !== (duo.owners ? owner : solo.controller)) continue;
+    const b = (i) => g.buttons[i]?.pressed, n = newPresses.get(g.index) ?? [], x = g.axes[0] ?? 0;
+    if (Math.abs(x) > 0.18) r.side += x;
+    r.side += (b(15) ? 1 : 0) - (b(14) ? 1 : 0);
+    r.throttle ||= b(0) || b(7);
+    r.brake ||= b(1) || b(6);
+    r.power ||= n[2] || n[3] || n[4] || n[5];
+    // The directional pad launches immediately and also sets the aim for the power button while held.
+    if (n[12] || n[13] || r.power) r.aim ||= (b(12) ? 1 : 0) - (b(13) ? 1 : 0);
+  }
+  r.side = Math.max(-1, Math.min(1, r.side));
+  r.power ||= r.aim !== 0;
+  return r;
+}

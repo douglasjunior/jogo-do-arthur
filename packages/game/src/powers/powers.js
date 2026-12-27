@@ -1,0 +1,245 @@
+import * as P from '../world/track.js';
+import { TYPES, DEFAULT_AIM, powerWeight } from './types.js';
+import { TRANSFORMATION_DURATION, CELEBRATION_DURATION, giantProgress, giantScale, immune, knockDown, BIG_JUMP, createTransformations } from './transformations.js';
+import { createBoxSystem } from './boxes.js';
+import { createWebSystem } from './web.js';
+import { createMissileSystem } from './missile.js';
+import { createBoomerangSystem, comingFromBehind } from './boomerang.js';
+import { createRocketSystem } from './rocket.js';
+import { createShieldSystem } from './shield.js';
+
+export const GOLDEN_TURBO_DURATION = 7;
+export const THROW_FLIGHT_TIME = 0.9;
+const THROW_RANGE = 30; // Webs and traps thrown forward.
+
+function overlaps(item, k, ds, dd, h) {
+  const extra = giantScale(k) - 1;
+  return k.h < h && Math.abs(P.signedTrackDistance(item.s, k.s)) < ds + 1.8 * extra && Math.abs(item.d - k.d) < dd + 1.3 * extra;
+}
+const clampToSide = P.onTrack;
+const overlapsTrap = (item, k) => overlaps(item, k, 2.4, 2.3, 3.2);
+const overlapsBonus = (item, k) => overlaps(item, k, 2.7, 2.7, 3.4); // Deliberately a little easier to pick up.
+
+export const powersForPlace = (place) => TYPES.filter((kind) => powerWeight(kind, place) > 0);
+export function draw(place) {
+  const types = powersForPlace(place);
+  let number = Math.random() * types.reduce((sum, kind) => sum + powerWeight(kind, place), 0);
+  return types.find((kind) => (number -= powerWeight(kind, place)) < 0);
+}
+
+export function createPowers(karts, raceActive, giveTurbo, notify) {
+  let time = 0, number = 0;
+  const kart = (id) => karts().find((k) => k.id === id);
+  const ctx = { notify, kart, nextNumber: () => ++number, q: P.newFrame(), clampToSide, overlaps,
+    block: (k) => shieldSystem.block(k, time),
+    // The driver who launched the power celebrates after hitting another kart.
+    hit: (owner, k) => { if (owner !== k.id) kart(owner).celebration = CELEBRATION_DURATION; } };
+  const boxSystem = createBoxSystem(ctx);
+  const webSystem = createWebSystem(ctx);
+  const missileSystem = createMissileSystem(ctx);
+  const boomerangSystem = createBoomerangSystem(ctx);
+  const transformationSystem = createTransformations(ctx);
+  const rocketSystem = createRocketSystem(ctx);
+  const shieldSystem = createShieldSystem(ctx);
+  const { boxes, traps } = boxSystem;
+  const { webs } = webSystem;
+  const { missiles } = missileSystem;
+  const { boomerangs } = boomerangSystem;
+  ctx.boomerangs = boomerangs;
+
+  const vulnerable = (k) => !k.finished && !(k.squashed > 0) && k.protectedUntil <= time;
+  const canHit = (k) => !k.finished && (immune(k) || vulnerable(k));
+  function squash(owner, k) {
+    if (!owner.finished && owner.giant > 0 && !immune(k) && vulnerable(k) && ctx.block(k)) return;
+    transformationSystem.squash(owner, k, vulnerable);
+  }
+  // The rocket knocks karts in its path into the air.
+  function runOver(owner, k) {
+    if (owner.finished || !(owner.rocket > 0) || immune(k) || k.tumble || !vulnerable(k) || ctx.block(k)) return;
+    knockDown(k, time, BIG_JUMP, ctx);
+    ctx.notify({ kind: 'hit', who: k.id, owner: owner.id, withPower: 'rocket' });
+  }
+  // Webs and trap boxes stop missiles and boomerangs that pass through them.
+  const barriers = {
+    targetInPath: (m) => [...webs, ...traps].find((c) => c.h < 2 && Math.abs(P.signedTrackDistance(c.s, m.s)) < 2.4 && Math.abs(c.d - m.d) < 2.8),
+    take(c) {
+      const list = webs.includes(c) ? webs : traps;
+      list.splice(list.indexOf(c), 1);
+    },
+  };
+  // A backward throw drops the barrier just behind the kart. A forward throw sends it through the air before it lands.
+  function launchPoint(k, direction) {
+    const cos = Math.cos(k.a), sine = Math.sin(k.a), near = direction > 0 ? 3 : -4;
+    const exit = { s: k.s + near * cos, d: clampToSide(k.s, k.d + near * sine), h: 0, airborne: 0, spawned: time };
+    if (direction < 0) return exit;
+    const v = Math.max(0, k.v) + THROW_RANGE / THROW_FLIGHT_TIME;
+    return { ...exit, h: 1, airborne: THROW_FLIGHT_TIME, spawned: time + THROW_FLIGHT_TIME, vs: v * cos, vd: v * sine };
+  }
+  function updateThrownBarriers(dt) {
+    for (const c of [...webs, ...traps]) {
+      if (!(c.airborne > 0)) continue;
+      c.airborne = Math.max(0, c.airborne - dt);
+      c.s += c.vs * dt;
+      c.d = clampToSide(c.s, c.d + c.vd * dt);
+      const t = 1 - c.airborne / THROW_FLIGHT_TIME;
+      c.h = 1 - t + 13 * t * (1 - t);
+      if (!c.airborne) emitBarrierEvent('landed', c, webs.includes(c) ? 'web' : 'trap');
+    }
+  }
+  function emitBarrierEvent(kind, c, withPower) {
+    ctx.notify({ kind, withPower, s: c.s, d: c.d, h: c.h });
+  }
+  function dropBarrier(k, direction) {
+    const m = missileSystem.homing(k) ?? comingFromBehind(k, boomerangs), distance = m ? P.signedTrackDistance(k.s, m.s) : Infinity;
+    const exit = launchPoint(k, direction);
+    const c = k.power === 'web' ? webSystem.dropWeb(k, exit) : boxSystem.dropTrap(k, exit);
+    if (direction > 0) ctx.notify({ kind: 'launched', withPower: k.power, owner: k.id });
+    // If a missile or boomerang is already right behind the kart, spawn the barrier on it.
+    if (direction < 0 && distance > 0 && distance < 7) Object.assign(c, { s: m.s, d: m.d });
+  }
+  const beforeMove = (dt) => transformationSystem.beforeMove(karts(), dt, time);
+
+  function reset() {
+    boxSystem.reset();
+    webSystem.reset();
+    missileSystem.reset();
+    boomerangSystem.reset();
+    for (const k of karts()) {
+      k.giant = k.comet = k.squashed = k.recoveryTimer = k.rocket = k.shield = 0;
+      delete k.rocketStartedAt;
+    }
+    time = number = 0;
+  }
+  const prepareReset = () => boxSystem.prepareReset();
+  const isBoxAvailable = (c) => c.hiddenUntil <= time;
+
+  function grant(k, kind) {
+    if (!karts().includes(k) || k.finished || !TYPES.includes(kind)) return false;
+    k.power = kind;
+    k.uses = kind === 'turbo3' ? 3 : 0;
+    k.goldenTurboUntil = 0;
+    k.drawUntil = 0;
+    k.useDeadline = time + 0.8 + (1 - k.skill) * 3 + Math.random() * 1.5; // Skilled rivals use the power promptly.
+    if (kind === 'shield') k.useDeadline += 3 + Math.random() * 6; // A rival holds the power briefly in case a missile comes.
+    return true;
+  }
+  // Skilled rivals defend against missiles with a shield, web, or trap.
+  function defend(k) {
+    if (!['shield', 'web', 'trap'].includes(k.power)) return false;
+    const m = missileSystem.homing(k);
+    if (!m) return false;
+    m.defensive ??= Math.random() < 0.75 * k.skill;
+    return m.defensive && Math.abs(P.signedTrackDistance(k.s, m.s)) < 22;
+  }
+  // Aim with 1 forward and -1 backward. With no aim, the power uses its default direction.
+  function use(k, aim = 0) {
+    if (!raceActive() || !karts().includes(k) || k.finished || !k.power || k.drawUntil || k.tumble > 0 || k.rocket > 0) return false;
+    const direction = aim || DEFAULT_AIM[k.power];
+    if (k.power === 'giant' || k.power === 'comet') {
+      if (k.power === 'giant') k.giantStartScale = giantProgress(k);
+      k[k.power] = TRANSFORMATION_DURATION;
+      k.dizzy = k.stuck = k.squashed = k.recoveryTimer = 0;
+    } else if (k.power === 'rocket') {
+      rocketSystem.launch(k, time);
+    } else if (k.power === 'missile') {
+      const target = missileSystem.findTarget(k, karts(), direction);
+      if (!missileSystem.canLaunch(k, target, time)) return false;
+      missileSystem.launch(k, target, direction, time);
+    } else if (k.power === 'web' || k.power === 'trap') {
+      dropBarrier(k, direction);
+    } else if (k.power === 'boomerang') {
+      boomerangSystem.launch(k, direction, time);
+    } else if (k.power === 'shield') {
+      shieldSystem.enable(k, time);
+    } else {
+      const golden = k.power === 'goldenTurbo';
+      if ((golden && k.goldenTurboUntil && k.goldenTurboUntil <= time) || !giveTurbo(k, golden ? 0.9 : 1.8)) return false;
+      ctx.notify({ kind: 'activated', who: k.id, withPower: 'turbo' });
+      if (golden) {
+        k.goldenTurboUntil ||= time + GOLDEN_TURBO_DURATION;
+        k.useDeadline = time + 0.8;
+        return true;
+      }
+      if (k.power === 'turbo3' && --k.uses > 0) {
+        k.useDeadline = time + 1.5 + Math.random() * 1.5;
+        return true;
+      }
+    }
+    k.power = '';
+    return true;
+  }
+  function dodge(k, target) {
+    if (immune(k)) return target;
+    for (const c of [...webs, ...traps]) {
+      if (c.airborne > 0) continue;
+      const ds = P.signedTrackDistance(c.s, k.s);
+      if (ds <= 0 || ds > 22 || Math.abs(c.d - target) >= 3.2 || (c.owner === k.id && time - c.spawned < 1.5)) continue;
+      if (!(k.id in c.dodges)) c.dodges[k.id] = Math.random() < 0.15 + 0.8 * k.skill;
+      if (c.dodges[k.id]) target = c.d + (k.d >= c.d ? 3.8 : -3.8);
+    }
+    return clampToSide(k.s, target);
+  }
+  function checkBarrierHits(list, activeKarts, overlapsBarrier, applyHit, withPower) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const c = list[i], age = time - c.spawned;
+      const hitKart = age < 30 && c.h < 2 && activeKarts.find((k) => (k.id === c.owner ? age >= 1.5 : canHit(k)) && overlapsBarrier(c, k));
+      // A kart collects its own barrier when crossing it, without taking a hit.
+      if (hitKart?.id === c.owner) emitBarrierEvent('recovered', c, withPower);
+      else if (hitKart && !immune(hitKart) && !ctx.block(hitKart)) {
+        applyHit(hitKart, c, time);
+        ctx.hit(c.owner, hitKart);
+      }
+      if (hitKart || age >= 30) list.splice(i, 1);
+    }
+  }
+
+  function step(dt, inMotion) {
+    time += dt;
+    if (!inMotion) return;
+    const activeKarts = karts().filter((k) => !k.finished);
+    updateThrownBarriers(dt);
+    missileSystem.move(dt, activeKarts, time, canHit, barriers);
+    boomerangSystem.move(dt, activeKarts, time, canHit, barriers);
+    missileSystem.projectileCollision();
+    checkBarrierHits(webs, activeKarts, (c, k) => overlaps(c, k, 2, 2.15, 0.6), webSystem.ensnare, 'web');
+    checkBarrierHits(traps, activeKarts, overlapsTrap, boxSystem.flipKart, 'trap');
+    for (const k of activeKarts) {
+      if (k.power === 'goldenTurbo' && k.goldenTurboUntil && k.goldenTurboUntil <= time) k.power = '';
+      if (k.drawUntil && k.drawUntil <= time) grant(k, draw(k.place));
+      if (k.driver === 'local') {
+        if (k.powerPressed) use(k, k.aim);
+      } else if (k.driver === 'bot' && (k.useDeadline <= time || defend(k))) {
+        use(k, k.power === 'boomerang' ? boomerangSystem.rivalAim(k, activeKarts) : 0);
+      }
+      for (const c of boxes)
+        if (c.hiddenUntil <= time && overlapsBonus(c, k)) boxSystem.pick(k, c, time);
+    }
+    for (const k of karts()) {
+      // A hit interrupts the driver's celebration.
+      k.celebration = k.dizzy > 0 || k.stuck > 0 || k.tumble > 0 || k.squashed > 0 ? 0 : Math.max(0, k.celebration - dt);
+      transformationSystem.update(k);
+      rocketSystem.update(k, time);
+      if (k.finished) k.shield = 0;
+    }
+  }
+
+  const lists = { boxes, traps, webs, missiles, boomerangs };
+
+  function copy() {
+    return structuredClone({ time, number, lastMissileAgainstHuman: missileSystem.lastMissileAgainstHuman, ...lists });
+  }
+
+  function restore(snapshot) {
+    const data = structuredClone(snapshot);
+    time = data.time;
+    number = data.number;
+    missileSystem.lastMissileAgainstHuman = data.lastMissileAgainstHuman;
+    for (const [name, list] of Object.entries(lists)) {
+      list.length = 0;
+      for (const item of data[name]) list.push(item);
+    }
+  }
+
+  return { boxes, missiles, boomerangs, webs, traps, get time() { return time; },
+    squash, runOver, grant, use, reset, prepareReset, isBoxAvailable, beforeMove, dodge, step, copy, restore };
+}

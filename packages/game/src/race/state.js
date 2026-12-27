@@ -1,0 +1,21 @@
+// Shared race state.
+export const race = {
+  state: 'menu',
+  before: 'racing',
+  karts: [],
+  locals: [],
+  humans: [],
+  clock: 0,
+  countdown: 0,
+  chosen: [0, 1], // The characters chosen by players one and two.
+  showcases: [], // Karts rotating on the main menu, one per player.
+  trackFlyover: null, // Clock time when the track preview flyover started.
+  finishCount: 0,
+  greenLightAt: 0, // Clock time when the start lights turned green.
+  resultsDelay: 0, // Seconds until the next screen after the finish.
+  minimap: null, // Function that updates the dots on the minimap.
+  standings: null, // Karts in finishing order for the results and podium.
+  hasUpdate: false,
+  powers: null,
+  effects: null,
+};
