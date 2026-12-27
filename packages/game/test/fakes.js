@@ -149,7 +149,20 @@ export function createFakePeerConnectionClass() {
       this.onconnectionstatechange = null;
       this._offerCount = 0;
       this._answerCount = 0;
+      this._iceRestartPending = false;
+      this._negotiationScheduled = false;
       instances.push(this);
+    }
+
+    _scheduleNegotiation() {
+      if (this._negotiationScheduled) return;
+      this._negotiationScheduled = true;
+      queueMicrotask(() => {
+        this._negotiationScheduled = false;
+        if (!this.closed && this.signalingState === 'stable') {
+          this.onnegotiationneeded?.();
+        }
+      });
     }
 
     createDataChannel(label, options) {
@@ -165,6 +178,10 @@ export function createFakePeerConnectionClass() {
 
     restartIce() {
       this.iceRestartCount++;
+      this._iceRestartPending = true;
+      if (this.signalingState === 'stable') {
+        this._scheduleNegotiation();
+      }
     }
 
     async createOffer(options = {}) {
@@ -181,9 +198,11 @@ export function createFakePeerConnectionClass() {
       if (desc?.type === 'rollback') {
         this.signalingState = 'stable';
         this.localDescription = null;
+        if (!this.remoteDescription || this._iceRestartPending) this._scheduleNegotiation();
         return;
       }
       if (desc?.type === 'offer') {
+        this._iceRestartPending = false;
         this.localDescription = desc;
         this.signalingState = 'have-local-offer';
         return;
@@ -192,18 +211,29 @@ export function createFakePeerConnectionClass() {
         this._answerCount++;
         this.localDescription = { type: 'answer', sdp: `answer-${this._answerCount}` };
         this.signalingState = 'stable';
+        if (this._iceRestartPending) this._scheduleNegotiation();
       } else {
         this._offerCount++;
-        this.localDescription = { type: 'offer', sdp: `offer-${this._offerCount}` };
+        const prefix = this._iceRestartPending ? 'restart-offer' : 'offer';
+        this._iceRestartPending = false;
+        this.localDescription = { type: 'offer', sdp: `${prefix}-${this._offerCount}` };
         this.signalingState = 'have-local-offer';
       }
     }
 
     async setRemoteDescription(desc) {
       if (this.failSetRemote) throw new Error('setRemoteDescription failed');
+      if (desc.type === 'answer') {
+        if (this.signalingState !== 'have-local-offer') {
+          throw new Error('InvalidStateError: no pending local offer');
+        }
+        this.remoteDescription = desc;
+        this.signalingState = 'stable';
+        if (this._iceRestartPending) this._scheduleNegotiation();
+        return;
+      }
       this.remoteDescription = desc;
       if (desc.type === 'offer') this.signalingState = 'have-remote-offer';
-      else if (desc.type === 'answer') this.signalingState = 'stable';
     }
 
     async addIceCandidate(candidate) {

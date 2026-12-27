@@ -7,6 +7,8 @@ const TURN_FALLBACK_MS = 4000;
 const DISCONNECT_RECOVERY_MS = 2000;
 const HOST_RETRY_MS = 5000;
 const SPARE_RETRY_MS = 10_000;
+// Slightly below 4 s so a 5 s recovery retry always treats an unanswered offer as lost.
+const STALE_OFFER_MS = 3800;
 const STATE_BUFFER_LIMIT = 32 * 1024;
 // Refresh TURN credentials 5 minutes before the server's 2-hour TTL expires.
 const TURN_MAX_AGE_MS = 115 * 60 * 1000;
@@ -44,7 +46,9 @@ export function createLink({
   let ignoreOffer = false;
   let settingRemoteAnswer = false;
   let hasTurn = false;
+  let turnAsked = false;
   let turnReceivedAt = 0;
+  let offerSentAt = null;
   let unconnectedSince = now();
   let recoveryTimer = null;
   let pendingCandidates = [];
@@ -75,16 +79,17 @@ export function createLink({
     const connState = pc.connectionState;
     const channelsOpen = channels.state.readyState === 'open' && channels.events.readyState === 'open';
 
-    if (connState === 'failed' || connState === 'closed') {
+    if (connState === 'failed' || connState === 'closed' || connState === 'disconnected') {
       setState('lost');
-    } else if (channelsOpen && connState !== 'disconnected') {
+    } else if (channelsOpen) {
       setState('connected');
-    } else if (state === 'connected' && !channelsOpen) {
+    } else if (state === 'connected') {
       setState('lost');
     }
 
     if (isHealthy()) {
       unconnectedSince = null;
+      turnAsked = false;
       clearRecovery();
       refreshPath();
       return;
@@ -121,21 +126,42 @@ export function createLink({
     }, delay);
   }
 
-  async function sendRestartOffer() {
-    if (makingOffer) return;
-    makingOffer = true;
-    try {
-      pc.restartIce();
-      const offer = await pc.createOffer({ iceRestart: true });
-      await pc.setLocalDescription(offer);
-      if (!closed && pc.localDescription) {
-        onSignal?.({ kind: 'offer', sdp: pc.localDescription.sdp });
+  function triggerRestart() {
+    signalQueue = signalQueue.then(async () => {
+      if (closed || isHealthy()) return;
+      const staleOffer = pc.signalingState === 'have-local-offer'
+        && offerSentAt !== null
+        && now() - offerSentAt >= STALE_OFFER_MS;
+      if (staleOffer) {
+        if (pc.remoteDescription) {
+          try {
+            await pc.setLocalDescription({ type: 'rollback' });
+            offerSentAt = null;
+          } catch {
+            // Ignore rollback failure if state changed concurrently.
+          }
+          pc.restartIce();
+          return;
+        }
+        // Rolling back an initial data-channel offer in Chrome drops the m=application section;
+        // re-applying setLocalDescription in place preserves it and re-gathers with updated ICE servers.
+        makingOffer = true;
+        try {
+          pc.restartIce();
+          await pc.setLocalDescription();
+          if (!closed && pc.localDescription) {
+            offerSentAt = now();
+            onSignal?.({ kind: 'offer', sdp: pc.localDescription.sdp });
+          }
+        } catch {
+          // Recovery will retry on the next tick.
+        } finally {
+          makingOffer = false;
+        }
+        return;
       }
-    } catch {
-      // Recovery will retry on the next tick if negotiation collides or fails.
-    } finally {
-      makingOffer = false;
-    }
+      pc.restartIce();
+    });
   }
 
   function runRecovery() {
@@ -145,14 +171,15 @@ export function createLink({
     const turnExpired = hasTurn && now() - turnReceivedAt >= TURN_MAX_AGE_MS;
     if (needsFreshTurn()) {
       onNeedTurn?.();
-      // Do not restart ICE with expired credentials or without relay credentials in forceRelay mode.
-      if (turnExpired || forceRelay) {
+      // First TURN request waits for applyTurn instead of racing it with an immediate restart.
+      if (turnExpired || forceRelay || !turnAsked) {
+        turnAsked = true;
         scheduleRecovery(HOST_RETRY_MS);
         return;
       }
     }
 
-    sendRestartOffer();
+    triggerRestart();
     scheduleRecovery(hostLink || forceRelay ? HOST_RETRY_MS : SPARE_RETRY_MS);
   }
 
@@ -198,6 +225,7 @@ export function createLink({
     }
 
     if (signal.kind !== 'offer' && signal.kind !== 'answer') return;
+    if (signal.kind === 'answer' && pc.signalingState !== 'have-local-offer') return;
 
     const readyForOffer = !makingOffer && (pc.signalingState === 'stable' || settingRemoteAnswer);
     const offerCollision = signal.kind === 'offer' && !readyForOffer;
@@ -206,11 +234,10 @@ export function createLink({
 
     settingRemoteAnswer = signal.kind === 'answer';
     try {
-      if (offerCollision && pc.signalingState !== 'stable') {
-        await pc.setLocalDescription({ type: 'rollback' });
-      }
+      // setRemoteDescription(offer) performs implicit rollback without a gap to stable.
       await pc.setRemoteDescription({ type: signal.kind, sdp: signal.sdp });
       settingRemoteAnswer = false;
+      offerSentAt = null;
       await drainCandidates();
 
       if (signal.kind === 'offer' && !closed) {
@@ -231,10 +258,12 @@ export function createLink({
   }
 
   pc.onnegotiationneeded = async () => {
+    if (makingOffer) return;
     makingOffer = true;
     try {
       await pc.setLocalDescription();
       if (!closed && pc.localDescription) {
+        offerSentAt = now();
         onSignal?.({ kind: 'offer', sdp: pc.localDescription.sdp });
       }
     } catch {
@@ -290,13 +319,14 @@ export function createLink({
       // Do not disrupt an already-connected direct link unless relay is forced.
       if (isHealthy() && !forceRelay) return;
       hasTurn = true;
+      turnAsked = false;
       turnReceivedAt = receivedAt;
       pc.setConfiguration({
         iceServers: servers,
         iceTransportPolicy: forceRelay ? 'relay' : 'all',
       });
       clearRecovery();
-      sendRestartOffer();
+      triggerRestart();
       scheduleRecovery(HOST_RETRY_MS);
     },
     setHostLink(nextHostLink) {
@@ -306,9 +336,10 @@ export function createLink({
       clearRecovery();
       if (hostLink) {
         unconnectedSince = now();
+        turnAsked = false;
         if (state === 'lost') {
           setState('connecting');
-          sendRestartOffer();
+          triggerRestart();
         }
         scheduleRecovery(nextDelay());
       } else {

@@ -134,7 +134,7 @@ describe('link', () => {
     pc.failAddCandidate = false;
 
     pc.failSetRemote = true;
-    await link.handleSignal({ kind: 'answer', sdp: 'bad-answer' });
+    await link.handleSignal({ kind: 'offer', sdp: 'bad-offer' });
     pc.failSetRemote = false;
 
     pc.failGetStats = true;
@@ -145,7 +145,7 @@ describe('link', () => {
     link.close();
   });
 
-  it('requests TURN only after 4 s and only for host links, while spares retry every 10 s', () => {
+  it('requests TURN only after 4 s and only for host links, while spares retry every 10 s', async () => {
     const hostFactory = createFakePeerConnectionClass();
     let hostTurnRequests = 0;
     const hostLink = createLink({
@@ -162,6 +162,7 @@ describe('link', () => {
     // Applying TURN updates config and restarts ICE.
     const turnServers = [{ urls: ['stun:a'] }, { urls: ['turn:b'], username: 'u', credential: 'c' }];
     hostLink.applyTurn(turnServers);
+    await flushMicrotasks();
     expect(hostFactory.instances[0].config).toEqual({ iceServers: turnServers, iceTransportPolicy: 'all' });
     expect(hostFactory.instances[0].iceRestartCount).toBe(1);
     hostLink.close();
@@ -181,19 +182,22 @@ describe('link', () => {
 
     // applyTurn is ignored on a spare link.
     spareLink.applyTurn(turnServers);
+    await flushMicrotasks();
     expect(sparePc.iceRestartCount).toBe(0);
 
     sparePc.triggerConnectionState('failed');
     expect(spareLink.state).toBe('lost');
     rs.advanceTimersByTime(9999);
+    await flushMicrotasks();
     expect(sparePc.iceRestartCount).toBe(0);
     rs.advanceTimersByTime(1);
+    await flushMicrotasks();
     expect(sparePc.iceRestartCount).toBe(1);
     expect(spareTurnRequests).toBe(0);
     spareLink.close();
   });
 
-  it('promotes a spare link to a host link on host change and starts the 4 s TURN rule', () => {
+  it('promotes a spare link to a host link on host change and starts the 4 s TURN rule', async () => {
     const { FakeRTCPeerConnection, instances } = createFakePeerConnectionClass();
     let turnRequests = 0;
     const link = createLink({
@@ -209,11 +213,13 @@ describe('link', () => {
 
     // Host changes so this link is now a host link -> restarts immediately and starts 4 s TURN timer.
     link.setHostLink(true);
+    await flushMicrotasks();
     expect(link.state).toBe('connecting');
     expect(pc.iceRestartCount).toBe(1);
 
     // Calling setHostLink with same value is a no-op.
     link.setHostLink(true);
+    await flushMicrotasks();
     expect(pc.iceRestartCount).toBe(1);
 
     // Demoting back cancels the 4 s timer.
@@ -247,6 +253,7 @@ describe('link', () => {
     expect(instances[0].iceRestartCount).toBe(0);
 
     link.applyTurn([{ urls: ['turn:r'], username: 'u', credential: 'c' }]);
+    await flushMicrotasks();
     expect(instances[0].config.iceTransportPolicy).toBe('relay');
     expect(instances[0].iceRestartCount).toBe(1);
     link.close();
@@ -304,6 +311,7 @@ describe('link', () => {
     pc.triggerConnectionState('disconnected');
     now += 2000;
     rs.advanceTimersByTime(2000);
+    await flushMicrotasks();
     expect(pc.iceRestartCount).toBe(4);
 
     // Closing a channel after connected marks link lost.
@@ -357,29 +365,26 @@ describe('link', () => {
     expect(pc.signalingState).toBe('have-local-offer');
     expect(outgoing).toHaveLength(1);
 
-    // At 4 s: TURN fallback + restart offer.
+    // At 4 s: first TURN fallback asks for TURN without restarting ICE yet.
     rs.advanceTimersByTime(4000);
     await flushMicrotasks();
-    expect(pc.signalingState).toBe('have-local-offer');
+    expect(outgoing).toHaveLength(1);
+
+    // 5 s later (9 s total): TURN never came -> rolls back stale offer, restarts ICE, and signals stalled.
+    rs.advanceTimersByTime(5000);
+    await flushMicrotasks();
     expect(outgoing).toHaveLength(2);
     expect(outgoing[1].sdp).toMatch(/^restart-offer-/);
+    expect(stalledCount).toBe(1);
 
-    // 5 s later (9 s total): still unconnected -> sends another restart offer and signals stalled.
+    // Another 5 s later (14 s total): rolls back again and sends another restart offer.
     rs.advanceTimersByTime(5000);
     await flushMicrotasks();
     expect(outgoing).toHaveLength(3);
-    expect(stalledCount).toBe(1);
 
-    // Explicit retry() while unconnected sends another restart offer immediately.
-    // Calling retry() twice synchronously ignores the overlapping in-flight offer.
-    link.retry();
-    link.retry();
-    await flushMicrotasks();
-    expect(outgoing).toHaveLength(4);
-
-    // A createOffer failure during recovery does not throw.
+    // A rollback failure during recovery does not throw.
     pc.failSetLocal = true;
-    link.retry();
+    rs.advanceTimersByTime(5000);
     await flushMicrotasks();
     pc.failSetLocal = false;
 
@@ -389,7 +394,7 @@ describe('link', () => {
     expect(rs.getTimerCount()).toBe(0);
     link.retry();
     await flushMicrotasks();
-    expect(outgoing).toHaveLength(4);
+    expect(outgoing).toHaveLength(3);
 
     link.close();
   });
@@ -414,6 +419,139 @@ describe('link', () => {
     // Changing hostLink while already connected does not disrupt the link or start timers.
     link.setHostLink(false);
     expect(rs.getTimerCount()).toBe(0);
+
+    link.close();
+  });
+
+  it('reports lost immediately on disconnected and returns to connected when browser recovers alone', () => {
+    const { FakeRTCPeerConnection, instances } = createFakePeerConnectionClass();
+    const states = [];
+    const link = createLink({
+      isHostLink: true,
+      RTCPeerConnection: FakeRTCPeerConnection,
+      onStateChange: (s) => states.push(s),
+    });
+    const pc = instances[0];
+
+    pc.openChannels();
+    pc.triggerConnectionState('connected');
+    expect(link.state).toBe('connected');
+
+    // Network drops -> browser reports disconnected -> link must immediately report lost, still waiting 2 s before restart.
+    pc.triggerConnectionState('disconnected');
+    expect(link.state).toBe('lost');
+    rs.advanceTimersByTime(1000);
+    expect(pc.iceRestartCount).toBe(0);
+
+    // Browser recovers on its own -> link returns to connected without restarting ICE.
+    pc.triggerConnectionState('connected');
+    expect(link.state).toBe('connected');
+    expect(states).toEqual(['connected', 'lost', 'connected']);
+    expect(rs.getTimerCount()).toBe(0);
+
+    link.close();
+  });
+
+  it('sends only one offer per restart, defers restart while an offer is in flight, and waits for applyTurn on first TURN request', async () => {
+    const { FakeRTCPeerConnection, instances } = createFakePeerConnectionClass();
+    const outgoing = [];
+    let turnRequests = 0;
+    const link = createLink({
+      isHostLink: true,
+      RTCPeerConnection: FakeRTCPeerConnection,
+      onSignal: (s) => outgoing.push(s),
+      onNeedTurn: () => turnRequests++,
+    });
+    const pc = instances[0];
+
+    // At 4 s: first TURN request asks for credentials WITHOUT restarting ICE yet.
+    rs.advanceTimersByTime(4000);
+    await flushMicrotasks();
+    expect(turnRequests).toBe(1);
+    expect(pc.iceRestartCount).toBe(0);
+    expect(outgoing).toHaveLength(0);
+
+    // applyTurn arrives -> calls restartIce once -> sends exactly ONE offer (via negotiationneeded).
+    link.applyTurn([{ urls: ['turn:t'] }]);
+    await flushMicrotasks();
+    expect(pc.iceRestartCount).toBe(1);
+    expect(outgoing).toHaveLength(1);
+    expect(outgoing[0]).toEqual({ kind: 'offer', sdp: 'restart-offer-1' });
+
+    // While that offer is in flight (only 200 ms old), another restart does NOT overwrite it;
+    // instead negotiationneeded fires automatically once the answer arrives.
+    rs.advanceTimersByTime(200);
+    link.applyTurn([{ urls: ['turn:t2'] }]);
+    await flushMicrotasks();
+    expect(outgoing).toHaveLength(1);
+
+    await link.handleSignal({ kind: 'answer', sdp: 'remote-answer-1' });
+    await flushMicrotasks();
+    expect(outgoing).toHaveLength(2);
+    expect(outgoing[1]).toEqual({ kind: 'offer', sdp: 'restart-offer-2' });
+
+    // A late answer arriving in stable state does no harm.
+    await link.handleSignal({ kind: 'answer', sdp: 'remote-answer-2' });
+    expect(pc.signalingState).toBe('stable');
+    await link.handleSignal({ kind: 'answer', sdp: 'stale-late-answer' });
+    expect(pc.signalingState).toBe('stable');
+
+    link.close();
+  });
+
+  it('rolls back a lost first offer and restarts ICE directly if TURN never arrives', async () => {
+    const { FakeRTCPeerConnection, instances } = createFakePeerConnectionClass();
+    const outgoing = [];
+    let turnRequests = 0;
+    const link = createLink({
+      isHostLink: true,
+      RTCPeerConnection: FakeRTCPeerConnection,
+      onSignal: (s) => outgoing.push(s),
+      onNeedTurn: () => turnRequests++,
+    });
+    const pc = instances[0];
+
+    // Initial offer at t = 0 is lost -> stuck in have-local-offer.
+    // Overlapping negotiationneeded while an offer is in flight is ignored.
+    const firstOffer = pc.triggerNegotiationNeeded();
+    pc.triggerNegotiationNeeded();
+    await firstOffer;
+    expect(pc.signalingState).toBe('have-local-offer');
+    expect(outgoing).toHaveLength(1);
+
+    // At 4 s: first TURN request does not restart ICE yet.
+    rs.advanceTimersByTime(4000);
+    await flushMicrotasks();
+    expect(turnRequests).toBe(1);
+    expect(outgoing).toHaveLength(1);
+
+    // TURN never arrives -> at 9 s (next 5 s retry), asks TURN again AND re-offers directly without dropping m-lines.
+    rs.advanceTimersByTime(5000);
+    await flushMicrotasks();
+    expect(turnRequests).toBe(2);
+    expect(outgoing).toHaveLength(2);
+    expect(outgoing[1]).toEqual({ kind: 'offer', sdp: 'restart-offer-2' });
+
+    // Once an answer arrives (remoteDescription is set), a subsequent lost restart offer rolls back to stable and restarts ICE.
+    await link.handleSignal({ kind: 'answer', sdp: 'remote-answer' });
+    expect(pc.signalingState).toBe('stable');
+
+    rs.advanceTimersByTime(5000);
+    await flushMicrotasks();
+    expect(pc.signalingState).toBe('have-local-offer');
+    expect(outgoing).toHaveLength(3);
+
+    // 5 s later with no answer -> rolls back and restarts ICE cleanly.
+    rs.advanceTimersByTime(5000);
+    await flushMicrotasks();
+    expect(outgoing).toHaveLength(4);
+    expect(outgoing[3]).toEqual({ kind: 'offer', sdp: 'restart-offer-4' });
+
+    // Rollback error on established connection does not throw.
+    pc.failSetLocal = true;
+    rs.advanceTimersByTime(5000);
+    await flushMicrotasks();
+    pc.failSetLocal = false;
 
     link.close();
   });
