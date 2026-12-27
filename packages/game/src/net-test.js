@@ -37,6 +37,7 @@ const codeEl = $('code');
 const statusEl = $('status');
 const roomCard = $('room-card');
 const devicesEl = $('devices');
+const diagnosticsEl = $('diagnostics');
 
 const customServer = new URLSearchParams(location.search).get('server') || undefined;
 
@@ -45,6 +46,62 @@ let trafficTimers = [];
 let renderTimer = null;
 let sendSeq = { client: 0, host: 0, full: 0, event: 0 };
 const peerStats = new Map();
+let connections = [];
+
+// Names the kind of address without showing the address itself, so screenshots are safe to share.
+function candidateKind(text) {
+  const parts = (text ?? '').split(' ');
+  const address = parts[4] ?? '';
+  const type = parts[7];
+  if (type === 'relay') return 'TURN';
+  const family = address.includes(':') ? 'IPv6' : 'IPv4';
+  if (type === 'srflx') return `internet ${family}`;
+  if (type !== 'host') return null;
+  return address.endsWith('.local') ? 'casa escondido' : `casa ${family}`;
+}
+
+function DiagnosedConnection(config) {
+  const pc = new RTCPeerConnection(config);
+  const entry = { pc, sent: new Set(), received: new Set(), pairs: '' };
+  const note = (set, candidate) => {
+    const kind = candidateKind(candidate);
+    if (kind) set.add(kind);
+  };
+  pc.addEventListener('icecandidate', (event) => note(entry.sent, event.candidate?.candidate));
+  const add = pc.addIceCandidate.bind(pc);
+  pc.addIceCandidate = (candidate) => {
+    note(entry.received, candidate?.candidate);
+    return add(candidate);
+  };
+  connections.push(entry);
+  return pc;
+}
+
+async function refreshDiagnostics() {
+  connections = connections.filter((entry) => entry.pc.signalingState !== 'closed');
+  for (const entry of connections) {
+    try {
+      const stats = await entry.pc.getStats();
+      const pairs = new Set();
+      for (const report of stats.values()) {
+        if (report.type !== 'candidate-pair') continue;
+        const local = stats.get(report.localCandidateId)?.candidateType ?? '?';
+        const remote = stats.get(report.remoteCandidateId)?.candidateType ?? '?';
+        const result = report.state === 'succeeded' ? 'ok' : report.state === 'failed' ? 'falhou' : 'tentando';
+        pairs.add(`${local}→${remote} ${result}`);
+      }
+      entry.pairs = [...pairs].sort().join(', ');
+    } catch {
+      // The connection can close while its stats are being read.
+    }
+  }
+  diagnosticsEl.textContent = connections.map((entry, index) => [
+    `Conexão ${index + 1}`,
+    `Enviou: ${[...entry.sent].join(', ') || '—'}`,
+    `Recebeu: ${[...entry.received].join(', ') || '—'}`,
+    `Tentativas: ${entry.pairs || '—'}`,
+  ].join('\n')).join('\n\n');
+}
 
 function getPeerStats(id) {
   let entry = peerStats.get(id);
@@ -138,6 +195,7 @@ function startTraffic() {
     else session.sendToHost('events', packet);
   }, 1000));
 
+  trafficTimers.push(setInterval(refreshDiagnostics, 1000));
   renderTimer = setInterval(render, 250);
 }
 
@@ -229,6 +287,8 @@ function cleanupSession() {
     session = null;
   }
   peerStats.clear();
+  connections = [];
+  diagnosticsEl.textContent = '';
   devicesEl.textContent = '';
   setConnectedUi(false);
 }
@@ -250,6 +310,7 @@ async function startSession(mode) {
     seats: 1,
     url: customServer,
     forceRelay: relayCheckbox.checked,
+    RTCPeerConnection: DiagnosedConnection,
     onMessage: handleMessage,
     onState: () => render(),
     onError: (errCode) => {
