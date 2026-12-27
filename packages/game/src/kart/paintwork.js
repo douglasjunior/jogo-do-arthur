@@ -87,10 +87,11 @@ export function camouflageTexture(colors) {
 
 // Project the pattern by position on the kart so the squares stay the same size on every part.
 export function applyPrint(m, paintwork) {
-  const g = m.geometry.clone(), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+  const g = m.geometry.clone(), p = g.attributes.position, n = g.attributes.normal, uv = new THREE.BufferAttribute(new Float32Array(p.count * 2), 2);
+  g.setAttribute('uv', uv);
   const scale = 1 / (SMALL_SQUARES * SMALL_SQUARE_SIZE);
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) + m.position.x, y = p.getY(i) + m.position.y, z = p.getZ(i) + m.position.z;
+    const x = p.getX(i) * m.scale.x + m.position.x, y = p.getY(i) * m.scale.y + m.position.y, z = p.getZ(i) * m.scale.z + m.position.z;
     const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i)), nz = Math.abs(n.getZ(i));
     if (nx > ny && nx > nz) uv.setXY(i, z * scale, y * scale);
     else if (ny > nz) uv.setXY(i, x * scale, z * scale);
@@ -218,26 +219,25 @@ export function footprintDrawing(h) {
 
 const toHex = (n) => '#' + n.toString(16).padStart(6, '0');
 
-// Repeat the shape's own drawing to make scales. Cache one texture per color.
+// Large scales in close shades, so from far away the skin reads as one flat toy color. Cache one texture per color.
 const skins = new Map();
 export function scales(skinColor) {
   if (skins.has(skinColor)) return skins.get(skinColor);
   const T = 128, screen = document.createElement('canvas'), base = new THREE.Color(skinColor);
   screen.width = screen.height = T;
   const x = screen.getContext('2d'), pitch = (n) => `#${base.clone().multiplyScalar(n).getHexString()}`;
-  x.fillStyle = pitch(0.62);
+  x.fillStyle = pitch(0.84);
   x.fillRect(0, 0, T, T);
   // Alternate rows so each row overlaps the one before it.
   for (let l = -1; l <= 4; l++)
     for (let i = -1; i <= 4; i++) {
       const a = (i + (l & 1 ? 0.5 : 0)) * 32 + 16, b = l * 32 + 16;
-      x.fillStyle = pitch(0.62); x.beginPath(); x.ellipse(a, b, 17, 21, 0, 0, 7); x.fill();
-      x.fillStyle = pitch((i + l) % 3 ? 1 : 0.9); x.beginPath(); x.ellipse(a, b - 2, 14.5, 18, 0, 0, 7); x.fill();
-      x.fillStyle = pitch(1.18); x.beginPath(); x.ellipse(a - 3, b - 7, 6, 6, 0, 0, 7); x.fill();
+      x.fillStyle = pitch(0.84); x.beginPath(); x.ellipse(a, b, 17, 21, 0, 0, 7); x.fill();
+      x.fillStyle = pitch((i + l) % 3 ? 1 : 0.95); x.beginPath(); x.ellipse(a, b - 2, 15, 18.5, 0, 0, 7); x.fill();
     }
   const t = new THREE.CanvasTexture(screen);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(7, 4);
+  t.repeat.set(3, 2);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   skins.set(skinColor, new THREE.MeshLambertMaterial({ map: t }));

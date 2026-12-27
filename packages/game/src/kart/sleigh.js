@@ -60,6 +60,7 @@ export function buildSleigh(body, h) {
     garland(body, c, [[x * 1.17, 1.42, -1.62], [x * 1.17, 1.13, -0.6], [x * 1.17, 1.1, 0.45], [x * 1.17, 1.32, 1.4]], 0.26, outside);
     // Each ski hugs the hull on three supports.
     addMesh(body, tube(line(x * 1.12, [[-2, 0.3], [-1, 0.22], [0.6, 0.22], [1.6, 0.27], [2.1, 0.5], [2.22, 0.88], [1.99, 1.03], [1.84, 0.86], [1.98, 0.74]]), () => 0.07, 0, 1, 36, 8), c.gold, 0, 0, 0);
+    oval(body, c.gold, x * 1.12, 0.3, -2, 0.08, 0.08, 0.08);
     for (const z of [-1.1, 0, 1.1]) limb(body, h, c.gold, [x * 1.1, 0.44, z], [x * 1.12, 0.27, z], 0.055);
   }
   // Fur along the top of the backrest and a garland in front.

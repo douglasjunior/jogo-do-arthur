@@ -94,6 +94,5 @@ export function shihTzuDriver(p, head, h) {
   // Fur at the nape for the view from behind.
   for (const [i, x] of [-0.42, -0.21, 0, 0.21, 0.42].entries())
     hairLock(head, i % 2 ? c.honey : c.clothing, 0.17, [x * 0.6, 0.5, -0.36], [x, 0.1, -0.6], [x * 1.1, -0.35, -0.58], [x * 1.1, -0.68, -0.46]);
-  oval(head, c.accent, 0, 0.42, 0.615, 0.055, 0.03, 0.05);
   loop(head, h, 0, 0.7, 0.4, 0.82);
 }

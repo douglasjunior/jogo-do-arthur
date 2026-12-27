@@ -21,8 +21,8 @@ export function santaDriver(p, head, h) {
   wheel(p, FUR, 0.06, 0.46, 0.38, 0.42);
   // Belt with a gold buckle.
   wheel(p, 0x20202c, 0.42, 0.53, 0.445, 0.42);
-  addMesh(p, box(0.38, 0.32, 0.09), c.gold, 0, 0.42, 0.59);
-  addMesh(p, box(0.22, 0.17, 0.09), 0x20202c, 0, 0.42, 0.605);
+  addMesh(p, box(0.38, 0.32, 0.09), c.gold, 0, 0.42, 0.65);
+  addMesh(p, box(0.22, 0.17, 0.09), 0x20202c, 0, 0.42, 0.665);
 
   // Face and white hair.
   oval(head, c.skin, 0, 0, 0.02, 0.7, 0.68, 0.66);

@@ -23,6 +23,7 @@ export function blockDriver(p, head, h) {
     for (const x of [-1, 1]) {
       addMesh(head, box(0.26, 0.3, 0.06), 0xffffff, x * 0.29, 0.06, 0.55);
       addMesh(head, box(0.16, 0.24, 0.06), c.eyes, x * 0.27, 0.05, 0.58);
+      addMesh(head, box(0.07, 0.08, 0.06), 0xffffff, x * 0.27 + 0.03, 0.12, 0.595);
       addMesh(head, box(0.28, 0.08, 0.08), c.hair, x * 0.3, 0.3, 0.55);
       addMesh(head, box(0.12, 0.26, 0.26), c.skin, x * 0.67, 0, 0.02);
       addMesh(head, box(0.1, 0.1, 0.06), 0x8a3b32, x * 0.2, -0.24, 0.55); // Corners of the smile.

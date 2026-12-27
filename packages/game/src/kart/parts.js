@@ -42,7 +42,7 @@ export function limb(parent, h, partColor, fromOffset, until, thickness) {
 }
 
 // A roll of fur at the end of the sleeve.
-export const furCuff = (parent, partColor, x, y, z) => addMesh(parent, sphere, partColor, x, y, z).scale.setScalar(0.235);
+export const furCuff = (parent, partColor, x, y, z) => addMesh(parent, sphere, partColor, x, y, z).scale.setScalar(0.26);
 
 // A ring around a joint of a padded suit, partway from one end of a limb segment to the other.
 const AXIS_Z = new THREE.Vector3(0, 0, 1);

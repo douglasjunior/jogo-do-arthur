@@ -23,6 +23,7 @@ export function tube(bend, thickness, fromOffset = 0, until = 1, STEPS = Math.ma
       const n = i * (SIDES + 1) + j;
       v.fromBufferAttribute(p, n).sub(center).multiplyScalar(r).add(center);
       p.setXYZ(n, v.x, v.y, v.z);
+      geo.attributes.uv.setXY(n, j / SIDES, i / STEPS); // As on a sphere, so a repeated print keeps its proportions.
     }
   }
   return geo;
@@ -51,7 +52,11 @@ export function raptorDriver(p, head, h) {
   addMesh(head, tube(neck, (t) => 0.37 - 0.05 * t), c.clothing, 0, 0, 0);
   oval(head, c.belly, 0, -0.5, 0.08, 0.23, 0.36, 0.16);
 
-  // Tall, narrow head with a deep snout and strong jaw.
+  // Tall head with a deep snout and strong jaw, wide enough to read from far away.
+  const neckAndHead = head;
+  head = new THREE.Group();
+  head.scale.set(1.24, 1.04, 1);
+  neckAndHead.add(head);
   oval(head, c.clothing, 0, 0.2, -0.02, 0.42, 0.52, 0.48);
   oval(head, c.clothing, 0, 0.19, 0.48, 0.29, 0.36, 0.56);
   oval(head, c.clothing, 0, 0.17, 0.86, 0.225, 0.29, 0.25);
@@ -74,9 +79,9 @@ export function raptorDriver(p, head, h) {
     oval(head, c.clothing, x * 0.15, 0.46, 0.56, 0.075, 0.075, 0.4).rotation.x = 0.16;
     // Alert eyes with slanted lids.
     oval(head, c.clothing, x * 0.29, 0.44, 0.24, 0.18, 0.2, 0.22);
-    oval(head, c.eyes, x * 0.33, 0.43, 0.34, 0.125, 0.14, 0.13);
-    oval(head, 0x1c1c2e, x * 0.345, 0.43, 0.455, 0.032, 0.1, 0.03);
-    oval(head, 0xffffff, x * 0.345 + 0.03, 0.475, 0.475, 0.02, 0.024, 0.012);
+    oval(head, c.eyes, x * 0.33, 0.43, 0.34, 0.14, 0.165, 0.145);
+    oval(head, 0x1c1c2e, x * 0.345, 0.43, 0.465, 0.042, 0.115, 0.035);
+    oval(head, 0xffffff, x * 0.345 + 0.03, 0.485, 0.492, 0.026, 0.032, 0.014);
     oval(head, c.accent, x * 0.31, 0.57, 0.32, 0.18, 0.06, 0.2).rotation.z = x * 0.42;
     // Stripes on the cheeks.
     for (const y of [0.08, 0.26]) oval(head, c.accent, x * 0.385, y, -0.14, 0.05, 0.035, 0.19);
@@ -91,7 +96,7 @@ export function raptorDriver(p, head, h) {
 export function raptorFoot(parent, h, x, y, z) {
   oval(parent, h.colors.accentDetail, x, y, z, 0.22, 0.16, 0.34);
   for (const side of [-1, 0, 1]) addMesh(parent, claw, h.colors.claw, x + side * 0.13, y - 0.02, z + 0.27);
-  const large = addMesh(parent, claw, h.colors.claw, x - Math.sign(x) * 0.17, y + 0.12, z + 0.1);
+  const large = addMesh(parent, claw, h.colors.claw, x - Math.sign(x) * 0.09, y + 0.14, z + 0.1);
   large.scale.setScalar(1.35);
   large.rotation.x = -0.8;
 }

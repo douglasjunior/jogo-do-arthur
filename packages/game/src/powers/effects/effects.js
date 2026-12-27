@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as P from '../../world/track.js';
 import { sounds, playFrom } from '../../sound/sound.js';
 import { THROW_FLIGHT_TIME } from '../powers.js';
+import { flagColor } from '../../kart/flag.js';
 import { createBoxes } from './boxes.js';
 import { createWeb, createWebStrands } from './web.js';
 import { createMissile, moveMissile } from './missile.js';
@@ -43,7 +44,7 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
 
   const kart = (id) => karts().find((k) => k.id === id);
   const local = (id) => kart(id)?.local;
-  const ownerColor = (owner) => kart(owner)?.hero.colors.headlight ?? 0xffe878;
+  const ownerColor = (owner) => (kart(owner) ? flagColor(kart(owner).hero) : 0xffe878);
 
   function getOrCreate(item, withPower) {
     const previous = items.get(item.n);

@@ -10,6 +10,8 @@ const IVORY = 0xfff6dc, MOUTH = 0x7a2230;
 
 // The sail membrane stretches between spines that fan out from the back.
 // Each spine gives the height and depth of its root and tip.
+const FOLD = 0.2; // Spines lean to alternating sides, so the sail also has a shape when seen from behind.
+const lean = (i) => (i % 2 ? 1 : -1) * FOLD;
 const SAIL = [[1.02, -0.3, 1.9, -0.6], [1.06, -0.4, 2.75, -0.8], [1.1, -0.52, 3.32, -1.12], [1.12, -0.66, 3.42, -1.54], [1.13, -0.8, 3.08, -1.98], [1.14, -0.92, 2.4, -2.26], [1.14, -1, 1.6, -2.22]];
 export function sailOnBack(p, h, descends = 0) {
   const BETWEEN = 5, HIGH = 8, n = SAIL.length - 1, points = [], colors = [], faces = [], c = h.colors;
@@ -19,15 +21,15 @@ export function sailOnBack(p, h, descends = 0) {
     const [y0, z0, y1, z1] = SAIL[d].map((v, k) => v + (SAIL[d + 1][k] - v) * f);
     for (let j = 0; j <= HIGH; j++) {
       const v = (j / HIGH) * (1 - 0.1 * Math.sin(f * Math.PI)); // The edge dips slightly between spines.
-      points.push(0, y0 + (y1 - y0) * v - descends, z0 + (z1 - z0) * v);
+      points.push((lean(d) + (lean(d + 1) - lean(d)) * f) * v, y0 + (y1 - y0) * v - descends, z0 + (z1 - z0) * v);
       if (v < 0.5) pitch.copy(low).lerp(middle, v * 2); else pitch.copy(middle).lerp(top, (v - 0.5) * 2);
       colors.push(pitch.r, pitch.g, pitch.b);
       if (i < n * BETWEEN && j < HIGH) { const q = i * (HIGH + 1) + j; faces.push(q, q + 1, q + HIGH + 1, q + 1, q + HIGH + 2, q + HIGH + 1); }
     }
   }
   mesh(p, points, colors, faces);
-  for (const [y0, z0, y1, z1] of SAIL) {
-    const bend = new THREE.LineCurve3(new THREE.Vector3(0, y0 - descends, z0), new THREE.Vector3(0, y0 + (y1 - y0) * 1.04 - descends, z0 + (z1 - z0) * 1.04));
+  for (const [i, [y0, z0, y1, z1]] of SAIL.entries()) {
+    const bend = new THREE.LineCurve3(new THREE.Vector3(0, y0 - descends, z0), new THREE.Vector3(lean(i) * 1.04, y0 + (y1 - y0) * 1.04 - descends, z0 + (z1 - z0) * 1.04));
     addMesh(p, tube(new THREE.CatmullRomCurve3(bend.getPoints(3)), (t) => 0.075 * (1 - t * 0.6), 0, 1, 4, 7), c.accent, 0, 0, 0);
   }
 }
