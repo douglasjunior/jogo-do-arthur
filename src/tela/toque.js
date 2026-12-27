@@ -11,10 +11,13 @@ const ICONES = {
   toque: '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="cheio" d="M12 5.500a2.500 2.500 0 0 1 5 0V14l7 1.600q3 .8 2.600 3.900L25.500 26q-.5 3-3.500 3h-6q-2.400 0-3.800-2L6.500 19.500q-1.200-2 .6-3.200 1.700-1 3.200.6L12 18.500z"/><path class="riscado" d="M5 5l22 22"/></svg>',
   inclina: '<svg viewBox="2 2 36 28" aria-hidden="true"><g transform="rotate(-18 20 17)"><rect x="8" y="10" width="24" height="14" rx="3"/><path d="M28 16v2"/></g><path d="M4 13q0-6 5-9m0 0-5 .5M9 4l.5 5M36 19q0 6-5 9m0 0 5-.5m-5 .5-.5-5"/></svg>',
 };
+// No Android ninguém pergunta: com o sensor bloqueado, como o Brave já vem, só a pessoa libera, nas configurações.
+// E o navegador nem sempre conta que bloqueou, então o aviso é o mesmo para quando a leitura não chega
+const LIBERAR = 'O navegador não deixou usar o sensor. No Chrome ou no Brave, abra o menu ⋮ e vá em Configurações, Configurações do site, Sensores de movimento, e permita. Depois volte aqui e toque na mãozinha de novo.';
 const MOTIVOS = {
   endereco: 'Para dirigir virando o aparelho, abra o jogo pelo endereço da internet, que começa com https.',
-  negado: 'O aparelho não deixou usar o sensor. Feche o jogo, abra de novo e toque em Permitir.',
-  sem: 'Este aparelho não tem o sensor de virar. Use os botões da tela.',
+  negado: daApple ? 'O aparelho não deixou usar o sensor. Feche o jogo, abra de novo e toque em Permitir.' : LIBERAR,
+  sem: daApple ? 'Este aparelho não tem o sensor de virar. Use os botões da tela.' : LIBERAR,
 };
 
 const guardado = localStorage.getItem('toque');
@@ -57,7 +60,7 @@ async function pedirSensor() {
   pedindo = false;
   if (!motivo || modo !== 'inclina') return;
   trocar('toque');
-  mostrarDica(MOTIVOS[motivo]);
+  mostrarDica(MOTIVOS[motivo], 30);
 }
 
 export function ligarBotaoDoToque(aoFicarEmPe) {
