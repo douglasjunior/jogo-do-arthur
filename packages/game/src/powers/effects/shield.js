@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { sounds } from '../../sound/sound.js';
 import { flagColor } from '../../kart/flag.js';
 import { giantScale } from '../transformations.js';
 
@@ -49,7 +48,7 @@ export function createBubbles(ctx) {
     ctx.trackToWorld(e.s, e.d, e.h, point);
     ctx.release(point, flagColor(k.hero), 18, 17);
     ctx.release(point, 0xffffff, 8, 12);
-    if (k.local) sounds.shieldBroke();
+    ctx.hear('shieldBroke', k);
   }
   return { update, burst, removeEffect, reset };
 }

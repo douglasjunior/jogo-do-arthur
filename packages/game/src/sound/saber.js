@@ -3,6 +3,7 @@ import { createHiss } from './hiss.js';
 
 const ACTIVATION_VOLUME = 0.5, IMPACT_VOLUME = 0.45; // At the same level as the other powers.
 
+// `exit` returns where the sound goes, which depends on how far away the kart is.
 export function createSaber(ctx, exit) {
   const noise = createHiss(ctx);
 
@@ -14,7 +15,7 @@ export function createSaber(ctx, exit) {
     filter.Q.value = q;
     follow(filter.frequency, glow, t);
     follow(g.gain, volume.map(([at, v]) => [at, v * level]), t);
-    filter.connect(g).connect(exit);
+    filter.connect(g).connect(exit());
     return filter;
   }
   // Two nearly matched waves beat against each other to make the hum waver.

@@ -3,8 +3,10 @@ import { createMusic } from './music.js';
 import { createEngine } from './engine.js';
 import { createSaber } from './saber.js';
 import { createTurbo } from './turbo.js';
+import { createNearbySounds } from './nearby.js';
+import { distanceToPlayers, loudness } from './distance.js';
 
-let ctx, exit, saber, turbo, music, musicBus;
+let ctx, exit, output, saber, turbo, nearby, rivalEngine, music, musicBus;
 const engines = []; // One per player.
 export let on = true;
 
@@ -15,11 +17,14 @@ function buildSound() {
   exit = ctx.createGain();
   exit.gain.value = on ? 0.5 : 0;
   exit.connect(ctx.destination);
+  output = exit;
   musicBus = ctx.createGain();
   musicBus.connect(exit);
   music = createMusic(ctx, musicBus);
-  saber = createSaber(ctx, exit);
-  turbo = createTurbo(ctx, exit);
+  saber = createSaber(ctx, () => output);
+  turbo = createTurbo(ctx, () => output);
+  nearby = createNearbySounds(ctx, exit);
+  rivalEngine = null;
   engines.length = 0;
   dragOffset = { at: performance.now(), until: 0 };
 }
@@ -79,7 +84,7 @@ function note(f, dur, { kind = 'square', vol = 0.12, until = f, at = 0 } = {}) {
   o.frequency.exponentialRampToValueAtTime(until, t + dur);
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(exit);
+  o.connect(g).connect(output);
   o.start(t); o.stop(t + dur + 0.02);
 }
 export const sounds = {
@@ -131,10 +136,30 @@ export const sounds = {
   }),
   finished: () => [440, 554, 659, 554, 740, 880].forEach((f, i) => note(f, 0.35, { at: ctx?.currentTime + i * 0.15, vol: 0.2 })),
 };
+// Plays a sound from a place on the track, quieter the farther it is from the players.
+const EARSHOT = 60; // Meters.
+export function playFrom(players, place, name) {
+  const level = loudness(distanceToPlayers(players, place), EARSHOT);
+  if (!ctx || level < 0.02) return;
+  output = ctx.createGain();
+  output.gain.value = level;
+  output.connect(exit);
+  sounds[name]();
+  output = exit;
+}
 export function updateEngineSounds(karts) {
   if (!ctx || ctx.state !== 'running') return;
   karts.forEach((k, i) => { engines[i] ??= createEngine(ctx, exit); });
   engines.forEach((m, i) => m.update(karts[i] ?? { speed: 0, throttle: false, active: false }));
+}
+// Distances to the closest missile, boomerang, shield, and comet, and the closest rival whose engine a power makes louder.
+const RIVAL_RANGE = 55, RIVAL_VOLUME = 1.2;
+export function updateNearbySounds(distances, rival) {
+  if (ctx?.state !== 'running') return;
+  nearby(distances);
+  const high = rival ? loudness(rival.distance, RIVAL_RANGE) * RIVAL_VOLUME : 0;
+  if (high) rivalEngine ??= createEngine(ctx, exit);
+  rivalEngine?.update({ speed: 0, throttle: true, ...rival, active: high > 0, high });
 }
 // Stop the music if there is no theme.
 export function playMusic(theme, tempo = 1) {

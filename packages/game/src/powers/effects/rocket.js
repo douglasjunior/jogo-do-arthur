@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { sounds } from '../../sound/sound.js';
 import { ROCKET_WIDTH, ROCKET_SIZE } from '../rocket.js';
 
 const TRANSFORMS = 0.55; // Seconds spent spinning and growing into a rocket.
@@ -64,7 +63,7 @@ export function createRockets(ctx) {
       trails.delete(k);
       if (finished && emitTrail) {
         burst(finished);
-        if (k.local) sounds.unsquash();
+        ctx.hear('unsquash', k);
       }
       return;
     }

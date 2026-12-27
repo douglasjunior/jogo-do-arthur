@@ -62,7 +62,8 @@ export function createEngine(ctx, destination) {
   let gear = 0, rpm = SLOW, foot = 0, previousSpeed = 0, shiftEndsAt = 0, before = null;
 
   // Speed is kart speed, throttle is accelerator input, available allows revving at the start, and rocket plays only the jet.
-  function update({ speed, throttle, active, available = false, rocket = false, high = 1 }, t = ctx.currentTime) {
+  // A giant kart has a bigger engine, louder and a little deeper.
+  function update({ speed, throttle, active, available = false, rocket = false, giant = false, high = 1 }, t = ctx.currentTime) {
     const dt = before === null ? 0.03 : t - before;
     if (dt < 0.015) return;
     before = t;
@@ -84,14 +85,14 @@ export function createEngine(ctx, destination) {
     const high01 = Math.min(1, (rpm - SLOW) / (MAX_RPM - SLOW));
     const wobble = 1 + (Math.random() - 0.5) * (0.016 - 0.011 * high01); // The engine sputters more at idle.
     const put = (param, targetValue, time = 0.03) => param.setTargetAtTime(targetValue, t, time);
-    for (const { o, tuning } of pistons) put(o.frequency, (rpm / 120) * tuning * wobble, 0.02);
+    for (const { o, tuning } of pistons) put(o.frequency, (rpm / 120) * tuning * wobble * (giant ? 0.84 : 1), 0.02);
     put(opening.frequency, 420 + 330 * high01 + foot * (250 + 750 * high01));
     put(pulse.gain, (0.03 + 0.07 * foot) * (0.4 + 0.6 * high01));
     put(breath.gain, 0.006 + 0.016 * foot);
     put(windTone.frequency, rocket ? 330 : 350 + v * 14);
     put(wind.gain, rocket ? 1.1 : 0.2 * Math.min(1.5, v / 40) ** 2);
     put(force.gain, rocket ? 0 : 0.5 + 0.5 * foot + 0.25 * high01);
-    put(volume.gain, active ? high * (rocket ? 0.2 : 0.055 + 0.022 * foot) : 0, 0.06);
+    put(volume.gain, active ? high * (rocket ? 0.2 : (0.055 + 0.022 * foot) * (giant ? 1.9 : 1)) : 0, 0.06);
   }
   return { update, get state() { return { gear: gear + 1, rpm, foot }; } };
 }

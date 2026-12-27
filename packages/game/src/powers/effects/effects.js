@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as P from '../../world/track.js';
-import { sounds } from '../../sound/sound.js';
+import { sounds, playFrom } from '../../sound/sound.js';
 import { THROW_FLIGHT_TIME } from '../powers.js';
 import { createBoxes } from './boxes.js';
 import { createWeb, createWebStrands } from './web.js';
@@ -31,7 +31,9 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
     mesh.lookAt(aim.copy(mesh.position).add(q.t));
   }
 
-  const ctx = { group, addMesh, trackToWorld, place, release, point };
+  // Players hear what happens to them and to what they threw in full, and everything else when it is close.
+  const hear = (name, where, own) => (own ? sounds[name]() : playFrom(karts().filter((k) => k.local), where, name));
+  const ctx = { group, addMesh, trackToWorld, place, release, point, hear };
   const boxes = createBoxes(ctx), strands = createWebStrands(ctx), sparkles = createCometGlow(ctx);
   const rockets = createRockets(ctx), bubbles = createBubbles(ctx);
   const hud = createHud(ctx, button, reverseLaunchButton);
@@ -41,7 +43,6 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
 
   const kart = (id) => karts().find((k) => k.id === id);
   const local = (id) => kart(id)?.local;
-  const near = (s) => karts().some((k) => k.local && !k.finished && Math.abs(P.signedTrackDistance(k.s, s)) < 60);
   const ownerColor = (owner) => kart(owner)?.hero.colors.headlight ?? 0xffe878;
 
   function getOrCreate(item, withPower) {
@@ -100,15 +101,9 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
   }
 
   function launch(e) {
-    if (e.withPower === 'missile') {
-      if (local(e.owner) || local(e.target)) {
-        audibleMissiles.add(e.n);
-        sounds.launchMissile();
-      }
-    } else if (local(e.owner)) {
-      if (e.withPower === 'boomerang') sounds.boomerang();
-      else sounds.throwItem();
-    }
+    const own = local(e.owner) || (e.withPower === 'missile' && local(e.target));
+    if (own && e.withPower === 'missile') audibleMissiles.add(e.n);
+    hear({ missile: 'launchMissile', boomerang: 'boomerang' }[e.withPower] ?? 'throwItem', kart(e.owner), own);
   }
 
   function barrierPosition(e) {
@@ -122,22 +117,22 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
     if (e.barrier !== undefined) {
       release(p, 0xfffcf4, 22, 22);
       release(p, 0xff7a2b, 18, 28);
-      if (wasAudible || local(e.barrier)) sounds.explosion();
+      hear('explosion', e, wasAudible || local(e.barrier));
       return;
     }
 
     const color = ownerColor(e.owner);
     if (e.air && (e.other >= 0 || e.boomerangOwner >= 0)) {
-      if (wasAudible || audibleMissiles.has(e.other) || local(e.boomerangOwner)) sounds.explosion();
+      hear('explosion', e, wasAudible || audibleMissiles.has(e.other) || local(e.boomerangOwner));
     }
     if (e.withPower === 'missile' || e.air) {
       release(p, color, 16, 24);
       release(p, 0xffba62, 14, 20);
-      if (!e.air && (wasAudible || local(e.who))) sounds.explosion();
+      if (!e.air) hear('explosion', e, wasAudible || local(e.who));
     } else {
       release(p, color, 14, 18);
       release(p, 0xfffcf4, 8, 14);
-      if (e.collided && near(e.s)) sounds.trap();
+      if (e.collided) hear('trap', e);
     }
   }
 
@@ -153,7 +148,7 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
       case 'bounced':
         trackToWorld(e.s, e.d, e.h, point);
         release(point, 0xfffcf4, 7, 12, 0.35);
-        if (near(e.s)) sounds.bounce();
+        hear('bounce', e);
         break;
       case 'burst':
         burst(e);
@@ -167,10 +162,10 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
         break;
       case 'hit':
         if (e.withPower === 'web') {
-          if (k?.local || local(e.owner)) sounds.web();
+          hear('web', e, k?.local || local(e.owner));
           release(barrierPosition(e), 0xfffcf4, 10, 8);
         } else {
-          if (k?.local || local(e.owner)) sounds.trap();
+          hear('trap', k, k?.local || local(e.owner));
           boxes.sparks(e.withPower === 'rocket' ? k.m.group.position : barrierPosition(e));
         }
         break;
@@ -182,12 +177,12 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
           // The copied head uses the kart's materials.
           sparkles.restoreComet(k);
           rockets.burst(e);
-          if (k?.local) sounds.rocket();
-        } else if (k?.local) sounds[e.withPower]();
+          hear('rocket', k);
+        } else hear(e.withPower, k);
         break;
       case 'ended':
         if (e.withPower === 'rocket') flightFins.set(e.who, e);
-        else if (k?.local || local(e.owner)) sounds.unsquash();
+        else hear('unsquash', k, k?.local || local(e.owner));
         break;
       case 'lost':
         losses.add(e.who);

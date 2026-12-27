@@ -4,6 +4,7 @@ import { $, LAPS, changeLaps, PLAYERS, setPlayers } from './util.js';
 import { screen, scene } from './world/scene.js';
 import { current } from './world/track.js';
 import { TRACKS } from './world/tracks.js';
+import { distanceToPlayers } from './sound/distance.js';
 import { release } from './world/particles.js';
 import { createPowers } from './powers/powers.js';
 import { createEffects } from './powers/effects/effects.js';
@@ -79,6 +80,17 @@ function returnFromTracks() {
   closeTracks();
   showShowcase();
 }
+// Powers in use keep sounding, and rivals' powers are heard when they come close.
+function updatePowerSounds() {
+  const karts = race.state === 'racing' || race.state === 'finished' ? race.karts : [], rivals = karts.filter((k) => !k.local);
+  const distance = (x) => distanceToPlayers(race.locals, x), closest = (items) => (karts.length ? Math.min(...items.map(distance)) : Infinity);
+  // Players hear their own giant and rocket in their engine, and their own comet in the music.
+  const loud = rivals.filter((k) => k.giant > 0 || k.rocket > 0).sort((a, b) => distance(a) - distance(b))[0];
+  S.updateNearbySounds({
+    boomerang: closest(race.powers.boomerangs), missile: closest(race.powers.missiles),
+    shield: closest(karts.filter((k) => k.shield > 0)), comet: closest(rivals.filter((k) => k.comet > 0)),
+  }, loud && { speed: loud.v, giant: loud.giant > 0, rocket: loud.rocket > 0, distance: distance(loud) });
+}
 let last = performance.now(), lastDrawAt = 0;
 const MIN_FRAME_INTERVAL = 10, PAUSED_RENDER_INTERVAL = 250; // Milliseconds.
 const MAX_FRAME = 0.05, MAX_ONLINE_FRAME = 0.25; // Seconds. Online, a slow device keeps up with the others.
@@ -110,9 +122,10 @@ function gameLoop(frameTime) {
   // During the countdown the player can hear and rev the engine while stationary.
   const available = race.state === 'countdown';
   S.updateEngineSounds(race.locals.map((k) => ({
-    speed: k.v, throttle: available && k.driver === 'local' ? C.input(k.slot).throttle : k.accelerating, available, rocket: k.rocket > 0,
+    speed: k.v, throttle: available && k.driver === 'local' ? C.input(k.slot).throttle : k.accelerating, available, rocket: k.rocket > 0, giant: k.giant > 0,
     active: available || race.state === 'racing', high: PLAYERS === 1 ? 1 : 0.7,
   })));
+  updatePowerSounds();
   S.updateAudio();
   keepScreenAwake(!['menu', 'paused', 'podium'].includes(race.state), C.lastInput.at);
   S.playMusic(...currentMusic());
