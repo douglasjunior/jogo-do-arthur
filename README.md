@@ -91,7 +91,7 @@ Se a tela girar sozinha no meio da corrida, trave a rotação do aparelho na hor
 Precisa só do [Node.js](https://nodejs.org). Não tem instalação nem build:
 
 ```bash
-node servidor.mjs
+node packages/game/servidor.mjs
 ```
 
 Depois, abra http://localhost:8080. O terminal também mostra o endereço para abrir em outros aparelhos da mesma rede.
@@ -100,4 +100,4 @@ O jogo usa JavaScript puro e [Three.js](https://threejs.org). Os cenários, os k
 
 ## Licença
 
-[MIT](LICENSE). O Three.js, na pasta `vendor`, também é MIT e tem a [licença dele](vendor/LICENSE-three.txt).
+[MIT](LICENSE). O Three.js, na pasta `packages/game/vendor`, também é MIT e tem a [licença dele](packages/game/vendor/LICENSE-three.txt).

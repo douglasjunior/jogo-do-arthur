@@ -14,10 +14,11 @@ Jogo de kart em 3D para o navegador, feito por um pai e o filho de 6 anos. Este 
 
 ## Código
 
-- JavaScript puro em módulos, com Three.js em `vendor/`. Não tem build nem dependências para instalar.
+- JavaScript puro em módulos, com Three.js em `vendor/`. O jogo não tem build nem dependências.
 - Nomes e comentários em português. O comentário explica o porquê e descreve como o código está hoje, sem contar a história das mudanças.
 - Modelos, pinturas, músicas e sons são criados por código. O jogo não carrega nenhuma imagem nem áudio.
-- Rodar: `node servidor.mjs` e abrir http://localhost:8080. No menu, a página recarrega sozinha quando um arquivo muda.
+- Monorepo com pnpm, no padrão do ARC. O jogo fica em `packages/game`, e os caminhos deste guia partem de lá.
+- Rodar: `pnpm dev` e abrir http://localhost:8080. No menu, a página recarrega sozinha quando um arquivo muda.
 
 | Pasta | O que tem |
 |---|---|

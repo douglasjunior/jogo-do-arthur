@@ -1,0 +1,12 @@
+{
+  "name": "jogo-do-arthur",
+  "version": "0.0.1",
+  "private": true,
+  "description": "3D kart racing game for the browser, made by a father and his son.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @jogo-do-arthur/game dev"
+  },
+  "packageManager": "pnpm@12.16.1"
+}
