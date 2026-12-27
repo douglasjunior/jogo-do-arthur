@@ -1,7 +1,8 @@
 // Each camera sees name tags above the other people’s karts.
 import * as THREE from 'three';
 import { scene } from '../world/scene.js';
-import { clothingColor } from './player-list.js';
+import { PLAYERS } from '../util.js';
+import { portraitPicture } from './portrait.js';
 import { giantScale } from '../powers/transformations.js';
 
 const COLORS = ['#1f7fe0', '#d6336c']; // Matches --player-one and --player-two in the stylesheet.
@@ -24,12 +25,32 @@ function drawTag(partColor, number) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+// Online, the face and the name tell who each person is.
+const HERO_TAG = { width: 512, height: 112 };
+function drawHeroTag(hero) {
+  const screen = document.createElement('canvas'), { width, height } = HERO_TAG;
+  screen.width = width; screen.height = height;
+  const x = screen.getContext('2d'), face = 88, middle = 48;
+  x.font = '800 46px ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif';
+  const long = Math.min(width - 4, face + x.measureText(hero.name).width + 40), left = (width - long) / 2;
+  x.fillStyle = '#fffaf0'; x.strokeStyle = '#2b2456'; x.lineWidth = 6;
+  x.beginPath(); x.moveTo(width / 2 - 14, 90); x.lineTo(width / 2, 108); x.lineTo(width / 2 + 14, 90); x.stroke(); x.fill();
+  x.beginPath(); x.roundRect(left + 3, 5, long - 6, 86, 43); x.stroke(); x.fill();
+  x.beginPath(); x.moveTo(width / 2 - 14, 88); x.lineTo(width / 2 + 14, 88); x.lineTo(width / 2, 104); x.fill();
+  x.fillStyle = '#2b2456'; x.textBaseline = 'middle';
+  x.fillText(hero.name, left + face + 14, middle + 2, long - face - 30);
+  x.beginPath(); x.arc(left + face / 2 + 4, middle, face / 2 - 5, 0, Math.PI * 2); x.stroke(); x.clip();
+  x.drawImage(portraitPicture(hero), left + 4, middle - face / 2, face, face);
+  const t = new THREE.CanvasTexture(screen);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 const drawings = COLORS.map((color, slot) => drawTag(color, slot + 1));
 
 export const nameTagLayer = (k) => LAYER + (k.number === undefined ? k.slot : k.id);
 
 export function createNameTag(k) {
-  const e = new THREE.Sprite(new THREE.SpriteMaterial({ map: k.number === undefined ? drawings[k.slot] : drawTag(clothingColor(k.hero), k.number), transparent: true, depthWrite: false, fog: false }));
+  const e = new THREE.Sprite(new THREE.SpriteMaterial({ map: k.number === undefined ? drawings[k.slot] : drawHeroTag(k.hero), transparent: true, depthWrite: false, fog: false }));
   e.center.set(0.5, 0);
   e.layers.set(nameTagLayer(k));
   if (k.number === undefined) k.camera.layers.enable(LAYER + 1 - k.slot);
@@ -48,12 +69,15 @@ export function scaleNameTag(other, viewer) {
   const e = other.nameTag, g = other.m.group.position;
   e.position.set(g.x, g.y + ELEVATION * giantScale(other), g.z);
   const distant = e.position.distanceTo(viewer.camera.position);
-  let high = Math.max(0.6, distant * 0.055), near = 1;
+  let high = Math.max(0.6, distant * 0.055), near = 1, shape = 4;
   // Up to five tags share the screen online, so they shrink on a narrow one and fade right beside the camera.
   if (other.number !== undefined) {
-    high *= Math.min(1, Math.max(0.6, viewer.camera.aspect));
+    shape = HERO_TAG.width / HERO_TAG.height;
+    // A short view, such as a phone's, needs larger tags to keep the names readable.
+    const short = Math.min(1.6, Math.max(1, (620 * PLAYERS) / innerHeight));
+    high *= 1.25 * short * Math.min(1, Math.max(0.6, viewer.camera.aspect));
     near = Math.min(1, Math.max(0, (distant - 5) / 4));
   }
-  e.scale.set(high * 4, high, 1);
-  e.material.opacity = 0.88 * near * Math.min(1, Math.max(0, (DISTANT - distant) / 30));
+  e.scale.set(high * shape, high, 1);
+  e.material.opacity = (other.number === undefined ? 0.88 : 1) * near * Math.min(1, Math.max(0, (DISTANT - distant) / 30));
 }

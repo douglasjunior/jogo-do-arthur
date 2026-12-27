@@ -1,6 +1,6 @@
 // The results list shows each driver's place and time before showing the trophy.
 import { $, LAPS, PLAYERS } from '../util.js';
-import { clothingColor } from './player-list.js';
+import { createPortrait } from './portrait.js';
 import * as P from '../world/track.js';
 
 const WAIT = 1; // Seconds before accepting input so players do not skip the results accidentally.
@@ -27,15 +27,13 @@ export function finishTimes(finishOrder, elapsed) {
 export function openResults(finishOrder, elapsed) {
   const times = finishTimes(finishOrder, elapsed);
   $('results-list').replaceChildren(...finishOrder.map((k, i) => {
-    const li = document.createElement('li'), color = document.createElement('i'), name = document.createElement('span'), time = document.createElement('b');
+    const li = document.createElement('li'), name = document.createElement('span'), time = document.createElement('b');
     li.className = k.local ? 'self' : '';
     li.style.setProperty('--order', i);
     li.dataset.place = i + 1;
-    color.style.background = clothingColor(k.hero);
-    const number = k.number ?? (k.local && PLAYERS > 1 ? k.slot + 1 : null);
-    name.textContent = k.hero.name + (number ? ` (Jogador ${number})` : '');
+    name.textContent = k.hero.name + (k.local && PLAYERS > 1 ? ` (Jogador ${k.slot + 1})` : '');
     time.textContent = clock(times[i]);
-    li.append(color, name, time);
+    li.append(createPortrait(k.hero), name, time);
     return li;
   }));
   $('results').hidden = false;

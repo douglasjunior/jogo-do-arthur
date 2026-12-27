@@ -65,7 +65,7 @@ export function startRace(grid) {
     k.lookTarget = null;
     k.hud = document.createElement('div');
     k.hud.className = 'hud';
-    k.hud.innerHTML = '<div class="place"></div><div class="info">' + (PLAYERS > 1 ? `<span class="player-tag">Jogador ${number ?? seat + 1}</span>` : '') + '<span class="lap"></span></div><div class="power" role="img" aria-label="Sem poder"></div><div class="danger" role="img" hidden></div>';
+    k.hud.innerHTML = '<div class="place"></div><div class="info">' + (PLAYERS > 1 ? `<span class="player-tag">Jogador ${seat + 1}</span>` : '') + '<span class="lap"></span></div><div class="power" role="img" aria-label="Sem poder"></div><div class="danger" role="img" hidden></div>';
     [, , k.powerIcon, k.danger] = k.hud.children;
     $('huds').append(k.hud);
     race.locals.push(k);
@@ -144,7 +144,7 @@ export function openRacePodium() {
     k.m.group.visible = false;
     if (k.nameTag) k.nameTag.visible = false;
   }
-  openPodium(race.standings, race.locals.map((k) => race.standings.indexOf(k) + 1), race.locals.map((k) => k.number));
+  openPodium(race.standings, race.locals.map((k) => race.standings.indexOf(k) + 1));
 }
 export function showPodium() {
   if (!race.online) race.resultsDelay = 0;

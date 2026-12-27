@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CHARACTERS } from '../heroes.js';
 import { copyKart } from '../kart/kart.js';
-import { createStandingDriver } from '../kart/driver-standing.js';
+import { buildPortrait, hasPortrait } from './portrait.js';
 import { render, scene } from '../world/scene.js';
 import { TRACKS } from '../world/tracks.js';
 import { current } from '../world/track.js';
@@ -91,9 +91,9 @@ export function preloadCharacters(onScreen) {
   }
   // Prepare the other track worlds next.
   if (preloadWorlds(frameStart + CLEARANCE)) return;
-  // Prepare the standing podium drivers last.
-  const isOnPodium = CHARACTERS.find((h) => !createStandingDriver.ready(h));
-  if (isOnPodium) createStandingDriver.buildUntil(isOnPodium, frameStart + CLEARANCE);
+  // Prepare the standing podium drivers and their portraits last.
+  const unseen = CHARACTERS.find((h) => !hasPortrait(h));
+  if (unseen) buildPortrait(unseen, frameStart + CLEARANCE);
 }
 
 // A spinning ring stands in for the kart while it loads. It has the same parts the showcase expects.

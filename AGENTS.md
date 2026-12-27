@@ -39,6 +39,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/powers/effects/` | Meshes, sparks, sounds, icons, and power warnings |
 | `src/sound/` | Engine sounds, effects, and music |
 | `src/ui/` | Menu, track selection, duo setup, podium, and help |
+| `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames |
 | `src/ui/podium.js` | The podium, which stands on the race's own track just past the start line, with the gate behind it |
 
 ## Kart roles
@@ -55,7 +56,7 @@ Open the game with `?online` to see the globe button, which opens the room windo
 
 - The room host chooses the laps and track, advances from the results to the podium, and decides whether to replay or return to the heroes. Guests can change heroes while the host chooses the track. The hero menu shows everyone's choices, and the guest's own saved laps stay on their device.
 - The host repeats the current screen with the server's host epoch and a revision. Guests follow it, including after reconnection, and the next host can take over the results or podium. A guest can leave from the podium, and returns to the menu if the results screen loses its host.
-- Player numbers come from the room window's seat order and are fixed in the starting grid. The tags and live ranking follow those seats even when a bot drives for a person. The results use the same numbers.
+- People are told apart by their character's face and name, in the room window, the hero list, the live ranking, and the tag above each person's kart. Everyone in a race has a different character. In duo, "Jogador 1" and "Jogador 2" are the two players of this device.
 - **Each device simulates the karts played on it.** The host also simulates the rivals and decides the green light, the finishing order, and the end. The device that starts a race stays its simulation host until the end.
 - Devices send their karts 30 times per second, and the host sends all six 20 times per second (`motion-codec.js`, `state` channel). Rare messages use the `events` channel (`race-events.js`). Everything is validated on arrival, because one broken device must not stop the race for the others.
 - `remote-motion.js` predicts the other karts between packets and fades corrections. A device settles only its own half of a collision.

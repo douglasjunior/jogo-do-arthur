@@ -15,6 +15,7 @@ import { createBadNetwork, parseBadNetwork } from '../net/bad-network.js';
 import { decodeEvent, encodeEvent } from '../net/race-events.js';
 import { acceptRoomScreen, roomPlayers, roomScreenAction } from '../net/room-screen.js';
 import { renderPlayerList } from './player-list.js';
+import { buildPortrait, createPortrait, hasPortrait } from './portrait.js';
 import { resolveCharacters } from '../net/host.js';
 import { finishTimes } from './results.js';
 import { goToMenu } from './menu.js';
@@ -24,7 +25,7 @@ import { chooseSolo, closeDuo, duoOpen, openDuo } from './duo.js';
 import { showHint } from './fullscreen.js';
 import { preloadWorld } from './preload.js';
 
-const LOADING_FRAME_BUDGET = 9, REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_RELAY_MS = 2000; // Milliseconds.
+const LOADING_FRAME_BUDGET = 9, PORTRAIT_FRAME_BUDGET = 3, REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_RELAY_MS = 2000; // Milliseconds.
 const parameters = new URLSearchParams(location.search);
 const ENTRY_BUTTONS = ['b-online-create', 'b-online-join', 'b-online-one', 'b-online-two'];
 const ERRORS = {
@@ -116,17 +117,15 @@ function showRoom() {
   if (!race.inRoom) return;
   showCodeBar(false);
   $('online-code').textContent = session.code;
-  const players = roomPlayers(session.info());
   $('online-devices').replaceChildren(...session.info().map((device) => {
     const chosen = device.self ? ownCharacters() : characters.get(device.id) ?? [];
-    const names = Array.from({ length: device.seats }, (_, seat) => {
-      const name = CHARACTERS[chosen[seat]]?.name;
-      return `Jogador ${players.find((entry) => entry.device === device.id && entry.seat === seat).number}${name ? ` · ${name}` : ''}`;
-    });
     const link = !device.online ? 'caiu' : device.state !== 'connected' ? 'conectando…'
       : `${Math.round(device.ping ?? 0)} ms · ${device.path === 'relayed' ? 'pelo servidor' : 'direto'}`;
     const li = document.createElement('li'), who = document.createElement('b'), how = document.createElement('small');
-    who.textContent = names.join(' e ');
+    for (let seat = 0; seat < device.seats; seat++) {
+      const hero = CHARACTERS[chosen[seat]];
+      who.append(seat ? ' e ' : '', createPortrait(hero), ` ${hero?.name ?? 'Escolhendo…'}`);
+    }
     how.textContent = [device.host && 'criou a sala', device.self ? 'você' : link].filter(Boolean).join(' · ');
     li.append(who, how);
     return li;
@@ -275,8 +274,9 @@ function lostHost() {
 }
 
 function buildPending() {
-  if (!preloadWorld(pending.track, performance.now() + LOADING_FRAME_BUDGET)) return;
-  const { start, online } = pending;
+  const { start, online } = pending, until = performance.now() + LOADING_FRAME_BUDGET;
+  if (!preloadWorld(pending.track, until)) return;
+  if (!start.grid.every(({ bot, character }) => bot || buildPortrait(CHARACTERS[character], until))) return;
   ownChoices = { track: P.current, laps: LAPS };
   if (P.current !== pending.track) showTrack(pending.track);
   setLaps(start.laps);
@@ -343,12 +343,15 @@ export function updateOnline(frameTime) {
   race.online?.update();
   if (race.online && !invitation) showWaiting(!race.online.ended && race.online.untilGreen() === null ? 'Esperando todo mundo…' : '');
   shareCharacters(devices, frameTime);
+  const own = ownCharacters();
+  const people = roomPlayers(devices).map(({ device, self, seat }) => ({ self, hero: CHARACTERS[(self ? own : characters.get(device))?.[seat]] }));
+  if (race.state === 'menu') {
+    const unseen = people.find(({ hero }) => hero && !hasPortrait(hero));
+    if (unseen) buildPortrait(unseen.hero, performance.now() + PORTRAIT_FRAME_BUDGET);
+  }
   const list = $('room-heroes');
   if (race.state === 'menu' && !tracksOpen() && !onlineOpen()) {
-    const own = ownCharacters();
-    renderPlayerList(list, roomPlayers(devices).map(({ device, self, seat }) => ({
-      self, hero: CHARACTERS[(self ? own : characters.get(device))?.[seat]],
-    })), false);
+    renderPlayerList(list, people, false);
     list.hidden = false;
   } else list.hidden = true;
   if (frameTime - refreshedAt < REFRESH_INTERVAL) return;

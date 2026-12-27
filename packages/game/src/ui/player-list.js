@@ -1,21 +1,30 @@
 import { rankingKey } from '../net/room-screen.js';
+import { createPortrait, hasPortrait } from './portrait.js';
 
 const rendered = new WeakMap();
 
-export const clothingColor = (hero) => `#${hero.colors.clothing.toString(16).padStart(6, '0')}`;
-
+// Shows people by face and name: in seat order while they choose, and by place during the race.
 export function renderPlayerList(list, players, ranking) {
-  const key = ranking ? rankingKey(players) : JSON.stringify(players.map(({ hero, self }) => [hero?.name, self]));
+  const faces = players.map(({ hero }) => +hasPortrait(hero)).join('');
+  const key = faces + (ranking ? rankingKey(players) : JSON.stringify(players.map(({ hero, self }) => [hero?.name, self])));
   if (rendered.get(list) === key) return;
   rendered.set(list, key);
   const ordered = ranking ? [...players].sort((a, b) => a.place - b.place) : players;
-  list.replaceChildren(...ordered.map(({ hero, number, place, self, local }) => {
-    const li = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('span');
-    dot.style.background = hero ? clothingColor(hero) : '';
-    name.textContent = ranking ? `${place}º Jogador ${number}` : hero?.name ?? 'Escolhendo…';
-    li.append(dot, name);
-    if (self) li.append(' você');
-    if (local) li.classList.add('self');
+  list.replaceChildren(...ordered.map(({ hero, place, self, local }) => {
+    const li = document.createElement('li'), name = document.createElement('span');
+    if (ranking) {
+      const position = document.createElement('b');
+      position.textContent = `${place}º`;
+      li.append(position);
+    }
+    name.textContent = hero?.name ?? 'Escolhendo…';
+    li.append(createPortrait(hero), name);
+    if (self) {
+      const you = document.createElement('small');
+      you.textContent = 'você';
+      li.append(you);
+    }
+    if (self || local) li.classList.add('self');
     return li;
   }));
 }

@@ -77,9 +77,9 @@ let podiumFinishers = [], time = 0, playerPlace = 0, phase = '';
 const onTop = ({ place }) => STEPS[place].a + 0.1;
 
 // Order contains all karts from first to last. Places contains the players' finishing positions.
-export function openPodium(finishOrder, places, numbers) {
+export function openPodium(finishOrder, places) {
   const place = Math.min(...places);
-  duoResultsText = places.length > 1 ? places.map((n, j) => `Jogador ${numbers[j] ?? j + 1}: ${n}º lugar`).join('  •  ') : '';
+  duoResultsText = places.length > 1 ? places.map((n, j) => `Jogador ${j + 1}: ${n}º lugar`).join('  •  ') : '';
   roster.clear();
   time = 0;
   playerPlace = place;
