@@ -1,0 +1,124 @@
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+
+import { FakeRoomSocket } from '../testing/fake-room-transport.js';
+
+import { HostElectionService } from './host-election.service.js';
+import { RoomRegistryService } from './room-registry.service.js';
+
+
+describe('RoomRegistryService', () => {
+  let registry: RoomRegistryService;
+
+  beforeEach(() => {
+    registry = new RoomRegistryService(new HostElectionService());
+  });
+
+  afterEach(() => {
+    registry.onModuleDestroy();
+    rs.useRealTimers();
+  });
+
+  it('should generate 6-letter consonant codes and look up rooms case-insensitively', () => {
+    const socket = new FakeRoomSocket();
+    const { room, device } = registry.createRoom(1, 2, socket);
+
+    expect(room.code).toMatch(/^[BCDFGHJKLMNPQRSTVWXZ]{6}$/);
+    expect(registry.room(room.code.toLowerCase())).toBe(room);
+    expect(registry.roomCount()).toBe(1);
+    expect(registry.seatCount(room)).toBe(2);
+    expect(registry.membership(socket)).toEqual({ code: room.code, deviceId: device.id });
+  });
+
+  it('should verify tokens in constant time', () => {
+    expect(registry.verifyToken('abc123', 'abc123')).toBe(true);
+    expect(registry.verifyToken('abc123', 'abc124')).toBe(false);
+    expect(registry.verifyToken('abc123', 'short')).toBe(false);
+  });
+
+  it('should enforce per-address creation and failed-join sliding windows', () => {
+    rs.useFakeTimers({ toFake: ['Date'] });
+    rs.setSystemTime(100_000);
+
+    for (let i = 0; i < 10; i += 1) {
+      expect(registry.takeRoomCreation('1.2.3.4')).toBe(true);
+    }
+    expect(registry.takeRoomCreation('1.2.3.4')).toBe(false);
+    rs.setSystemTime(160_001);
+    expect(registry.takeRoomCreation('1.2.3.4')).toBe(true);
+
+    expect(registry.isJoinRateLimited('5.6.7.8')).toBe(false);
+    for (let i = 0; i < 10; i += 1) {
+      registry.recordFailedJoin('5.6.7.8');
+    }
+    expect(registry.isJoinRateLimited('5.6.7.8')).toBe(true);
+    rs.setSystemTime(220_002);
+    expect(registry.isJoinRateLimited('5.6.7.8')).toBe(false);
+
+    // Expired per-address entries are pruned when another address is recorded.
+    const internal = registry as unknown as {
+      creationsByAddress: Map<string, unknown>;
+      failedJoinsByAddress: Map<string, unknown>;
+    };
+    registry.takeRoomCreation('9.9.9.9');
+    registry.recordFailedJoin('9.9.9.9');
+    rs.setSystemTime(280_003);
+    registry.takeRoomCreation('10.0.0.1');
+    registry.recordFailedJoin('10.0.0.1');
+    expect([...internal.creationsByAddress.keys()]).toEqual(['10.0.0.1']);
+    expect([...internal.failedJoinsByAddress.keys()]).toEqual(['10.0.0.1']);
+  });
+
+  it('should reassign owner and host when devices leave and delete empty rooms', () => {
+    const s1 = new FakeRoomSocket();
+    const s2 = new FakeRoomSocket();
+    const { room, device: d1 } = registry.createRoom(1, 1, s1);
+    const d2 = registry.addDevice(room, 1, s2);
+    d2.peers.set(d1.id, { pingMs: 20, relayed: false });
+
+    registry.removeDevice(room, 'non-existent');
+    registry.removeDevice(room, d1.id);
+
+    expect(room.ownerId).toBe(d2.id);
+    expect(room.hostId).toBe(d2.id);
+    expect(room.epoch).toBe(2);
+    expect(d2.peers.has(d1.id)).toBe(false);
+    expect(s2.sent.at(-1)).toMatchObject({ type: 'room.state', hostId: d2.id, ownerId: d2.id, epoch: 2 });
+
+    registry.removeDevice(room, d2.id);
+    expect(registry.room(room.code)).toBeUndefined();
+  });
+
+  it('should destroy the room when the host leaves and only offline devices remain', () => {
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const s1 = new FakeRoomSocket();
+    const s2 = new FakeRoomSocket();
+    const { room, device: d1 } = registry.createRoom(1, 1, s1);
+    const d2 = registry.addDevice(room, 1, s2);
+    d2.socket = null;
+    d2.disconnectTimer = setTimeout(() => undefined, 10_000);
+    d1.disconnectTimer = setTimeout(() => undefined, 10_000);
+
+    registry.removeDevice(room, d1.id);
+    expect(registry.room(room.code)).toBeUndefined();
+  });
+
+  it('should clear pending disconnect timers on module destroy', () => {
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const fired = rs.fn();
+    const { device } = registry.createRoom(1, 1, new FakeRoomSocket());
+    device.disconnectTimer = setTimeout(() => {
+      fired();
+    }, 1_000);
+
+    registry.onModuleDestroy();
+    rs.advanceTimersByTime(2_000);
+    expect(fired).not.toHaveBeenCalled();
+  });
+
+  it('should report server full at 500 open rooms', () => {
+    for (let i = 0; i < 500; i += 1) {
+      registry.createRoom(1, 1, new FakeRoomSocket());
+    }
+    expect(registry.isServerFull()).toBe(true);
+  });
+});

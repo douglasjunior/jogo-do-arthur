@@ -1,0 +1,33 @@
+import type { IRoomSocket } from '../ports/room-transport.port.js';
+
+import type { Seats } from './room-message.model.js';
+
+
+export type PeerLink = {
+  readonly pingMs: number;
+  readonly relayed: boolean;
+};
+
+export type RoomDevice = {
+  readonly id: string;
+  readonly seats: Seats;
+  readonly token: string;
+  socket: IRoomSocket | null;
+  peers: Map<string, PeerLink>;
+  disconnectTimer: ReturnType<typeof setTimeout> | null;
+};
+
+export type Room = {
+  readonly code: string;
+  readonly version: number;
+  epoch: number;
+  hostId: string;
+  ownerId: string;
+  readonly devices: RoomDevice[];
+  readonly hostMissingReports: Map<string, number>;
+};
+
+export type SocketMembership = {
+  readonly code: string;
+  readonly deviceId: string;
+};

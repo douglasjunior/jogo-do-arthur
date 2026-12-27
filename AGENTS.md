@@ -18,8 +18,8 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 - Use English throughout the repository. The README and everything the player reads or hears from a screen reader stay in Brazilian Portuguese. Write commit messages in English using Conventional Commits.
 - Comments explain why and describe the code as it works today. Keep change history out of comments.
 - Code generates the models, paintwork, music, and sounds. The game loads no external image or audio files.
-- The pnpm monorepo follows the ARC layout. The game lives in `packages/game`, and the paths in this guide are relative to that directory.
-- Run `pnpm dev` and open http://localhost:8080. The menu reloads automatically when a game file changes.
+- The pnpm monorepo has two packages: `packages/game` (the browser game) and `packages/server` (the online room server). The game paths below are relative to `packages/game`.
+- Run `pnpm dev` to start both the game (http://localhost:8080) and the room server (http://localhost:3200), or `pnpm dev:game` / `pnpm dev:server` individually. The menu reloads automatically when a game file changes.
 
 | Path | Contents |
 |---|---|
@@ -88,9 +88,55 @@ Track definitions live in `src/world/tracks.js`. Layout calculations live in `sr
 4. Set the card and loading-screen colors in `style.css`.
 5. Add the screenshot and description to the README.
 
-## Before publishing
+## Room server (`packages/server`)
 
-- Run `node --check` on changed files.
+Consult the skills in `.agents/skills/` (`clean-architecture-nestjs`, `code-organization`, `code-comments`, `tests-best-practices`) before changing server code.
+
+The room server is a NestJS 12 / TypeScript service with `ws` and `zod`, keeping all state in memory in a single process. It introduces browsers for WebRTC peer-to-peer races and appoints the race host. It stores nothing on disk and never logs tokens, SDP, ICE candidates, or TURN credentials.
+
+### Structure
+
+| Path | Contents |
+|---|---|
+| `src/main.ts`, `src/app.module.ts`, `src/app.controller.ts` | Bootstrap (default port `3200`) and `GET /health` |
+| `src/modules/rooms/models/` | Domain types (`room.model.ts`) and zod message schemas (`room-message.model.ts`) |
+| `src/modules/rooms/ports/` | Transport port (`IRoomTransportPort`, `IRoomSocket`) |
+| `src/modules/rooms/adapters/` | `ws` transport on `/rooms` with origin check, heartbeat, and rate limits |
+| `src/modules/rooms/services/` | In-memory room registry, host election, and STUN/TURN `IceServersService` |
+| `src/modules/rooms/use-cases/` | One use case per room action (`create`, `join`, `rejoin`, `leave`, `disconnect`, `relay-signal`, `report-peers`, `report-host-missing`, `handover-host`, `request-turn`) |
+| `src/modules/rooms/handlers/` | `RoomConnectionHandler` validating frames and dispatching to use cases |
+| `src/modules/rooms/testing/` | `FakeRoomSocket` and `FakeRoomTransport` fakes for unit tests |
+
+### Protocol summary (`WS /rooms`, JSON, max 64 KiB)
+
+- **Client -> server**: `room.create`, `room.join`, `room.rejoin`, `room.leave`, `signal.send` (`offer`, `answer`, `candidate`), `peers.report`, `host.missing`, `host.handover`, `turn.request`.
+- **Server -> client**: `room.joined` (with STUN-only `iceServers`), `room.state` (broadcast on every change), `signal.received`, `turn.credentials`, `error` (`room-full`, `room-not-found`, `version-mismatch`, `rejoin-refused`, `too-many-attempts`, `server-full`, `turn-unavailable`, `peer-unavailable`).
+- **Rules**: 6 seats per room (1 or 2 seats per device), 6-letter consonant codes (`BCDFGHJKLMNPQRSTVWXZ`), matching positive integer `version`, 2-minute seat hold on drop, constant-time token verification, monotonic host `epoch`, and 1008 closure on 10 s idle before join, invalid payloads, pre-join room messages, or double joins.
+
+### Environment variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `3200` | HTTP and WebSocket listen port |
+| `ALLOWED_ORIGINS` | `https://douglasjunior.work` | Comma-separated allowed WebSocket `Origin` values (outside `NODE_ENV=production`, localhost and private network origins are also accepted) |
+| `TRUSTED_PROXY_HOPS` | `0` | Number of reverse proxies in front of the server for `X-Forwarded-For` |
+| `STUN_URLS` | Google & Cloudflare STUN | Comma-separated STUN URLs |
+| `TURN_URLS` | *(empty)* | Comma-separated TURN relay URLs |
+| `TURN_SECRET` | *(empty)* | Shared coturn `use-auth-secret` key for HMAC-SHA1 credentials |
+| `TURN_TTL_SECONDS` | `7200` | Lifetime of issued TURN credentials in seconds |
+
+### Commands
+
+- `pnpm dev`, `pnpm dev:game`, `pnpm dev:server` — run game and/or server in watch mode
+- `pnpm build` — build `packages/server`
+- `pnpm ts` — type-check `packages/server`
+- `pnpm lint`, `pnpm lint:fix` — lint `packages/server` and root config files (`packages/game` is excluded)
+- `pnpm test`, `pnpm test:cov` — run Rstest specs (100% lines, statements, and functions required)
+
+## Before committing and publishing
+
+- For `packages/server`: run `pnpm build`, `pnpm ts`, `pnpm lint`, and `pnpm test:cov` (100% coverage).
+- For `packages/game`: run `node --check` on changed files.
 - Tilt sensors require a secure address, either HTTPS or localhost. To test from an iPad on the home network, use the published page.
 - Run a full race on every changed track. Check that the console is clear and that the karts stay within the track limits.
 - Check desktop, portrait phone, and landscape phone layouts. Check split screen if the camera changed.

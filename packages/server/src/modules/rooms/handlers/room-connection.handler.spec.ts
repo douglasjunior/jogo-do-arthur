@@ -1,0 +1,137 @@
+import { Logger } from '@nestjs/common';
+import type { TestingModule } from '@nestjs/testing';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+
+import { createTestingModule } from '../../../../test/testing-module.js';
+import type { ServerMessage } from '../models/room-message.model.js';
+import { IRoomTransportPort } from '../ports/room-transport.port.js';
+import { HostElectionService } from '../services/host-election.service.js';
+import { IceServersService } from '../services/ice-servers.service.js';
+import { RoomRegistryService } from '../services/room-registry.service.js';
+import { FakeRoomTransport } from '../testing/fake-room-transport.js';
+import { CreateRoomUseCase } from '../use-cases/create-room.use-case.js';
+import { DisconnectDeviceUseCase } from '../use-cases/disconnect-device.use-case.js';
+import { HandoverHostUseCase } from '../use-cases/handover-host.use-case.js';
+import { JoinRoomUseCase } from '../use-cases/join-room.use-case.js';
+import { LeaveRoomUseCase } from '../use-cases/leave-room.use-case.js';
+import { RejoinRoomUseCase } from '../use-cases/rejoin-room.use-case.js';
+import { RelaySignalUseCase } from '../use-cases/relay-signal.use-case.js';
+import { ReportHostMissingUseCase } from '../use-cases/report-host-missing.use-case.js';
+import { ReportPeersUseCase } from '../use-cases/report-peers.use-case.js';
+import { RequestTurnUseCase } from '../use-cases/request-turn.use-case.js';
+
+import { RoomConnectionHandler } from './room-connection.handler.js';
+
+
+describe('RoomConnectionHandler', () => {
+  let moduleRef: TestingModule;
+  let transport: FakeRoomTransport;
+
+  beforeEach(async () => {
+    rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    transport = new FakeRoomTransport();
+    moduleRef = await createTestingModule({
+      providers: [
+        { provide: IRoomTransportPort, useValue: transport },
+        IceServersService,
+        HostElectionService,
+        RoomRegistryService,
+        CreateRoomUseCase,
+        JoinRoomUseCase,
+        RejoinRoomUseCase,
+        LeaveRoomUseCase,
+        DisconnectDeviceUseCase,
+        RelaySignalUseCase,
+        ReportPeersUseCase,
+        ReportHostMissingUseCase,
+        HandoverHostUseCase,
+        RequestTurnUseCase,
+        RoomConnectionHandler,
+      ],
+    }).compile();
+    await moduleRef.init();
+  });
+
+  afterEach(async () => {
+    await moduleRef.close();
+    rs.useRealTimers();
+    rs.restoreAllMocks();
+  });
+
+  it('should close a silent socket with 1008 after 10 seconds', () => {
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const socket = transport.connect();
+    rs.advanceTimersByTime(10_000);
+    expect(socket.closed).toEqual({ code: 1008, reason: 'no join' });
+  });
+
+  it('should close with 1008 on invalid messages, room messages before join, or joining twice, and ignore further messages', () => {
+    const registry = moduleRef.get(RoomRegistryService);
+
+    const s1 = transport.connect();
+    s1.receive('not valid');
+    s1.receive({ type: 'room.create', version: 1, seats: 1 });
+    expect(s1.closed).toEqual({ code: 1008, reason: 'invalid message' });
+    expect(s1.sent).toEqual([]);
+    expect(registry.roomCount()).toBe(0);
+
+    const s2 = transport.connect();
+    s2.receive({ type: 'room.leave' });
+    s2.receive({ type: 'room.create', version: 1, seats: 1 });
+    expect(s2.closed).toEqual({ code: 1008, reason: 'not in room' });
+    expect(registry.roomCount()).toBe(0);
+
+    const s3 = transport.connect();
+    s3.receive({ type: 'room.create', version: 1, seats: 1 });
+    s3.receive({ type: 'room.create', version: 1, seats: 1 });
+    expect(s3.closed).toEqual({ code: 1008, reason: 'already joined' });
+  });
+
+  it('should dispatch every room message type and handle disconnect and rejoin', () => {
+    const s1 = transport.connect();
+    s1.receive({ type: 'room.create', version: 1, seats: 1 });
+    const joined1 = s1.sent[0] as Extract<ServerMessage, { type: 'room.joined' }>;
+
+    const s2 = transport.connect();
+    s2.receive({ type: 'room.join', version: 1, code: joined1.code, seats: 1 });
+    const joined2 = s2.sent[0] as Extract<ServerMessage, { type: 'room.joined' }>;
+
+    s1.receive({ type: 'signal.send', to: joined2.deviceId, signal: { kind: 'offer', sdp: 'v=0' } });
+    expect(s2.sent.at(-1)).toEqual({ type: 'signal.received', from: joined1.deviceId, signal: { kind: 'offer', sdp: 'v=0' } });
+
+    s2.receive({ type: 'peers.report', peers: [{ deviceId: joined1.deviceId, pingMs: 15, relayed: false }] });
+    s2.receive({ type: 'turn.request' });
+    expect(s2.sent.at(-1)).toEqual({ type: 'error', code: 'turn-unavailable' });
+
+    s1.receive({ type: 'host.handover', epoch: 1 });
+    expect(s2.sent.at(-1)).toMatchObject({ type: 'room.state', hostId: joined2.deviceId, epoch: 2 });
+
+    s1.receive({ type: 'host.missing', epoch: 2 });
+    expect(s1.sent.at(-1)).toMatchObject({ type: 'room.state', hostId: joined1.deviceId, epoch: 3 });
+
+    s2.emitClose();
+    expect(s1.sent.at(-1)).toMatchObject({
+      type: 'room.state',
+      devices: [{ id: joined1.deviceId, online: true }, { id: joined2.deviceId, online: false }],
+    });
+
+    const s2Rejoin = transport.connect();
+    s2Rejoin.receive({
+      type: 'room.rejoin',
+      version: 1,
+      code: joined1.code,
+      deviceId: joined2.deviceId,
+      token: joined2.token,
+    });
+    expect(s2Rejoin.sent[0]).toMatchObject({ type: 'room.joined', deviceId: joined2.deviceId });
+
+    s2Rejoin.receive({ type: 'room.leave' });
+    expect(s2Rejoin.closed).toEqual({ code: 1000, reason: 'left' });
+    s2Rejoin.receive({ type: 'room.create', version: 1, seats: 1 });
+    s2Rejoin.emitClose();
+    expect(s1.sent.at(-1)).toMatchObject({
+      type: 'room.state',
+      devices: [{ id: joined1.deviceId, online: true }],
+    });
+  });
+});

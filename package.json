@@ -6,7 +6,15 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @jogo-do-arthur/game dev"
+    "build": "pnpm -r --if-present run build",
+    "dev": "pnpm --parallel --filter @jogo-do-arthur/game --filter @jogo-do-arthur/server dev",
+    "dev:game": "pnpm --filter @jogo-do-arthur/game dev",
+    "dev:server": "pnpm --filter @jogo-do-arthur/server dev",
+    "ts": "pnpm -r --if-present run ts",
+    "lint": "eslint packages/server eslint.config.js rstest.config.ts --cache --cache-location .eslintcache/",
+    "lint:fix": "eslint packages/server eslint.config.js rstest.config.ts --fix",
+    "test": "rstest run",
+    "test:cov": "rstest run --coverage"
   },
   "packageManager": "pnpm@12.16.1",
   "devDependencies": {

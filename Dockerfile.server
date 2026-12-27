@@ -1,0 +1,37 @@
+# Image of packages/server: the room server for online kart races
+
+FROM node:24-bookworm-slim AS base
+RUN corepack enable
+WORKDIR /app
+
+# Installs the dependencies of the room server
+FROM base AS deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/game/package.json ./packages/game/package.json
+COPY packages/server/package.json ./packages/server/package.json
+RUN pnpm install --frozen-lockfile --filter "@jogo-do-arthur/server..."
+
+# Compiles the room server
+FROM base AS build
+COPY . .
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/packages/server/node_modules ./packages/server/node_modules
+RUN pnpm --filter @jogo-do-arthur/server build
+
+# Extracts the room server with only its production dependencies into a self-contained directory
+FROM build AS prod-deps
+RUN pnpm --filter @jogo-do-arthur/server deploy --prod /deploy
+
+# Runs the compiled room server as a non-root user
+FROM base AS runner
+ENV NODE_ENV=production \
+  PORT=3200
+
+COPY --chown=node:node --from=prod-deps /deploy/node_modules ./node_modules
+COPY --chown=node:node --from=prod-deps /deploy/package.json ./package.json
+COPY --chown=node:node --from=build /app/packages/server/dist ./dist
+
+USER node
+EXPOSE 3200
+
+CMD ["node", "dist/main.js"]

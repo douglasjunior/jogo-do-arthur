@@ -1,0 +1,40 @@
+import { Module } from '@nestjs/common';
+
+import { WsRoomTransportAdapter } from './adapters/ws-room-transport.adapter.js';
+import { RoomConnectionHandler } from './handlers/room-connection.handler.js';
+import { IRoomTransportPort } from './ports/room-transport.port.js';
+import { HostElectionService } from './services/host-election.service.js';
+import { IceServersService } from './services/ice-servers.service.js';
+import { RoomRegistryService } from './services/room-registry.service.js';
+import { CreateRoomUseCase } from './use-cases/create-room.use-case.js';
+import { DisconnectDeviceUseCase } from './use-cases/disconnect-device.use-case.js';
+import { HandoverHostUseCase } from './use-cases/handover-host.use-case.js';
+import { JoinRoomUseCase } from './use-cases/join-room.use-case.js';
+import { LeaveRoomUseCase } from './use-cases/leave-room.use-case.js';
+import { RejoinRoomUseCase } from './use-cases/rejoin-room.use-case.js';
+import { RelaySignalUseCase } from './use-cases/relay-signal.use-case.js';
+import { ReportHostMissingUseCase } from './use-cases/report-host-missing.use-case.js';
+import { ReportPeersUseCase } from './use-cases/report-peers.use-case.js';
+import { RequestTurnUseCase } from './use-cases/request-turn.use-case.js';
+
+
+@Module({
+  providers: [
+    { provide: IRoomTransportPort, useClass: WsRoomTransportAdapter },
+    IceServersService,
+    HostElectionService,
+    RoomRegistryService,
+    CreateRoomUseCase,
+    JoinRoomUseCase,
+    RejoinRoomUseCase,
+    LeaveRoomUseCase,
+    DisconnectDeviceUseCase,
+    RelaySignalUseCase,
+    ReportPeersUseCase,
+    ReportHostMissingUseCase,
+    HandoverHostUseCase,
+    RequestTurnUseCase,
+    RoomConnectionHandler,
+  ],
+})
+export class RoomsModule {}
