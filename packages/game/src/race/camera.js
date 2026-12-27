@@ -11,7 +11,10 @@ import { race } from './state.js';
 import { applyPaintwork } from './animation.js';
 import { newView, followView } from './camera-follow.js';
 
-const q = P.newFrame(), forward = new THREE.Vector3(), support = new THREE.Vector3();
+const ORBIT_SPEED = (2 * Math.PI) / 10; // Once around the kart every ten seconds.
+const ORBIT_DISTANCE = 7.2, ORBIT_HEIGHT = 2.8, MIN_CLEARANCE = 1.6; // Meters.
+
+const q = P.newFrame(), below = P.newFrame(), orbit = new THREE.Vector3(), aimed = new THREE.Vector3(), forward = new THREE.Vector3(), support = new THREE.Vector3();
 const menuHeight = new THREE.Vector3(0, 3.6, 0);
 
 // ---------- Rendering, one viewport per player ----------
@@ -35,6 +38,9 @@ export function resizeViewports() {
 }
 addEventListener('resize', resizeViewports);
 
+// An online race can also end before someone reaches the finish line.
+const hasArrived = (k) => k.finished > 0 || race.state === 'finished';
+
 export function updateCamera(k, dt) {
   const cam = k.camera;
   P.frame(k.s, q);
@@ -56,10 +62,31 @@ export function updateCamera(k, dt) {
   const aim = 9 + 3 * k.extra;
   cam.position.copy(g).addScaledVector(forward, -k.back - 5 * k.extra);
   cam.position.y = g.y - k.h * 0.6 + 4.2 + 3.4 * k.extra - forward.y * 2;
-  cam.lookAt(g.x + forward.x * aim, g.y - k.h * 0.6 + 1.6 + 1.8 * k.extra + forward.y * aim, g.z + forward.z * aim);
+  aimed.set(g.x + forward.x * aim, g.y - k.h * 0.6 + 1.6 + 1.8 * k.extra + forward.y * aim, g.z + forward.z * aim);
+  orbitKart(k, g, dt);
+  cam.lookAt(aimed);
   const target = (cam.aspect < 1 ? 78 : cam.aspect > 2.2 ? 58 : 68) + (k.rocket > 0 ? 20 : k.turbo > 0 ? 12 : 0);
   cam.fov += (target - cam.fov) * smooth(5, dt);
   cam.updateProjectionMatrix();
+}
+
+// After the finish line the kart drives on by itself, and the view leaves its back to circle around it.
+function orbitKart(k, g, dt) {
+  const arrived = hasArrived(k);
+  k.arrival = arrived ? (k.arrival ?? 0) + (1 - (k.arrival ?? 0)) * smooth(1.8, dt) : 0;
+  k.orbit = arrived ? (k.orbit ?? 0) + ORBIT_SPEED * k.arrival * dt : 0;
+  if (!arrived) return;
+  const angle = k.view.yaw + Math.PI + k.orbit, distance = ORBIT_DISTANCE + 5 * k.extra;
+  orbit.set(Math.sin(angle) * distance, 0, Math.cos(angle) * distance);
+  // Beside a wall there is no room to stay as far, so the view rises instead of crossing it.
+  const along = orbit.dot(q.t), side = k.d + orbit.dot(q.r), inside = P.onTrack(k.s + along, side), missing = Math.abs(side - inside);
+  P.frame(k.s + along, below);
+  orbit.add(g).addScaledVector(q.r, inside - side);
+  const ground = below.p.y + below.r.y * inside;
+  orbit.y = Math.max(g.y + ORBIT_HEIGHT + 3.4 * k.extra, ground + MIN_CLEARANCE) + missing * 0.7;
+  k.camera.position.lerp(orbit, k.arrival);
+  // Looking above the kart keeps it clear of the banner at the top.
+  aimed.lerp(support.set(g.x, g.y + 2.7 + 1.8 * k.extra, g.z), k.arrival);
 }
 
 // On track selection, the camera flies over the course.
@@ -114,6 +141,8 @@ export function draw(dt) {
   }
   race.karts.forEach((k) => applyPaintwork(k, race.state === 'paused' || race.state === 'countdown' ? 0 : dt));
   race.minimap();
+  // With nothing left to steer, the touch controls leave the screen.
+  document.body.classList.toggle('arrived', race.locals.every(hasArrived));
   race.locals.forEach((k) => {
     updateCamera(k, race.state === 'paused' ? 0 : dt);
     const [x, y, l, a] = window(k.slot);
@@ -126,6 +155,8 @@ export function draw(dt) {
     const [place, info] = k.hud.children;
     const write = (el, t) => { if (el.textContent !== t) el.textContent = t; };
     write(place, race.state === 'countdown' ? '' : `${k.place}º`);
-    write(info.querySelector('.lap'), k.finished ? 'Chegou!' : `Volta ${k.lap} de ${LAPS}`);
+    write(info.querySelector('.lap'), `Volta ${k.lap} de ${LAPS}`);
+    k.hud.classList.toggle('arrived', hasArrived(k));
+    write(k.arrivalPlace, hasArrived(k) ? `${k.place}º lugar` : '');
   });
 }

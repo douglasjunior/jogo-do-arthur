@@ -20,6 +20,7 @@ import { assignRivalSkills } from './rivals.js';
 import { prepareCountdown, stepCountdown } from './start-line.js';
 import { resizeViewports } from './camera.js';
 
+const ARRIVAL_DURATION = 5; // Seconds watching the kart after the race ends, before the results.
 const RESULTS_DURATION = 12; // Seconds to show the results if no one presses anything.
 let resultsUntil = 0;
 const confettiPosition = new THREE.Vector3();
@@ -65,8 +66,9 @@ export function startRace(grid) {
     if (PLAYERS > 1 && !race.online) createNameTag(k);
     k.hud = document.createElement('div');
     k.hud.className = 'hud';
-    k.hud.innerHTML = '<div class="place"></div><div class="info">' + (PLAYERS > 1 ? `<span class="player-tag">Jogador ${seat + 1}</span>` : '') + '<span class="lap"></span></div><div class="power" role="img" aria-label="Sem poder"></div><div class="danger" role="img" hidden></div>';
+    k.hud.innerHTML = '<div class="place"></div><div class="info">' + (PLAYERS > 1 ? `<span class="player-tag">Jogador ${seat + 1}</span>` : '') + '<span class="lap"></span></div><div class="power" role="img" aria-label="Sem poder"></div><div class="danger" role="img" hidden></div><div class="arrival"><h2>Fim da corrida!</h2><p role="status"></p></div>';
     [, , k.powerIcon, k.danger] = k.hud.children;
+    k.arrivalPlace = k.hud.querySelector('.arrival p');
     $('huds').append(k.hud);
     race.locals.push(k);
   }
@@ -119,7 +121,7 @@ export function finish(k) {
   if (k.local) S.sounds[k.finished <= 3 ? 'finished' : 'sadFinish']();
   if (race.online || race.humans.some((k) => !k.finished)) return; // Online, the host decides when the race ends.
   race.state = 'finished';
-  race.resultsDelay = 1.8;
+  race.resultsDelay = ARRIVAL_DURATION;
 }
 
 // Show the finish times before the trophy and podium.
@@ -161,7 +163,7 @@ function onlineCountdownStep() {
 // The host sends the final order, which may include karts that never crossed the line.
 export function finishOnline() {
   race.state = 'finished';
-  race.resultsDelay = 1.8;
+  race.resultsDelay = ARRIVAL_DURATION;
   race.online.pause(false);
   $('pause').hidden = true;
 }
