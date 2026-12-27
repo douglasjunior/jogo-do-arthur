@@ -22,6 +22,10 @@ export class RelaySignalUseCase {
       socket.send({ type: 'error', code: 'peer-unavailable' });
       return;
     }
+    if (target.page !== message.page) {
+      // Meant for a page that has reloaded since, whose peer connection no longer exists.
+      return;
+    }
     target.socket.send({
       type: 'signal.received',
       from: membership.deviceId,

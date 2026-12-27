@@ -5,6 +5,7 @@ import {
   READY_TIMEOUT_MS,
   createFinishBook,
   createReadyGate,
+  giveWay,
   resolveCharacters,
 } from '../src/net/host.js';
 
@@ -25,6 +26,12 @@ describe('host', () => {
       { device: 'd2', seat: 0, character: 1 },
       { device: 'd3', seat: 0, character: 2 },
     ]);
+  });
+
+  it('moves only the later device off a taken character, to one nobody has', () => {
+    expect(giveWay([0, 2], new Set([0]), new Set([0, 1]), 5)).toEqual([3, 2]);
+    expect(giveWay([4], new Set([4]), new Set([4, 0]), 5)).toEqual([1]);
+    expect(giveWay([1], new Set([0]), new Set([0, 1]), 5)).toEqual([1]);
   });
 
   it('tracks readiness per device and opens on all ready or timeout', () => {

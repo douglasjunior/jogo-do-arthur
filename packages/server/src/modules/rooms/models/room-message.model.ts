@@ -50,13 +50,18 @@ const clientMessageSchema = z.discriminatedUnion('type', [
     code: roomCodeSchema,
     deviceId: nonEmptyIdSchema,
     token: nonEmptyIdSchema,
+    reloaded: z.boolean(),
   }),
   z.object({
     type: z.literal('room.leave'),
   }),
   z.object({
+    type: z.literal('page.closing'),
+  }),
+  z.object({
     type: z.literal('signal.send'),
     to: nonEmptyIdSchema,
+    page: positiveIntSchema,
     signal: signalPayloadSchema,
   }),
   z.object({
@@ -91,6 +96,7 @@ export type RoomDeviceSummary = {
   readonly id: string;
   readonly seats: Seats;
   readonly online: boolean;
+  readonly page: number;
 };
 
 export type ErrorCode =

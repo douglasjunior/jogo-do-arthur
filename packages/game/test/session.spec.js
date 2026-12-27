@@ -81,9 +81,9 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true },
-        { id: 'dev-2', seats: 1, online: true },
-        { id: 'dev-3', seats: 1, online: true },
+        { id: 'dev-1', seats: 1, online: true, page: 1 },
+        { id: 'dev-2', seats: 1, online: true, page: 1 },
+        { id: 'dev-3', seats: 1, online: true, page: 1 },
       ],
     });
 
@@ -129,9 +129,9 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true },
-        { id: 'dev-2', seats: 1, online: true },
-        { id: 'dev-3', seats: 1, online: false },
+        { id: 'dev-1', seats: 1, online: true, page: 1 },
+        { id: 'dev-2', seats: 1, online: true, page: 1 },
+        { id: 'dev-3', seats: 1, online: false, page: 1 },
       ],
     });
     expect(sparePc.closed).toBe(false);
@@ -145,8 +145,8 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true },
-        { id: 'dev-2', seats: 1, online: true },
+        { id: 'dev-1', seats: 1, online: true, page: 1 },
+        { id: 'dev-2', seats: 1, online: true, page: 1 },
       ],
     });
     expect(sparePc.closed).toBe(true);
@@ -199,8 +199,8 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true },
-        { id: 'dev-2', seats: 2, online: true },
+        { id: 'dev-1', seats: 1, online: true, page: 1 },
+        { id: 'dev-2', seats: 2, online: true, page: 1 },
       ],
     });
 
@@ -290,8 +290,8 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true },
-        { id: 'dev-2', seats: 1, online: true },
+        { id: 'dev-1', seats: 1, online: true, page: 1 },
+        { id: 'dev-2', seats: 1, online: true, page: 1 },
       ],
     });
 
@@ -352,9 +352,9 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true },
-        { id: 'dev-2', seats: 1, online: true },
-        { id: 'dev-3', seats: 1, online: true },
+        { id: 'dev-1', seats: 1, online: true, page: 1 },
+        { id: 'dev-2', seats: 1, online: true, page: 1 },
+        { id: 'dev-3', seats: 1, online: true, page: 1 },
       ],
     });
     await flushMicrotasks();
@@ -379,10 +379,10 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true },
-        { id: 'dev-2', seats: 1, online: true },
-        { id: 'dev-3', seats: 1, online: true },
-        { id: 'dev-4', seats: 1, online: true },
+        { id: 'dev-1', seats: 1, online: true, page: 1 },
+        { id: 'dev-2', seats: 1, online: true, page: 1 },
+        { id: 'dev-3', seats: 1, online: true, page: 1 },
+        { id: 'dev-4', seats: 1, online: true, page: 1 },
       ],
     });
     await flushMicrotasks();
@@ -425,9 +425,9 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true },
-        { id: 'dev-2', seats: 1, online: true },
-        { id: 'dev-3', seats: 1, online: true },
+        { id: 'dev-1', seats: 1, online: true, page: 1 },
+        { id: 'dev-2', seats: 1, online: true, page: 1 },
+        { id: 'dev-3', seats: 1, online: true, page: 1 },
       ],
     });
 
@@ -475,8 +475,8 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true },
-        { id: 'dev-2', seats: 1, online: true },
+        { id: 'dev-1', seats: 1, online: true, page: 1 },
+        { id: 'dev-2', seats: 1, online: true, page: 1 },
       ],
     });
 
@@ -549,8 +549,8 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true },
-        { id: 'dev-2', seats: 1, online: true },
+        { id: 'dev-1', seats: 1, online: true, page: 1 },
+        { id: 'dev-2', seats: 1, online: true, page: 1 },
       ],
     });
 
@@ -637,12 +637,41 @@ describe('session', () => {
       epoch: 1,
       hostId: 'dev-1',
       ownerId: 'dev-1',
-      devices: [{ id: 'dev-1', seats: 1, online: false }, { id: 'dev-2', seats: 1, online: true }],
+      devices: [{ id: 'dev-1', seats: 1, online: false, page: 1 }, { id: 'dev-2', seats: 1, online: true, page: 1 }],
     });
 
     await rs.advanceTimersByTimeAsync(30_000);
     expect(wsFactory.instances).toHaveLength(1);
     expect(ws.closed).toBe(false);
+    session.leave();
+  });
+
+  it('comes back to its seat and connects again to a device that reloaded the game', async () => {
+    const wsFactory = createFakeWebSocketClass();
+    const pcFactory = createFakePeerConnectionClass();
+    const session = createSession({
+      version: 2, WebSocket: wsFactory.FakeWebSocket, RTCPeerConnection: pcFactory.FakeRTCPeerConnection, window: createFakeWindow(),
+    });
+    const seat = { code: 'BCDFGH', deviceId: 'dev-1', token: 'tok-1' };
+    const resumed = session.resume(seat);
+    const ws = wsFactory.instances[0];
+    ws.triggerOpen();
+    ws.triggerMessage({ type: 'room.joined', ...seat, iceServers: [] });
+    await resumed;
+    expect(session.seat).toEqual(seat);
+
+    const showPage = (page) => ws.triggerMessage({
+      type: 'room.state', code: 'BCDFGH', version: 2, epoch: 1, hostId: 'dev-1', ownerId: 'dev-1',
+      devices: [{ id: 'dev-1', seats: 1, online: true, page: 2 }, { id: 'dev-2', seats: 1, online: true, page }],
+    });
+    showPage(1);
+    showPage(1);
+    expect(pcFactory.instances).toHaveLength(1);
+    showPage(2);
+    expect(pcFactory.instances).toHaveLength(2);
+
+    pcFactory.instances[1].onicecandidate({ candidate: { candidate: 'c', sdpMid: '0' } });
+    expect(ws.sent.at(-1)).toMatchObject({ type: 'signal.send', to: 'dev-2', page: 2 });
     session.leave();
   });
 });

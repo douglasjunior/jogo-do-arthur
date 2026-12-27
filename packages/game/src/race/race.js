@@ -1,3 +1,4 @@
+import { closeTopBar } from '../ui/top-bar.js';
 import * as THREE from 'three';
 import { CHARACTERS } from '../heroes.js';
 import * as P from '../world/track.js';
@@ -92,6 +93,7 @@ export function startRace(grid) {
   $('menu').hidden = $('finish').hidden = $('pause').hidden = true;
   document.body.classList.remove('in-menu');
   document.body.classList.add('racing');
+  closeTopBar();
   resizeViewports();
 }
 

@@ -19,9 +19,10 @@ import { resultsOpen, canCloseResults } from './ui/results.js';
 import { onUserGesture, keepScreenAwake } from './ui/keep-awake.js';
 import { initFullscreen } from './ui/fullscreen.js';
 import { initTouchToggle, showTouch } from './ui/touch.js';
+import { initTopBar } from './ui/top-bar.js';
 import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
-import { cancelOnlineRace, closeOnline, confirmOnline, initOnline, leaveRoom, moveOnlineFocus, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, showOnlinePlayers, startOnlineRace, updateOnline } from './ui/online.js';
+import { cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveOnlineFocus, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, showOnlinePlayers, startOnlineRace, updateOnline } from './ui/online.js';
 import { podiumTheme, canLeavePodium } from './ui/podium.js';
 
 const powerButton = document.querySelector('[data-action="power"]');
@@ -58,14 +59,14 @@ function runRace() {
   goToMenu();
 }
 // Solo goes straight to track selection. In duo, each player confirms on their own device.
+// In a room, the track selection opens by itself on the host's device once everyone has confirmed.
 function confirmHero(device) {
-  if (roomGuest()) return;
-  if (!C.duo.owners) return openTracks();
-  const j = C.duo.owners.indexOf(device);
-  if (j >= 0 && markReady(j)) openTracks();
+  const j = C.duo.owners ? C.duo.owners.indexOf(device) : 0;
+  if (j >= 0 && markReady(j) && !race.inRoom) openTracks();
 }
 // In solo, the device that confirms the track is the one used for the race.
 function raceOnTrack(device) {
+  if (race.inRoom && !checkRoomReady()) return;
   if (!confirmTrack(device)) return;
   if (!C.duo.owners) C.solo.controller = Number.isInteger(device) ? device : null;
   runRace();
@@ -140,7 +141,7 @@ $('b-laps').onclick = () => { if (!roomGuest()) { changeLaps(); showLaps(); } };
 showLaps();
 $('b-pause').onclick = () => pause();
 $('b-resume').onclick = () => pause();
-$('b-play').onclick = () => { if (!roomGuest()) openTracks(); };
+$('b-play').onclick = () => confirmHero();
 $('b-retry-race').onclick = runRace; // Replays the same track.
 $('b-track-confirm').onclick = raceOnTrack;
 $('b-track-back').onclick = returnFromTracks;
@@ -154,9 +155,8 @@ $('b-podium-leave').onclick = () => { if (roomGuest()) leaveRoom(); };
   $(`prev${finished}`).onclick = () => changeHero(-1, j);
   $(`next${finished}`).onclick = () => changeHero(1, j);
   $(`ready${finished}`).onclick = () => {
-    if (roomGuest()) return;
     if (C.needsController(j)) openDuo(); // The duo setup lets players connect a controller or switch to solo.
-    else if (markReady(j)) openTracks();
+    else if (markReady(j) && !race.inRoom) openTracks();
   };
 });
 const toggleHelp = () => {
@@ -230,6 +230,7 @@ document.addEventListener('contextmenu', (e) => { if (e.target.id !== 'online-li
 C.enableMouse(screen);
 C.enableTouch();
 initFullscreen();
+initTopBar();
 initTouchToggle(() => pause(true));
 initHelp(() => { C.releaseTouches(); showTouch(); });
 initDuo((owners) => {

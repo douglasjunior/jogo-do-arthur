@@ -23,9 +23,9 @@ const GRID = [
 ];
 
 // A room whose devices share one clock and exchange messages instantly unless they are cut off.
-function createRoom(names = ['host', 'ana', 'bia'], startAt = 1000, { grid = GRID, delay = false, offsets = {}, drop } = {}) {
+function createRoom(names = ['host', 'ana', 'bia'], startAt = 1000, { finishLine = 0, grid = GRID, delay = false, offsets = {}, drop } = {}) {
   let time = startAt;
-  const reports = [], handovers = [];
+  const reports = [], handovers = [], penalties = [];
   const devices = {}, offline = new Set();
   const queue = [], dropped = [];
   let seed = 27;
@@ -46,7 +46,7 @@ function createRoom(names = ['host', 'ana', 'bia'], startAt = 1000, { grid = GRI
     const calls = { results: 0, cancelled: 0, lost: 0 };
     devices[name] = { calls, karts: [], online: createOnlineRace({
       number: 7, epoch: 1, grid, me: name, host: 'host', now: (id) => time + (offsets[id] ?? 0) + (devices[name]?.skew ?? 0), localNow: () => time, send: send(name),
-      track: { curvatureAt: () => 0, limitAt: () => 20 },
+      track: { curvatureAt: () => 0, limitAt: () => 20, length: 1500, finishLine, topSpeed: () => 40 }, onPenalty: () => penalties.push(name),
       estimateTimes: (karts, elapsed) => karts.map((kart, i) => kart.time || elapsed + i),
       reportMissing: (epoch) => reports.push([name, epoch]), handover: (epoch) => handovers.push([name, epoch]),
       onResults: () => { calls.results++; }, onCancelled: () => { calls.cancelled++; }, onLost: () => { calls.lost++; },
@@ -88,7 +88,7 @@ function createRoom(names = ['host', 'ana', 'bia'], startAt = 1000, { grid = GRI
     for (const name of names) if (!offline.has(name)) devices[name].online.room(state);
     expect(names.filter((name) => !offline.has(name) && devices[name].online.isHost)).toEqual([hostId]);
   }
-  return { dropped, elect, reports, handovers, devices, attach, frame, run, start, offline, now: () => time, advance: (ms) => { time += ms; } };
+  return { dropped, penalties, elect, reports, handovers, devices, attach, frame, run, start, offline, now: () => time, advance: (ms) => { time += ms; } };
 }
 
 describe('online race start', () => {
@@ -773,4 +773,84 @@ it('reports the new epoch when neither direct nor relayed traffic reaches the su
   run(1.2);
   expect(devices.bia.online.frozen).toBe(false);
   expect(devices.bia.karts[4].driver).toBe('bot');
+});
+
+describe('impossible advances', () => {
+  const LINE = 4500;
+  function race(options) {
+    const room = createRoom(undefined, 1000, { finishLine: LINE, ...options });
+    room.start();
+    room.run(1);
+    return room;
+  }
+
+  it('sends a kart that jumped over others to the last place and lets its owner drive on from there', () => {
+    const { devices, run, penalties } = race();
+    const { host, ana, bia } = devices;
+    host.karts[3].s += 100;
+    ana.karts[4].s += 200;
+    ana.karts[4].lap = 2;
+    run(0.5);
+    expect(penalties).toEqual(['ana']);
+    for (const { karts } of [host, ana, bia]) {
+      expect(karts.every((k) => k.id === 4 || k.s > karts[4].s)).toBe(true);
+      expect(karts[4].lap).toBe(1);
+    }
+    expect(host.karts[4].protectedUntil).toBeGreaterThan(host.world.powers.time + 1);
+    expect(ana.karts[4].driver).toBe('local');
+    expect(host.karts[4].driver).toBe('remote');
+    run(3);
+    expect(penalties.length).toBe(1);
+  });
+
+  it('forgives a jump that passed nobody', () => {
+    const { devices, run, penalties } = race();
+    const { ana, host } = devices;
+    ana.karts[4].s = Math.max(...ana.karts.map((k) => k.s)) + 1;
+    run(1);
+    expect(penalties).toEqual([]);
+    ana.karts[4].s += 300;
+    run(1);
+    expect(penalties).toEqual([]);
+    expect(host.karts[4].s).toBeGreaterThan(host.karts[3].s + 250);
+  });
+
+  it('accepts a late burst of positions and a lossy link', () => {
+    const { devices, run, penalties } = race({ delay: true });
+    run(3, ['ana']);
+    run(6);
+    expect(penalties).toEqual([]);
+    expect(devices.host.karts[4].driver).toBe('remote');
+  });
+
+  it('refuses an invented finish, but not one that gains nothing', () => {
+    const { devices, run, penalties, offline } = race();
+    const { host, ana } = devices;
+    const finish = (id, from) => host.online.receive(from, 'events', wrapRace(7, 1, 0, 'data',
+      encodeEvent({ type: 'finish', race: 7, id, time: 0.9, control: 0 })));
+    host.karts[3].s = 4000;
+    finish(4, 'ana');
+    expect(host.karts[4].finished).toBe(0);
+    run(0.5);
+    expect(penalties).toEqual(['ana']);
+    offline.add('ana');
+    host.karts[3].s = 30;
+    finish(5, 'bia');
+    expect(host.karts[5].time).toBe(0.9);
+    finish(5, 'bia');
+    expect(ana.karts[4].finished).toBe(0);
+  });
+
+  it('dates a finish no earlier than the last position before the line', () => {
+    const { devices, run, penalties } = race({ finishLine: 100 });
+    const { host, bia } = devices;
+    run(3.5);
+    const { s, time } = bia.karts[5];
+    expect(s).toBeGreaterThan(100);
+    expect(time).toBe(0);
+    host.online.receive('bia', 'events', wrapRace(7, 1, 0, 'data', encodeEvent({ type: 'finish', race: 7, id: 5, time: 0.1, control: 0 })));
+    expect(host.karts[5].time).toBeGreaterThan(2.5);
+    expect(host.karts[5].time).toBeLessThan(4.5);
+    expect(penalties).toEqual([]);
+  });
 });

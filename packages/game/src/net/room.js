@@ -16,7 +16,8 @@ function validElection(message, previous) {
   if (!Array.isArray(devices) || devices.length > 6) return false;
   const ids = new Set();
   for (const d of devices) {
-    if (typeof d?.id !== 'string' || !d.id || ids.has(d.id) || ![1, 2].includes(d.seats) || typeof d.online !== 'boolean') return false;
+    if (typeof d?.id !== 'string' || !d.id || ids.has(d.id) || ![1, 2].includes(d.seats) || typeof d.online !== 'boolean' ||
+      !Number.isSafeInteger(d.page) || d.page < 1) return false;
     ids.add(d.id);
   }
   return ids.has(hostId);
@@ -116,7 +117,7 @@ export function createRoom({
 
   function handlePagehide(event) {
     if (event.persisted) return;
-    send({ type: 'room.leave' });
+    send({ type: 'page.closing' });
   }
 
   function attachPagehide() {
@@ -138,13 +139,15 @@ export function createRoom({
     }, REJOIN_WINDOW_MS);
   }
 
+  const rejoin = (reloaded) => ({ type: 'room.rejoin', version, code, deviceId, token, reloaded });
+
   function scheduleRejoin() {
     const remaining = Math.max(0, rejoinDeadline - now());
     const wait = Math.min(retryDelay, remaining);
     retryDelay = Math.min(retryDelay * 2, MAX_RETRY_MS);
     retryTimer = setTimeout(() => {
       retryTimer = null;
-      openSocket({ type: 'room.rejoin', version, code, deviceId, token });
+      openSocket(rejoin(false));
     }, wait);
   }
 
@@ -225,7 +228,7 @@ export function createRoom({
       handleMessage(ws, event.data);
     });
 
-    ws.addEventListener('close', () => {
+    ws.addEventListener('close', (event) => {
       if (ws !== socket) return;
       clearOpenTimer();
       socket = null;
@@ -233,7 +236,9 @@ export function createRoom({
         settlePending(false, new Error('connection-closed'));
         return;
       }
-      if (token) startRejoin();
+      // A copied tab has the same seat. Taking it back would make the two tabs drop each other forever.
+      if (event?.reason === 'replaced') markLost('replaced');
+      else if (token) startRejoin();
     });
 
     ws.addEventListener('error', () => {
@@ -253,6 +258,8 @@ export function createRoom({
   return {
     get deviceId() { return deviceId; },
     get code() { return code; },
+    // What a reloaded page needs to come back as the same device.
+    get seat() { return { code, deviceId, token }; },
     get state() { return state; },
     get iceServers() { return iceServers; },
     create: () => connect({ type: 'room.create', version, seats }),
@@ -262,7 +269,8 @@ export function createRoom({
       code: String(roomCode).trim().toUpperCase(),
       seats,
     }),
-    sendSignal: (to, signal) => send({ type: 'signal.send', to, signal }),
+    resume: (seat) => connect({ type: 'room.rejoin', version, ...seat, reloaded: true }),
+    sendSignal: (to, page, signal) => send({ type: 'signal.send', to, page, signal }),
     reportPeers: (peers) => send({ type: 'peers.report', peers }),
     reportMissing: (epoch) => send({ type: 'host.missing', epoch }),
     handover: (epoch) => send({ type: 'host.handover', epoch }),
@@ -275,7 +283,7 @@ export function createRoom({
       beginRejoinWindow();
       clearTimeout(retryTimer);
       retryTimer = null;
-      openSocket({ type: 'room.rejoin', version, code, deviceId, token });
+      openSocket(rejoin(false));
       return true;
     },
     leave() {

@@ -186,7 +186,8 @@ export function createSession({
     const myIndex = devices.findIndex((d) => d.id === selfId);
 
     for (const [id, peer] of peers) {
-      if (!knownIds.has(id)) {
+      // A device that reloaded the game has a new page, with none of the old connection.
+      if (!knownIds.has(id) || devices.find((d) => d.id === id).page !== peer.page) {
         peer.link.close();
         peers.delete(id);
       }
@@ -204,6 +205,7 @@ export function createSession({
       }
 
       const peer = {
+        page: device.page,
         clock: createClock(now),
         lastPongAt: null,
         needsTurn: false,
@@ -218,7 +220,7 @@ export function createSession({
         forceRelay,
         RTCPeerConnection,
         now: wallNow,
-        onSignal: (signal) => room.sendSignal(device.id, signal),
+        onSignal: (signal) => room.sendSignal(device.id, device.page, signal),
         onNeedTurn: () => requestTurnFor(peer),
         onStalled: () => handleLinkStalled(device.id),
         onMessage: (channel, data) => handlePeerMessage(device.id, channel, data),
@@ -272,11 +274,13 @@ export function createSession({
   return {
     get deviceId() { return room.deviceId; },
     get code() { return room.code; },
+    get seat() { return room.seat; },
     get state() { return room.state; },
     get hostId() { return room.state?.hostId ?? null; },
     get isHost() { return room.deviceId !== null && room.state?.hostId === room.deviceId; },
     create: () => enter(() => room.create()),
     join: (code) => enter(() => room.join(code)),
+    resume: (seat) => enter(() => room.resume(seat)),
     leave() {
       if (left) return;
       left = true;

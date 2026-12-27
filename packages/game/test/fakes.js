@@ -73,9 +73,9 @@ export function createFakeWebSocketClass() {
       this._emit('message', { data });
     }
 
-    triggerClose() {
+    triggerClose(reason = '') {
       this.readyState = 3;
-      this._emit('close');
+      this._emit('close', { reason });
     }
 
     triggerError() {

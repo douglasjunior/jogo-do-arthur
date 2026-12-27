@@ -1,5 +1,5 @@
 // The room window connects devices when a player creates or joins a room.
-import { $, LAPS, PLAYERS, STEERING_RATE, setLaps } from '../util.js';
+import { $, LAPS, PLAYERS, ROCKET_SPEED, STEERING_RATE, TURBO_SPEED, setLaps, topSpeed } from '../util.js';
 import { CHARACTERS } from '../heroes.js';
 import * as P from '../world/track.js';
 import { TRACKS } from '../world/tracks.js';
@@ -10,6 +10,7 @@ import { buildGrid } from '../race/grid.js';
 import { GAME_VERSION } from '../version.js';
 import { createSession } from '../net/session.js';
 import { buildRoomLink, readRoomCode, readServer } from '../net/room-link.js';
+import { forgetSeat, readSeat, saveSeat } from '../net/room-seat.js';
 import { startSound } from '../sound/sound.js';
 import { ASLEEP_MS } from '../net/race-recovery.js';
 import { createOnlineRace } from '../net/online-race.js';
@@ -18,10 +19,10 @@ import { decodeEvent, encodeEvent } from '../net/race-events.js';
 import { acceptRoomScreen, roomPlayers, roomScreenAction } from '../net/room-screen.js';
 import { renderPlayerList } from './player-list.js';
 import { buildPortrait, createPortrait, hasPortrait } from './portrait.js';
-import { resolveCharacters } from '../net/host.js';
+import { giveWay, resolveCharacters } from '../net/host.js';
 import { finishTimes } from './results.js';
-import { goToMenu } from './menu.js';
-import { closeTracks, tracksOpen } from './tracks.js';
+import { clearReady, goToMenu, readyPlayers, replaceHeroes } from './menu.js';
+import { closeTracks, openTracks, tracksOpen } from './tracks.js';
 import { closeHelp, helpOpen } from './help.js';
 import { chooseSolo, closeDuo, duoOpen, openDuo } from './duo.js';
 import { showHint } from './fullscreen.js';
@@ -50,12 +51,18 @@ let previousStart = null, activeRace = null; // The start message and original h
 let roomScreen = null, heardScreenAt = null, sentScreen = null, sentScreenAt = -Infinity;
 let updatedAt = null;
 let sentChoicesAt = -Infinity, sentChoices = '';
-const characters = new Map(); // By device.
+const characters = new Map(), readiness = new Map(); // By device.
 const frame = P.newFrame();
 const track = {
   curvatureAt: (s) => { P.frame(s, frame); return frame.k; },
   limitAt: (s, d) => P.limitAt(s, d),
   steeringRate: STEERING_RATE,
+  get length() { return P.LENGTH; },
+  get finishLine() { return LAPS * P.LENGTH; },
+  topSpeed(k, turbo) {
+    if (k.rocket > 0) return ROCKET_SPEED;
+    return (turbo ? TURBO_SPEED : topSpeed(k.hero)) * (k.comet > 0 ? 1.2 : k.giant > 0 ? 1.15 : 1);
+  },
 };
 
 // A phone on its side has little room left above its keyboard, so typing the code there uses a thin bar at the top.
@@ -86,18 +93,22 @@ function hideOnline() {
 export function closeOnline() {
   hideOnline();
   $('online-brave').hidden = true;
-  inviteCode = null;
-  clearInviteAddress();
+  if (!session) {
+    inviteCode = null;
+    clearRoomAddress();
+  }
   if (session && !session.code) leaveRoom();
   if (!session) say('');
 }
 
-function clearInviteAddress() {
+// The address holds the room's code while this device is in it, so reloading the page returns there.
+function setRoomAddress(code) {
   const url = new URL(location.href);
-  if (!url.searchParams.has('sala')) return;
-  url.searchParams.delete('sala');
-  history.replaceState(history.state, '', url);
+  if (code) url.searchParams.set('sala', code);
+  else url.searchParams.delete('sala');
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
 }
+const clearRoomAddress = () => setRoomAddress(null);
 
 function showBraveNotice() {
   if (braveNoticeSeen || !navigator.brave || !/Android/i.test(navigator.userAgent)) return;
@@ -165,7 +176,7 @@ function showRoom() {
     li.append(who, how);
     return li;
   }));
-  if (race.state === 'menu') say(session.isHost ? 'Mande o link para quem vai jogar.' : 'Escolha seu herói e espere a corrida começar.');
+  if (race.state === 'menu') say(session.isHost ? 'Mande o link para quem vai jogar.' : 'Escolha seu herói e toque em Pronto!');
 }
 
 async function shareRoomLink() {
@@ -218,18 +229,47 @@ function updateRoomControls() {
   const count = guest ? current?.laps : LAPS;
   const label = count ? `${count} voltas` : 'Voltas…';
   if (laps.textContent !== label) laps.textContent = label;
-  const waiting = current?.screen === 'tracks' ? 'Escolhendo a pista…' : 'Espere a corrida começar!';
-  if ($('online-guest').textContent !== waiting) $('online-guest').textContent = waiting;
+  race.hostChoosesTrack = guest && current?.screen === 'tracks';
+}
+
+// Everyone has a different character, and the arrows skip the ones already taken.
+function avoidTakenCharacters(devices) {
+  const self = devices.findIndex((device) => device.self), charactersOf = (list) => new Set(list.flatMap(({ id }) => characters.get(id) ?? []));
+  race.taken = charactersOf(devices.filter((device) => !device.self));
+  if (race.state !== 'menu' || tracksOpen() || invitation || pending) return;
+  const own = ownCharacters(), chosen = giveWay(own, charactersOf(devices.slice(0, self)), race.taken, CHARACTERS.length);
+  if (chosen.join() === own.join()) return;
+  replaceHeroes(chosen);
+  showHint('Esse herói já tem dono. Este aqui está livre!');
+}
+
+const isPlayerReady = ({ device, self, seat }) => !!(self ? readyPlayers() : readiness.get(device))?.[seat];
+// People whose device is connected and who have not confirmed their hero.
+function missingPlayers(devices) {
+  const present = new Set(devices.filter(({ self, online, state }) => self || (online && state === 'connected')).map(({ id }) => id));
+  return roomPlayers(devices).filter((player) => present.has(player.device) && !isPlayerReady(player));
+}
+function openTracksWhenReady(devices) {
+  if (race.state !== 'menu' || tracksOpen() || invitation || pending || onlineOpen() || helpOpen() || duoOpen()) return;
+  if (!missingPlayers(devices).length) openTracks();
+}
+// Someone can still arrive or change heroes while the host chooses the track.
+export function checkRoomReady() {
+  const missing = missingPlayers(session.info());
+  if (!missing.length) return true;
+  const names = missing.map(({ device, self, seat }) => CHARACTERS[(self ? ownCharacters() : characters.get(device))?.[seat]]?.name ?? 'quem acabou de chegar');
+  showHint(`Falta ficar pronto: ${names.join(', ')}.`);
+  return false;
 }
 
 // A changed choice is sent on the next frame. Repetition also reaches newly connected devices.
 // The host only invites devices it heard from, so waiting for the first ping also means every clock is in sync.
 function shareCharacters(devices, now) {
-  const chars = ownCharacters(), key = chars.join();
+  const chars = ownCharacters(), ready = readyPlayers(), key = [...chars, ...ready].join();
   if (key === sentChoices && now - sentChoicesAt < REPEAT_INTERVAL) return;
   sentChoices = key;
   sentChoicesAt = now;
-  const bytes = encodeEvent({ type: 'chars', chars });
+  const bytes = encodeEvent({ type: 'chars', chars, ready });
   for (const { id, self, state, ping } of devices) if (!self && state === 'connected' && ping !== null) send(id, 'events', bytes);
 }
 
@@ -254,7 +294,9 @@ function receive(from, channel, bytes) {
   const event = channel === 'events' ? decodeEvent(bytes) : null;
   if (event?.type === 'chars') {
     const device = session.state?.devices.find(({ id }) => id === from);
-    if (event.chars.length === device?.seats) characters.set(from, event.chars);
+    if (event.chars.length !== device?.seats) return;
+    characters.set(from, event.chars);
+    readiness.set(from, event.ready);
   } else if (event?.type === 'room-screen') {
     const { hostId, state } = session;
     if (from !== hostId || event.epoch !== state?.epoch) return;
@@ -310,7 +352,7 @@ function prepare(start, host) {
     online: createOnlineRace({
       number: start.race, grid: start.grid, me: session.deviceId, track, send,
       epoch: current.state.epoch, host: current.hostId, reportMissing: current.reportMissing, handover: current.handover,
-      now: (id) => current.timeOf(id), localNow: () => performance.now(), estimateTimes: finishTimes, onResults: finishOnline, onCancelled: returnToMenu, onLost: lostHost,
+      now: (id) => current.timeOf(id), localNow: () => performance.now(), estimateTimes: finishTimes, onPenalty: explainPenalty, onResults: finishOnline, onCancelled: returnToMenu, onLost: lostHost,
     }),
   };
   pending.online.room(current.state);
@@ -339,6 +381,8 @@ function lostHost() {
   returnToMenu();
   showHint('A conexão com o anfitrião caiu.');
 }
+
+const explainPenalty = () => showHint('Esse avanço não vale! O kart foi para o último lugar.');
 
 function buildPending() {
   const { start, online } = pending, until = performance.now() + LOADING_FRAME_BUDGET;
@@ -372,6 +416,8 @@ function updateRacePanel(online) {
 function followRoomScreen() {
   const action = roomScreenAction(roomScreen, session.state.epoch, activeRace, previousStart, session.deviceId, seats);
   if (action === 'menu') returnToMenu();
+  // The race runs on the host's clock, which is only known after the first ping.
+  else if (action === 'start' && !session.info().some(({ host, ping }) => host && ping !== null)) return;
   else if (action === 'start') prepare(roomScreen.start, roomScreen.raceHost);
   else if (action === 'results' && race.online) {
     race.online.followResults(roomScreen.results.standings);
@@ -404,11 +450,16 @@ export function updateOnline(frameTime) {
   else if (pending) buildPending();
   else if (invitation) invite(devices);
   race.online?.update();
+  if (!guest) openTracksWhenReady(devices);
   if (race.online) updateRacePanel(race.online);
   if (race.online && !invitation) showWaiting(!race.online.frozen && !race.online.ended && race.online.untilGreen() === null ? 'Esperando todo mundo…' : '');
+  avoidTakenCharacters(devices);
   shareCharacters(devices, frameTime);
   const own = ownCharacters();
-  const people = roomPlayers(devices).map(({ device, self, seat }) => ({ self, hero: CHARACTERS[(self ? own : characters.get(device))?.[seat]] }));
+  const people = roomPlayers(devices).map((player) => {
+    const { device, self, seat } = player;
+    return { self, hero: CHARACTERS[(self ? own : characters.get(device))?.[seat]], ready: isPlayerReady(player) };
+  });
   if (race.state === 'menu') {
     const unseen = people.find(({ hero }) => hero && !hasPortrait(hero));
     if (unseen) buildPortrait(unseen.hero, performance.now() + PORTRAIT_FRAME_BUDGET);
@@ -427,7 +478,8 @@ export function leaveRoom(reason = '') {
   const previous = session;
   session = roomScreen = sentScreen = heardScreenAt = previousStart = updatedAt = null;
   inviteCode = null;
-  clearInviteAddress();
+  clearRoomAddress();
+  forgetSeat(sessionStorage);
   clearTimeout(copyTimer);
   $('online-link').hidden = true;
   $('b-online-share').textContent = 'Copiar link';
@@ -437,6 +489,9 @@ export function leaveRoom(reason = '') {
   network?.clear();
   previous?.leave();
   characters.clear();
+  readiness.clear();
+  clearReady();
+  race.taken = new Set();
   if (race.state !== 'menu' && race.inRoom) goToMenu();
   endRace();
   showRoom();
@@ -446,8 +501,6 @@ export function leaveRoom(reason = '') {
 
 async function enter(action) {
   if (session) return;
-  startSound();
-  clearInviteAddress();
   seats = PLAYERS;
   const entering = session = createSession({
     version: GAME_VERSION, seats, url: server,
@@ -458,7 +511,7 @@ async function enter(action) {
       online?.room(state);
       if (document.hidden) online?.hide();
     },
-    onLost: () => { if (session === entering) leaveRoom(activeRace ? 'A conexão com o anfitrião caiu.' : 'A conexão com a sala caiu.'); },
+    onLost: (reason) => { if (session === entering) leaveRoom(reason === 'replaced' ? 'A sala abriu em outra aba.' : activeRace ? 'A conexão com o anfitrião caiu.' : 'A conexão com a sala caiu.'); },
   });
   for (const id of ENTRY_BUTTONS) $(id).disabled = true;
   say('Conectando…');
@@ -466,7 +519,11 @@ async function enter(action) {
     await action(entering);
     if (session !== entering) return;
     inviteCode = null;
+    setRoomAddress(entering.code);
+    saveSeat(sessionStorage, { ...entering.seat, seats });
     for (const id of ENTRY_BUTTONS) $(id).disabled = false;
+    showWaiting('');
+    clearReady();
     showRoom();
   } catch (error) {
     if (session !== entering) return;
@@ -475,11 +532,23 @@ async function enter(action) {
   }
 }
 
-const create = () => enter((entering) => entering.create());
+function create() {
+  startSound();
+  return enter((entering) => entering.create());
+}
+// The server gives the seat away some time after the page closes. Then this device enters as a new one.
+function returnToRoom(seat) {
+  showWaiting('Voltando para a sala…');
+  return enter((entering) => entering.resume(seat).catch((error) => {
+    if (error.message !== 'rejoin-refused') throw error;
+    return entering.join(seat.code);
+  }));
+}
 function join() {
   const input = $('online-code-input');
   const code = inviteCode ?? input.value.trim().toUpperCase();
   input.blur(); // Without the keyboard, the whole window is back to show how it went.
+  startSound();
   return enter((entering) => entering.join(code));
 }
 function primaryOnlineButton() {
@@ -531,6 +600,10 @@ export function initOnline() {
   $('b-online-join').onclick = $('b-online-invite').onclick = join;
   $('b-online-leave').onclick = () => leaveRoom();
   $('b-online-share').onclick = shareRoomLink;
-  inviteCode = readRoomCode(location.href);
-  if (inviteCode) openOnline();
+  const code = readRoomCode(location.href), seat = readSeat(sessionStorage, code, PLAYERS);
+  if (seat) returnToRoom(seat);
+  else if (code) {
+    inviteCode = code;
+    openOnline();
+  }
 }

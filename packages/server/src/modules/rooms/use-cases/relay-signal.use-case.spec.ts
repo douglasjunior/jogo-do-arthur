@@ -26,8 +26,20 @@ describe('RelaySignalUseCase', () => {
     const { room, device: d1 } = registry.createRoom(1, 1, s1);
     const d2 = registry.addDevice(room, 1, s2);
 
-    useCase.execute(s1, { type: 'signal.send', to: d2.id, signal: { kind: 'offer', sdp: 'v=0' } });
+    useCase.execute(s1, { type: 'signal.send', to: d2.id, page: 1, signal: { kind: 'offer', sdp: 'v=0' } });
     expect(s2.sent).toEqual([{ type: 'signal.received', from: d1.id, signal: { kind: 'offer', sdp: 'v=0' } }]);
+  });
+
+  it('should drop a signal meant for a page that has reloaded', () => {
+    const s1 = new FakeRoomSocket();
+    const s2 = new FakeRoomSocket();
+    const { room } = registry.createRoom(1, 1, s1);
+    const d2 = registry.addDevice(room, 1, s2);
+    d2.page = 2;
+
+    useCase.execute(s1, { type: 'signal.send', to: d2.id, page: 1, signal: { kind: 'offer', sdp: 'v=0' } });
+    expect(s1.sent).toEqual([]);
+    expect(s2.sent).toEqual([]);
   });
 
   it('should send peer-unavailable for offline, self, or cross-room targets', () => {
@@ -39,10 +51,10 @@ describe('RelaySignalUseCase', () => {
     const { device: outsider } = registry.createRoom(1, 1, otherRoomSocket);
     d2.socket = null;
 
-    useCase.execute(new FakeRoomSocket(), { type: 'signal.send', to: d2.id, signal: { kind: 'offer', sdp: 'v=0' } });
-    useCase.execute(s1, { type: 'signal.send', to: d1.id, signal: { kind: 'offer', sdp: 'v=0' } });
-    useCase.execute(s1, { type: 'signal.send', to: d2.id, signal: { kind: 'offer', sdp: 'v=0' } });
-    useCase.execute(s1, { type: 'signal.send', to: outsider.id, signal: { kind: 'offer', sdp: 'v=0' } });
+    useCase.execute(new FakeRoomSocket(), { type: 'signal.send', to: d2.id, page: 1, signal: { kind: 'offer', sdp: 'v=0' } });
+    useCase.execute(s1, { type: 'signal.send', to: d1.id, page: 1, signal: { kind: 'offer', sdp: 'v=0' } });
+    useCase.execute(s1, { type: 'signal.send', to: d2.id, page: 1, signal: { kind: 'offer', sdp: 'v=0' } });
+    useCase.execute(s1, { type: 'signal.send', to: outsider.id, page: 1, signal: { kind: 'offer', sdp: 'v=0' } });
 
     expect(s1.sent).toEqual([
       { type: 'error', code: 'peer-unavailable' },

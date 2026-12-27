@@ -12,7 +12,7 @@ Roda direto no navegador, sem instalar nada: computador, iPad, iPhone, tablet ou
 
 ## Jogar online
 
-Toque no globo 🌐, escolha quantos vão jogar neste aparelho e toque em **Criar sala**. Toque em **Copiar link** e mande o link para quem vai jogar. Quem receber só precisa abrir o link, escolher 1 ou 2 jogadores e tocar em **Entrar**.
+Toque no globo 🌐, escolha quantos vão jogar neste aparelho e toque em **Criar sala**. Toque em **Copiar link** e mande o link para quem vai jogar. Quem receber só precisa abrir o link, escolher 1 ou 2 jogadores e tocar em **Entrar**. Se a página recarregar, o jogo volta sozinho para a sala. Quando todo mundo tocar em **Pronto!**, quem criou a sala escolhe a pista.
 
 Na sala cabem até 6 pessoas, com 1 ou 2 jogadores por aparelho.
 
@@ -95,7 +95,7 @@ Dá para usar a tela de toque, o teclado, o mouse ou um controle.
 
 No toque, há dois jeitos de dirigir. O botão com o desenho da mão, no alto da tela, troca entre eles:
 
-- **Setas na tela:** toque nas setas para virar.
+- **Bolinha na tela:** arraste a bolinha para os lados. Puxe pouco para virar pouquinho e puxe tudo para virar bastante.
 - **Virando o aparelho:** segure o celular ou o tablet deitado, como um volante, e vire para os lados. O acelerador e o freio ficam na direita, e o poder na esquerda. Na primeira vez, o iPhone e o iPad pedem permissão para usar o sensor. No Android não há pergunta. O Chrome já vem liberado, e no Brave é preciso permitir em Configurações, Configurações do site, Sensores de movimento.
 
 No celular, o jogo é sempre deitado. Em pé, ele pede para virar o aparelho.

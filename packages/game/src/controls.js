@@ -7,6 +7,7 @@ const keys = new Set(), pressedThisFrame = new Set();
 const mouse = { active: false, x: 0 };
 const touches = new Map(); // Maps each finger ID to an action.
 const newTouches = new Set();
+const thumb = { finger: null, side: 0 }; // The on-screen stick.
 const previousButtons = new Map();
 // Tracks whether someone used the keyboard or a controller.
 export const events = { confirm: () => {}, pause: () => {}, used: () => {}, moved: () => {}, choose: () => {}, leave: () => {}, replay: () => {}, help: () => {}, disconnected: () => {} };
@@ -41,10 +42,11 @@ addEventListener('keyup', (e) => keys.delete(e.code));
 export function releaseAll() {
   keys.clear(); pressedThisFrame.clear(); touches.clear(); newTouches.clear();
   mouse.active = false;
+  releaseStick();
   document.querySelectorAll('[data-action]').forEach((b) => b.classList.remove('pressed'));
 }
 // Clear held touches when the on-screen buttons disappear.
-export function releaseTouches() { touches.clear(); newTouches.clear(); }
+export function releaseTouches() { touches.clear(); newTouches.clear(); releaseStick(); }
 addEventListener('blur', releaseAll);
 
 export function enableMouse(screen) {
@@ -66,8 +68,44 @@ export function enableMouse(screen) {
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) screen.addEventListener(t, () => { mouse.active = false; });
 }
 
+// The ball reaches the edge of the circle at STICK_REACH of its radius. The curve makes small turns finer than large ones.
+const STICK_REACH = 0.62, STICK_DEAD_ZONE = 0.08, STICK_CURVE = 1.4;
+function placeStick(x, y) {
+  const ball = document.querySelector('#stick i');
+  ball.style.transform = x || y ? `translate(${x}px, ${y}px)` : '';
+  ball.parentElement.classList.toggle('held', thumb.finger !== null);
+}
+function moveStick(e) {
+  const box = document.getElementById('stick').getBoundingClientRect(), reach = (box.width / 2) * STICK_REACH;
+  const x = e.clientX - box.left - box.width / 2, y = e.clientY - box.top - box.height / 2;
+  const shrink = Math.min(1, reach / Math.hypot(x, y));
+  // Steering ignores the height of the thumb, so a full turn does not need a perfectly level drag.
+  const pull = Math.min(1, Math.abs(x) / reach);
+  thumb.side = Math.sign(x) * (Math.max(0, pull - STICK_DEAD_ZONE) / (1 - STICK_DEAD_ZONE)) ** STICK_CURVE;
+  placeStick(x * shrink, y * shrink);
+}
+function releaseStick() {
+  thumb.finger = null;
+  thumb.side = 0;
+  placeStick(0, 0);
+}
+function enableStick() {
+  const stick = document.getElementById('stick');
+  stick.addEventListener('pointerdown', (e) => {
+    if (thumb.finger !== null) return;
+    e.preventDefault();
+    stick.setPointerCapture(e.pointerId);
+    thumb.finger = e.pointerId;
+    moveStick(e);
+  });
+  stick.addEventListener('pointermove', (e) => { if (e.pointerId === thumb.finger) moveStick(e); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    stick.addEventListener(t, (e) => { if (e.pointerId === thumb.finger) releaseStick(); });
+}
+
 const LAUNCH_ACTIONS = ['power', 'forward', 'backward'];
 export function enableTouch() {
+  enableStick();
   const area = document.getElementById('touch'), over = new Map(); // Maps each finger ID to the button beneath it.
   const paint = () => area.querySelectorAll('[data-action]').forEach((b) =>
     b.classList.toggle('pressed', [...touches.values(), ...over.values()].includes(b.dataset.action)));
@@ -77,7 +115,7 @@ export function enableTouch() {
     over.set(e.pointerId, action);
     if (action) {
       newTouches.add(action);
-      // Sliding from an arrow onto the power button fires without interrupting steering.
+      // Sliding from the pedals onto the power button fires without letting go of the pedal.
       if (!LAUNCH_ACTIONS.includes(action) || !touches.has(e.pointerId)) touches.set(e.pointerId, action);
     }
     paint();
@@ -204,7 +242,7 @@ export function input(slot) {
   }
   if (!duo.owners) {
     const t = [...touches.values()];
-    r.side += t.includes('right') - t.includes('left') + tiltSteering();
+    r.side += thumb.side + tiltSteering();
     r.brake ||= t.includes('brake');
     r.throttle ||= t.includes('accelerate');
     r.power ||= newTouches.has('power');

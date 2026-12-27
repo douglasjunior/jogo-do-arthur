@@ -12,7 +12,13 @@ export function isNewer(a, b) {
 
 export function createHostControl(timeout = CONTROL_TIMEOUT_MS) {
   const karts = new Map(), heardAt = new Map();
+  function take(id) {
+    const k = karts.get(id);
+    k.hosted = true;
+    k.control = (k.control + 1) & 255;
+  }
   return {
+    take,
     own(id, device, control = 0) { karts.set(id, { device, control, hosted: false }); },
     owner: (id) => karts.get(id)?.device ?? null,
     control: (id) => karts.get(id)?.control ?? 0,
@@ -23,8 +29,7 @@ export function createHostControl(timeout = CONTROL_TIMEOUT_MS) {
       const taken = [];
       for (const [id, k] of karts) {
         if (k.hosted || now - (heardAt.get(k.device) ?? -Infinity) <= timeout) continue;
-        k.hosted = true;
-        k.control = (k.control + 1) & 255;
+        take(id);
         taken.push(id);
       }
       return taken;

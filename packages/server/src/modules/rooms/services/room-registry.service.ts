@@ -221,6 +221,7 @@ export class RoomRegistryService implements OnModuleDestroy {
         id: device.id,
         seats: device.seats,
         online: device.socket !== null,
+        page: device.page,
       })),
     };
     for (const device of room.devices) {
@@ -251,6 +252,7 @@ export class RoomRegistryService implements OnModuleDestroy {
       id: randomUUID(),
       seats,
       token: randomBytes(24).toString('base64url'),
+      page: 1,
       socket,
       peers: new Map(),
       disconnectTimer: null,

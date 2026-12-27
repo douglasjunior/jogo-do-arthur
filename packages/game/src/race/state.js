@@ -8,6 +8,8 @@ export const race = {
   clock: 0,
   countdown: 0,
   chosen: [0, 1], // The characters chosen by players one and two.
+  hostChoosesTrack: false, // Whether this device is a guest whose host is choosing the track.
+  taken: new Set(), // The characters of the other devices in the room.
   showcases: [], // Karts rotating on the main menu, one per player.
   trackFlyover: null, // Clock time when the track preview flyover started.
   finishCount: 0,

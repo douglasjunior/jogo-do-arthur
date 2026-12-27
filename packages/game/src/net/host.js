@@ -17,6 +17,17 @@ export function resolveCharacters(devices, total) {
   return people;
 }
 
+// Two people can want the same character, by entering the room with it or by picking it at the same moment.
+// The one who entered the room first keeps it, and the other device moves to the next free one.
+export function giveWay(own, earlier, others, total) {
+  const chosen = [...own];
+  chosen.forEach((wanted, seat) => {
+    if (!earlier.has(wanted)) return;
+    while (others.has(chosen[seat]) || chosen.some((c, i) => i !== seat && c === chosen[seat])) chosen[seat] = (chosen[seat] + 1) % total;
+  });
+  return chosen;
+}
+
 // The race starts when every device has built it, or when the slowest has had long enough.
 export function createReadyGate(devices, since, timeout = READY_TIMEOUT_MS) {
   const ready = new Set();

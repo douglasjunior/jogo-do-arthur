@@ -11,6 +11,7 @@ import { decodeEvent, encodeEvent } from './race-events.js';
 import { KIND_POWERS } from './power-codec.js';
 import { guestPowers, hostPowers } from './online-powers.js';
 import { stepTumble } from '../powers/transformations.js';
+import { createAdvanceLimit } from './advance.js';
 import { createRemoteMotion } from './remote-motion.js';
 
 export const START_DELAY_MS = 4200; // The countdown plus time for the message to reach everyone.
@@ -18,11 +19,12 @@ export const START_DELAY_MS = 4200; // The countdown plus time for the message t
 const DEVICE_INTERVAL = 1 / 30, HOST_INTERVAL = 1 / 20;
 const FLAME = 0.1; // Seconds of turbo flames left after the last sample that had them.
 const FUTURE_LIMIT_MS = 1000;
+const PENALTY_GAP = 8, PENALTY_SHIELD = 2; // Meters behind the last kart, and seconds safe from powers.
 const REPEAT_INTERVAL_MS = 1000; // News that decides the race is repeated, because a dropped link loses messages.
 
 // The grid is the one in the start message. Send(device, channel, bytes) and now() come from the session.
 // Silence is measured with localNow() because now() shifts as the clocks synchronize.
-export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, localNow, send: transmit, reportMissing, handover, track, estimateTimes, onResults, onCancelled, onLost }) {
+export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, localNow, send: transmit, reportMissing, handover, track, estimateTimes, onPenalty, onResults, onCancelled, onLost }) {
   const startedAt = localNow();
   const devices = [...new Set(grid.filter((entry) => !entry.bot).map((entry) => entry.device))];
   const others = devices.filter((device) => device !== me);
@@ -30,7 +32,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
   const mine = (id) => grid[id].device === me;
   const sequences = new Uint8Array(grid.length);
   const newMotion = () => createRemoteMotion(track);
-  const slots = grid.map(() => ({ kart: null, control: 0, motion: newMotion(), latest: null }));
+  const slots = grid.map(() => ({ kart: null, control: 0, motion: newMotion(), latest: null, advance: createAdvanceLimit(track) }));
   let control, powerSync, world, checkpoint, lastCheckpoint = -Infinity;
   let greenLightAt = null, order = null, standings = null, repeatedAt = startedAt, paused = false, ended = false, sinceSent = 0;
   let offset = timeOf(host) - startedAt, lastFrame = startedAt;
@@ -65,6 +67,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
       const slot = slots[id];
       slot.motion.reset();
       slot.latest = null;
+      slot.advance.reset(slot.kart.s);
       slot.takeoverAt = -Infinity;
       slot.justTaken = false;
       slot.kart.driver = mine(id) ? paused ? 'bot' : 'local' : bot && recovery.isHost ? 'bot' : 'remote';
@@ -180,11 +183,29 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
   }
 
   function takeOver(at) {
-    for (const id of control.due(at)) {
-      slots[id].takeoverAt = localNow();
-      slots[id].control = control.control(id);
-      slots[id].kart.driver = 'bot';
-    }
+    for (const id of control.due(at)) driveSilent(id);
+  }
+
+  function driveSilent(id) {
+    slots[id].takeoverAt = localNow();
+    slots[id].control = control.control(id);
+    slots[id].kart.driver = 'bot';
+  }
+
+  // Only a place gained by going further than possible costs something. Without it, a bad connection is forgiven.
+  const passedSomeone = (id, furthest, s) => slots.some(({ kart }) => kart.id !== id && !kart.finished && kart.s > furthest && kart.s < s);
+
+  // Taking the kart over, as with a silent device, makes its owner continue from the new position.
+  function penalize(id) {
+    const { kart, motion } = slots[id];
+    const s = Math.min(...slots.filter((slot) => slot.kart.id !== id).map((slot) => slot.kart.s)) - PENALTY_GAP;
+    Object.assign(kart, { s, d: 0, a: 0, v: 0, steering: 0, turbo: 0, knockback: 0,
+      lap: Math.max(1, Math.floor(s / track.length) + 1), protectedUntil: world.powers.time + PENALTY_SHIELD });
+    motion.reset();
+    control.take(id);
+    driveSilent(id);
+    broadcast('events', encodeEvent({ type: 'penalty', race: number, id }));
+    backup();
   }
 
   // Each message stops once the other side shows that it arrived, and a repeated one changes nothing.
@@ -204,7 +225,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
   }
 
   function recordFinish(id, time) {
-    if (ended || !book.cross(id, time)) return;
+    book.cross(id, time);
     updatePlaces();
     backup();
   }
@@ -285,6 +306,11 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
         kart.driver = 'remote';
         motion.reset();
         motion.push({ ...kart, time: time - 1 });
+        slots[received.id].advance.reset(kart.s);
+      }
+      if (time > (motion.time ?? -Infinity) && !kart.finished && raceTime() > 0) {
+        const furthest = slots[received.id].advance.move({ ...received, time }, track.topSpeed(kart, received.turbo));
+        if (passedSomeone(received.id, furthest, received.s)) { penalize(received.id); continue; }
       }
       if (motion.push({ ...received, time }, now())) kart.lap = received.lap;
     }
@@ -303,6 +329,14 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
     }
   }
 
+  function receiveFinish({ id, time }) {
+    const { kart, advance } = slots[id];
+    if (ended || kart.finished) return;
+    const furthest = advance.furthestAt(greenLightAt + time * 1000, track.topSpeed(kart, true), kart.d);
+    if (furthest < track.finishLine && passedSomeone(id, furthest, track.finishLine)) penalize(id);
+    else recordFinish(id, Math.max(time, ((advance.crossedAfter ?? 0) - greenLightAt) / 1000));
+  }
+
   function receiveEvent(from, event) {
     if (recovery.isHost) {
       if (!ended && raceTime() > 0 && (event.type === 'pick' || event.type === 'use')) powerSync?.request(from, event);
@@ -310,13 +344,14 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
         gate.ready(from);
         if (greenLightAt !== null && !ended) recovery.catchUp(from);
       }
-      if (event.type === 'finish' && world && control.owner(event.id) === from && event.control === control.control(event.id) && event.time > 0 && raceTime() > 0 && event.time <= raceTime() + 1) recordFinish(event.id, event.time);
+      if (event.type === 'finish' && world && control.owner(event.id) === from && event.control === control.control(event.id) && event.time > 0 && raceTime() > 0 && event.time <= raceTime() + 1) receiveFinish(event);
     } else if (from === recovery.host) {
       if (!ended && event.type === 'power') powerSync?.effect(event.event);
       if (event.type === 'go' && greenLightAt === null && event.greenLightAt <= now() + START_DELAY_MS + FUTURE_LIMIT_MS) {
         greenLightAt = event.greenLightAt;
         recovery.hear();
       }
+      if (event.type === 'penalty' && !ended && mine(event.id)) onPenalty();
       if (event.type === 'cancel' && !ended) { ended = true; onCancelled(); }
       if (event.type === 'results' && !ended) {
         if (world) applyResults(event.standings);

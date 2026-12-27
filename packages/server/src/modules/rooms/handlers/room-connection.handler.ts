@@ -92,6 +92,11 @@ export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
           this.leaveRoom.execute(socket);
           socket.close(NORMAL_CLOSURE, 'left');
           return;
+        case 'page.closing':
+          state = 'closed';
+          this.disconnectDevice.execute(socket, true);
+          socket.close(NORMAL_CLOSURE, 'page closed');
+          return;
         case 'signal.send':
           this.relaySignal.execute(socket, message);
           return;

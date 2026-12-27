@@ -9,7 +9,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 - There are always six karts. The game draws the rivals and varies their driving on its own, with no difficulty setting.
 - A character has a name, an appearance, and a kart. Heroes have speed and acceleration ratings from 1 to 5 that add up to 8.
 - The game should run well on iPad, phones, and computers, with touch, keyboard, mouse, or controller, in solo and two-player split screen.
-- Touch players can steer with on-screen arrows or tilt the device like a steering wheel. Phones play only in landscape, menus included, and tilt steering needs landscape on tablets too. In portrait, the game pauses and asks the player to rotate the device.
+- Touch players can steer with an on-screen analog stick or tilt the device like a steering wheel. Phones play only in landscape, menus included, and tilt steering needs landscape on tablets too. In portrait, the game pauses and asks the player to rotate the device.
 - Keep the game's Brazilian Portuguese text short and easy for a child to understand.
 
 ## Code
@@ -41,6 +41,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/sound/` | Engine sounds, effects, and music |
 | `src/sound/nearby.js`, `src/sound/distance.js` | Sounds that powers make while they last, and how loud each is from where the players are |
 | `src/ui/` | Menu, track selection, duo setup, podium, and help |
+| `src/ui/top-bar.js` | The single button that opens the sound, screen, help and pause buttons during a race |
 | `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames |
 | `src/ui/podium.js` | The podium, which stands on the race's own track just past the start line, with the gate behind it |
 
@@ -57,8 +58,10 @@ Each kart has an `id` from 0 to 5 and three roles. Choose the field based on the
 The globe button in the menu opens the room window (`src/ui/online.js`). A device connects only when a player creates or joins a room. A room holds up to six players, with one or two per device. Share the room link to open the window with the code from `?sala=CODE` already filled in. `race.online` holds the race in progress and is null offline, and `race.inRoom` says whether this device is in a room.
 
 - The room host chooses the laps and track, advances from the results to the podium, and decides whether to replay or return to the heroes. Guests can change heroes while the host chooses the track. The hero menu shows everyone's choices, and the guest's own saved laps stay on their device.
+- While a device is in a room, its address holds `?sala=CODE` and the tab keeps its seat (`room-seat.js`), so reloading the page brings the same device back, even in the middle of a race. A closing page sends `page.closing`, and the server holds its seat for 30 seconds. Each reload raises the device's `page` in `room.state`, and the others open a new connection to it. A host that reloads during a race hands it over first; elsewhere it stays the host, in a new epoch.
+- Everyone in the room confirms with “Pronto!”, and the hero list shows a check on each person who did. The host's track selection opens by itself once all connected people are ready, and a race cannot start while someone is not. Changing heroes takes the confirmation back. A replay from the podium starts right away.
 - The host repeats the current screen with the server's host epoch and a revision. Guests follow it, including after reconnection, and the next host can take over the results or podium. A guest can leave from the podium, and returns to the menu if the results screen loses its host.
-- People are told apart by their character's face and name, in the room window, the hero list, the live ranking, and the tag above each person's kart. Everyone in a race has a different character. In duo, "Jogador 1" and "Jogador 2" are the two players of this device.
+- People are told apart by their character's face and name, in the room window, the hero list, the live ranking, and the tag above each person's kart. Everyone in a room has a different character: the arrows skip the ones already taken, and when two devices arrive with the same one, the later device moves to a free one and says so. In duo, "Jogador 1" and "Jogador 2" are the two players of this device.
 - **Each device simulates the karts played on it.** The host also simulates the rivals and decides the green light, the finishing order, and the end. The race host follows the room server's elected device and epoch. The original host in the room screen identifies the start so an election never reloads the track.
 - Devices send their karts 30 times per second, and the host sends all six 20 times per second (`motion-codec.js`, `state` channel). Rare messages use the `events` channel (`race-events.js`). Everything is validated on arrival, because one broken device must not stop the race for the others.
 - The race host runs all 11 powers, including draws, item collisions and hits between two remote karts. Only karts it drives as bots use powers automatically. A paused guest's bot just drives.
@@ -68,6 +71,7 @@ The globe button in the menu opens the room window (`src/ui/online.js`). A devic
 - `remote-motion.js` predicts the other karts between packets and fades corrections. A device settles only its own half of a collision.
 - All times are in the host's clock. Finishers are ordered by when they crossed the line, not by when the news arrived. The race ends when every person finishes or 30 s after the first one.
 - After 1 s without news from a device, the host drives its karts with a bot and raises their control number. The device sees the higher number, continues from the host's position, and gets the kart back (`control.js`).
+- For each person's kart, the host keeps the furthest point it could have reached (`advance.js`): top speed for its powers plus 25%, with 25 m to spare. Going further costs something only if it gained a place. The host then puts the kart 8 m behind the last one, stopped and safe from powers for 2 s, and tells its owner. A finish is checked the same way. The host trusts the turbo flag it receives, because turbos start on the player's device.
 - A dropped link loses messages, so the news that decides a race (ready, green light, finish, and results) is repeated every second until the other side shows that it arrived.
 - From the pause panel, the host can end the race and take everyone back to the character selection, still in the room. A guest can only leave the room.
 - A player's pause leaves the world running with a bot at the wheel. A host going into the background requests `host.handover` immediately and pauses locally.
@@ -144,9 +148,9 @@ The room server is a NestJS 12 / TypeScript service with `ws` and `zod`, keeping
 
 ### Protocol summary (`WS /rooms`, JSON, max 64 KiB)
 
-- **Client -> server**: `room.create`, `room.join`, `room.rejoin`, `room.leave`, `signal.send` (`offer`, `answer`, `candidate`), `peers.report`, `host.missing`, `host.handover`, `turn.request`.
+- **Client -> server**: `room.create`, `room.join`, `room.rejoin`, `room.leave`, `page.closing`, `signal.send` (`offer`, `answer`, `candidate`), `peers.report`, `host.missing`, `host.handover`, `turn.request`.
 - **Server -> client**: `room.joined` (with STUN-only `iceServers`), `room.state` (broadcast on every change), `signal.received`, `turn.credentials`, `error` (`room-full`, `room-not-found`, `version-mismatch`, `rejoin-refused`, `too-many-attempts`, `server-full`, `turn-unavailable`, `peer-unavailable`).
-- **Rules**: 6 seats per room (1 or 2 seats per device), 6-letter consonant codes (`BCDFGHJKLMNPQRSTVWXZ`), matching positive integer `version`, 2-minute seat hold on drop, constant-time token verification, monotonic host `epoch`, and 1008 closure on 10 s idle before join, invalid payloads, pre-join room messages, or double joins.
+- **Rules**: 6 seats per room (1 or 2 seats per device), 6-letter consonant codes (`BCDFGHJKLMNPQRSTVWXZ`), matching positive integer `version`, 2-minute seat hold on drop (30 seconds when the page closes), constant-time token verification, monotonic host `epoch`, and 1008 closure on 10 s idle before join, invalid payloads, pre-join room messages, or double joins.
 
 ### Environment variables
 

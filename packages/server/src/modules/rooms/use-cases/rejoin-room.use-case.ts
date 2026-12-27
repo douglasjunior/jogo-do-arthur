@@ -45,6 +45,14 @@ export class RejoinRoomUseCase {
       this.registry.detachSocket(previous);
       previous.close(1000, 'replaced');
     }
+    if (message.reloaded) {
+      device.page += 1;
+      device.peers = new Map();
+      if (room.hostId === device.id) {
+        // The new page numbers its screens from the start, and guests only accept that in a new epoch.
+        this.registry.appointHost(room, device.id);
+      }
+    }
     device.socket = socket;
     this.registry.attachSocket(socket, room.code, device.id);
     socket.send({

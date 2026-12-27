@@ -27,14 +27,14 @@
   <button id="b-sound" class="icon" aria-pressed="true" aria-label="Som"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="filled" d="M4 12v8h6l8 7V5l-8 7z"/><path class="enabled" d="M22 11q4 5 0 10m4-14q7 9 0 18"/><path class="muted" d="m22 12 8 8m0-8-8 8"/></svg></button>
   <button id="b-fullscreen" class="icon" aria-label="Tela inteira" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path class="enter" d="M5 12V5h7m8 0h7v7m0 8v7h-7m-8 0H5v-7"/><path class="exit" d="M12 5v7H5m22 0h-7V5m0 22v-7h7M5 20h7v7"/></svg></button>
   <button id="b-pause" class="icon" aria-label="Pausar"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="filled" d="M8 6h4v20H8zm12 0h4v20h-4z"/></svg></button>
+  <button id="b-more" class="icon" aria-expanded="false" aria-label="Mais botões"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9h22M5 16h22M5 23h22"/></svg></button>
 </div>
 
 <div id="touch">
   <div class="side">
     <button data-action="power" aria-label="Usar poder" hidden></button>
     <button data-action="forward" id="b-reverse-launch" hidden><svg viewBox="0 0 24 24"><path d="M12 3 21 14h-5v7H8v-7H3z"/></svg></button>
-    <button data-action="left" aria-label="Esquerda"><svg viewBox="0 0 24 24"><path d="M16 4 7 12l9 8z"/></svg></button>
-    <button data-action="right" aria-label="Direita"><svg viewBox="0 0 24 24"><path d="m8 4 9 8-9 8z"/></svg></button>
+    <div id="stick" role="img" aria-label="Direção: arraste a bolinha para os lados"><svg viewBox="0 0 100 100"><path d="M14 40 4 50l10 10zM86 40l10 10-10 10z"/></svg><i></i></div>
   </div>
   <div class="side">
     <button data-action="brake" class="small">Freio</button>
@@ -67,7 +67,6 @@
     <button id="ready2" class="ready"></button>
   </div>
   <button id="b-play" class="large" data-controller="A" data-keyboard="Enter">Pronto!</button>
-  <p id="online-guest">Espere a corrida começar!</p>
 </section>
 
 <section id="online" class="panel" hidden>

@@ -12,6 +12,8 @@ export type RoomDevice = {
   readonly id: string;
   readonly seats: Seats;
   readonly token: string;
+  /** Grows when the device reloads the game, because the page that held its peer connections is gone. */
+  page: number;
   socket: IRoomSocket | null;
   peers: Map<string, PeerLink>;
   disconnectTimer: ReturnType<typeof setTimeout> | null;

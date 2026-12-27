@@ -27,6 +27,7 @@ function room() {
     const powers = createPowers(() => karts, () => true, (k, seconds) => { k.turbo = seconds; return true; }, (e) => events.push(e));
     powers.prepareReset();
     const online = createOnlineRace({ number: 7, epoch: 1, me, host: 'host', grid, now: () => now, localNow: () => now,
+      track: { curvatureAt: () => 0, finishLine: 4500, topSpeed: () => 40 },
       send: (to, channel, bytes) => sent.push({ channel, bytes: unwrapRace(bytes, 7, 1).body, wire: bytes }), onCancelled() {}, onResults() {} });
     const receive = (from, channel, bytes) => online.receive(from, channel, wrapRace(7, 1, 0, 'data', bytes));
     online.attach(raceWorld(karts, powers));

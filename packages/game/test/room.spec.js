@@ -104,7 +104,7 @@ describe('room', () => {
       epoch: 1,
       hostId: 'dev-1',
       ownerId: 'dev-1',
-      devices: [{ id: 'dev-1', seats: 2, online: true }],
+      devices: [{ id: 'dev-1', seats: 2, online: true, page: 1 }],
     };
     ws.triggerMessage(stateMsg);
     for (const patch of [{ epoch: 0 }, { epoch: 1.5 }, { hostId: 'dev-2' }, { devices: null },
@@ -124,25 +124,25 @@ describe('room', () => {
     ws.triggerMessage('not-json{');
     ws.triggerMessage({ nope: true });
 
-    expect(room.sendSignal('dev-2', { kind: 'answer', sdp: 'v=0' })).toBe(true);
+    expect(room.sendSignal('dev-2', 3, { kind: 'answer', sdp: 'v=0' })).toBe(true);
     expect(room.reportPeers([{ deviceId: 'dev-2', pingMs: 12, relayed: false }])).toBe(true);
     expect(room.requestTurn()).toBe(true);
     expect(ws.sent.slice(1)).toEqual([
-      { type: 'signal.send', to: 'dev-2', signal: { kind: 'answer', sdp: 'v=0' } },
+      { type: 'signal.send', to: 'dev-2', page: 3, signal: { kind: 'answer', sdp: 'v=0' } },
       { type: 'peers.report', peers: [{ deviceId: 'dev-2', pingMs: 12, relayed: false }] },
       { type: 'turn.request' },
     ]);
 
-    // pagehide with persisted=true does not leave; persisted=false sends room.leave.
+    // A page kept in memory says nothing. One that closes may be reloading, so it does not leave the room.
     win.dispatch('pagehide', { persisted: true });
-    expect(ws.sent.filter((m) => m.type === 'room.leave')).toHaveLength(0);
+    expect(ws.sent.filter((m) => m.type === 'page.closing')).toHaveLength(0);
     win.dispatch('pagehide', { persisted: false });
-    expect(ws.sent.filter((m) => m.type === 'room.leave')).toHaveLength(1);
+    expect(ws.sent.filter((m) => m.type === 'page.closing')).toHaveLength(1);
 
     room.leave();
     expect(ws.closed).toBe(true);
     expect(win.listenerCount('pagehide')).toBe(0);
-    expect(room.sendSignal('dev-2', { kind: 'answer', sdp: 'v=0' })).toBe(false);
+    expect(room.sendSignal('dev-2', 3, { kind: 'answer', sdp: 'v=0' })).toBe(false);
     // Calling leave again is a no-op; connecting after leave rejects.
     room.leave();
     await expect(room.create()).rejects.toThrow('room-closed');
@@ -209,6 +209,7 @@ describe('room', () => {
       code: 'BCDFGH',
       deviceId: 'd1',
       token: 't1',
+      reloaded: false,
     });
 
     // Drop again -> next backoff is 1000 ms.
@@ -445,5 +446,24 @@ describe('room', () => {
 
     room.leave();
     expect(rs.getTimerCount()).toBe(0);
+  });
+
+  it('takes the seat back after the page reloads, and gives it up to a copied tab', async () => {
+    const { FakeWebSocket, instances } = createFakeWebSocketClass();
+    const seat = { code: 'BCDFGH', deviceId: 'd1', token: 't1' };
+    const lost = [];
+    const room = createRoom({ version: 2, WebSocket: FakeWebSocket, window: createFakeWindow(), onLost: (reason) => lost.push(reason) });
+
+    const resumed = room.resume(seat);
+    instances[0].triggerOpen();
+    expect(instances[0].sent).toEqual([{ type: 'room.rejoin', version: 2, ...seat, reloaded: true }]);
+    instances[0].triggerMessage({ type: 'room.joined', ...seat, iceServers: [] });
+    await resumed;
+    expect(room.seat).toEqual(seat);
+
+    instances[0].triggerClose('replaced');
+    expect(lost).toEqual(['replaced']);
+    rs.advanceTimersByTime(10_000);
+    expect(instances).toHaveLength(1);
   });
 });

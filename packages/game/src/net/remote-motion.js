@@ -140,6 +140,7 @@ export function createRemoteMotion({
       return visible();
     },
 
+    get time() { return lastSampleTime; },
     state: () => visible(),
     // The prediction itself, without the correction still fading on this screen.
     target: () => predicted && { ...predicted },

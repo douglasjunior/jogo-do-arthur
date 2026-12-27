@@ -13,7 +13,7 @@ h1, h2, p { margin: 0; }
 #top button { font-size: 16px; padding: 8px 14px; }
 #top [aria-pressed="true"] { background: var(--sun); }
 #top [aria-pressed="false"] { opacity: .75; text-decoration: line-through; }
-body:not(.racing) #top #b-pause { display: none; }
+body:not(.racing) #top :is(#b-pause, #b-more), body.racing:not(.top-open) #top > :not(#b-more) { display: none; }
 
 .panel { position: absolute; z-index: 4; display: flex; flex-direction: column; gap: 16px; }
 #menu { left: calc(5vw + env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); width: min(400px, 44vw); align-items: flex-start; }
@@ -57,7 +57,12 @@ body.racing.with-touch #touch { display: flex; }
 #touch svg { width: 60%; fill: var(--ink); pointer-events: none; }
 #touch .small { width: clamp(80px, 14vmin, 124px); height: clamp(80px, 14vmin, 124px); }
 #touch .accelerate { background: #ffd23fdd; width: clamp(92px, 17vmin, 150px); height: clamp(92px, 17vmin, 150px); border-radius: 50%; font-size: 23px; }
-/* Place the power button next to both arrows within easy reach of the thumb. */
+/* The ball follows the thumb inside the circle, and how far it goes is how much the kart turns. */
+#stick { --size: clamp(112px, 34vmin, 190px); position: relative; width: var(--size); height: var(--size); border-radius: 50%; background: #fffaf066; box-shadow: inset 0 0 0 4px #fffaf0cc, 0 5px 0 #2b245633; pointer-events: auto; cursor: grab; }
+#touch #stick svg { width: 100%; opacity: .55; }
+#stick i { position: absolute; inset: 27%; border-radius: 50%; background: var(--cream); box-shadow: 0 5px 0 #2b245644; pointer-events: none; }
+#stick.held i { background: var(--fire); }
+/* Place the power button above the stick within easy reach of the thumb. */
 #touch [data-action="power"] { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); width: 100%; height: clamp(76px, 13vmin, 120px); background: #7138bb; }
 #touch [data-action="power"] svg { height: 78%; width: auto; max-width: 80%; vertical-align: middle; }
 #touch .pressed { background: var(--fire); color: #fff; }
@@ -133,8 +138,8 @@ body.with-touch .hud:first-child .power { display: none; }
 #touch #b-reverse-launch[data-action="backward"] svg { transform: rotate(180deg); }
 #touch #b-reverse-launch.pressed { background: var(--fire); }
 
-/* In tilt mode, hide the arrows and align the power button on the left with the accelerator. */
-body.tilt #touch [data-action="left"], body.tilt #touch [data-action="right"] { display: none; }
+/* In tilt mode, hide the stick and align the power button on the left with the accelerator. */
+body.tilt #stick { display: none; }
 body.tilt #touch [data-action="power"] { position: static; width: clamp(92px, 17vmin, 150px); height: clamp(92px, 17vmin, 150px); }
 body.tilt #touch #b-reverse-launch { position: static; width: clamp(76px, 13vmin, 120px); }
 .overlay { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; text-align: center; color: var(--cream); background: var(--ink); }
@@ -300,13 +305,12 @@ body:has(.typing-code) #top { visibility: hidden; }
 #online-status { font-size: 16px; } #online-status:empty { display: none; }
 #online-brave { font-size: 14px; }
 #online-waiting { position: absolute; z-index: 4; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: 16px 28px; border-radius: 22px; background: var(--cream); font-size: 26px; font-weight: 900; text-align: center; }
-#top #b-online { opacity: 1; text-decoration: none; } #b-online span, #online-guest { display: none; }
+#top #b-online { opacity: 1; text-decoration: none; } #b-online span { display: none; }
 .in-room #top #b-online { display: flex; align-items: center; gap: 8px; } .in-room #b-online span { display: inline; }
-.room-guest #online-guest { display: block; padding: 10px 20px; border-radius: 18px; background: var(--cream); }
-.duo #online-guest { grid-column: 1 / -1; }
 .choosing-online #menu { visibility: hidden; }
 body:not(.in-menu) #top #b-online, .choosing-track #top #b-online, .choosing-duo #top #b-online, .choosing-online #top #b-duo { display: none; }
-.in-room #top #b-duo, .room-guest #b-play, .room-guest .ready { display: none; }
+.in-room #top #b-duo { display: none; }
+#b-play.yes { font-size: 20px; white-space: nowrap; background: #2fae66; box-shadow: 0 6px 0 #17703d; }
 @media (max-width: 460px) { #top .icon { min-width: 46px; padding: 8px 7px; } .in-room #b-online svg { display: none; } }
 @media (max-height: 700px) { #online { width: min(660px, 94vw); } #online-devices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 16px; line-height: 1.15; } #online-devices li + li { margin: 0; } #online-devices li:only-child { grid-column: 1 / -1; } }
 @media (max-height: 460px) {
@@ -317,7 +321,6 @@ body:not(.in-menu) #top #b-online, .choosing-track #top #b-online, .choosing-duo
   #online-link { flex: 1 1 110px; min-width: 0; }
   #online-devices { --portrait: 24px; margin-top: 4px; }
   #online-devices small { display: inline-block; margin-inline: 4px; }
-  #online-guest { padding: 6px 14px; font-size: 16px; }
 }
 
 #top #b-laps:disabled { align-self: center; min-height: 0; padding: 4px 8px; border-radius: 8px; font-size: 15px; box-shadow: none; transform: none; cursor: default; }
@@ -328,6 +331,7 @@ body:not(.in-menu) #top #b-online, .choosing-track #top #b-online, .choosing-duo
 .player-list li { display: flex; gap: 5px; align-items: center; padding: 1px 7px 1px 3px; white-space: nowrap; }
 .player-list b { min-width: 1.4em; font-weight: 900; text-align: right; }
 .player-list small { margin-left: auto; font-size: .8em; }
+.player-list .check { display: grid; place-items: center; width: 1.5em; height: 1.5em; margin-left: auto; border-radius: 50%; background: #2fae66; color: #fff; font-style: normal; }
 .player-list .self { border-radius: 16px; background: #7138bb; color: #fff; }
 .self .portrait { border-color: #fff; }
 .in-room.in-menu { --roster-width: 184px; --roster-gutter: calc(var(--roster-width) + 14px + env(safe-area-inset-right)); }
@@ -335,14 +339,18 @@ body:not(.in-menu) #top #b-online, .choosing-track #top #b-online, .choosing-duo
 .choosing-online #room-heroes, .choosing-track #room-heroes, body:not(.in-menu) #room-heroes { display: none; }
 .in-room.in-menu.duo:not(.choosing-track, .choosing-online)::after { left: calc((100% - var(--roster-gutter)) / 2 - 3px); bottom: 35%; }
 #live-ranking { position: absolute; top: calc(68px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); }
-.duo #live-ranking { top: calc(clamp(104px, 17vh, 160px) + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: auto; }
+/* In split screen the top left belongs to each player's numbers and power, so the list goes to the bottom right. */
+.duo #live-ranking { top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
 .in-room #results-list li { font-size: clamp(14px, 4vw, 22px); }
 @media (max-height: 460px) {
   .player-list { --portrait: 22px; }
   .duo #room-heroes { --portrait: 20px; top: calc(62px + env(safe-area-inset-top)); font-size: 11px; transform: none; }
-  /* Each half of the screen only has room for faces. */
-  .duo #live-ranking { --portrait: 22px; display: grid; grid-template-columns: auto auto; top: calc(98px + env(safe-area-inset-top)); padding: 2px; font-size: 12px; }
-  .duo #live-ranking span { font-size: 0; }
+  /* The top is already full of buttons and numbers, so the list goes to the bottom right, above the pedals if they are there. */
+  #live-ranking { top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .with-touch #live-ranking { bottom: calc(120px + env(safe-area-inset-bottom)); }
+  /* Half a screen, or one with pedals, only has room for faces. */
+  :is(.duo, .with-touch) #live-ranking { --portrait: 22px; display: grid; grid-template-columns: auto auto; padding: 2px; font-size: 12px; }
+  :is(.duo, .with-touch) #live-ranking span { font-size: 0; }
   .in-room #results-list li { font-size: 17px; }
 }
 @media (orientation: portrait) {
@@ -355,7 +363,6 @@ body:not(.in-menu) #top #b-online, .choosing-track #top #b-online, .choosing-duo
   .player-list { --portrait: 38px; padding: 6px; font-size: 18px; border-radius: 22px; }
 }
 @media (max-width: 560px) {
-  .duo #live-ranking { top: calc(150px + clamp(44px, 8vh, 72px) + env(safe-area-inset-top)); }
 }
 @media (max-width: 460px) {
   .in-room #top { gap: 4px; }

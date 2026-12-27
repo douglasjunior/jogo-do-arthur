@@ -48,6 +48,19 @@ describe('DisconnectDeviceUseCase', () => {
     });
   });
 
+  it('should hold the seats of a closed page for only thirty seconds', () => {
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { room } = registry.createRoom(1, 1, new FakeRoomSocket());
+    const guest = new FakeRoomSocket();
+    registry.addDevice(room, 1, guest);
+
+    useCase.execute(guest, true);
+    rs.advanceTimersByTime(29_999);
+    expect(room.devices).toHaveLength(2);
+    rs.advanceTimersByTime(1);
+    expect(room.devices).toHaveLength(1);
+  });
+
   it('should appoint a new host immediately if the host socket closes after a host.missing report', () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const s1 = new FakeRoomSocket();

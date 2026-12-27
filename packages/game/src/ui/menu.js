@@ -45,35 +45,47 @@ function showHero(j) {
   $(`hero-name${finished(j)}`).textContent = h.name;
   $(`ratings${finished(j)}`).innerHTML = bar('Velocidade final', h.speed) + bar('Arrancada', h.acceleration);
 }
-// In duo, both players must confirm before the race can start.
+// In duo or in a room, everyone must confirm before the track is chosen.
 let readySet = [false, false];
+const allReady = () => readySet.slice(0, PLAYERS).every(Boolean);
+export const readyPlayers = () => readySet.slice(0, PLAYERS);
+// Alone, the main button also confirms the player for the room.
+function showMainButton() {
+  const b = $('b-play'), yes = race.inRoom && readySet[0];
+  b.textContent = yes ? (race.hostChoosesTrack ? '✓ Escolhendo a pista…' : '✓ Pronto! Esperando…') : 'Pronto!';
+  b.classList.toggle('yes', yes);
+}
 function showReady(j) {
+  if (!j) showMainButton();
   const b = $(`ready${finished(j)}`), key = duo.owners?.[j] === 'keyboard' ? 'Enter' : 'A';
   b.classList.toggle('yes', readySet[j]);
   if (needsController(j)) { b.textContent = 'Aperte um botão no controle'; return; }
-  b.innerHTML = readySet[j] ? (readySet[1 - j] ? '✓ Pronto!' : '✓ Pronto! Esperando…') : `Pronto? <kbd>${key}</kbd>`;
+  b.innerHTML = readySet[j] ? (race.inRoom && race.hostChoosesTrack ? '✓ Escolhendo a pista…' : readySet[1 - j] && !race.inRoom ? '✓ Pronto!' : '✓ Pronto! Esperando…') : `Pronto? <kbd>${key}</kbd>`;
 }
 function changeReady(j, yes) {
   readySet[j] = yes;
   [0, 1].forEach(showReady);
 }
-// Refresh the buttons on a frame when a controller appears or disappears.
-let previousMissing = '';
+// Refresh the buttons on a frame when a controller or the room changes what they say.
+let previousState = '';
 export function updateReadyPlayers() {
-  const missingFlags = [0, 1].map(needsController).join();
-  if (missingFlags === previousMissing) return;
-  previousMissing = missingFlags;
+  const state = [needsController(0), needsController(1), race.inRoom, race.hostChoosesTrack].join();
+  if (state === previousState) return;
+  previousState = state;
   [0, 1].forEach(showReady);
 }
-// Returns true once both players have confirmed.
+// Returns true once every player of this device has confirmed.
 export function markReady(j) {
   changeReady(j, true);
-  return readySet.every(Boolean);
+  return allReady();
+}
+export function clearReady() {
+  readySet = [false, false];
+  [0, 1].forEach(showReady);
 }
 
 export function showShowcase() {
-  readySet = [false, false];
-  [0, 1].forEach(showReady);
+  clearReady();
   reset();
   race.showcases.forEach((v) => scene.remove(v.group));
   race.showcases = [];
@@ -94,9 +106,19 @@ export function goToMenu() {
   showShowcase();
 }
 
+// A character taken by someone else in the room is only replaced here, so the saved favorite stays.
+export function replaceHeroes(chosen) {
+  chosen.forEach((n, j) => {
+    if (race.chosen[j] === n) return;
+    race.chosen[j] = n;
+    showHero(j);
+    changeReady(j, false);
+  });
+}
+
 export function changeHero(n, j = 0) {
   const other = PLAYERS > 1 ? race.chosen[1 - j] : -1;
-  do race.chosen[j] = (race.chosen[j] + n + T) % T; while (race.chosen[j] === other);
+  do race.chosen[j] = (race.chosen[j] + n + T) % T; while (race.chosen[j] === other || race.taken.has(race.chosen[j]));
   saveSelection(j);
   showHero(j);
   changeReady(j, false); // Changing character clears the player's confirmation.

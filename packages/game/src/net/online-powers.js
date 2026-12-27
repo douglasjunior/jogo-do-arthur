@@ -58,6 +58,8 @@ export function guestPowers({ race, karts, powers, now, localNow, slots, send, c
   function accept(packet) {
     if (packet.time > now() + 1000 || packet.time <= latest?.time) return;
     latest = packet;
+    // After reloading the game, go on from the last use the host heard, or it would take new ones for repeats.
+    slots.forEach(({ kart }, id) => { if (kart.local) sequences[id] ||= packet.karts[id].seq; });
     follower.accept(packet, pending, hidden);
     return true;
   }

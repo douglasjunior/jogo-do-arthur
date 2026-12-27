@@ -100,7 +100,7 @@ describe('AppModule', () => {
       epoch: 1,
       hostId: hostJoined.deviceId,
       ownerId: hostJoined.deviceId,
-      devices: [{ id: hostJoined.deviceId, seats: 2, online: true }],
+      devices: [{ id: hostJoined.deviceId, seats: 2, online: true, page: 1 }],
     });
 
     const wrongVersion = await connect();
@@ -123,14 +123,14 @@ describe('AppModule', () => {
     extra.send({ type: 'room.join', version: 1, code: hostJoined.code, seats: 1 });
     expect(await extra.next()).toEqual({ type: 'error', code: 'room-full' });
 
-    host.send({ type: 'signal.send', to: duo1Joined.deviceId, signal: { kind: 'offer', sdp: 'v=0-offer' } });
+    host.send({ type: 'signal.send', to: duo1Joined.deviceId, page: 1, signal: { kind: 'offer', sdp: 'v=0-offer' } });
     expect(await duo1.next()).toEqual({
       type: 'signal.received',
       from: hostJoined.deviceId,
       signal: { kind: 'offer', sdp: 'v=0-offer' },
     });
 
-    duo1.send({ type: 'signal.send', to: hostJoined.deviceId, signal: { kind: 'answer', sdp: 'v=0-answer' } });
+    duo1.send({ type: 'signal.send', to: hostJoined.deviceId, page: 1, signal: { kind: 'answer', sdp: 'v=0-answer' } });
     expect(await host.next()).toEqual({
       type: 'signal.received',
       from: duo1Joined.deviceId,

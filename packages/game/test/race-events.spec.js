@@ -44,7 +44,7 @@ function roomScreen(screen) {
 describe('race-events', () => {
   it('encodes and decodes the reliable event types and strips extra keys', () => {
     const events = [
-      { type: 'chars', chars: [0, 3], extra: 'ignored' },
+      { type: 'chars', chars: [0, 3], ready: [true, false], extra: 'ignored' },
       makeStart(),
       { ...roomScreen('race'), extra: 'ignored' },
       { type: 'ready', race: 2 },
@@ -116,10 +116,11 @@ describe('race-events', () => {
     expect(validateEvent({ type: 'nope' })).toBeNull();
 
     // chars
-    expect(validateEvent({ type: 'chars', chars: [] })).toBeNull();
-    expect(validateEvent({ type: 'chars', chars: [0, 1, 2] })).toBeNull();
-    expect(validateEvent({ type: 'chars', chars: [-1] })).toBeNull();
-    expect(validateEvent({ type: 'chars', chars: [999] })).toBeNull();
+    expect(validateEvent({ type: 'chars', chars: [], ready: [] })).toBeNull();
+    expect(validateEvent({ type: 'chars', chars: [0, 1, 2], ready: [true, true, true] })).toBeNull();
+    expect(validateEvent({ type: 'chars', chars: [-1], ready: [true] })).toBeNull();
+    expect(validateEvent({ type: 'chars', chars: [999], ready: [true] })).toBeNull();
+    for (const ready of [undefined, [], [true, true], [1]]) expect(validateEvent({ type: 'chars', chars: [0], ready })).toBeNull();
 
     // start
     const badStart = (mutate) => {

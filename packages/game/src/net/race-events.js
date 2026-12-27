@@ -39,7 +39,9 @@ function validateChars(raw) {
     if (!isIntInRange(character, 0, CHARACTERS.length - 1)) return null;
     chars.push(character);
   }
-  return { type: 'chars', chars };
+  const { ready } = raw;
+  if (!Array.isArray(ready) || ready.length !== chars.length || ready.some((yes) => typeof yes !== 'boolean')) return null;
+  return { type: 'chars', chars, ready };
 }
 
 function validateStart(raw) {
@@ -197,15 +199,16 @@ function validEffect(event) {
 }
 
 const request = { race: (v) => isIntInRange(v, 1, MAX_RACE), id, control: (v) => isIntInRange(v, 0, 255) };
-const powerMessages = {
+const flatMessages = {
   use: { type: 'use', ...request, aim: (v) => isIntInRange(v, -1, 1), seq: (v) => isIntInRange(v, 1, 255) },
   pick: { type: 'pick', ...request, box: (v) => isIntInRange(v, 0, 23) },
+  penalty: { type: 'penalty', race: request.race, id },
   power: { type: 'power', race: request.race, event: validEffect },
 };
 
 export function validateEvent(raw) {
   if (!isPlainObject(raw) || typeof raw.type !== 'string') return null;
-  if (Object.hasOwn(powerMessages, raw.type)) return matches(raw, powerMessages[raw.type]) ? raw : null;
+  if (Object.hasOwn(flatMessages, raw.type)) return matches(raw, flatMessages[raw.type]) ? raw : null;
   switch (raw.type) {
     case 'chars': return validateChars(raw);
     case 'room-screen': return validateRoomScreen(raw);

@@ -10,6 +10,7 @@ function makeDevice(id: string, online = true, peers: [string, PeerLink][] = [])
   return {
     id,
     seats: 1,
+    page: 1,
     token: `tok-${id}`,
     socket: online ? new FakeRoomSocket() : null,
     peers: new Map(peers),

@@ -96,7 +96,7 @@ describe('RoomConnectionHandler', () => {
     s2.receive({ type: 'room.join', version: 1, code: joined1.code, seats: 1 });
     const joined2 = s2.sent[0] as Extract<ServerMessage, { type: 'room.joined' }>;
 
-    s1.receive({ type: 'signal.send', to: joined2.deviceId, signal: { kind: 'offer', sdp: 'v=0' } });
+    s1.receive({ type: 'signal.send', to: joined2.deviceId, page: 1, signal: { kind: 'offer', sdp: 'v=0' } });
     expect(s2.sent.at(-1)).toEqual({ type: 'signal.received', from: joined1.deviceId, signal: { kind: 'offer', sdp: 'v=0' } });
 
     s2.receive({ type: 'peers.report', peers: [{ deviceId: joined1.deviceId, pingMs: 15, relayed: false }] });
@@ -122,6 +122,7 @@ describe('RoomConnectionHandler', () => {
       code: joined1.code,
       deviceId: joined2.deviceId,
       token: joined2.token,
+      reloaded: false,
     });
     expect(s2Rejoin.sent[0]).toMatchObject({ type: 'room.joined', deviceId: joined2.deviceId });
 
@@ -133,5 +134,22 @@ describe('RoomConnectionHandler', () => {
       type: 'room.state',
       devices: [{ id: joined1.deviceId, online: true }],
     });
+  });
+
+  it('should hold the seat of a page that closes so a reload can take it back', () => {
+    const host = transport.connect();
+    host.receive({ type: 'room.create', version: 1, seats: 1 });
+    const { code } = host.sent[0] as Extract<ServerMessage, { type: 'room.joined' }>;
+    const guest = transport.connect();
+    guest.receive({ type: 'room.join', version: 1, code, seats: 1 });
+    const { deviceId, token } = guest.sent[0] as Extract<ServerMessage, { type: 'room.joined' }>;
+
+    guest.receive({ type: 'page.closing' });
+    guest.emitClose();
+    expect(guest.closed).toEqual({ code: 1000, reason: 'page closed' });
+    expect(host.sent.at(-1)).toMatchObject({ devices: [{ online: true }, { id: deviceId, online: false }] });
+
+    transport.connect().receive({ type: 'room.rejoin', version: 1, code, deviceId, token, reloaded: true });
+    expect(host.sent.at(-1)).toMatchObject({ devices: [{ page: 1 }, { id: deviceId, online: true, page: 2 }] });
   });
 });

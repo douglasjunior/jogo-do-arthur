@@ -6,6 +6,8 @@ import { RoomRegistryService } from '../services/room-registry.service.js';
 
 
 const DISCONNECT_GRACE_MS = 2 * 60 * 1000;
+/** A closing page may only be reloading, which takes seconds. */
+const CLOSED_PAGE_GRACE_MS = 30 * 1000;
 
 @Injectable()
 export class DisconnectDeviceUseCase {
@@ -14,7 +16,7 @@ export class DisconnectDeviceUseCase {
     private readonly hostElection: HostElectionService,
   ) {}
 
-  execute(socket: IRoomSocket): void {
+  execute(socket: IRoomSocket, pageClosed = false): void {
     const membership = this.registry.detachSocket(socket);
     if (!membership) {
       return;
@@ -28,7 +30,7 @@ export class DisconnectDeviceUseCase {
     device.disconnectTimer = setTimeout(() => {
       device.disconnectTimer = null;
       this.registry.removeDevice(room, device.id);
-    }, DISCONNECT_GRACE_MS);
+    }, pageClosed ? CLOSED_PAGE_GRACE_MS : DISCONNECT_GRACE_MS);
 
     if (device.id === room.hostId && this.hostElection.shouldReplaceHostOnMissing(room)) {
       const nextHost = this.hostElection.selectNextHost(room);
