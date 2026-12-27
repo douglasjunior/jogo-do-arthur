@@ -47,7 +47,7 @@ export function stepCountdown(dt) {
   if (green) {
     S.sounds.go();
     // Skilled rivals also get the launch boost occasionally.
-    for (const k of race.karts) if (!k.human && Math.random() < 0.5 * k.skill) launchFromStart(k);
+    for (const k of race.karts) if (!k.human && k.driver !== 'remote' && Math.random() < 0.5 * k.skill) launchFromStart(k);
   }
   if (race.countdown > -AFTER)
     for (const k of race.locals)

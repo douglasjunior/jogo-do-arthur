@@ -1,5 +1,5 @@
 export const $ = (id) => document.getElementById(id);
-export const RACERS = 6, TURBO_SPEED = 53, ROCKET_SPEED = 64, STEERING_RATE = 2.3;
+export const TURBO_SPEED = 53, ROCKET_SPEED = 64, STEERING_RATE = 2.3;
 // Each character has top speed and acceleration ratings from 1 to 5.
 export const topSpeed = (hero) => 37 + 0.6 * (hero.speed - 1);
 export const launchForce = (hero) => 0.41 + 0.085 * (hero.acceleration - 1);
@@ -7,6 +7,8 @@ export const launchForce = (hero) => 0.41 + 0.085 * (hero.acceleration - 1);
 const LAP_OPTIONS = [3, 6, 9];
 const savedLaps = Number(localStorage.getItem('laps'));
 export let LAPS = LAP_OPTIONS.includes(savedLaps) ? savedLaps : LAP_OPTIONS[0];
+// An online race uses the host's choice without saving it here.
+export const setLaps = (n) => { LAPS = n; };
 export function changeLaps() {
   LAPS = LAP_OPTIONS[(LAP_OPTIONS.indexOf(LAPS) + 1) % LAP_OPTIONS.length];
   localStorage.setItem('laps', LAPS);

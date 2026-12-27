@@ -13,7 +13,7 @@ export function createClock(now = () => performance.now()) {
 
   function sample(sent, remoteTime, received = now()) {
     const rtt = received - sent;
-    if (!Number.isFinite(rtt) || rtt < 0 || !Number.isFinite(remoteTime)) return false;
+    if (!Number.isFinite(rtt) || rtt < 0 || !Number.isFinite(remoteTime) || remoteTime < 0) return false;
 
     if (smoothedRtt === null) {
       smoothedRtt = rtt;

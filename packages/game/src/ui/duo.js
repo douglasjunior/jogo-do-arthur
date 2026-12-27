@@ -7,7 +7,7 @@ import { ICONS } from './help.js';
 const SLOT = 'duo', WAIT = 4000; // How many milliseconds a missing controller is tolerated before returning to solo.
 const PULSE = 350; // How many milliseconds the card stays lit after a press.
 let places = [null, null]; // Devices for players one and two.
-let lastRendered = '', onChoose = () => {}, dragging = null;
+let lastRendered = '', onChoose = () => {}, onClosed = null, dragging = null;
 const lastMovedAt = new Map();
 
 export const duoOpen = () => !$('duo').hidden;
@@ -79,7 +79,9 @@ export function updateDuo() {
     el.classList.toggle('moving', performance.now() - (lastMovedAt.get(el.dataset.id) ?? -PULSE) < PULSE);
 }
 
-export function openDuo() {
+// The optional callback runs when the setup closes, whatever the players decided.
+export function openDuo(closed = null) {
+  onClosed = closed;
   if (C.duo.owners) places = [...C.duo.owners];
   lastRendered = '';
   $('b-solo').hidden = !C.duo.owners;
@@ -90,12 +92,15 @@ export function openDuo() {
 export function closeDuo() {
   $('duo').hidden = true;
   document.body.classList.remove('choosing-duo');
+  const closed = onClosed;
+  onClosed = null;
+  closed?.();
 }
 export function confirmDuo() {
   refreshAssignments(C.devices());
   if (!duoReady()) return;
-  closeDuo();
   choose([...places]);
+  closeDuo();
 }
 
 // Remember the selection on the device so it survives a reload.
@@ -111,6 +116,7 @@ function choose(owners) {
   save(owners);
   onChoose(owners);
 }
+export const chooseSolo = () => choose(null);
 export function rememberDuo() {
   let owners = null;
   try { owners = JSON.parse(savedValue); } catch { /* Invalid saved selection falls back to solo. */ }
@@ -135,8 +141,8 @@ export function pollDuo(inMenu) {
 export function initDuo(selectionCallback) {
   onChoose = selectionCallback;
   C.events.moved = (id) => lastMovedAt.set(String(id), performance.now());
-  $('b-duo').onclick = openDuo;
+  $('b-duo').onclick = () => openDuo();
   $('b-duo-ok').onclick = confirmDuo;
   $('b-duo-close').onclick = closeDuo;
-  $('b-solo').onclick = () => { closeDuo(); choose(null); };
+  $('b-solo').onclick = () => { chooseSolo(); closeDuo(); };
 }

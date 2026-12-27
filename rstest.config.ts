@@ -8,7 +8,8 @@ export default defineConfig({
     provider: 'v8',
     include: [
       'src/**/*.ts',
-      'src/net/{clock,room,link,path,session}.js',
+      'src/net/{clock,room,link,path,session,control,host,motion-codec,race-events,remote-motion,bad-network,online-race}.js',
+      'src/race/grid.js',
     ],
     exclude: ['**/*.spec.ts', '**/*.spec.js', 'src/**/testing/**', 'src/main.ts', 'test/**'],
     thresholds: { lines: 100, statements: 100, functions: 100 },

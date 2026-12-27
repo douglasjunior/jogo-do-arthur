@@ -10,7 +10,7 @@ import { createEffects } from './powers/effects/effects.js';
 import { race } from './race/state.js';
 import { takeSnapshot, applySnapshot } from './race/snapshot.js';
 import { giveTurbo } from './race/steering.js';
-import { startRace, pause, step, showPodium } from './race/race.js';
+import { startRace, pause, isPaused, step, showPodium } from './race/race.js';
 import { resizeViewports, draw } from './race/camera.js';
 import { goToMenu, changeHero, showShowcase, markReady, updateReadyPlayers, updateShowcase } from './ui/menu.js';
 import { initHelp, openHelp, closeHelp, helpOpen, updateHelp } from './ui/help.js';
@@ -20,6 +20,7 @@ import { initFullscreen } from './ui/fullscreen.js';
 import { initTouchToggle, showTouch } from './ui/touch.js';
 import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
+import { closeOnline, confirmOnline, initOnline, leaveRoom, onlineOpen, showOnlinePlayers, startOnlineRace, updateOnline } from './ui/online.js';
 import { podiumTheme, canLeavePodium } from './ui/podium.js';
 
 const powerButton = document.querySelector('[data-action="power"]');
@@ -39,10 +40,10 @@ function currentMusic() {
 }
 // Pause the race if a player's controller disconnects.
 let controllerDisconnected = false; // The solo player's controller.
-C.events.disconnected = () => { pause(true); controllerDisconnected = race.state === 'paused'; };
+C.events.disconnected = () => { pause(true); controllerDisconnected = isPaused(); };
 function checkControllers() {
   const j = C.playerWithoutController(), k = race.locals[j];
-  if (race.state !== 'paused' || C.solo.controller !== null) controllerDisconnected = false;
+  if (!isPaused() || C.solo.controller !== null) controllerDisconnected = false;
   $('pause-warning').hidden = j < 0 && !controllerDisconnected;
   if (controllerDisconnected) $('pause-warning').textContent = 'O controle desligou. Ligue de novo e aperte um botão nele.';
   if (j < 0) return;
@@ -51,11 +52,13 @@ function checkControllers() {
 }
 // When a controller is missing, the main menu lets players reconnect or switch to solo.
 function runRace() {
+  if (race.inRoom) return startOnlineRace();
   if (C.playerWithoutController() < 0) return startRace();
   goToMenu();
 }
 // Solo goes straight to track selection. In duo, each player confirms on their own device.
 function confirmHero(device) {
+  if (document.body.classList.contains('room-guest')) return; // The host starts the race.
   if (!C.duo.owners) return openTracks();
   const j = C.duo.owners.indexOf(device);
   if (j >= 0 && markReady(j)) openTracks();
@@ -66,27 +69,39 @@ function raceOnTrack(device) {
   if (!C.duo.owners) C.solo.controller = Number.isInteger(device) ? device : null;
   runRace();
 }
+// Leaving an online race also leaves the room, and a bot takes over.
+function leaveRace() {
+  if (race.inRoom) leaveRoom();
+  else goToMenu();
+}
 function returnFromTracks() {
   closeTracks();
   showShowcase();
 }
 let last = performance.now(), lastDrawAt = 0;
 const MIN_FRAME_INTERVAL = 10, PAUSED_RENDER_INTERVAL = 250; // Milliseconds.
+const MAX_FRAME = 0.05, MAX_ONLINE_FRAME = 0.25; // Seconds. Online, a slow device keeps up with the others.
 function gameLoop(frameTime) {
   requestAnimationFrame(gameLoop);
   // 60 frames per second is enough and saves battery on 120 Hz screens.
   if (frameTime - last < MIN_FRAME_INTERVAL) return;
-  const dt = Math.min(0.05, Math.max(0, (frameTime - last) / 1000));
+  const dt = Math.min(race.online ? MAX_ONLINE_FRAME : MAX_FRAME, Math.max(0, (frameTime - last) / 1000));
   last = frameTime;
   C.pollControllers(race.state === 'menu');
   updateHelp();
   updateDuo();
   checkControllers();
-  pollDuo(race.state === 'menu');
+  pollDuo(race.state === 'menu' && !race.inRoom);
   updateReadyPlayers();
   if (tracksOpen()) updateTrackSelection();
   else if (race.state === 'menu') updateShowcase();
-  if (race.state !== 'paused') for (let r = dt; r > 0; r -= 1 / 60) { step(Math.min(r, 1 / 60)); C.endFrame(); }
+  updateOnline(frameTime);
+  if (race.state !== 'paused') for (let r = dt; r > 0; r -= 1 / 60) {
+    if (race.online) race.online.lag = Math.max(0, r - 1 / 60);
+    step(Math.min(r, 1 / 60));
+    C.endFrame();
+  }
+  race.online?.share(dt);
   // A paused scene stays still, so rendering it occasionally saves battery.
   if (race.state !== 'paused' || frameTime - lastDrawAt > PAUSED_RENDER_INTERVAL) { draw(dt); lastDrawAt = frameTime; }
   // During the countdown the player can hear and rev the engine while stationary.
@@ -113,7 +128,8 @@ $('b-track-confirm').onclick = raceOnTrack;
 $('b-track-back').onclick = returnFromTracks;
 initTrackPicker(raceOnTrack);
 $('b-podium').onclick = showPodium;
-$('b-menu').onclick = $('b-menu2').onclick = goToMenu;
+$('b-menu').onclick = leaveRace;
+$('b-menu2').onclick = goToMenu;
 ['', '2'].forEach((finished, j) => {
   $(`prev${finished}`).onclick = () => changeHero(-1, j);
   $(`next${finished}`).onclick = () => changeHero(1, j);
@@ -124,7 +140,7 @@ $('b-menu').onclick = $('b-menu2').onclick = goToMenu;
 });
 const toggleHelp = () => {
   if (helpOpen()) return closeHelp();
-  if (duoOpen()) return;
+  if (duoOpen() || onlineOpen()) return;
   pause(true);
   openHelp();
 };
@@ -134,6 +150,7 @@ const isOnPodium = () => race.state === 'podium' && canLeavePodium();
 C.events.pause = (origin, device) => {
   if (helpOpen()) closeHelp();
   else if (duoOpen()) { if (origin === 'controller') confirmDuo(); else closeDuo(); }
+  else if (onlineOpen()) closeOnline();
   else if (resultsOpen()) { if (canCloseResults()) showPodium(); }
   else if (tracksOpen()) { if (origin === 'controller') raceOnTrack(device); else returnFromTracks(); }
   // Outside a race, the controller's menu button also starts the game.
@@ -143,7 +160,7 @@ C.events.pause = (origin, device) => {
 };
 // In duo, each device only changes its owner's character.
 C.events.choose = (side, device) => {
-  if (race.state !== 'menu' || helpOpen()) return;
+  if (race.state !== 'menu' || helpOpen() || onlineOpen()) return;
   if (duoOpen()) return moveDevice(device, side);
   if (tracksOpen()) return changeTrack(side); // Either player can choose the track.
   const j = C.duo.owners ? C.duo.owners.indexOf(device) : 0;
@@ -153,20 +170,22 @@ C.events.choose = (side, device) => {
 C.events.replay = () => { if (isOnPodium() && !helpOpen()) runRace(); };
 C.events.leave = () => {
   if (duoOpen()) closeDuo();
+  else if (onlineOpen()) closeOnline();
   else if (helpOpen()) return;
   else if (tracksOpen()) returnFromTracks();
-  else if (race.state === 'paused') goToMenu();
+  else if (isPaused()) leaveRace();
   else C.events.replay(); // On the podium, the secondary button replays the race.
 };
 C.events.confirm = (origin, device) => {
   // When help is open, pressing A on the controller only lights up the diagram.
   if (helpOpen()) { if (origin !== 'controller') closeHelp(); return; }
   if (duoOpen()) confirmDuo();
+  else if (onlineOpen()) confirmOnline();
   else if (resultsOpen()) { if (canCloseResults()) showPodium(); }
   else if (tracksOpen()) raceOnTrack(device);
   else if (race.state === 'menu') confirmHero(device);
   else if (isOnPodium()) goToMenu(); // Confirming on the podium takes players back to character selection.
-  else if (race.state === 'paused') pause();
+  else if (isPaused()) pause();
 };
 // The browser needs a tap or keypress to enable audio. A controller press may not count.
 for (const t of ['pointerup', 'keydown']) { addEventListener(t, S.startSound); addEventListener(t, onUserGesture); }
@@ -187,12 +206,14 @@ initDuo((owners) => {
   setPlayers(owners ? 2 : 1);
   document.body.classList.toggle('duo', !!owners);
   $('b-duo').setAttribute('aria-pressed', !!owners);
+  showOnlinePlayers();
   showTouch();
   closeTracks();
   showShowcase();
 });
 showTouch();
 rememberDuo();
+initOnline();
 goToMenu();
 resizeViewports();
 requestAnimationFrame(gameLoop);
@@ -203,7 +224,7 @@ if (location.port) new EventSource('/updates').onmessage = (e) => {
   loadedVersion ??= e.data;
   if (e.data === loadedVersion) return;
   race.hasUpdate = true;
-  if (race.state === 'menu') location.reload();
+  if (race.state === 'menu' && !race.inRoom) location.reload();
 };
 // Console testing hooks.
 const { grant, use, missiles, boomerangs, webs, traps, boxes } = race.powers;

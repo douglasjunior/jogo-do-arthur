@@ -94,9 +94,10 @@ function countLaps(k, onFinish) {
   const lap = limit(Math.floor(k.s / P.LENGTH) + 1, 1, LAPS);
   if (lap > k.lap) { k.lap = lap; if (k.local) S.sounds[lap === LAPS ? 'lastLap' : 'lap'](); }
   if (!k.finished && k.s >= LAPS * P.LENGTH) {
-    k.finished = ++race.finishCount;
-    k.time = race.clock - race.greenLightAt;
-    if (k.human) onFinish(k);
+    if (race.online) race.online.crossed(k, (k.s - LAPS * P.LENGTH) / Math.max(1, k.v));
+    else k.finished = ++race.finishCount;
+    if (!race.online) k.time = race.clock - race.greenLightAt;
+    if (k.human && k.finished) onFinish(k); // An online race may already be over.
   }
 }
 

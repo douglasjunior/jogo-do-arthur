@@ -303,13 +303,12 @@ export function createSession({
       }
       return sent;
     },
-    hostTime() {
+    // This moment on another device's clock.
+    timeOf(id) {
       const current = now();
-      const hostId = room.state?.hostId;
-      if (!hostId || hostId === room.deviceId) return current;
-      const peer = peers.get(hostId);
-      return peer ? peer.clock.toRemote(current) : current;
+      return peers.get(id)?.clock.toRemote(current) ?? current;
     },
+    hostTime() { return this.timeOf(room.state?.hostId); },
     info() {
       const devices = room.state?.devices ?? [];
       const hostId = room.state?.hostId ?? null;

@@ -13,7 +13,7 @@ function clock(seconds) {
 }
 
 // Estimate unfinished karts' finish times from their average speed so far.
-function finishTimes(finishOrder, elapsed) {
+export function finishTimes(finishOrder, elapsed) {
   let previous = 0;
   return finishOrder.map((k) => {
     const shortfall = Math.max(0, LAPS * P.LENGTH - k.s);

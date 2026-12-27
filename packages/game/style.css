@@ -270,3 +270,27 @@ body:not(.in-menu) #top #b-laps, body:not(.in-menu) #top #b-duo, body.duo #top #
   #track-list { display: grid; grid-template-columns: 1fr 1fr; }
   .track { padding: 8px; } .track .minimap { height: 13vh; }
 }
+
+/* Online room, opened with ?online. */
+#online { inset: 0; margin: auto; z-index: 6; width: min(520px, 94vw); height: fit-content; max-height: 98vh; overflow-y: auto; padding: 22px; gap: 14px; align-items: center; text-align: center; background: var(--cream); border-radius: 28px; box-shadow: 0 10px 0 #2b245655; touch-action: pan-y; }
+#online .buttons { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
+#online button:not(.large) { background: #ece4f7; }
+#online #online-players [aria-pressed="true"] { background: var(--sun); }
+#online-entry { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+#online input { width: 170px; padding: 8px 12px; border: 3px solid var(--ink); border-radius: 14px; font: inherit; color: inherit; text-align: center; text-transform: uppercase; user-select: text; -webkit-user-select: text; touch-action: auto; }
+#online-code { display: block; font-size: 44px; line-height: 1.1; letter-spacing: .12em; margin-right: -.12em; }
+#online-devices { margin: 10px 0 0; padding: 0; list-style: none; }
+#online-devices li + li { margin-top: 6px; }
+#online-devices small { display: block; font-size: 15px; opacity: .75; }
+#online-status { font-size: 16px; } #online-status:empty { display: none; }
+#online-waiting { position: absolute; z-index: 4; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: 16px 28px; border-radius: 22px; background: var(--cream); font-size: 26px; font-weight: 900; text-align: center; }
+#top #b-online { opacity: 1; text-decoration: none; } #b-online span, #online-guest { display: none; }
+.in-room #top #b-online { display: flex; align-items: center; gap: 8px; } .in-room #b-online span { display: inline; }
+.room-guest #online-guest { display: block; padding: 10px 20px; border-radius: 18px; background: var(--cream); }
+.duo #online-guest { grid-column: 1 / -1; }
+.choosing-online #menu { visibility: hidden; }
+body:not(.in-menu) #top #b-online, .choosing-track #top #b-online, .choosing-duo #top #b-online, .choosing-online #top #b-duo { display: none; }
+.in-room #top #b-duo, .room-guest #b-play, .room-guest #top #b-laps, .room-guest .ready, .room-guest #b-retry-race { display: none; }
+@media (max-width: 460px) { .with-online #top .icon { min-width: 46px; padding: 8px 7px; } .in-room #b-online svg { display: none; } }
+@media (max-height: 700px) { #online { width: min(660px, 94vw); } #online-devices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 16px; line-height: 1.15; } #online-devices li + li { margin: 0; } #online-devices li:only-child { grid-column: 1 / -1; } }
+@media (max-height: 460px) { #online { padding: 10px; gap: 8px; } #online h2 { font-size: 24px; } #online-entry { flex-direction: row; gap: 12px; } #online-code { font-size: 32px; } #online-devices { margin-top: 4px; } #online-guest { padding: 6px 14px; font-size: 16px; } }

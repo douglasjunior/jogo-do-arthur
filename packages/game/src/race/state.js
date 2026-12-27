@@ -15,6 +15,8 @@ export const race = {
   resultsDelay: 0, // Seconds until the next screen after the finish.
   minimap: null, // Function that updates the dots on the minimap.
   standings: null, // Karts in finishing order for the results and podium.
+  online: null, // The online race in progress, from net/online-race.js.
+  inRoom: false,
   hasUpdate: false,
   powers: null,
   effects: null,

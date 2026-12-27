@@ -83,7 +83,7 @@ export function showShowcase() {
 }
 
 export function goToMenu() {
-  if (race.hasUpdate) return location.reload();
+  if (race.hasUpdate && !race.inRoom) return location.reload();
   race.state = 'menu';
   solo.controller = null; // At the main menu, any controller can navigate and join.
   document.body.classList.remove('racing');

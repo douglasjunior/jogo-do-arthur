@@ -66,7 +66,10 @@ export function handleCollisions(dt) {
   const { karts, powers, clock } = race;
   for (let i = 0; i < karts.length; i++)
     for (let j = i + 1; j < karts.length; j++) {
-      const a = karts[i], b = karts[j], ds = P.signedTrackDistance(a.s, b.s), dd = a.d - b.d;
+      const a = karts[i], b = karts[j];
+      // Each device settles its own half of a collision, and other devices settle the rest.
+      if (a.driver === 'remote' && b.driver === 'remote') continue;
+      const ds = P.signedTrackDistance(a.s, b.s), dd = a.d - b.d;
       const scale = (size(a) + size(b)) / 2;
       const lateralOverlap = WIDTH * scale - Math.abs(dd), longitudinalOverlap = LENGTH * scale - Math.abs(ds);
       if (lateralOverlap < 0 || longitudinalOverlap < 0 || Math.abs(a.h - b.h) > 1.5 * scale) continue;
