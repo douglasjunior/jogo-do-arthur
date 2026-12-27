@@ -14,6 +14,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 
 ## Code
 
+- **Quality comes before compatibility with older versions.** Rewrite what needs rewriting instead of patching around it. Breaking changes are fine, saved data and online messages included.
 - Use plain JavaScript modules. The game has no build step, and its only dependency is Three.js from the npm package `three`. The browser loads it through the import map from `vendor/` URLs: `dev-server.mjs` serves those files from `node_modules`, and `.github/workflows/publish.yml` copies them into the published site, with Three.js's license. A new Three.js file must be listed in both places.
 - Use English throughout the repository. The README and everything the player reads or hears from a screen reader stay in Brazilian Portuguese. Write commit messages in English using Conventional Commits.
 - Comments explain why and describe the code as it works today. Keep change history out of comments.
@@ -38,6 +39,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/powers/` | Power rules, draws, and track items |
 | `src/powers/effects/` | Meshes, sparks, sounds, icons, and power warnings |
 | `src/sound/` | Engine sounds, effects, and music |
+| `src/sound/nearby.js`, `src/sound/distance.js` | Sounds that powers make while they last, and how loud each is from where the players are |
 | `src/ui/` | Menu, track selection, duo setup, podium, and help |
 | `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames |
 | `src/ui/podium.js` | The podium, which stands on the race's own track just past the start line, with the gate behind it |
@@ -65,12 +67,12 @@ Open the game with `?online` to see the globe button, which opens the room windo
 - A dropped link loses messages, so the news that decides a race (ready, green light, finish, and results) is repeated every second until the other side shows that it arrived.
 - From the pause panel, the host can end the race and take everyone back to the character selection, still in the room. A guest can only leave the room.
 - The world never pauses online. During a pause, a bot drives.
-- Raise `VERSION` in `messages.js` when a message changes, so devices on different versions cannot share a room.
+- Devices on different versions of the game cannot share a room. The server compares `GAME_VERSION` (`src/version.js`) when someone enters, and each publish gives it a new number.
 - On local addresses, `?online&delay=150&jitter=50&loss=5` simulates a bad network, and `&server=ws://localhost:3200/rooms` uses the local room server.
 
 ## Power rules and effects
 
-`race.powers` holds the items and decides what happens. `race.effects` builds the scene from that state and uses `local` to decide who hears the sounds. The rules call `ctx.notify` for one-off events. At each step, the effects update meshes and trails from the state. Events carry only numbers, strings, and booleans. Karts use their `id`, items use an `n` unique within the race, and positions use `s`, `d`, and `h`.
+`race.powers` holds the items and decides what happens. `race.effects` builds the scene from that state. **Every power has a sound that nearby players hear, whoever uses it.** Players hear in full what happens to them and what they throw, and `hear` in `effects.js` plays the rest by distance. Powers that last keep sounding through `updatePowerSounds` in `main.js`. The rules call `ctx.notify` for one-off events. At each step, the effects update meshes and trails from the state. Events carry only numbers, strings, and booleans. Karts use their `id`, items use an `n` unique within the race, and positions use `s`, `d`, and `h`.
 
 | Event | When it fires |
 |---|---|
@@ -88,7 +90,7 @@ When a rule uses a new kart or item field, include it in the snapshot schema and
 
 Track definitions live in `src/world/tracks.js`. Layout calculations live in `src/world/track.js`.
 
-- **Every track is 1,550 m per lap with 38 m of asphalt.** Use these dimensions for new tracks.
+- **Every track has 38 m of asphalt, and a lap is about 1,550 m.** The lap may be longer when a drawing needs it: staying close to Arthur's drawing matters more than an equal length. A drawing with many curves squeezed into a short lap gets turns that are too tight. Set `length` in the track's entry to change its lap.
 - Positions use `s` for meters from the start and `d` for meters to the side, negative on the left.
 - **The barrier wall moves in and out around the lap.** In `grass`, `base` sets the width on straights, `outside` adds room on the outside of curves, `shortcut` adds room on the inside, and `wave` varies the width around the lap. Grass automatically narrows near bridges, tunnels, and neighboring roads.
 - Use `limitAt(s, side)` or `onTrack(s, d)` to find the local limits. They vary around the track.
@@ -106,7 +108,7 @@ Track definitions live in `src/world/tracks.js`. Layout calculations live in `sr
 
 ## Adding a track
 
-1. Draw the layout as a function or list of points in `src/world/layouts.js`. Check that the road fits without touching itself where it should stay separate.
+1. Draw the layout as a function or list of points in `src/world/layouts.js`. Check that the road fits without touching itself where it should stay separate. Keep the drawing's shape, and give the lap more `length` if its curves get tighter than a radius of about 25 m.
 2. Add the track to `TRACKS` with its own `grass` settings.
 3. Create its theme in `src/world/themes/` and its music in `src/sound/tracks/`.
 4. Set the card and loading-screen colors in `style.css`.

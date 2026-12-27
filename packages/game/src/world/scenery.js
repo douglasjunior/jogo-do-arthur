@@ -5,9 +5,10 @@ import * as clouds from './themes/clouds.js';
 import * as candy from './themes/candy.js';
 import * as blocks from './themes/blocks.js';
 import * as northPole from './themes/north-pole.js';
+import * as stars from './themes/stars.js';
 
 // Build each track's world once in small pieces and keep it cached.
-const THEMES = { clouds, candy, blocks, northPole };
+const THEMES = { clouds, candy, blocks, northPole, stars };
 const worlds = TRACKS.map((p) => ({ theme: THEMES[p.theme], group: new THREE.Group(), buildIterator: null, ready: false }));
 
 export const worldReady = (i) => worlds[i].ready;

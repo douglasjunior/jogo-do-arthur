@@ -1,6 +1,6 @@
 # Jogo do Arthur
 
-Um jogo de kart em 3D que eu fiz junto com o meu filho, o Arthur. Muitas das ideias vieram dele, e duas das pistas ele mesmo desenhou no papel. O código foi desenvolvido com o [Claude](https://claude.com/claude-code).
+Um jogo de kart em 3D que eu fiz junto com o meu filho, o Arthur. Muitas das ideias vieram dele, e três das pistas ele mesmo desenhou no papel. O código foi desenvolvido com o [Claude](https://claude.com/claude-code).
 
 É inspirado em Mario Kart, mas com personagens, pistas, músicas e sons próprios.
 
@@ -19,14 +19,14 @@ Cada kart tem a sua força. Quem tem mais velocidade final vai mais rápido na r
 | ![Macaco Noturno](docs/screenshots/hero-night-monkey.jpg) | ![Aventureiro](docs/screenshots/hero-adventurer.jpg) | ![Dinoboy](docs/screenshots/hero-dinoboy.jpg) | ![Velocicar](docs/screenshots/hero-velocicar.jpg) | ![Kartidátilo](docs/screenshots/hero-kartidactyl.jpg) |
 | Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ |
 
-| Spinokart | Papai Noel | Nutella | Arthur | Chester |
-|:---:|:---:|:---:|:---:|:---:|
-| ![Spinokart](docs/screenshots/hero-spinokart.jpg) | ![Papai Noel](docs/screenshots/hero-santa.jpg) | ![Nutella](docs/screenshots/hero-nutella.jpg) | ![Arthur](docs/screenshots/hero-arthur.jpg) | ![Chester](docs/screenshots/hero-chester.jpg) |
-| Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ |
+| Spinokart | Papai Noel | Nutella | Arthur | Chester | Astrocar |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| ![Spinokart](docs/screenshots/hero-spinokart.jpg) | ![Papai Noel](docs/screenshots/hero-santa.jpg) | ![Nutella](docs/screenshots/hero-nutella.jpg) | ![Arthur](docs/screenshots/hero-arthur.jpg) | ![Chester](docs/screenshots/hero-chester.jpg) | ![Astrocar](docs/screenshots/hero-astrocar.jpg) |
+| Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ |
 
 ## As pistas
 
-Todas têm a mesma largura e o mesmo comprimento, e cada uma tem a sua música. Na grama o kart fica bem mais lento, mas com o turbo ligado dá para cortar caminho por dentro das curvas.
+Todas têm a mesma largura, e cada uma tem a sua música. Na grama o kart fica bem mais lento, mas com o turbo ligado dá para cortar caminho por dentro das curvas.
 
 ![Escolha de pista](docs/screenshots/track-selection.jpg)
 
@@ -53,6 +53,12 @@ O desenho do Arthur, em um mundo de bloquinhos, ao pôr do sol.
 Outro desenho dele, com aurora, luzes de Natal e três laços que passam por túneis de gelo.
 
 ![Noite no Polo Norte](docs/screenshots/north-pole-night.jpg)
+
+### Corrida nas Estrelas
+
+Mais um desenho do Arthur: uma base no espaço, no meio de uma batalha, com naves, tiros de laser e planetas no céu.
+
+![Corrida nas Estrelas](docs/screenshots/star-race.jpg)
 
 ## Jogar em dupla
 

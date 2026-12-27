@@ -54,13 +54,13 @@ function grassWidth({ pos, right, bend, step }, { base, outside, shortcut, wave 
 }
 
 // Divide the lap into N equal parts and cache position, direction, and curvature for each.
-function buildTrackLayout({ shape, height, start, grass }) {
+function buildTrackLayout({ shape, height, start, grass, length = LAP }) {
   const M = 6000, planarPath = typeof shape === 'function' ? shape : closedCurve(shape);
   const b = Array.from({ length: M + 1 }, (_, i) => { const [x, z] = planarPath(i / M); return new THREE.Vector3(x, height(i / M), z); });
   // Scale only the horizontal plane until the lap has the right length.
   const measureArcLengths = () => { const a = [0]; for (let i = 1; i <= M; i++) a.push(a[i - 1] + b[i].distanceTo(b[i - 1])); return a; };
   let accumulated = measureArcLengths();
-  for (let iteration = 0; iteration < 4; iteration++) { const e = LAP / accumulated[M]; for (const p of b) { p.x *= e; p.z *= e; } accumulated = measureArcLengths(); }
+  for (let iteration = 0; iteration < 4; iteration++) { const e = length / accumulated[M]; for (const p of b) { p.x *= e; p.z *= e; } accumulated = measureArcLengths(); }
   const total = accumulated[M];
   let pos = [];
   for (let i = 0, j = 0; i < N; i++) {

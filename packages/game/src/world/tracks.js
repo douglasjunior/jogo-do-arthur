@@ -1,6 +1,6 @@
-import { HEART, ARTHUR, NORTH_POLE, NORTH_POLE_CROSSINGS } from './layouts.js';
+import { HEART, ARTHUR, NORTH_POLE, NORTH_POLE_CROSSINGS, STARS } from './layouts.js';
 
-// Every track has the same length so races take about the same time.
+// The usual lap, so races take about the same time. A track whose drawing needs more room sets its own length.
 export const LAP = 1550; // Meters.
 export const ROAD_HALF_WIDTH = 19; // Distance from center to asphalt edge, the same on every track.
 const wave = (u, times) => Math.sin(u * times * Math.PI * 2);
@@ -50,6 +50,13 @@ export const TRACKS = [
     grass: { base: 2.5, outside: 22, shortcut: 26, wave: 11 },
     shape: NORTH_POLE,
     height: northPoleHeight,
+    start: 0,
+  },
+  {
+    id: 'stars', name: 'Corrida nas Estrelas', theme: 'stars', // Arthur drew this one too, start line included.
+    grass: { base: 2.5, outside: 20, shortcut: 22, wave: 12 },
+    shape: STARS,
+    height: (u) => 1.6 * wave(u, 3) + 0.9 * wave(u, 5),
     start: 0,
   },
 ];

@@ -247,7 +247,7 @@ body:not(.in-menu) #top #b-laps, body:not(.in-menu) #top #b-duo, body.duo #top #
 #tracks h2 { margin-bottom: 16px; font-size: clamp(26px, 5vh, 44px); color: var(--cream); text-shadow: 0 4px 0 var(--ink), 0 0 8px var(--ink); }
 #track-list { display: flex; justify-content: center; gap: clamp(8px, 2vw, 22px); width: 100%; }
 .track { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; flex: 0 1 230px; min-width: 0; padding: 12px 8px; border: 6px solid #fffaf0; border-radius: 26px; background: #a9dcff; line-height: 1.1; }
-.track.candy { background: #ffb9d8; } .track.blocks { background: #ffad7a; } .track.northPole { background: #8fa3ea; }
+.track.candy { background: #ffb9d8; } .track.blocks { background: #ffad7a; } .track.northPole { background: #8fa3ea; } .track.stars { background: #e09a66; }
 .track .minimap { width: 100%; height: clamp(84px, 24vh, 190px); }
 .track span { font-size: clamp(15px, 2.4vh, 21px); font-weight: 900; }
 /* The selected card grows, brightens, and shows a checkered flag. The others stay smaller and dimmed. */
@@ -267,6 +267,7 @@ body:not(.in-menu) #top #b-laps, body:not(.in-menu) #top #b-duo, body.duo #top #
 #tracks-loading .minimap { height: 34vh; width: 70vw; }
 #tracks-loading .moving-kart { fill: var(--fire); stroke: none; }
 #tracks-loading[data-track="northPole"] { background: radial-gradient(circle at 50% 25%, #5f7fd6 0, #14225c 60%); }
+#tracks-loading[data-track="stars"] { background: radial-gradient(circle at 50% 25%, #d98a4e 0, #0d132e 62%); }
 /* Show two tracks per row on phones in portrait orientation. */
 @media (max-width: 620px) and (orientation: portrait) {
   #track-list { display: grid; grid-template-columns: 1fr 1fr; }
