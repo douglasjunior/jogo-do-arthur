@@ -11,7 +11,8 @@ import { GAME_VERSION } from '../version.js';
 import { createSession } from '../net/session.js';
 import { buildRoomLink, readRoomCode, readServer } from '../net/room-link.js';
 import { startSound } from '../sound/sound.js';
-import { createOnlineRace, ASLEEP_MS, HOST_SILENCE_MS } from '../net/online-race.js';
+import { ASLEEP_MS } from '../net/race-recovery.js';
+import { createOnlineRace } from '../net/online-race.js';
 import { createBadNetwork, parseBadNetwork } from '../net/bad-network.js';
 import { decodeEvent, encodeEvent } from '../net/race-events.js';
 import { acceptRoomScreen, roomPlayers, roomScreenAction } from '../net/room-screen.js';
@@ -26,7 +27,7 @@ import { chooseSolo, closeDuo, duoOpen, openDuo } from './duo.js';
 import { showHint } from './fullscreen.js';
 import { preloadWorld } from './preload.js';
 
-const LOADING_FRAME_BUDGET = 9, PORTRAIT_FRAME_BUDGET = 3, REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_RELAY_MS = 2000; // Milliseconds.
+const LOADING_FRAME_BUDGET = 9, PORTRAIT_FRAME_BUDGET = 3, REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_SILENCE_MS = 5000; // Milliseconds.
 const server = readServer(location.href);
 const ENTRY_BUTTONS = ['b-online-create', 'b-online-join', 'b-online-invite', 'b-online-one', 'b-online-two'];
 const BRAVE_NOTICE_KEY = 'online-brave-notice';
@@ -47,7 +48,7 @@ let lastNumber = 0;
 let invitation = null; // The host's track and laps while waiting for devices to connect.
 let previousStart = null, activeRace = null; // The start message and original host shared by all participants.
 let roomScreen = null, heardScreenAt = null, sentScreen = null, sentScreenAt = -Infinity;
-let updatedAt = null, hostGoneAt = null; // Frame times: the last update, and when the race lost its host.
+let updatedAt = null;
 let sentChoicesAt = -Infinity, sentChoices = '';
 const characters = new Map(); // By device.
 const frame = P.newFrame();
@@ -160,7 +161,7 @@ function showRoom() {
       const hero = CHARACTERS[chosen[seat]];
       who.append(seat ? ' e ' : '', createPortrait(hero), ` ${hero?.name ?? 'Escolhendo…'}`);
     }
-    how.textContent = [device.host && 'criou a sala', device.self ? 'você' : link].filter(Boolean).join(' · ');
+    how.textContent = [device.host && 'anfitrião', device.self ? 'você' : link].filter(Boolean).join(' · ');
     li.append(who, how);
     return li;
   }));
@@ -260,16 +261,13 @@ function receive(from, channel, bytes) {
     if (acceptRoomScreen(roomScreen, event, from, hostId, state.epoch)) roomScreen = event;
     if (roomScreen.revision === event.revision) heardScreenAt = performance.now();
   } else {
-    const online = pending?.online ?? race.online;
-    // Once the room elects a new host, only its screen message can relay the previous results.
-    if (['results', 'cancel'].includes(event?.type) && from !== session.hostId) return;
-    // The current screen also carries the final order if the track is still being built.
-    if (!(pending && event?.type === 'results')) online?.receive(from, channel, bytes);
+    (pending?.online ?? race.online)?.receive(from, channel, bytes);
   }
 }
 
 function endRace() {
   invitation = pending = race.online = activeRace = null;
+  document.body.classList.remove('reconnecting');
   showWaiting('');
   if (!ownChoices) return;
   setLaps(ownChoices.laps);
@@ -310,10 +308,12 @@ function prepare(start, host) {
   pending = {
     start, track: TRACKS.findIndex(({ id }) => id === start.track),
     online: createOnlineRace({
-      number: start.race, grid: start.grid, me: session.deviceId, host, track, send,
-      now: () => current.timeOf(host), localNow: () => performance.now(), estimateTimes: finishTimes, onResults: finishOnline, onCancelled: returnToMenu, onLost: lostHost,
+      number: start.race, grid: start.grid, me: session.deviceId, track, send,
+      epoch: current.state.epoch, host: current.hostId, reportMissing: current.reportMissing, handover: current.handover,
+      now: (id) => current.timeOf(id), localNow: () => performance.now(), estimateTimes: finishTimes, onResults: finishOnline, onCancelled: returnToMenu, onLost: lostHost,
     }),
   };
+  pending.online.room(current.state);
   showWaiting('Montando a pista…');
 }
 
@@ -352,25 +352,26 @@ function buildPending() {
   startRace(start.grid.map((entry) => ({ ...entry,
     driver: entry.device === session.deviceId ? 'local' : entry.bot && online.isHost ? 'bot' : 'remote' })));
   $('countdown').hidden = true;
-  online.attach(race.karts, race.powers);
+  online.attach(race);
   if (helpOpen()) closeHelp();
-  // The host can also end the race for everyone and stay in the room.
-  $('b-menu').textContent = online.isHost ? 'Sair da corrida' : 'Sair da sala';
-  $('b-leave-room').hidden = !online.isHost;
   // The race does not wait for a hidden page or for a device that still has to be turned.
+  if (document.hidden) online.hide();
   if (document.hidden || !$('tilt').hidden || !$('no-sensor').hidden) pause(true);
 }
 
-// The results can still come from the next host's screen.
-function raceLostHost() {
-  const online = pending?.online ?? race.online;
-  if (!online || online.ended || session.info().some(({ id }) => id === online.host)) return false;
-  return !(roomGuest() && roomScreen?.epoch === session.state.epoch && roomScreen.results?.race === online.number);
+function updateRacePanel(online) {
+  const { frozen, isHost } = online;
+  if (frozen && helpOpen()) closeHelp();
+  document.body.classList.toggle('reconnecting', frozen);
+  $('pause').hidden = !frozen && !online.paused;
+  const label = isHost ? 'Sair da corrida' : 'Sair da sala';
+  if ($('b-menu').textContent !== label) $('b-menu').textContent = label;
+  $('b-leave-room').hidden = !frozen && !isHost;
 }
 
 function followRoomScreen() {
   const action = roomScreenAction(roomScreen, session.state.epoch, activeRace, previousStart, session.deviceId, seats);
-  if (action === 'menu') (raceLostHost() ? lostHost : returnToMenu)();
+  if (action === 'menu') returnToMenu();
   else if (action === 'start') prepare(roomScreen.start, roomScreen.raceHost);
   else if (action === 'results' && race.online) {
     race.online.followResults(roomScreen.results.standings);
@@ -395,20 +396,16 @@ export function updateOnline(frameTime) {
     if (tracksOpen()) closeTracks();
     invitation = null;
     followRoomScreen();
-    if (race.state === 'finished' && race.standings && performance.now() - (heardScreenAt ?? frameTime) > HOST_SILENCE_MS) {
+    if (race.state === 'finished' && race.standings && performance.now() - (heardScreenAt ?? frameTime) > RESULTS_SILENCE_MS) {
       return lostHost();
     }
   }
-  const hostGone = raceLostHost();
-  if (!hostGone) hostGoneAt = null;
-  else hostGoneAt ??= frameTime;
   if (pending?.online.ended) endRace();
-  // A host that leaves right after the finish may have given the results to the next host, who repeats them.
-  else if (hostGone && (!guest || frameTime - hostGoneAt > RESULTS_RELAY_MS)) lostHost();
   else if (pending) buildPending();
   else if (invitation) invite(devices);
   race.online?.update();
-  if (race.online && !invitation) showWaiting(!race.online.ended && race.online.untilGreen() === null ? 'Esperando todo mundo…' : '');
+  if (race.online) updateRacePanel(race.online);
+  if (race.online && !invitation) showWaiting(!race.online.frozen && !race.online.ended && race.online.untilGreen() === null ? 'Esperando todo mundo…' : '');
   shareCharacters(devices, frameTime);
   const own = ownCharacters();
   const people = roomPlayers(devices).map(({ device, self, seat }) => ({ self, hero: CHARACTERS[(self ? own : characters.get(device))?.[seat]] }));
@@ -428,7 +425,7 @@ export function updateOnline(frameTime) {
 
 export function leaveRoom(reason = '') {
   const previous = session;
-  session = roomScreen = sentScreen = heardScreenAt = previousStart = updatedAt = hostGoneAt = null;
+  session = roomScreen = sentScreen = heardScreenAt = previousStart = updatedAt = null;
   inviteCode = null;
   clearInviteAddress();
   clearTimeout(copyTimer);
@@ -455,7 +452,13 @@ async function enter(action) {
   const entering = session = createSession({
     version: GAME_VERSION, seats, url: server,
     onMessage: (...args) => { if (session === entering) receive(...args); },
-    onLost: () => { if (session === entering) leaveRoom('A conexão com a sala caiu.'); },
+    onState: (state) => {
+      if (session !== entering) return;
+      const online = pending?.online ?? race.online;
+      online?.room(state);
+      if (document.hidden) online?.hide();
+    },
+    onLost: () => { if (session === entering) leaveRoom(activeRace ? 'A conexão com o anfitrião caiu.' : 'A conexão com a sala caiu.'); },
   });
   for (const id of ENTRY_BUTTONS) $(id).disabled = true;
   say('Conectando…');

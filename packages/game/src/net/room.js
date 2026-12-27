@@ -9,6 +9,19 @@ const REJOIN_WINDOW_MS = 120_000;
 const RECONNECT_COOLDOWN_MS = 10_000;
 const FATAL_REJOIN_ERRORS = new Set(['room-not-found', 'rejoin-refused']);
 
+function validElection(message, previous) {
+  const { epoch, hostId, devices } = message;
+  if (!Number.isSafeInteger(epoch) || epoch < 1 || epoch < previous?.epoch) return false;
+  if (epoch === previous?.epoch && hostId !== previous.hostId) return false;
+  if (!Array.isArray(devices) || devices.length > 6) return false;
+  const ids = new Set();
+  for (const d of devices) {
+    if (typeof d?.id !== 'string' || !d.id || ids.has(d.id) || ![1, 2].includes(d.seats) || typeof d.online !== 'boolean') return false;
+    ids.add(d.id);
+  }
+  return ids.has(hostId);
+}
+
 function isPrivateHost(host) {
   if (!host) return false;
   if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]') return true;
@@ -165,6 +178,7 @@ export function createRoom({
         break;
       }
       case 'room.state':
+        if (!validElection(message, state)) return;
         state = message;
         onState?.(message);
         break;
@@ -250,6 +264,8 @@ export function createRoom({
     }),
     sendSignal: (to, signal) => send({ type: 'signal.send', to, signal }),
     reportPeers: (peers) => send({ type: 'peers.report', peers }),
+    reportMissing: (epoch) => send({ type: 'host.missing', epoch }),
+    handover: (epoch) => send({ type: 'host.handover', epoch }),
     requestTurn: () => send({ type: 'turn.request' }),
     reconnect() {
       if (closed || !token || pending) return false;

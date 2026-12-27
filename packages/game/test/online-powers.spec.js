@@ -6,7 +6,8 @@ import { decodeMotion } from '../src/net/motion-codec.js';
 import { BIG_JUMP, recoveryScale } from '../src/powers/transformations.js';
 import { TYPES } from '../src/powers/types.js';
 
-import { initialPowers, loadPowerRules } from './power-fixture.js';
+import { wrapRace, unwrapRace } from '../src/net/race-packet.js';
+import { raceWorld, initialPowers, loadPowerRules } from './power-fixture.js';
 
 let createPowers;
 beforeAll(async () => { createPowers = await loadPowerRules(); });
@@ -25,20 +26,21 @@ function room() {
     }));
     const powers = createPowers(() => karts, () => true, (k, seconds) => { k.turbo = seconds; return true; }, (e) => events.push(e));
     powers.prepareReset();
-    const online = createOnlineRace({ number: 7, me, host: 'host', grid, now: () => now, localNow: () => now,
-      send: (to, channel, bytes) => sent.push({ channel, bytes }), onCancelled() {}, onResults() {} });
-    online.attach(karts, powers);
+    const online = createOnlineRace({ number: 7, epoch: 1, me, host: 'host', grid, now: () => now, localNow: () => now,
+      send: (to, channel, bytes) => sent.push({ channel, bytes: unwrapRace(bytes, 7, 1).body, wire: bytes }), onCancelled() {}, onResults() {} });
+    const receive = (from, channel, bytes) => online.receive(from, channel, wrapRace(7, 1, 0, 'data', bytes));
+    online.attach(raceWorld(karts, powers));
     function deliver(other) {
-      for (const { channel, bytes } of sent.splice(0)) other.online.receive(me, channel, bytes);
+      for (const { channel, wire } of sent.splice(0)) other.online.receive(me, channel, wire);
     }
     const step = (dt) => { powers.beforeMove(dt); powers.step(dt, true); online.powerInput(); };
-    return { online, powers, karts, kart: karts[1], sent, events, deliver, step };
+    return { receive, online, powers, karts, kart: karts[1], sent, events, deliver, step };
   }
   const host = device('host'), guest = device('guest');
   guest.deliver(host);
   host.online.update();
   host.deliver(guest);
-  advance(START_DELAY_MS / 1000 + 0.01);
+  for (let i = 0; i < 4; i++) { advance(START_DELAY_MS / 4000 + 0.0025); host.online.update(); }
   function share(dt = 0.1) {
     advance(dt);
     host.online.share(dt);
@@ -99,7 +101,7 @@ describe('power packets', () => {
   it('predicts in place, drops old samples and never revives a burst projectile', () => {
     const { host, guest, packet, advance } = room();
     host.powers.missiles.push({ n: 1, owner: 1, target: -1, heading: 1, s: 100, d: 0, life: 10 });
-    const receive = (bytes) => guest.online.receive('host', 'state', bytes);
+    const receive = (bytes) => guest.receive('host', 'state', bytes);
     const first = encodePowers(packet());
     advance(0.2);
     receive(first);
@@ -120,7 +122,7 @@ describe('power packets', () => {
     expect(m.s).toBeCloseTo(134);
     advance(0.1);
     const stale = encodePowers(packet());
-    guest.online.receive('host', 'events', encodeEvent({ type: 'power', race: 7,
+    guest.receive('host', 'events', encodeEvent({ type: 'power', race: 7,
       event: { kind: 'burst', n: 1, owner: 1, who: -1, s: 140, d: 0, h: 1, withPower: 'missile' } }));
     receive(stale);
     expect(guest.powers.missiles).toEqual([]);
@@ -209,8 +211,8 @@ describe('guest inputs', () => {
     guest.kart.powerPressed = true;
     guest.step(0.01);
     const { bytes } = guest.sent.shift();
-    host.online.receive('other', 'events', bytes);
-    host.online.receive('guest', 'events', encodeEvent({ ...decodeEvent(bytes), control: 1 }));
+    host.receive('other', 'events', bytes);
+    host.receive('guest', 'events', encodeEvent({ ...decodeEvent(bytes), control: 1 }));
     expect(host.kart.uses).toBe(3);
     host.powers.grant(host.kart, 'shield');
     share();
@@ -220,8 +222,8 @@ describe('guest inputs', () => {
     guest.step(0.01);
     expect(guest.kart.power).toBe('shield');
     host.powers.grant(host.kart, 'turbo3');
-    host.online.receive('guest', 'events', bytes);
-    host.online.receive('guest', 'events', bytes);
+    host.receive('guest', 'events', bytes);
+    host.receive('guest', 'events', bytes);
     expect(host.kart.uses).toBe(2);
   });
 
@@ -234,14 +236,14 @@ describe('guest inputs', () => {
     expect(guest.powers.isBoxAvailable(box)).toBe(false);
     expect(guest.events.map((e) => e.kind)).toEqual(['picked']);
     const { bytes } = guest.sent.shift();
-    host.online.receive('guest', 'events', bytes);
+    host.receive('guest', 'events', bytes);
     expect(host.kart.drawUntil).toBe(0);
     Object.assign(host.kart, { s: box.s + 10, d: box.d });
-    host.online.receive('other', 'events', bytes);
-    host.online.receive('guest', 'events', encodeEvent({ ...decodeEvent(bytes), control: 2 }));
+    host.receive('other', 'events', bytes);
+    host.receive('guest', 'events', encodeEvent({ ...decodeEvent(bytes), control: 2 }));
     expect(host.kart.drawUntil).toBe(0);
-    host.online.receive('guest', 'events', bytes);
-    host.online.receive('guest', 'events', bytes);
+    host.receive('guest', 'events', bytes);
+    host.receive('guest', 'events', bytes);
     expect(host.events.length).toBe(1);
     share(0.01);
     expect(guest.events.length).toBe(1);
@@ -283,17 +285,17 @@ describe('guest inputs', () => {
   it('shares immediately after events, rejects foreign and late messages and stops after cancellation', () => {
     const { host, guest, packet } = room();
     host.online.share(0.01);
-    expect(host.sent).toEqual([]);
+    expect(host.sent.some(({ bytes }) => bytes[0] === KIND_POWERS)).toBe(false);
     host.powers.grant(host.karts[0], 'shield');
     host.powers.use(host.karts[0]);
     host.online.share(0.01);
     const bytes = host.sent.find((entry) => entry.bytes[0] === KIND_POWERS).bytes;
-    guest.online.receive('host', 'unknown', bytes);
-    guest.online.receive('other', 'state', bytes);
-    guest.online.receive('host', 'state', encodePowers({ ...packet(), race: 6 }));
-    guest.online.receive('host', 'state', encodePowers({ ...packet(), time: 99999 }));
+    guest.receive('host', 'unknown', bytes);
+    guest.receive('other', 'state', bytes);
+    guest.receive('host', 'state', encodePowers({ ...packet(), race: 6 }));
+    guest.receive('host', 'state', encodePowers({ ...packet(), time: 99999 }));
     expect(guest.karts[0].shield).toBe(0);
-    guest.online.receive('host', 'events', encodeEvent({ type: 'cancel', race: 7 }));
+    guest.receive('host', 'events', encodeEvent({ type: 'cancel', race: 7 }));
     host.deliver(guest);
     expect(guest.events).toEqual([]);
     expect(guest.karts[0].shield).toBe(0);
@@ -328,7 +330,7 @@ it('lands a thrown web silently on a follower, even if the sample crosses its la
   const bytes = encodePowers(packet());
   const start = host.powers.webs[0].s;
   advance(1);
-  guest.online.receive('host', 'state', bytes);
+  guest.receive('host', 'state', bytes);
   expect(guest.powers.webs[0].s).toBeCloseTo(start + 39);
   expect(guest.powers.webs[0].h).toBe(0);
   expect(guest.events).toEqual([]);
@@ -342,18 +344,18 @@ it('drops late effects and inputs after results and never restarts an expired ju
   host.online.moveRemote(host.kart, 0.2);
   host.step(0.2);
   const second = encodePowers(packet());
-  guest.online.receive('host', 'state', first);
+  guest.receive('host', 'state', first);
   advance(0.6);
   guest.step(0.1);
-  guest.online.receive('host', 'state', second);
+  guest.receive('host', 'state', second);
   expect(guest.kart.tumble).toBe(0);
   host.kart.tumble = 0;
   host.powers.grant(host.kart, 'rocket');
   const results = grid.map(({ id }) => ({ id, finished: 0, time: 10 + id }));
   guest.online.followResults(results);
   host.online.followResults(results);
-  host.online.receive('guest', 'events', encodeEvent({ type: 'use', id: 1, race: 7, control: 0, seq: 1, aim: 0 }));
-  guest.online.receive('host', 'events', encodeEvent({ type: 'power', race: 7, event: { kind: 'lost', who: 1 } }));
+  host.receive('guest', 'events', encodeEvent({ type: 'use', id: 1, race: 7, control: 0, seq: 1, aim: 0 }));
+  guest.receive('host', 'events', encodeEvent({ type: 'power', race: 7, event: { kind: 'lost', who: 1 } }));
   expect(guest.events).toEqual([]);
   expect(host.kart.power).toBe('rocket');
 });
@@ -410,7 +412,7 @@ it('expires old items without deciding a collision or playing a burst', () => {
   }
   const bytes = encodePowers(packet());
   advance(32);
-  guest.online.receive('host', 'state', bytes);
+  guest.receive('host', 'state', bytes);
   for (const list of ['missiles', 'boomerangs', 'traps', 'webs']) expect(guest.powers[list]).toEqual([]);
   expect(guest.events).toEqual([]);
 });

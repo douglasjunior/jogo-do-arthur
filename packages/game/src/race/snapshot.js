@@ -1,4 +1,4 @@
-import { race } from './state.js';
+import { race as currentRace } from './state.js';
 import { HOP, BIG_JUMP } from '../powers/transformations.js';
 
 // Types also define the binary format. Timestamps use their corresponding clock.
@@ -26,7 +26,7 @@ function select(object, fields) {
   return data;
 }
 
-export function takeSnapshot() {
+export function takeSnapshot(race = currentRace) {
   const data = select(race, RACE_FIELDS);
   data.standings = race.karts.length ? race.standings?.map((k) => k.id) ?? null : null;
   const karts = race.karts.map((k) => ({
@@ -37,7 +37,7 @@ export function takeSnapshot() {
   return { race: data, karts, powers: race.powers.copy() };
 }
 
-export function applySnapshot(snapshot) {
+export function applySnapshot(snapshot, race = currentRace) {
   const karts = new Map(race.karts.map((k) => [k.id, k]));
   if (snapshot.karts.length !== karts.size || snapshot.karts.some((k) => !karts.has(k.id)))
     throw new RangeError('The snapshot must contain the same karts as the race.');

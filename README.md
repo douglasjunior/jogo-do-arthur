@@ -16,6 +16,8 @@ Toque no globo 🌐, escolha quantos vão jogar neste aparelho e toque em **Cria
 
 Na sala cabem até 6 pessoas, com 1 ou 2 jogadores por aparelho.
 
+Se a conexão com o anfitrião cair, aparece **Tentando reconectar…**. A corrida para e volta de onde parou quando ele voltar ou outro aparelho assumir.
+
 ## Os personagens
 
 Cada kart tem a sua força. Quem tem mais velocidade final vai mais rápido na reta; quem tem mais arrancada volta a correr antes, depois de uma batida ou de uma curva.

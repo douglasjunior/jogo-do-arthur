@@ -22,6 +22,9 @@ h2 { font-size: 30px; font-weight: 900; line-height: 1.1; }
 .selection { display: flex; align-items: center; gap: 14px; }
 .large { background: var(--fire); color: #fff; font-size: 30px; font-weight: 900; padding: 14px 38px; border-radius: 22px; box-shadow: 0 7px 0 #a83300; }
 #pause { inset: 0; margin: auto; width: min(400px, 88vw); height: fit-content; background: var(--cream); padding: 28px; border-radius: 28px; align-items: center; text-align: center; box-shadow: 0 10px 0 #2b245655; }
+body:not(.reconnecting) #reconnecting,
+body.reconnecting :is(#top, #touch, #countdown, #pause > :not(#reconnecting, #b-leave-room)) { display: none; }
+#reconnecting { font-size: clamp(20px, 5vw, 28px); }
 #pause button:not(.large) { background: #ece4f7; }
 /* Keep the podium title above and the buttons below so neither covers a character. */
 #finish { inset: 0; padding: calc(22px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom)); align-items: center; gap: 4px; text-align: center; color: var(--cream); text-shadow: 0 3px 0 var(--ink), 0 0 8px var(--ink); pointer-events: none; }

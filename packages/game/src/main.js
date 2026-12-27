@@ -72,7 +72,8 @@ function raceOnTrack(device) {
 }
 // A guest that leaves an online race also leaves the room, and a bot takes over. The host ends the race for everyone.
 function leaveRace() {
-  if (race.online?.isHost) cancelOnlineRace();
+  if (race.online?.frozen) leaveRoom();
+  else if (race.online?.isHost) cancelOnlineRace();
   else if (race.inRoom) leaveRoom();
   else goToMenu();
 }
@@ -82,7 +83,7 @@ function returnFromTracks() {
 }
 // Powers in use keep sounding, and rivals' powers are heard when they come close.
 function updatePowerSounds() {
-  const karts = race.state === 'racing' || race.state === 'finished' ? race.karts : [], rivals = karts.filter((k) => !k.local);
+  const karts = !race.online?.frozen && (race.state === 'racing' || race.state === 'finished') ? race.karts : [], rivals = karts.filter((k) => !k.local);
   const distance = (x) => distanceToPlayers(race.locals, x), closest = (items) => (karts.length ? Math.min(...items.map(distance)) : Infinity);
   // Players hear their own giant and rocket in their engine, and their own comet in the music.
   const loud = rivals.filter((k) => k.giant > 0 || k.rocket > 0).sort((a, b) => distance(a) - distance(b))[0];
@@ -110,7 +111,8 @@ function gameLoop(frameTime) {
   else if (race.state === 'menu') updateShowcase();
   updateOnline(frameTime);
   const roomHost = race.inRoom && !roomGuest();
-  if (race.state !== 'paused') for (let r = dt; r > 0; r -= 1 / 60) {
+  const frozen = race.online?.frozen;
+  if (!frozen && race.state !== 'paused') for (let r = dt; r > 0; r -= 1 / 60) {
     if (race.online) race.online.lag = Math.max(0, r - 1 / 60);
     step(Math.min(r, 1 / 60), roomHost);
     C.endFrame();
@@ -118,12 +120,12 @@ function gameLoop(frameTime) {
   race.online?.share(dt);
   if (race.inRoom) shareRoomScreen(frameTime);
   // A paused scene stays still, so rendering it occasionally saves battery.
-  if (race.state !== 'paused' || frameTime - lastDrawAt > PAUSED_RENDER_INTERVAL) { draw(dt); lastDrawAt = frameTime; }
+  if (!frozen && (race.state !== 'paused' || frameTime - lastDrawAt > PAUSED_RENDER_INTERVAL)) { draw(dt); lastDrawAt = frameTime; }
   // During the countdown the player can hear and rev the engine while stationary.
   const available = race.state === 'countdown';
   S.updateEngineSounds(race.locals.map((k) => ({
     speed: k.v, throttle: available && k.driver === 'local' ? C.input(k.slot).throttle : k.accelerating, available, rocket: k.rocket > 0, giant: k.giant > 0,
-    active: available || race.state === 'racing', high: PLAYERS === 1 ? 1 : 0.7,
+    active: !frozen && (available || race.state === 'racing'), high: PLAYERS === 1 ? 1 : 0.7,
   })));
   updatePowerSounds();
   S.updateAudio();
@@ -158,6 +160,7 @@ $('b-podium-leave').onclick = () => { if (roomGuest()) leaveRoom(); };
   };
 });
 const toggleHelp = () => {
+  if (race.online?.frozen) return;
   if (helpOpen()) return closeHelp();
   if (duoOpen() || onlineOpen()) return;
   pause(true);
@@ -194,7 +197,7 @@ C.events.leave = () => {
   else if (onlineOpen()) closeOnline();
   else if (helpOpen()) return;
   else if (tracksOpen()) returnFromTracks();
-  else if (isPaused()) leaveRace();
+  else if (race.online?.frozen || isPaused()) leaveRace();
   else if (isOnPodium() && roomGuest()) leaveRoom();
   else C.events.replay(); // On the podium, the secondary button replays the race.
 };
@@ -213,7 +216,13 @@ C.events.confirm = (origin, device) => {
 for (const t of ['pointerup', 'keydown']) { addEventListener(t, S.startSound); addEventListener(t, onUserGesture); }
 // A click clears focus so Space fires the power instead of pressing the same button again.
 document.addEventListener('click', (e) => e.target.closest('button')?.blur());
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); S.setAudioHidden(document.hidden); });
+function backgroundRace() {
+  race.online?.hide();
+  if (race.online?.frozen) race.online.pause(true);
+  else pause(true);
+}
+addEventListener('pagehide', () => { if (race.online) backgroundRace(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) backgroundRace(); S.setAudioHidden(document.hidden); });
 addEventListener('pageshow', () => S.setAudioHidden(false));
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('contextmenu', (e) => { if (e.target.id !== 'online-link') e.preventDefault(); });

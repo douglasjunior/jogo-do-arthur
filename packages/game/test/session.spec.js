@@ -87,6 +87,9 @@ describe('session', () => {
       ],
     });
 
+    session.reportMissing(1);
+    session.handover(1);
+    expect(ws.sent.slice(-2)).toEqual([{ type: 'host.missing', epoch: 1 }, { type: 'host.handover', epoch: 1 }]);
     expect(session.hostId).toBe('dev-1');
     expect(session.isHost).toBe(false);
     expect(pcFactory.instances).toHaveLength(2);

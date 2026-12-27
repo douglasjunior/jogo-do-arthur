@@ -12,6 +12,7 @@ function makeKart(overrides = {}) {
   return {
     id: 4,
     control: 3,
+    lap: 2,
     turbo: false,
     guided: false,
     s: 1234.5,
@@ -37,7 +38,7 @@ describe('motion-codec', () => {
 
     expect(bytes[0]).toBe(KIND_CLIENT);
     expect(bytes[0]).toBeGreaterThanOrEqual(16);
-    expect(bytes.byteLength).toBe(12 + 2 * 23);
+    expect(bytes.byteLength).toBe(12 + 2 * 24);
 
     const decoded = decodeMotion(bytes);
     expect(decoded.kind).toBe('client');
@@ -46,6 +47,7 @@ describe('motion-codec', () => {
     expect(decoded.karts).toHaveLength(2);
     expect(decoded.karts[0].id).toBe(4);
     expect(decoded.karts[0].control).toBe(12);
+    expect(decoded.karts[0].lap).toBe(2);
     expect(decoded.karts[0].turbo).toBe(true);
     expect(decoded.karts[0].guided).toBe(true);
     expect(decoded.karts[1].guided).toBe(false);
@@ -141,7 +143,7 @@ describe('motion-codec', () => {
 
     // Duplicate ids
     const twoKarts = encodeClientMotion({ race: 1, time: 50, karts: [makeKart({ id: 2 }), makeKart({ id: 3 })] });
-    expect(decodeMotion(mutate(twoKarts, (v) => v.setUint8(12 + 23, 2)))).toBeNull();
+    expect(decodeMotion(mutate(twoKarts, (v) => v.setUint8(12 + 24, 2)))).toBeNull();
 
     // Host-specific invalid lap / finished
     const baseHost = encodeHostMotion({ race: 1, time: 50, karts: [makeKart({ lap: 1, finished: 0 })] });

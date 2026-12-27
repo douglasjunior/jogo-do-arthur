@@ -286,6 +286,8 @@ export function createSession({
       peers.clear();
       room.leave();
     },
+    reportMissing: room.reportMissing,
+    handover: room.handover,
     sendTo(id, channel, bytes) {
       const peer = peers.get(id);
       if (!peer) return false;

@@ -5,7 +5,7 @@ export const KIND_CLIENT = 16;
 export const KIND_HOST = 17;
 
 const HEADER_BYTES = 12;
-const CLIENT_KART_BYTES = 23;
+const CLIENT_KART_BYTES = 24;
 const HOST_KART_BYTES = 25;
 const MAX_RACE = 65535;
 const MAX_ID = 5;
@@ -85,11 +85,11 @@ function encode(kind, maxKarts, stride, packet) {
     const offset = HEADER_BYTES + i * stride;
     writeCommonKart(view, offset, kart);
     seen.add(kart.id);
+    assertValid(isIntInRange(kart.lap, 1, MAX_LAP), 'Lap out of range.');
+    view.setUint8(offset + CLIENT_KART_BYTES - 1, kart.lap);
     if (kind === KIND_HOST) {
-      assertValid(isIntInRange(kart.lap, 1, MAX_LAP), 'Lap out of range.');
       assertValid(isIntInRange(kart.finished, 0, MAX_FINISHED), 'Finished place out of range.');
-      view.setUint8(offset + CLIENT_KART_BYTES, kart.lap);
-      view.setUint8(offset + CLIENT_KART_BYTES + 1, kart.finished);
+      view.setUint8(offset + CLIENT_KART_BYTES, kart.finished);
     }
   }
   return bytes;
@@ -158,11 +158,11 @@ export function decodeMotion(bytes) {
       steering: rawSteering / STEER_SCALE,
       h,
     };
+    kart.lap = view.getUint8(offset + CLIENT_KART_BYTES - 1);
+    if (kart.lap < 1 || kart.lap > MAX_LAP) return null;
     if (isHost) {
-      const lap = view.getUint8(offset + CLIENT_KART_BYTES);
-      const finished = view.getUint8(offset + CLIENT_KART_BYTES + 1);
-      if (lap < 1 || lap > MAX_LAP || finished > MAX_FINISHED) return null;
-      kart.lap = lap;
+      const finished = view.getUint8(offset + CLIENT_KART_BYTES);
+      if (finished > MAX_FINISHED) return null;
       kart.finished = finished;
     }
     karts.push(kart);

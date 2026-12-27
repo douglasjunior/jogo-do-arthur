@@ -1,8 +1,8 @@
 import { followStatus, heldPower } from './status.js';
 
-export function createFollower(karts, lists, clock, advance) {
+export function createFollower(karts, lists, clock, advance, simulated) {
   const burst = new Set(), hits = karts.map(() => ({ tumble: 0, squashed: 0 }));
-  let offset, latest, simulated = 0;
+  let offset, latest;
 
   function remove(n) {
     burst.add(n);
@@ -40,7 +40,7 @@ export function createFollower(karts, lists, clock, advance) {
     for (const k of karts) {
       const status = packet.karts[k.id];
       if (!pending(k.id, status.seq)) heldPower(k, status);
-      for (const key of ['jump', 'tumbleStartHeight', 'giantStartScale', 'squashedBy', 'protectedUntil', 'rocketStartedAt', 'shieldStartedAt'])
+      for (const key of ['useDeadline', 'jump', 'tumbleStartHeight', 'giantStartScale', 'squashedBy', 'protectedUntil', 'rocketStartedAt', 'shieldStartedAt'])
         k[key] = status[key];
     }
     lists.boxes.forEach((box, i) => { box.hiddenUntil = Math.max(packet.boxes[i], hidden[i]); });

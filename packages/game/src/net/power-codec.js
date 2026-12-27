@@ -5,8 +5,9 @@ import { DURATIONS } from '../powers/status.js';
 
 export const KIND_POWERS = 19;
 const HEADER = { time: 'clock', powersTime: 'clock' };
+const PRIVATE = { number: 'short', lastMissileAgainstHuman: 'lastMissile' };
 const STATUS = { seq: 'seq' };
-for (const key of ['power', 'drawUntil', 'uses', 'goldenTurboUntil', 'protectedUntil', 'jump', 'tumbleStartHeight',
+for (const key of ['power', 'drawUntil', 'useDeadline', 'uses', 'goldenTurboUntil', 'protectedUntil', 'jump', 'tumbleStartHeight',
   'giantStartScale', 'squashedBy', 'rocketStartedAt', 'shieldStartedAt']) STATUS[key] = KART_FIELDS[key];
 for (const key of Object.keys(DURATIONS)) STATUS[key] = 'powerTimestamp';
 const BOX = { hiddenUntil: 'powerTimestamp' };
@@ -22,6 +23,7 @@ export function encodePowers({ race, time, powers, karts, sequences }) {
   io.byte(KIND_POWERS);
   io.short(race);
   writeFields(io, HEADER, { time, powersTime: powers.time }, base);
+  writeFields(io, PRIVATE, powers, base);
   for (const k of karts) {
     const data = { ...k, seq: sequences[k.id], jump: k.jump ? JUMPS.indexOf(k.jump) : 0 };
     for (const key of Object.keys(DURATIONS)) {
@@ -47,6 +49,10 @@ function check(ok) {
 
 function readStatus(io, base) {
   const k = readFields(io, STATUS, base);
+  return checkStatus(k, base);
+}
+
+function checkStatus(k, base) {
   validateKart(k);
   k.jump = JUMPS[k.jump];
   for (const [key, duration] of Object.entries(DURATIONS)) {
@@ -68,6 +74,10 @@ function readItem(io, base, name, seen) {
   const { fields, timer } = LISTS[name];
   const item = readFields(io, fields, base);
   if (timer && item[timer]) item[timer] -= base.powers;
+  return checkItem(item, base, name, seen);
+}
+
+function checkItem(item, base, name, seen) {
   check(item.n > 0 && !seen.has(item.n));
   seen.add(item.n);
   check(Math.abs(item.s) <= 105_000 && Math.abs(item.d) <= 200);
@@ -84,6 +94,34 @@ function readItem(io, base, name, seen) {
   return item;
 }
 
+// A full backup uses remaining durations. Convert it to the same validated deadlines
+// the follower uses for real-time samples so it can advance either one to the stop.
+export function backupPowers({ powers, karts }, time) {
+  const base = { powers: powers.time }, seen = new Set(), items = {};
+  try {
+    check(powers.number < 65535 && powers.lastMissileAgainstHuman <= powers.time);
+    const statuses = karts.map((kart) => {
+      const k = { ...kart };
+      for (const key of Object.keys(DURATIONS)) {
+        if (k[key]) k[key] = powers.time + k[key] * (key === 'tumble' ? JUMPS[k.jump].duration : 1);
+      }
+      return checkStatus(k, base);
+    });
+    const boxes = powers.boxes.map(({ s, d, hiddenUntil }) => {
+      check(Math.abs(s) < 105000 && Math.abs(d) <= 200 && hiddenUntil >= 0 && hiddenUntil <= powers.time + 5.001);
+      return hiddenUntil;
+    });
+    for (const [name, { max }] of Object.entries(LISTS)) {
+      check(powers[name].length <= max);
+      items[name] = powers[name].map((item) => checkItem(item, base, name, seen));
+    }
+    return { time, powersTime: powers.time, karts: statuses, boxes, items,
+      number: powers.number, lastMissileAgainstHuman: powers.lastMissileAgainstHuman };
+  } catch {
+    return null;
+  }
+}
+
 export function decodePowers(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes[0] !== KIND_POWERS) return null;
   const io = reader(bytes), base = { references: new Set() };
@@ -92,6 +130,8 @@ export function decodePowers(bytes) {
     const race = io.short(), { time, powersTime } = readFields(io, HEADER, base);
     check(race && time >= 0 && time <= Number.MAX_SAFE_INTEGER && powersTime >= 0 && powersTime <= 36_000);
     base.powers = powersTime;
+    const { number, lastMissileAgainstHuman } = readFields(io, PRIVATE, base);
+    check(lastMissileAgainstHuman <= powersTime);
     const karts = Array.from({ length: 6 }, () => readStatus(io, base));
     const boxes = Array.from({ length: 24 }, () => {
       const { hiddenUntil } = readFields(io, BOX, base);
@@ -104,7 +144,7 @@ export function decodePowers(bytes) {
       check(length <= max);
       items[name] = Array.from({ length }, () => readItem(io, base, name, seen));
     }
-    return io.finishedReading() ? { race, time, powersTime, karts, boxes, items } : null;
+    return io.finishedReading() ? { race, time, powersTime, karts, boxes, items, number: Math.max(number, ...seen), lastMissileAgainstHuman } : null;
   } catch {
     return null;
   }

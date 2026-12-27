@@ -34,9 +34,9 @@ export function hostPowers({ race, karts, powers, now, broadcast, active, contro
   };
 }
 
-export function guestPowers({ race, karts, powers, now, localNow, slots, send, clock }) {
+export function guestPowers({ race, karts, powers, now, localNow, slots, send, clock, sequences }) {
   const follower = powers.follow(clock);
-  const sequences = new Uint8Array(karts.length), waiting = new Map();
+  const waiting = new Map();
   const hidden = powers.boxes.map(() => 0), touching = new Set();
   const predictedPicks = new Set(), predictedBoosts = karts.map(() => 0);
   // Track lengths can differ by a rounding error across browsers.
@@ -53,6 +53,13 @@ export function guestPowers({ race, karts, powers, now, localNow, slots, send, c
 
   function request(k, fields) {
     send(encodeEvent({ race, id: k.id, control: slots[k.id].control, ...fields }));
+  }
+
+  function accept(packet) {
+    if (packet.time > now() + 1000 || packet.time <= latest?.time) return;
+    latest = packet;
+    follower.accept(packet, pending, hidden);
+    return true;
   }
 
   function input() {
@@ -82,12 +89,15 @@ export function guestPowers({ race, karts, powers, now, localNow, slots, send, c
 
   return {
     input,
+    accept,
+    settle() {
+      if (!latest) return;
+      for (const id of waiting.keys()) heldPower(karts[id], latest.karts[id]);
+      powers.boxes.forEach((box, i) => { box.hiddenUntil = latest.boxes[i]; });
+    },
     state(bytes) {
       const packet = decodePowers(bytes);
-      if (!packet || packet.race !== race || packet.time > now() + 1000 || packet.time <= latest?.time) return;
-      latest = packet;
-      follower.accept(packet, pending, hidden);
-      return true;
+      if (packet?.race === race) return accept(packet);
     },
     effect(event) {
       if (event.kind === 'burst') follower.remove(event.n);

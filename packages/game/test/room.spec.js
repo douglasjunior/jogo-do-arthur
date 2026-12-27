@@ -107,6 +107,9 @@ describe('room', () => {
       devices: [{ id: 'dev-1', seats: 2, online: true }],
     };
     ws.triggerMessage(stateMsg);
+    for (const patch of [{ epoch: 0 }, { epoch: 1.5 }, { hostId: 'dev-2' }, { devices: null },
+      { devices: [null] }, { devices: [] }, { devices: [...stateMsg.devices, ...stateMsg.devices] }])
+      ws.triggerMessage({ ...stateMsg, ...patch });
     expect(room.state).toEqual(stateMsg);
     expect(states).toEqual([stateMsg]);
 

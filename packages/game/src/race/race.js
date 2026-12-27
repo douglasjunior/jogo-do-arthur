@@ -106,7 +106,7 @@ export function pause(force) {
 
 // The other players keep racing, so only the panel opens while a bot drives.
 function pauseOnline(force) {
-  if (race.state !== 'racing' && race.state !== 'countdown') return;
+  if (race.online.frozen || (race.state !== 'racing' && race.state !== 'countdown')) return;
   const on = force || !race.online.paused;
   race.online.pause(on);
   $('pause').hidden = !on;

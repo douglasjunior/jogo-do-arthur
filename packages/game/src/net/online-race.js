@@ -1,6 +1,9 @@
 // One online race as seen by this device. Each device simulates the karts played on it, and the host also
 // simulates the rivals and decides the start, the finishing order, and the end. Times are in host time.
 
+import { takeSnapshot, applySnapshot } from '../race/snapshot.js';
+import { FREEZE_MS, createRecovery } from './race-recovery.js';
+import { packState } from './race-packet.js';
 import { createHostControl, isNewer } from './control.js';
 import { createFinishBook, createReadyGate } from './host.js';
 import { decodeMotion, encodeClientMotion, encodeHostMotion } from './motion-codec.js';
@@ -11,43 +14,184 @@ import { stepTumble } from '../powers/transformations.js';
 import { createRemoteMotion } from './remote-motion.js';
 
 export const START_DELAY_MS = 4200; // The countdown plus time for the message to reach everyone.
-export const HOST_SILENCE_MS = 5000;
-export const START_SILENCE_MS = 40_000; // Longer than the host waits for the slowest device.
+
 const DEVICE_INTERVAL = 1 / 30, HOST_INTERVAL = 1 / 20;
 const FLAME = 0.1; // Seconds of turbo flames left after the last sample that had them.
 const FUTURE_LIMIT_MS = 1000;
 const REPEAT_INTERVAL_MS = 1000; // News that decides the race is repeated, because a dropped link loses messages.
-export const ASLEEP_MS = 1000; // A longer gap between frames means this device was asleep.
 
 // The grid is the one in the start message. Send(device, channel, bytes) and now() come from the session.
 // Silence is measured with localNow() because now() shifts as the clocks synchronize.
-export function createOnlineRace({ number, grid, me, host, now, localNow, send, track, estimateTimes, onResults, onCancelled, onLost }) {
-  const isHost = me === host, startedAt = localNow();
+export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, localNow, send: transmit, reportMissing, handover, track, estimateTimes, onResults, onCancelled, onLost }) {
+  const startedAt = localNow();
   const devices = [...new Set(grid.filter((entry) => !entry.bot).map((entry) => entry.device))];
   const others = devices.filter((device) => device !== me);
   const humans = grid.filter((entry) => !entry.bot).map((entry) => entry.id);
   const mine = (id) => grid[id].device === me;
+  const sequences = new Uint8Array(grid.length);
   const newMotion = () => createRemoteMotion(track);
   const slots = grid.map(() => ({ kart: null, control: 0, motion: newMotion(), latest: null }));
-  const control = createHostControl(), gate = createReadyGate(devices, now()), book = createFinishBook(humans);
-  for (const entry of grid) if (!entry.bot && entry.device !== host) control.own(entry.id, entry.device);
-  let greenLightAt = null, order = null, standings = null, heardHostAt = null, silenceFrom = startedAt, updatedAt = startedAt, repeatedAt = startedAt, attached = false, paused = false, ended = false, sinceSent = 0;
-
-  let powerSync;
+  let control, powerSync, world, checkpoint, lastCheckpoint = -Infinity;
+  let greenLightAt = null, order = null, standings = null, repeatedAt = startedAt, paused = false, ended = false, sinceSent = 0;
+  let offset = timeOf(host) - startedAt, lastFrame = startedAt;
+  const now = () => timeOf(recovery.host);
+  // A departing peer may already be gone from the session's clock table. While this device sleeps,
+  // the others keep racing only until they notice the silence.
+  function remaining() {
+    return greenLightAt === null ? null : greenLightAt - Math.min(localNow(), lastFrame + FREEZE_MS) - offset;
+  }
+  const recovery = createRecovery({
+    number, me, host, epoch, others, localNow, now, send: transmit, reportMissing, handover, remaining,
+    onFreeze() {
+      for (const slot of slots) slot.justTaken = localNow() - slot.takeoverAt < 750;
+    },
+    changeHost, acceptAck, save, restore, schedule, acknowledge,
+    lose() { ended = true; onLost(); },
+  });
+  const send = recovery.send;
+  const gate = createReadyGate(devices, localNow());
+  let book = createFinishBook(humans);
   const broadcast = (channel, bytes) => { for (const device of others) send(device, channel, bytes); };
   const raceTime = (lag = 0) => (greenLightAt === null ? 0 : Math.max(0, (now() - greenLightAt) / 1000 - lag));
   const sayGo = (device) => send(device, 'events', encodeEvent({ type: 'go', race: number, greenLightAt }));
 
-  const sayReady = () => send(host, 'events', encodeEvent({ type: 'ready', race: number }));
-  const sayFinish = (id) => send(host, 'events', encodeEvent({ type: 'finish', race: number, id, time: slots[id].kart.time, control: slots[id].control }));
+  const sayReady = () => send(recovery.host, 'events', encodeEvent({ type: 'ready', race: number }));
+  const sayFinish = (id) => send(recovery.host, 'events', encodeEvent({ type: 'finish', race: number, id, time: slots[id].kart.time, control: slots[id].control }));
   const sayResults = () => broadcast('events', encodeEvent({ type: 'results', race: number, standings }));
-  const hear = (from) => { if (from === host) heardHostAt = silenceFrom = localNow(); };
+
+  function configureDrivers() {
+    control = createHostControl();
+    for (const { id, device, bot } of grid) {
+      const slot = slots[id];
+      slot.motion.reset();
+      slot.latest = null;
+      slot.takeoverAt = -Infinity;
+      slot.justTaken = false;
+      slot.kart.driver = mine(id) ? paused ? 'bot' : 'local' : bot && recovery.isHost ? 'bot' : 'remote';
+      if (recovery.isHost && !bot && !mine(id)) control.own(id, device, slot.control);
+    }
+    const options = { race: number, powers: world.powers, karts: world.karts, now };
+    powerSync = recovery.isHost
+      ? hostPowers({ ...options, broadcast, control, active: () => !ended && !recovery.frozen })
+      : guestPowers({ ...options, localNow, slots, sequences, clock: () => now() / 1000 - online.lag,
+        send: (bytes) => send(recovery.host, 'events', bytes) });
+  }
+
+  function save(at, left) {
+    return packState(takeSnapshot(world), slots.map((slot) => slot.control), at, left);
+  }
+
+  function backup() {
+    lastCheckpoint = localNow();
+    const at = now();
+    recovery.checkpoint(save(at, greenLightAt - at));
+  }
+
+  // Feed newer backup samples through the same prediction as ordinary packets. The live
+  // karts and items are then already at the frozen instant, even if two elections overlap.
+  function keepCheckpoint(state) {
+    if (checkpoint && state.at < checkpoint.at) return;
+    checkpoint = state;
+    powerSync.accept(state.sample);
+    receiveHost(recovery.host, {
+      time: state.at,
+      karts: state.snapshot.karts.map((k) => ({ ...k, control: state.controls[k.id],
+        turbo: k.turbo > 0, guided: grid[k.id].bot || k.finished > 0 || k.rocket > 0 })),
+    });
+  }
+
+  function changeHost() {
+    offset = now() - localNow();
+    if (!world) return;
+    powerSync.settle?.();
+    book = createFinishBook(humans);
+    for (const [id, slot] of slots.entries()) {
+      const k = slot.kart, prior = checkpoint?.snapshot.karts[id];
+      if (mine(id) && slot.latest && isNewer(slot.latest.control, slot.control)) {
+        place(k, slot.latest);
+        k.lap = slot.latest.lap;
+      }
+      const pendingFinish = mine(id) && k.finished && k.time > 0 && !prior?.finished && !isNewer(slot.latest?.control ?? slot.control, slot.control);
+      if (prior) {
+        for (const key of ['skill', 'phase', 'nextMistakeAt', 'distracted', 'mistakeSide'])
+          k[key] = prior[key];
+        if (!pendingFinish) {
+          k.finished = prior.finished;
+          k.time = prior.time;
+        }
+        k.collisions.clear();
+        for (const [other, when] of prior.collisions) k.collisions.set(slots[other].kart, when);
+      }
+      slot.control = slot.latest?.control ?? slot.control;
+      if (k.finished && k.time > 0) book.cross(id, k.time);
+    }
+    checkpoint = null;
+    configureDrivers();
+    updatePlaces();
+  }
+
+  function clientMotion() {
+    return encodeClientMotion({ race: number, time: now(), karts: slots.map(sample).filter(({ id }) => mine(id)) });
+  }
+
+  // Include crossings that might still be travelling to the departed host.
+  function acknowledge() {
+    const motion = clientMotion(), bytes = new Uint8Array(16 + motion.length);
+    const view = new DataView(bytes.buffer);
+    world.locals.forEach((k, i) => view.setFloat64(8 * i, k.finished ? k.time : 0, true));
+    bytes.set(motion, 16);
+    return bytes;
+  }
+
+  function acceptAck(from, bytes) {
+    const packet = decodeMotion(bytes.subarray(16));
+    if (packet?.kind !== 'client' || packet.race !== number || packet.karts.length !== grid.filter((k) => k.device === from).length ||
+        packet.karts.some((k) => control.owner(k.id) !== from)) return false;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const times = packet.karts.map((_, i) => view.getFloat64(i * 8, true));
+    const elapsed = -recovery.stopped / 1000;
+    if (times.some((t) => !(t >= 0 && t <= 36000 && (!t || (elapsed > 0 && t <= elapsed + 1))))) return false;
+    for (const [i, k] of packet.karts.entries()) {
+      const slot = slots[k.id];
+      // A simultaneous outage can trigger a half-second of bot driving before the stop.
+      if (k.control !== slot.control && !(slot.justTaken && ((k.control + 1) & 255) === slot.control)) continue;
+      place(slot.kart, k);
+      slot.kart.lap = k.lap;
+      if (times[i]) book.cross(k.id, times[i]);
+    }
+    updatePlaces();
+    return true;
+  }
+
+  function schedule(at, left, ready) {
+    greenLightAt = at + (left ?? START_DELAY_MS);
+    configureDrivers();
+    for (const id of ready) control.heard(id, Math.max(at, greenLightAt));
+    takeOver(at);
+    return greenLightAt - at;
+  }
+
+  function restore(state) {
+    checkpoint = state;
+    greenLightAt = state.at + state.remaining;
+    applySnapshot(state.snapshot, world);
+    slots.forEach((slot, id) => { slot.control = state.controls[id]; });
+    configureDrivers();
+  }
+
+  function takeOver(at) {
+    for (const id of control.due(at)) {
+      slots[id].takeoverAt = localNow();
+      slots[id].control = control.control(id);
+      slots[id].kart.driver = 'bot';
+    }
+  }
 
   // Each message stops once the other side shows that it arrived, and a repeated one changes nothing.
   function repeatNews() {
     if (localNow() - repeatedAt < REPEAT_INTERVAL_MS) return;
     repeatedAt = localNow();
-    if (isHost) { if (standings) sayResults(); return; }
+    if (recovery.isHost) { if (standings) sayResults(); return; }
     if (ended) return;
     if (greenLightAt === null) sayReady();
     slots.forEach(({ kart, latest }, id) => { if (mine(id) && kart.finished && !latest?.finished) sayFinish(id); });
@@ -61,6 +205,11 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
 
   function recordFinish(id, time) {
     if (ended || !book.cross(id, time)) return;
+    updatePlaces();
+    backup();
+  }
+
+  function updatePlaces() {
     for (const [finisher, position] of book.places()) {
       slots[finisher].kart.finished = position;
       slots[finisher].kart.time = book.time(finisher);
@@ -84,14 +233,16 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
   }
 
   function runHost() {
+    if (ended) return;
     if (greenLightAt === null) {
-      if (!gate.isReady(me) || !gate.due(now())) return;
+      if (!gate.isReady(me) || !gate.due(localNow())) return;
       greenLightAt = now() + START_DELAY_MS;
       for (const device of others) if (gate.isReady(device)) control.heard(device, greenLightAt);
       others.forEach(sayGo);
+      backup();
     }
-    if (ended || now() < greenLightAt) return;
-    for (const id of control.due(now())) slots[id].kart.driver = 'bot';
+    if (now() < greenLightAt) return;
+    takeOver(now());
     if (book.over(raceTime())) endRace();
   }
 
@@ -104,13 +255,13 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
     place(kart, motion.state());
     kart.turbo = kart.knockback = 0;
     // A finish the host has not confirmed did not happen in the race it was driving.
+    kart.lap = latest.lap;
     kart.finished = latest.finished;
     if (!latest.finished) kart.time = 0;
   }
 
   function runGuest() {
     if (ended) return;
-    if (localNow() - silenceFrom > (heardHostAt === null ? START_SILENCE_MS : HOST_SILENCE_MS)) { ended = true; onLost(); return; }
     slots.forEach((slot, id) => { if (mine(id) && slot.latest && isNewer(slot.latest.control, slot.control)) adoptHostDriving(slot); });
   }
 
@@ -119,14 +270,14 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
     const remote = driver === 'remote' ? slot.motion.target() : null;
     const { s, d, a, v, h, turbo, steering } = remote ?? slot.kart;
     const guided = rocket > 0 || (driver === 'remote' ? remote?.guided ?? true : driver === 'bot' || finished > 0);
-    return { id, control: isHost ? control.control(id) : slot.control, s, d, a, v, h: slot.kart.tumble ? 0 : h, turbo: turbo > 0, steering, guided, lap, finished };
+    return { id, control: recovery.isHost ? control.control(id) : slot.control, s, d, a, v, h: slot.kart.tumble ? 0 : h, turbo: turbo > 0, steering, guided, lap, finished };
   }
 
   function receiveDevice(from, { time, karts }) {
-    if (!isHost || !attached || time > now() + FUTURE_LIMIT_MS) return;
+    if (!recovery.isHost || !world || time > now() + FUTURE_LIMIT_MS || time < now() - 5000) return;
     for (const received of karts) {
       const action = control.accept(received.id, from, received.control);
-      if (control.owner(received.id) === from) control.heard(from, now());
+      if (control.owner(received.id) === from) { control.heard(from, now()); recovery.hear(); }
       if (action === 'ignore') continue;
       const { kart, motion } = slots[received.id];
       if (action === 'return') {
@@ -135,16 +286,17 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
         motion.reset();
         motion.push({ ...kart, time: time - 1 });
       }
-      motion.push({ ...received, time }, now());
+      if (motion.push({ ...received, time }, now())) kart.lap = received.lap;
     }
   }
 
   function receiveHost(from, { time, karts }) {
-    if (isHost || from !== host || !attached) return;
+    if (recovery.isHost || from !== recovery.host || !world || time > now() + FUTURE_LIMIT_MS) return;
     for (const received of karts) {
       const slot = slots[received.id], { kart, motion, latest } = slot;
       const isNew = mine(received.id) ? !latest || time > latest.time : motion.push({ ...received, time }, now());
       if (!isNew) continue;
+      recovery.hear();
       slot.latest = { ...received, time };
       if (!mine(received.id)) kart.lap = received.lap;
       if (received.finished && !ended) kart.finished = received.finished;
@@ -152,78 +304,91 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
   }
 
   function receiveEvent(from, event) {
-    if (isHost) {
+    if (recovery.isHost) {
       if (!ended && raceTime() > 0 && (event.type === 'pick' || event.type === 'use')) powerSync?.request(from, event);
-      if (event.type === 'ready') { gate.ready(from); if (greenLightAt !== null && devices.includes(from)) sayGo(from); }
-      if (event.type === 'finish' && attached && control.owner(event.id) === from && event.control === control.control(event.id) && event.time > 0 && raceTime() > 0 && event.time <= raceTime() + 1) recordFinish(event.id, event.time);
-    } else if (from === host) {
+      if (event.type === 'ready') {
+        gate.ready(from);
+        if (greenLightAt !== null && !ended) recovery.catchUp(from);
+      }
+      if (event.type === 'finish' && world && control.owner(event.id) === from && event.control === control.control(event.id) && event.time > 0 && raceTime() > 0 && event.time <= raceTime() + 1) recordFinish(event.id, event.time);
+    } else if (from === recovery.host) {
       if (!ended && event.type === 'power') powerSync?.effect(event.event);
-      if (event.type === 'go') greenLightAt = event.greenLightAt;
+      if (event.type === 'go' && greenLightAt === null && event.greenLightAt <= now() + START_DELAY_MS + FUTURE_LIMIT_MS) {
+        greenLightAt = event.greenLightAt;
+        recovery.hear();
+      }
       if (event.type === 'cancel' && !ended) { ended = true; onCancelled(); }
       if (event.type === 'results' && !ended) {
-        if (attached) applyResults(event.standings);
+        if (world) applyResults(event.standings);
         else ended = true; // The race finished before this device could join it.
       }
     }
   }
 
-  return {
-    number, host, isHost,
+  const online = {
+    number,
+    get host() { return recovery.host; },
+    get isHost() { return recovery.isHost; },
+    get frozen() { return !ended && recovery.frozen; },
+    room(state) { recovery.room(state, !ended); },
+    hide() { if (!ended) recovery.hide(); },
     lag: 0, // Seconds of this frame still to simulate, set before each step.
     get paused() { return paused; },
     get ended() { return ended; },
     get results() { return standings; },
     // The elected room host can relay the final order after the race host has left.
     followResults(results) {
-      if (ended || !attached) return;
+      if (ended || !world) return;
       applyResults(results);
     },
     get order() { return order; }, // The final order of the karts once the race ends.
     // Seconds until the green light, negative after it, or null while devices are still getting ready.
-    untilGreen: () => (greenLightAt === null ? null : (greenLightAt - now()) / 1000),
+    untilGreen() {
+      const left = this.frozen ? recovery.stopped : greenLightAt === null ? null : greenLightAt - now();
+      return left === null ? null : left / 1000;
+    },
     missing: () => gate.missing().length,
 
     // The karts exist once this device has built the track.
-    attach(karts, powers) {
-      karts.forEach((kart) => { slots[kart.id].kart = kart; });
-      const options = { race: number, powers, karts, now };
-      powerSync = isHost
-        ? hostPowers({ ...options, broadcast, control, active: () => !ended })
-        : guestPowers({ ...options, localNow, slots, clock: () => now() / 1000 - this.lag,
-          send: (bytes) => send(host, 'events', bytes) });
-      attached = true;
-      if (isHost) gate.ready(me);
+    attach(scene) {
+      world = scene;
+      world.karts.forEach((kart) => { slots[kart.id].kart = kart; });
+      configureDrivers();
+      if (recovery.isHost) gate.ready(me);
       else sayReady();
     },
 
     receive(from, channel, bytes) {
+      const message = recovery.receive(from, channel, bytes, !!world && !ended);
+      if (!message) return;
+      if (message.snapshot) {
+        keepCheckpoint(message);
+        return;
+      }
+      const body = message.body;
       if (channel === 'events') {
-        const event = decodeEvent(bytes);
-        if (event?.race !== number) return;
-        hear(from);
-        receiveEvent(from, event);
+        const event = decodeEvent(body);
+        if (event?.race === number) receiveEvent(from, event);
         return;
       }
       if (channel !== 'state') return;
-      if (bytes?.[0] === KIND_POWERS) {
-        if (!isHost && from === host && !ended && powerSync?.state(bytes)) hear(from);
+      if (body[0] === KIND_POWERS) {
+        if (!recovery.isHost && !ended && powerSync?.state(body)) recovery.hear();
         return;
       }
-      const packet = decodeMotion(bytes);
+      const packet = decodeMotion(body);
       if (packet?.race !== number) return;
-      hear(from);
       if (packet.kind === 'client') receiveDevice(from, packet);
       else receiveHost(from, packet);
     },
 
-    // Runs once per frame, before the steps.
     update() {
-      // Messages that arrived during the sleep are still waiting, so that time does not count as silence.
-      const gap = localNow() - updatedAt;
-      if (gap > ASLEEP_MS) silenceFrom += gap;
-      updatedAt = localNow();
-      if (!attached) return;
-      if (isHost) runHost();
+      if (!world) return;
+      if (!ended) recovery.update(greenLightAt === null && recovery.isHost);
+      lastFrame = localNow();
+      offset = now() - lastFrame;
+      if (this.frozen) return;
+      if (recovery.isHost) runHost();
       else runGuest();
       repeatNews();
     },
@@ -232,40 +397,43 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
       kart.knockback *= Math.exp(-4 * dt);
       const motion = slots[kart.id].motion.step(dt);
       if (motion) place(kart, motion);
-      if (kart.tumble > 0 && isHost) stepTumble(kart, dt);
+      if (kart.tumble > 0 && recovery.isHost) stepTumble(kart, dt);
       if (!motion) return;
       kart.turbo = motion.turbo ? FLAME : Math.max(0, kart.turbo - dt);
     },
 
     // A kart simulated here crossed the finish line some time ago.
     crossed(kart, ago) {
-      if (ended) return;
+      if (ended || this.frozen) return;
       const time = raceTime(this.lag + ago);
-      if (isHost) { recordFinish(kart.id, time); return; }
+      if (recovery.isHost) { recordFinish(kart.id, time); return; }
       kart.finished = 1 + slots.filter((slot) => slot.kart.finished).length; // Until the host confirms the place.
       kart.time = time;
       sayFinish(kart.id);
     },
 
     powerInput() {
-      if (attached && !isHost && !ended) powerSync.input();
+      if (world && !this.frozen && !recovery.isHost && !ended) powerSync.input();
     },
 
     // Runs once per frame, after the steps.
     share(dt) {
-      if (!attached) return;
-      if (isHost && !ended) powerSync.share(dt);
+      if (!world || this.frozen) return;
+      if (recovery.isHost && !ended) {
+        powerSync.share(dt);
+        if (greenLightAt !== null && localNow() - lastCheckpoint >= 1000) backup();
+      }
       sinceSent += dt;
-      const interval = isHost ? HOST_INTERVAL : DEVICE_INTERVAL;
+      const interval = recovery.isHost ? HOST_INTERVAL : DEVICE_INTERVAL;
       if (sinceSent < interval) return;
       sinceSent %= interval;
-      const karts = slots.map(sample);
-      if (isHost) broadcast('state', encodeHostMotion({ race: number, time: now(), karts }));
-      else send(host, 'state', encodeClientMotion({ race: number, time: now(), karts: karts.filter(({ id }) => mine(id)) }));
+      if (recovery.isHost) broadcast('state', encodeHostMotion({ race: number, time: now(), karts: slots.map(sample) }));
+      else send(recovery.host, 'state', clientMotion());
     },
 
     // The host ends the race for everyone, with no results.
     cancel() {
+      if (!recovery.isHost || ended || this.frozen) return;
       ended = true;
       broadcast('events', encodeEvent({ type: 'cancel', race: number }));
     },
@@ -277,4 +445,5 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
       slots.forEach(({ kart }, id) => { if (mine(id)) kart.driver = on ? 'bot' : 'local'; });
     },
   };
+  return online;
 }

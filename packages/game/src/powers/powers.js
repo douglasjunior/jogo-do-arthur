@@ -260,9 +260,14 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
   }
 
   function follow(clock) {
-    follower = createFollower(karts(), lists, clock, predict);
+    publish = null;
+    follower = createFollower(karts(), lists, clock, predict, time);
     return {
-      accept(packet, pending, hidden) { time = follower.accept(packet, pending, hidden); },
+      accept(packet, pending, hidden) {
+        number = packet.number;
+        missileSystem.lastMissileAgainstHuman = packet.lastMissileAgainstHuman;
+        time = follower.accept(packet, pending, hidden);
+      },
       remove: follower.remove,
       overlapsBonus,
       show: notify,
@@ -271,6 +276,7 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
   }
 
   function host(send) {
+    follower = null;
     publish = send;
     return (k, index) => {
       const box = boxes[index];
@@ -296,5 +302,6 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
   }
 
   return { boxes, missiles, boomerangs, webs, traps, get time() { return time; },
+    get number() { return number; }, get lastMissileAgainstHuman() { return missileSystem.lastMissileAgainstHuman; },
     host, follow, squash, runOver, grant, use, reset, prepareReset, isBoxAvailable, beforeMove, dodge, step, copy, restore };
 }
