@@ -4,9 +4,11 @@ import { createEngine } from './engine.js';
 import { createSaber } from './saber.js';
 import { createTurbo } from './turbo.js';
 import { createNearbySounds } from './nearby.js';
+import { createRivalEngines } from './rival-engines.js';
+import { createGroundSounds } from './ground.js';
 import { distanceToPlayers, loudness } from './distance.js';
 
-let ctx, exit, output, saber, turbo, nearby, rivalEngine, music, musicBus;
+let ctx, exit, output, saber, turbo, nearby, rivalEngines, ground, music, musicBus;
 const engines = []; // One per player.
 export let on = true;
 
@@ -24,7 +26,8 @@ function buildSound() {
   saber = createSaber(ctx, () => output);
   turbo = createTurbo(ctx, () => output);
   nearby = createNearbySounds(ctx, exit);
-  rivalEngine = null;
+  rivalEngines = createRivalEngines(ctx, exit);
+  ground = createGroundSounds(ctx, exit);
   engines.length = 0;
   dragOffset = { at: performance.now(), until: 0 };
 }
@@ -138,13 +141,13 @@ export const sounds = {
 };
 // Plays a sound from a place on the track, quieter the farther it is from the players.
 const EARSHOT = 60; // Meters.
-export function playFrom(players, place, name) {
+export function playFrom(players, place, name, ...details) {
   const level = loudness(distanceToPlayers(players, place), EARSHOT);
   if (!ctx || level < 0.02) return;
   output = ctx.createGain();
   output.gain.value = level;
   output.connect(exit);
-  sounds[name]();
+  sounds[name](...details);
   output = exit;
 }
 export function updateEngineSounds(karts) {
@@ -152,14 +155,12 @@ export function updateEngineSounds(karts) {
   karts.forEach((k, i) => { engines[i] ??= createEngine(ctx, exit); });
   engines.forEach((m, i) => m.update(karts[i] ?? { speed: 0, throttle: false, active: false }));
 }
-// Distances to the closest missile, boomerang, shield, and comet, and the closest rival whose engine a power makes louder.
-const RIVAL_RANGE = 55, RIVAL_VOLUME = 1.2;
-export function updateNearbySounds(distances, rival) {
+// Distances to the closest missile, boomerang, shield, and comet, and the engine, ground, and distance of each kart.
+export function updateNearbySounds(distances, karts) {
   if (ctx?.state !== 'running') return;
   nearby(distances);
-  const high = rival ? loudness(rival.distance, RIVAL_RANGE) * RIVAL_VOLUME : 0;
-  if (high) rivalEngine ??= createEngine(ctx, exit);
-  rivalEngine?.update({ speed: 0, throttle: true, ...rival, active: high > 0, high });
+  rivalEngines(karts.filter((k) => !k.local));
+  ground(karts);
 }
 // Stop the music if there is no theme.
 export function playMusic(theme, tempo = 1) {

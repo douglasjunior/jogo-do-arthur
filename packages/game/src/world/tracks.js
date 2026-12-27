@@ -3,6 +3,7 @@ import { HEART, ARTHUR, NORTH_POLE, NORTH_POLE_CROSSINGS, STARS } from './layout
 // The usual lap, so races take about the same time. A track whose drawing needs more room sets its own length.
 export const LAP = 1550; // Meters.
 export const ROAD_HALF_WIDTH = 19; // Distance from center to asphalt edge, the same on every track.
+export const CURB_WIDTH = 1; // The striped curb starts where the asphalt ends.
 const wave = (u, times) => Math.sin(u * times * Math.PI * 2);
 
 // Each North Pole loop goes up or down a level so one road passes through a tunnel and the other goes over it.

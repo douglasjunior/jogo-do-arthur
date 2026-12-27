@@ -1,5 +1,7 @@
 // The engine sound is synthesized from cylinder firing pulses shaped by the exhaust.
 // The accelerator makes it louder and brighter. RPM rises in each gear and drops on shifts.
+import { createHiss } from './hiss.js';
+
 const GEARS = [14, 25, 34, 44]; // Top speed for each gear.
 const SLOW = 850, MAX_RPM = 5000, RPM_LIMIT = 5800; // Revolutions per minute.
 const SHIFT_DURATION = 0.22; // Seconds without drive while the gear changes.
@@ -21,16 +23,17 @@ function createWave(ctx) {
     }
   return ctx.createPeriodicWave(cos, sine);
 }
-function createHiss(ctx) {
-  const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = b.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  return b;
+// Every engine of an audio context shares the wave and the noise, because building them takes a few milliseconds.
+const materials = new WeakMap();
+function materialsFor(ctx) {
+  if (!materials.has(ctx)) materials.set(ctx, { wave: createWave(ctx), noise: createHiss(ctx) });
+  return materials.get(ctx);
 }
 
 export function createEngine(ctx, destination) {
   const gainAmount = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; };
   const filter = (type, f, Q, db = 0) => { const x = ctx.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = Q; x.gain.value = db; return x; };
-  const wave = createWave(ctx), volume = gainAmount(0), force = gainAmount(1), opening = filter('lowpass', 900, 0.6);
+  const { wave, noise: hiss } = materialsFor(ctx), volume = gainAmount(0), force = gainAmount(1), opening = filter('lowpass', 900, 0.6);
   volume.connect(destination);
 
   // Two nearly matched oscillators add body.
@@ -51,13 +54,13 @@ export function createEngine(ctx, destination) {
 
   // Breath pulses with the cylinders, while wind increases with speed.
   const noise = ctx.createBufferSource();
-  noise.buffer = createHiss(ctx);
+  noise.buffer = hiss;
   noise.loop = true;
   const breath = gainAmount(0), pulse = gainAmount(0), wind = gainAmount(0), windTone = filter('bandpass', 500, 0.5);
   pistons[0].o.connect(pulse).connect(breath.gain);
   noise.connect(filter('bandpass', 1500, 0.7)).connect(breath).connect(volume);
   noise.connect(windTone).connect(wind).connect(volume);
-  noise.start();
+  noise.start(0, Math.random()); // Each engine breathes at its own point of the noise.
 
   let gear = 0, rpm = SLOW, foot = 0, previousSpeed = 0, shiftEndsAt = 0, before = null;
 

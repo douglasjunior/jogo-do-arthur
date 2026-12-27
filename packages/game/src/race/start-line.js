@@ -4,12 +4,15 @@ import * as S from '../sound/sound.js';
 import { $ } from '../util.js';
 import { race } from './state.js';
 import { giveTurbo } from './steering.js';
+import { distanceToPlayers } from '../sound/distance.js';
 
 const DURATION = 3.6;
 const BEFORE = 0.3, AFTER = 0.4; // How early or late a press can be and still count.
 const MIN_THROTTLE_RELEASE = 0.5; // The accelerator must be released first so holding it down cannot trigger the boost.
 const LAUNCH_BOOST = 0.6;
 const LIGHTS = { 3: 'red', 2: 'red yellow', 1: 'yellow', 0: 'green' };
+
+const boosted = new Set(); // Rivals whose launch boost was already heard.
 
 function show(n) {
   $('countdown').hidden = false;
@@ -18,6 +21,7 @@ function show(n) {
 }
 
 export function prepareCountdown() {
+  boosted.clear();
   race.countdown = DURATION; // Seconds until green. Negative after the light changes.
   race.locals.forEach((k) => { k.throttleHeld = k.gotLaunchBoost = false; k.releasedAt = Infinity; k.throttlePressedAt = Infinity; });
   show(3);
@@ -37,6 +41,16 @@ function launchFromStart(k) {
   return true;
 }
 
+// No box is within reach this early, so a turbo here is a launch boost, on any device.
+// Several boosts at once play as one, from the closest kart.
+function hearRivalBoosts() {
+  const rivals = race.karts.filter((k) => !k.local && k.turbo > 0 && !boosted.has(k.id));
+  if (!rivals.length) return;
+  for (const k of rivals) boosted.add(k.id);
+  const distance = (k) => distanceToPlayers(race.locals, k);
+  S.playFrom(race.locals, rivals.reduce((a, b) => (distance(b) < distance(a) ? b : a)), 'turbo');
+}
+
 // Returns true on the frame the light turns green.
 export function stepCountdown(dt) {
   if (race.countdown <= -0.8) return false;
@@ -52,6 +66,7 @@ export function stepCountdown(dt) {
   if (race.countdown > -AFTER)
     for (const k of race.locals)
       if (k.driver === 'local' && canBoostAtStart(k) && n === 0 && !k.gotLaunchBoost) k.gotLaunchBoost = launchFromStart(k);
+  if (n === 0) hearRivalBoosts();
   if (race.countdown <= -0.8) $('countdown').hidden = true;
   else show(Math.min(3, n));
   return green;

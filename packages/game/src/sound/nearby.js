@@ -1,30 +1,9 @@
 // Powers keep sounding while they last: missiles, boomerangs, shields, and comets. Each is louder the closer it is.
 import { createHiss } from './hiss.js';
+import { createVoice } from './voice.js';
 import { loudness } from './distance.js';
 
 const SPIN = 5.4; // Beats per second, two for each turn that the boomerang makes on screen.
-const FADE = 0.05, SILENCE = 0.4; // Seconds.
-
-// Range in meters. The volume stands out over the engine and music up close without covering them.
-function createVoice(ctx, exit, build, { range, high }) {
-  let parts = null;
-  // The sources exist only while the power lasts, so an idle race spends nothing on them.
-  return function update(distance) {
-    const t = ctx.currentTime, level = loudness(distance, range) * high;
-    if (level && !parts) {
-      const volume = ctx.createGain();
-      volume.gain.value = 0;
-      volume.connect(exit);
-      parts = { volume, sources: build(volume) };
-      for (const source of parts.sources) source.start(t);
-    }
-    if (!parts) return;
-    parts.volume.gain.setTargetAtTime(level, t, FADE);
-    if (level) return;
-    for (const source of parts.sources) source.stop(t + SILENCE);
-    parts = null;
-  };
-}
 
 export function createNearbySounds(ctx, exit) {
   const noise = createHiss(ctx);
@@ -68,11 +47,16 @@ export function createNearbySounds(ctx, exit) {
     return [flicker, ...chime, wind(filter('highpass', 2600, 0.7, gain(0.16, tremble)))];
   }
 
+  // Range in meters. The volume stands out over the engine and music up close without covering them.
+  function voiceFrom(build, { range, high }) {
+    const voice = createVoice(ctx, exit, (volume) => ({ sources: build(volume) }));
+    return (distance) => voice(loudness(distance, range) * high);
+  }
   const voices = {
-    boomerang: createVoice(ctx, exit, boomerang, { range: 110, high: 0.65 }),
-    missile: createVoice(ctx, exit, missile, { range: 110, high: 0.65 }),
-    shield: createVoice(ctx, exit, shield, { range: 45, high: 0.12 }),
-    comet: createVoice(ctx, exit, comet, { range: 70, high: 0.6 }),
+    boomerang: voiceFrom(boomerang, { range: 110, high: 0.65 }),
+    missile: voiceFrom(missile, { range: 110, high: 0.65 }),
+    shield: voiceFrom(shield, { range: 45, high: 0.12 }),
+    comet: voiceFrom(comet, { range: 70, high: 0.6 }),
   };
   // Distances in meters from the closest one of each kind. Infinity means that there is none.
   return (distances) => { for (const kind in voices) voices[kind](distances[kind]); };

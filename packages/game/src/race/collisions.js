@@ -39,11 +39,16 @@ function bump(a, b, side, behind, forward) {
     if (!holdsPosition(forward, behind)) forward.v += difference * 0.6 * knockbackFactor(forward, behind);
     if (!holdsPosition(behind, forward)) behind.v -= difference * 0.6 * knockbackFactor(behind, forward);
   }
+  clash(a, b, Math.max(va, vb));
+}
+// Sparks and sound where the karts touch. Rivals hitting each other are heard from where they are.
+function clash(a, b, force) {
   middle.addVectors(a.m.group.position, b.m.group.position).multiplyScalar(0.5);
   middle.y += 0.8;
   release(middle, 0xffd23f, 5, 9, 0.35);
   release(middle, 0xfffaf0, 4, 7, 0.3);
-  if (a.local || b.local) S.sounds.collision(Math.max(va, vb));
+  if (a.local || b.local) S.sounds.collision(force);
+  else S.playFrom(race.locals, a, 'collision', force);
 }
 
 // Separate both karts. If one cannot move, move the other by the full amount.
@@ -75,12 +80,16 @@ export function handleCollisions(dt) {
       powers.squash(b, a);
       powers.runOver(a, b);
       powers.runOver(b, a);
-      // The host decides hits even when both shoves belong to other devices.
-      if (a.driver === 'remote' && b.driver === 'remote') continue;
       if (a.tumble || b.tumble) continue;
       const side = Math.sign(dd) || 1, noseToTail = longitudinalOverlap < lateralOverlap;
-      if (!(clock - a.collisions.get(b) < COLLISION_COOLDOWN)) {
-        a.collisions.set(b, clock);
+      const touched = !(clock - a.collisions.get(b) < COLLISION_COOLDOWN);
+      if (touched) a.collisions.set(b, clock);
+      // The host decides hits even when both shoves belong to other devices, which move their own karts.
+      if (a.driver === 'remote' && b.driver === 'remote') {
+        if (touched) clash(a, b, Math.max(intent(a, -side), intent(b, side)));
+        continue;
+      }
+      if (touched) {
         const [forward, behind] = ds > 0 ? [a, b] : [b, a];
         bump(a, b, side, noseToTail && behind, forward);
       }

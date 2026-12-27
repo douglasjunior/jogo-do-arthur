@@ -39,7 +39,8 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/powers/` | Power rules, draws, and track items |
 | `src/powers/effects/` | Meshes, sparks, sounds, icons, and power warnings |
 | `src/sound/` | Engine sounds, effects, and music |
-| `src/sound/nearby.js`, `src/sound/distance.js` | Sounds that powers make while they last, and how loud each is from where the players are |
+| `src/sound/ground.js` | The curb and the grass under the tires |
+| `src/sound/nearby.js`, `src/sound/rival-engines.js`, `src/sound/distance.js` | Sounds that powers make while they last, the engines of the other karts, and how loud each is from where the players are |
 | `src/ui/` | Menu, track selection, duo setup, podium, and help |
 | `src/ui/top-bar.js` | The single button that opens the sound, screen, help and pause buttons during a race |
 | `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames |
@@ -83,7 +84,7 @@ The globe button in the menu opens the room window (`src/ui/online.js`). A devic
 
 ## Power rules and effects
 
-`race.powers` holds the items and decides what happens. `race.effects` builds the scene from that state. **Every power has a sound that nearby players hear, whoever uses it.** Players hear in full what happens to them and what they throw, and `hear` in `effects.js` plays the rest by distance. Powers that last keep sounding through `updatePowerSounds` in `main.js`. The rules call `ctx.notify` for one-off events. At each step, the effects update meshes and trails from the state. Events carry only numbers, strings, and booleans. Karts use their `id`, items use an `n` unique within the race, and positions use `s`, `d`, and `h`.
+`race.powers` holds the items and decides what happens. `race.effects` builds the scene from that state. **Every power has a sound that nearby players hear, whoever uses it.** Players hear in full what happens to them and what they throw, and `hear` in `effects.js` plays the rest by distance. Powers that last keep sounding through `updateNearbySounds` in `main.js`. Everything a rival does is heard by distance too: its engine, tires, launch boost, bonus boxes, and hits against other rivals. The rules call `ctx.notify` for one-off events. At each step, the effects update meshes and trails from the state. Events carry only numbers, strings, and booleans. Karts use their `id`, items use an `n` unique within the race, and positions use `s`, `d`, and `h`.
 
 On a guest, `race.powers` follows the latest host sample until reset. It predicts projectile and barrier motion with the same functions as the host. Items keep their identity by `n`, and a burst prevents a delayed sample from reviving an item. Box positions are fixed, so only their hidden deadlines travel. The guest derives powers time from the host clock, the step's remaining lag and the sample's clock offset. Timers use deadlines in powers time, including the end of a jump. The local driver applies the movement penalty once per hit. Tumble height and spin follow the jump on every device.
 

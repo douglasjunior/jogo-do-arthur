@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { sounds } from '../../sound/sound.js';
 
 const BOX_SIZE = 1.25; // Traps match the box size to blend in.
 const BOX_COLORS = [0xb881ff, 0xffd95c, 0x7af8de, 0xff87be];
@@ -70,7 +69,7 @@ export function createBoxes(ctx) {
 
   function pick(k, e, time) {
     sparks(boxPosition(e, time, point));
-    if (k.local) sounds.box();
+    ctx.hear('box', e, k.local);
   }
 
   return { readyItems, createBox, animate, sparks, pick };

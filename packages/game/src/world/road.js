@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { N } from './track.js';
+import { CURB_WIDTH } from './tracks.js';
 import { CUBE, lambert } from './workshop.js';
 
 // The road is made of long strips. The theme supplies colors as functions of the track segment.
@@ -46,7 +47,7 @@ export function* createRoad(group, T, colors) {
     yield;
   }
   for (const l of [-1, 1]) {
-    stripe(l * M, 0.03, l * (M + 1), 0.03, colors.curb);
+    stripe(l * M, 0.03, l * (M + CURB_WIDTH), 0.03, colors.curb);
     yield;
     colors.walls(stripe, l, barrierWall);
     yield;
