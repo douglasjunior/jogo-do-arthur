@@ -477,6 +477,9 @@ describe('session', () => {
       ],
     });
 
+    ws1.triggerMessage({ type: 'signal.received', from: 'dev-1', signal: { kind: 'offer', sdp: 'first-offer' } });
+    await flushMicrotasks();
+
     // Socket drops right before the 4 s TURN fallback fires -> requestTurn() returns false, turnPending must NOT stick.
     ws1.triggerClose();
     rs.advanceTimersByTime(4000);

@@ -67,7 +67,7 @@ describe('link', () => {
     link.close();
   });
 
-  it('resolves simultaneous offers with perfect negotiation (polite rolls back, impolite ignores)', async () => {
+  it('leaves the first offer to the impolite side and resolves simultaneous restarts', async () => {
     const politeFactory = createFakePeerConnectionClass();
     const politeOut = [];
     const politeLink = createLink({
@@ -86,25 +86,35 @@ describe('link', () => {
     });
     const impolitePc = impoliteFactory.instances[0];
 
-    // Both sides start negotiating at the same time.
+    // Both browsers ask to negotiate, but only the impolite side offers, even when the polite one retries.
     await politePc.triggerNegotiationNeeded();
     await impolitePc.triggerNegotiationNeeded();
-    expect(politePc.signalingState).toBe('have-local-offer');
-    expect(impolitePc.signalingState).toBe('have-local-offer');
+    politeLink.retry();
+    await flushMicrotasks();
+    expect(politeOut).toEqual([]);
+    expect(impoliteOut).toEqual([{ kind: 'offer', sdp: 'offer-1' }]);
+    await politeLink.handleSignal(impoliteOut[0]);
+    await impoliteLink.handleSignal(politeOut[0]);
+    expect(politeOut).toEqual([{ kind: 'answer', sdp: 'answer-1' }]);
+    expect(impolitePc.signalingState).toBe('stable');
 
-    // Polite peer receives colliding offer -> rolls back and answers.
-    await politeLink.handleSignal({ kind: 'offer', sdp: 'impolite-offer' });
-    expect(politePc.remoteDescription).toEqual({ type: 'offer', sdp: 'impolite-offer' });
-    expect(politeOut[1]).toEqual({ kind: 'answer', sdp: 'answer-1' });
+    // Later, both sides restart at the same time.
+    politePc.restartIce();
+    impolitePc.restartIce();
+    await flushMicrotasks();
+    const [, politeOffer] = politeOut, [, impoliteOffer] = impoliteOut;
+    expect([politeOffer.kind, impoliteOffer.kind]).toEqual(['offer', 'offer']);
 
-    // Impolite peer receives colliding offer -> ignores it and any candidate for it.
-    await impoliteLink.handleSignal({ kind: 'offer', sdp: 'polite-offer' });
+    // The impolite side ignores the colliding offer and any candidate for it.
+    await impoliteLink.handleSignal(politeOffer);
     await impoliteLink.handleSignal({ kind: 'candidate', candidate: 'ignored', mid: '0' });
-    expect(impolitePc.remoteDescription).toBeNull();
     expect(impolitePc.addedCandidates).toEqual([]);
 
-    // Impolite peer then receives polite peer's answer and settles cleanly.
-    await impoliteLink.handleSignal({ kind: 'answer', sdp: 'answer-1' });
+    // The polite side gives up its own offer and answers the other.
+    await politeLink.handleSignal(impoliteOffer);
+    expect(politePc.remoteDescription.sdp).toBe(impoliteOffer.sdp);
+    expect(politeOut[2]).toEqual({ kind: 'answer', sdp: 'answer-2' });
+    await impoliteLink.handleSignal(politeOut[2]);
     expect(impolitePc.signalingState).toBe('stable');
 
     // Invalid or unknown signals are ignored safely.

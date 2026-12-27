@@ -126,9 +126,13 @@ export function createLink({
     }, delay);
   }
 
+  // Only the impolite side makes the first offer. When both do, the polite one rolls back,
+  // and Chrome can stop gathering candidates for good if that happens before it finds the first.
+  const awaitsFirstOffer = () => polite && !pc.remoteDescription;
+
   function triggerRestart() {
     signalQueue = signalQueue.then(async () => {
-      if (closed || isHealthy()) return;
+      if (closed || isHealthy() || awaitsFirstOffer()) return;
       const staleOffer = pc.signalingState === 'have-local-offer'
         && offerSentAt !== null
         && now() - offerSentAt >= STALE_OFFER_MS;
@@ -258,7 +262,7 @@ export function createLink({
   }
 
   pc.onnegotiationneeded = async () => {
-    if (makingOffer) return;
+    if (makingOffer || awaitsFirstOffer()) return;
     makingOffer = true;
     try {
       await pc.setLocalDescription();
