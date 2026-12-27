@@ -27,9 +27,10 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `brand/`, `manifest.webmanifest` | The logo, which takes the place of the game's name on every screen, and what a device needs to install the game |
 | `src/heroes.js` | Heroes and bots, including names, ratings, and colors |
 | `src/controls.js`, `src/tilt.js` | Keyboard, mouse, controller, touch, and tilt sensor |
-| `src/kart/` | Parts, paintwork, and drivers |
+| `src/kart/` | Parts, paintwork, and drivers. `kart.js` puts a kart together |
+| `src/kart/kits.js`, `src/kart/wheels.js` | What makes each hero's kart different: bumper, sides, exhausts and back, and the wheel styles. A hero picks them with `kit` and `wheels` in `heroes.js` |
 | `src/world/` | Track layouts, roads, scenery, and particles |
-| `src/world/themes/` | Each track's world |
+| `src/world/themes/` | Each track's world. A large theme splits into files with its name, such as `clouds-scenery.js`, `clouds-sky.js` and `clouds-landmarks.js` |
 | `src/race/` | Start, steering, collisions, rivals, and camera |
 | `src/race/camera-follow.js` | How the view behind a kart follows it: only where the kart points, never the road, and slowly when it zigzags |
 | `src/race/camera.js` | What each player sees. Past the finish line the kart drives on by itself, the camera circles it inside the track limits, large loose letters show the place, and the touch controls leave once everyone on the device has arrived |
@@ -49,6 +50,33 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/ui/top-bar.js` | The single button that opens the sound, screen, help and pause buttons during a race |
 | `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames |
 | `src/ui/podium.js` | The podium, which stands on the race's own track just past the start line, with the gate behind it |
+
+## Visual identity
+
+**Each hero may come from a different universe. What makes them one cast is how they are made.** The Aventureiro is all blocks, the Dinoboy wears a costume, and Arthur and Chester have detailed faces. These differences are wanted, so never flatten them to make everyone alike.
+
+What every hero and kart shares:
+
+- **Toy proportions.** The head is about half of a standing hero's height, and the hero sits high enough for the face to show over the wheel.
+- **Chunky parts.** Shapes are thick, with rounded edges (soft-edged cubes for the Aventureiro). Nothing is paper-thin, and every part touches what holds it up.
+- **Clean, vivid colors.** Three or four main colors per hero. Skin and clothes stay plain, and patterns go on the kart. The hero stands out from the kart behind them.
+- **The same finish.** Same materials, same light and a similar amount of detail. A detail too small to see from the race camera is left out.
+- **Living eyes.** Eyes have a highlight, and the expression reads from a distance.
+
+What makes each one unique:
+
+- **The theme covers the whole kart**: bumper, hood, sides, wheels, exhausts and back. The base may change shape too, like the sleigh.
+- **The back matters most**, because it is what players see during a race. Each hero must be recognizable from behind.
+- **The flag color belongs to one hero.** It also marks the hero's items and lights, so compare a new color with all the others.
+- Two heroes of the same kind, such as the reptiles, need different silhouettes and different kart details.
+
+Limits:
+
+- **Every kart collides the same way.** `collisions.js` uses one size for all, so a kart stays close to the shared outline (3.3 m wide) and its wheels keep the shared radius and width. Only light parts such as wings, tails and flags reach beyond it.
+- A kart has about 25,000 to 35,000 triangles and up to 30 draw calls. Plain parts of the same color merge, so prefer a color to a new texture.
+- Tracks follow the same rules: chunky shapes, vivid colors, a road whose color contrasts with the karts, a continuous barrier, and landmarks spread along the lap so that no stretch looks empty.
+
+To check a change, compare all the heroes side by side from the front, the side and the race camera, and look at them on more than one track.
 
 ## Kart roles
 

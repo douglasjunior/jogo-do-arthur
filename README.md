@@ -32,7 +32,7 @@ Cada uma tem a sua música. Na grama o kart fica lento, mas com o turbo dá para
 
 ### Turbo nas Nuvens
 
-Um oito com ponte, entre ilhas de nuvem e árvores em tons pastéis.
+Um oito com ponte, entre ilhas de nuvem, balões, um arco-íris e um castelo flutuante.
 
 ![Turbo nas Nuvens](docs/screenshots/cloud-turbo.jpg)
 
