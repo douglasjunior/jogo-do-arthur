@@ -7,6 +7,7 @@ import { shihTzuTail } from './driver-shih-tzu.js';
 import { freeArm } from './arm.js';
 import { raptorTail, raptorFoot, applyScaleTexture } from './driver-raptor.js';
 import { pteroFoot } from './driver-ptero.js';
+import { lifePack } from './driver-astronaut.js';
 
 // The driver stands outside the kart with feet at y = 0 and arms pivoting at the shoulders.
 export const createStandingDriver = cacheModel((h) => {
@@ -18,6 +19,7 @@ export const createStandingDriver = cacheModel((h) => {
   p.add(head);
   group.add(p);
   buildDriver(p, head, h);
+  if (h.astronaut) lifePack(p, h);
   if (h.spino) {
     sailOnBack(p, h, 0.1);
     // The sail is edge-on from the front, so the driver turns slightly sideways while still looking ahead.

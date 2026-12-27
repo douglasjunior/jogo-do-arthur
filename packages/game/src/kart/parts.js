@@ -44,6 +44,16 @@ export function limb(parent, h, partColor, fromOffset, until, thickness) {
 // A roll of fur at the end of the sleeve.
 export const furCuff = (parent, partColor, x, y, z) => addMesh(parent, sphere, partColor, x, y, z).scale.setScalar(0.235);
 
+// A ring around a joint of a padded suit, partway from one end of a limb segment to the other.
+const AXIS_Z = new THREE.Vector3(0, 0, 1);
+export function jointRing(parent, partColor, fromOffset, until, along, radius) {
+  const from = new THREE.Vector3(...fromOffset), to = new THREE.Vector3(...until);
+  const m = addMesh(parent, ring, partColor, 0, 0, 0);
+  m.position.lerpVectors(from, to, along);
+  m.scale.setScalar(radius);
+  m.quaternion.setFromUnitVectors(AXIS_Z, to.sub(from).normalize());
+}
+
 // Tattooed drivers get flames on their forearms and hands.
 export function drawTattoo(m, h) {
   if (h.tattoo) m.material = flamesOnSkin(h.colors.skin);
@@ -68,6 +78,11 @@ export function seatedLimbs(p, h) {
     limb(parent, h, c.clothing, [x * (0.56 + wide), 0.88 + high * 0.7, 0.05], elbow, 0.17 * thick);
     drawTattoo(limb(parent, h, forearm, elbow, [x * cuff[0], cuff[1], cuff[2]], 0.15 * thick), h);
     if (c.fur) furCuff(parent, c.fur, x * cuff[0] * 1.06, cuff[1], cuff[2] - 0.13);
+    if (c.joint) {
+      const wrist = [x * cuff[0], cuff[1], cuff[2]];
+      jointRing(parent, c.joint, elbow, wrist, 0, 0.17 * thick);
+      jointRing(parent, c.joint, elbow, wrist, 0.68, 0.155 * thick);
+    }
     limb(p, h, pants, [x * 0.24, 0.16, 0.05], [x * 0.3, 0.36, 0.6], 0.21 * thick);
     limb(p, h, pants, [x * 0.3, 0.36, 0.6], [x * 0.3, 0.05, 1.0], 0.19 * thick);
   }

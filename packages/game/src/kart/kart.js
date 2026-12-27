@@ -11,6 +11,9 @@ import { loop, shihTzuTail } from './driver-shih-tzu.js';
 import { decorateJudoKart } from './driver-judo-fighter.js';
 import { decorateRockKart } from './kart-rock.js';
 import { lightningDrawing, flamesOnDoor } from './paintwork-rock.js';
+import { decorateRocketKart } from './kart-rocket.js';
+import { hullTexture } from './paintwork-rocket.js';
+import { lifePack } from './driver-astronaut.js';
 import { freeArm } from './arm.js';
 import { buildSleigh } from './sleigh.js';
 import { createFlag, flagColor } from './flag.js';
@@ -29,8 +32,8 @@ export const copyKart = cacheModel((h) => {
   addMesh(body, box(1.5, 0.45, 1.1), c.kart, 0, 0.95, 1.25);
   if (!h.sleigh) addMesh(body, box(2.5, 0.46, 0.45), c.bumper ?? c.accentDetail, 0, 0.56, 1.95);
   addMesh(body, box(1.7, 1.1, 0.35), c.kart, 0, 1.3, -1.15);
-  if (!h.sleigh) addMesh(body, box(2.6, 0.16, 0.7), c.bumper ?? c.accentDetail, 0, 1.95, -1.7);
-  if (!h.sleigh) for (const x of [-0.8, 0.8]) addMesh(body, box(0.18, 0.8, 0.3), c.bumper ?? c.accentDetail, x, 1.5, -1.65);
+  if (!h.sleigh && !h.astronaut) addMesh(body, box(2.6, 0.16, 0.7), c.bumper ?? c.accentDetail, 0, 1.95, -1.7);
+  if (!h.sleigh && !h.astronaut) for (const x of [-0.8, 0.8]) addMesh(body, box(0.18, 0.8, 0.3), c.bumper ?? c.accentDetail, x, 1.5, -1.65);
   // Cockpit sides, dashboard, seat, and dark floor.
   for (const x of [-0.9, 0.9]) {
     addMesh(body, box(0.3, 0.52, 1.95), c.kart, x, 1.02, -0.18);
@@ -39,7 +42,7 @@ export const copyKart = cacheModel((h) => {
   addMesh(body, box(1.6, 0.34, 0.3), 0x2c3048, 0, 1.12, 0.78);
   addMesh(body, box(1.5, 0.08, 1.7), 0x2c3048, 0, 0.86, -0.15);
   addMesh(body, box(1.2, 1.0, 0.24), 0x3c4260, 0, 1.38, -0.95);
-  if (!h.sleigh && !h.judoFighter && !h.rocker) for (const x of [-0.55, 0.55]) {
+  if (!h.sleigh && !h.judoFighter && !h.rocker && !h.astronaut) for (const x of [-0.55, 0.55]) {
     addMesh(body, box(0.4, 0.4, 0.8), 0x37415c, x, 0.75, -1.95);
   }
 
@@ -82,11 +85,12 @@ export const copyKart = cacheModel((h) => {
   if (h.sleigh) buildSleigh(body, h);
   if (h.judoFighter) decorateJudoKart(body, h);
   if (h.rocker) decorateRockKart(body, h);
+  if (h.astronaut) decorateRocketKart(body, h);
   if (h.shihtzu) loop(body, h, 0, 0.62, 2.2, 1.15);
   if (h.dino) bumperMouth(body);
   if (h.raptor || h.spino) bumperClaws(body, h);
 
-  const paintwork = h.camouflaged ? camouflageTexture(h.camouflaged) : h.egg ? eggshellTexture(h.egg) : h.striped ? stripeTexture(h.striped) : h.kimono ? giTexture(h.kimono) : null;
+  const paintwork = h.camouflaged ? camouflageTexture(h.camouflaged) : h.egg ? eggshellTexture(h.egg) : h.striped ? stripeTexture(h.striped) : h.kimono ? giTexture(h.kimono) : h.hull ? hullTexture(h.hull) : null;
   if (paintwork) {
     body.children.forEach((m) => { if (m.material === materialForColor(c.kart)) applyPrint(m, paintwork); });
   }
@@ -127,6 +131,7 @@ export const copyKart = cacheModel((h) => {
   const celebrationArm = freeArm(p, h, -1);
   celebrationArm.visible = false;
   const wings = h.ptero ? kartWings(p, h) : [];
+  if (h.astronaut) lifePack(p, h);
   // The tail comes out behind the seat, passes under the spoiler, and curls up.
   if (h.shihtzu) shihTzuTail(p, h, [[0, 0.8, -0.85], [0.02, 1.3, -1.2], [0.1, 1.75, -1.35], [0.26, 2.02, -1.12]]);
   if (h.spino) sailOnBack(p, h);

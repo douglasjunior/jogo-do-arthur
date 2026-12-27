@@ -105,6 +105,15 @@ export const HEROES = [
     round: true,
     power: null,
   },
+  {
+    name: 'Astrocar',
+    speed: 4, acceleration: 4,
+    colors: { clothing: 0xf4f6fc, accentDetail: 0x7390bc, joint: 0xff8420, visor: 0xf5b326, boot: 0x5f7090, trim: 0x17b8b0, kart: 0x0f7f94, bumper: 0xff8420, wheel: 0xf6f1e2, hub: 0x17b8b0, headlight: 0x35f0e0 },
+    astronaut: true, // White space suit, golden visor, and a rocket kart with toy cannons.
+    hull: [0xf6f1e2, 0xe6e0cd, 0xfdfbf2, 0xa9a594, 0xff8420, 0x17b8b0], // Three plate whites, seams, and two patch colors.
+    round: true,
+    power: null,
+  },
 ];
 
 // Bots fill the extra slots. Each added hero displaces the last bot still in the roster.
