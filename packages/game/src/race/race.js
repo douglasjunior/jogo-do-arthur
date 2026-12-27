@@ -62,7 +62,6 @@ export function startRace(grid) {
     k.slot = seat;
     k.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700);
     if (PLAYERS > 1 && !race.online) createNameTag(k);
-    k.lookTarget = null;
     k.hud = document.createElement('div');
     k.hud.className = 'hud';
     k.hud.innerHTML = '<div class="place"></div><div class="info">' + (PLAYERS > 1 ? `<span class="player-tag">Jogador ${seat + 1}</span>` : '') + '<span class="lap"></span></div><div class="power" role="img" aria-label="Sem poder"></div><div class="danger" role="img" hidden></div>';

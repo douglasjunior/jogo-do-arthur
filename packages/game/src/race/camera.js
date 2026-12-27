@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as P from '../world/track.js';
-import { $, LAPS, PLAYERS, WHEEL_HEIGHT, smooth } from '../util.js';
+import { $, LAPS, PLAYERS, WHEEL_HEIGHT, limit, smooth, topSpeed } from '../util.js';
 import { render, scene, illuminate } from '../world/scene.js';
 import { animateWorld } from '../world/scenery.js';
 import { moveParts } from '../world/particles.js';
@@ -10,9 +10,9 @@ import { renderPlayerList } from '../ui/player-list.js';
 import { scaleNameTag } from '../ui/name-tag.js';
 import { race } from './state.js';
 import { applyPaintwork } from './animation.js';
-import { newView, followView, sideOffset } from './camera-follow.js';
+import { newView, followView } from './camera-follow.js';
 
-const q = P.newFrame(), forward = new THREE.Vector3(), support = new THREE.Vector3(), base = new THREE.Vector3();
+const q = P.newFrame(), forward = new THREE.Vector3(), support = new THREE.Vector3();
 const menuHeight = new THREE.Vector3(0, 3.6, 0);
 
 // ---------- Rendering, one viewport per player ----------
@@ -41,20 +41,24 @@ export function updateCamera(k, dt) {
   P.frame(k.s, q);
   const g = k.tumble > 0 ? support.copy(q.p).addScaledVector(q.r, k.d) : k.m.group.position;
   if (k.tumble > 0) g.y += k.h + WHEEL_HEIGHT;
-  k.view ??= newView(k.a, k.d);
-  followView(k.view, k.a, k.d, dt);
-  forward.copy(q.t).multiplyScalar(Math.cos(k.view.a)).addScaledVector(q.r, Math.sin(k.view.a));
-  if (!k.lookTarget) k.lookTarget = forward.clone();
-  k.lookTarget.lerp(forward, smooth(6, dt)).normalize();
-  base.copy(g).addScaledVector(q.r, -sideOffset(k.view, k.d, 0.8));
+  forward.copy(q.t).multiplyScalar(Math.cos(k.a)).addScaledVector(q.r, Math.sin(k.a));
+  const yaw = Math.atan2(forward.x, forward.z);
+  k.view ??= newView(yaw);
+  followView(k.view, yaw, dt);
+  k.slope = (k.slope ?? forward.y) + (forward.y - (k.slope ?? forward.y)) * smooth(6, dt);
+  const flat = Math.sqrt(1 - k.slope ** 2);
+  forward.set(Math.sin(k.view.yaw) * flat, k.slope, Math.cos(k.view.yaw) * flat);
+  // The camera moves back as the kart speeds up.
+  const back = 7.6 + 1.6 * limit(k.v / topSpeed(k.hero), 0, 1);
+  k.back = (k.back ?? back) + (back - (k.back ?? back)) * smooth(5, dt);
   // Pull back when the kart grows or turns into a rocket.
   const extra = k.rocket > 0 ? 0.7 : giantScale(k) - 1;
   k.extra = (k.extra ?? 0) + (extra - (k.extra ?? 0)) * smooth(6, dt);
   const aim = 9 + 3 * k.extra;
-  cam.position.copy(base).addScaledVector(k.lookTarget, -9.5 - 5 * k.extra);
-  cam.position.y = g.y - k.h * 0.6 + 4.9 + 3.4 * k.extra - k.lookTarget.y * 2;
-  cam.lookAt(base.x + k.lookTarget.x * aim, g.y - k.h * 0.6 + 1.6 + 1.8 * k.extra + k.lookTarget.y * aim, base.z + k.lookTarget.z * aim);
-  const target = (cam.aspect < 1 ? 78 : cam.aspect > 2.2 ? 52 : 62) + (k.rocket > 0 ? 20 : k.turbo > 0 ? 12 : 0);
+  cam.position.copy(g).addScaledVector(forward, -k.back - 5 * k.extra);
+  cam.position.y = g.y - k.h * 0.6 + 4.2 + 3.4 * k.extra - forward.y * 2;
+  cam.lookAt(g.x + forward.x * aim, g.y - k.h * 0.6 + 1.6 + 1.8 * k.extra + forward.y * aim, g.z + forward.z * aim);
+  const target = (cam.aspect < 1 ? 78 : cam.aspect > 2.2 ? 58 : 68) + (k.rocket > 0 ? 20 : k.turbo > 0 ? 12 : 0);
   cam.fov += (target - cam.fov) * smooth(5, dt);
   cam.updateProjectionMatrix();
 }

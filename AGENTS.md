@@ -29,7 +29,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/world/` | Track layouts, roads, scenery, and particles |
 | `src/world/themes/` | Each track's world |
 | `src/race/` | Start, steering, collisions, rivals, and camera |
-| `src/race/camera-follow.js` | How the view behind a kart follows it: at once along the road, slowly when the kart zigzags |
+| `src/race/camera-follow.js` | How the view behind a kart follows it: only where the kart points, never the road, and slowly when it zigzags |
 | `src/race/grid.js` | The six karts of a race and the draw of the rivals |
 | `src/race/snapshot.js` | Capturing and restoring race state |
 | `src/net/` | Room WebSocket client (`room.js`), WebRTC links (`link.js`, `path.js`), clock sync (`clock.js`), session (`session.js`), full-state encoding (`messages.js`), and the online race (see [Online race](#online-race)) |
