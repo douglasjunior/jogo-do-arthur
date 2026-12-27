@@ -104,6 +104,8 @@ export const copiarKart = comMolde((h) => {
     if (z > 0) frente.push(eixo);
     if (h.treno) continue; // o trenó voa: ficam só os lugares das rodas, onde a teia gruda
     peca(roda, cilindro, 0x2a2d3e, 0, 0, 0).scale.set(0.6, r, r);
+    // Gomos do pneu: quem joga vê a roda de trás, e em um pneu liso o giro não aparece. Cada barra atravessa a roda e vira dois gomos
+    for (let i = 0; i < 3; i++) peca(roda, caixa(0.5, r * 2 + 0.07, 0.15), 0x646b85, 0, 0, 0).rotation.x = ((i + 0.5) * Math.PI) / 3;
     // Calota: aro de uma cor, raios e miolo de outra
     const miolo = c.miolo ?? 0x2a2d3e;
     peca(roda, cilindro, c.roda, 0, 0, 0).scale.set(0.64, r * 0.66, r * 0.66);
