@@ -79,7 +79,12 @@ Dá para usar a tela de toque, o teclado, o mouse ou um controle.
 | Usar o poder | Espaço | X ou Y |
 | Lançar para a frente ou para trás | R ou F | Direcional para cima ou para baixo |
 
-No toque, os botões aparecem na tela.
+No toque, há dois jeitos de dirigir. O botão com o desenho da mão, no alto da tela, troca entre eles:
+
+- **Setas na tela:** toque nas setas para virar.
+- **Virando o aparelho:** segure o celular ou o tablet deitado, como um volante, e vire para os lados. O acelerador e o freio ficam na direita, e o poder na esquerda. Na primeira vez, o iPhone e o iPad pedem permissão para usar o sensor.
+
+Se a tela girar sozinha no meio da corrida, trave a rotação do aparelho na horizontal.
 
 ## Rodar no seu computador
 

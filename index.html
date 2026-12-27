@@ -21,7 +21,7 @@
 <div id="topo">
   <button id="b-voltas" title="Trocar a quantidade de voltas"></button>
   <button id="b-dupla" class="icone" aria-pressed="false" aria-label="Dois jogadores"><svg viewBox="0 0 40 32" aria-hidden="true"><circle class="cheio" cx="12" cy="9" r="4.5"/><path class="cheio" d="M4 27q0-10 8-10t8 10z"/><circle class="cheio" cx="28" cy="9" r="4.5"/><path class="cheio" d="M23.500 27q0-6-2-8 2.500-2 6.500-2 8 0 8 10z"/></svg></button>
-  <button id="b-toque" aria-pressed="false">Toque</button>
+  <button id="b-toque" class="icone" aria-pressed="false"></button>
   <button id="b-ajuda" hidden></button>
   <button id="b-som" class="icone" aria-pressed="true" aria-label="Som"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="cheio" d="M4 12v8h6l8 7V5l-8 7z"/><path class="ligado" d="M22 11q4 5 0 10m4-14q7 9 0 18"/><path class="mudo" d="m22 12 8 8m0-8-8 8"/></svg></button>
   <button id="b-tela" class="icone" aria-label="Tela inteira" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path class="abrir" d="M5 12V5h7m8 0h7v7m0 8v7h-7m-8 0H5v-7"/><path class="fechar" d="M12 5v7H5m22 0h-7V5m0 22v-7h7M5 20h7v7"/></svg></button>
@@ -104,6 +104,12 @@
     <button id="b-sozinho">Jogar sozinho</button>
     <button id="b-dupla-fechar" data-controle="Y" data-teclado="Esc">Voltar</button>
   </div>
+</section>
+
+<section id="virar" role="alert" hidden>
+  <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="19" y="7" width="26" height="50" rx="6"/><path d="M29 50h6"/></svg>
+  <h2>Vire o aparelho de lado</h2>
+  <button id="b-virar">Voltar para as setas</button>
 </section>
 
 <div id="dica-tela" role="status" hidden></div>

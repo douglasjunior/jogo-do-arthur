@@ -1,6 +1,8 @@
-// Junta teclado, mouse, controle Bluetooth e toque em um comando só por jogador:
+// Junta teclado, mouse, controle Bluetooth, toque e inclinação do aparelho em um comando só por jogador:
 //   { lado: -1..1, acelera, freia, poder, mira }
 // mira diz para onde lançar o poder: 1 para frente, -1 para trás, 0 do jeito normal dele
+import { ladoDaInclinacao } from './inclinacao.js';
+
 const teclas = new Set(), apertou = new Set();
 const mouse = { ativo: false, x: 0 };
 const toques = new Map(); // id do dedo -> ação
@@ -202,7 +204,7 @@ export function comando(indice) {
   }
   if (!dupla.donos) {
     const t = [...toques.values()];
-    r.lado += t.includes('dir') - t.includes('esq');
+    r.lado += t.includes('dir') - t.includes('esq') + ladoDaInclinacao();
     r.freia ||= t.includes('freio');
     r.acelera ||= t.includes('acelera');
     r.poder ||= toqueNovo.has('poder');

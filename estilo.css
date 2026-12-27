@@ -128,6 +128,15 @@ body.com-toque .placar:first-child .poder { display: none; }
 #toque #b-contrario[data-acao="tras"] svg { transform: rotate(180deg); }
 #toque #b-contrario.apertado { background: var(--fogo); }
 
+/* Virando o aparelho: as setas somem, e o poder fica sozinho no canto esquerdo, na altura do acelerador */
+body.inclina #toque [data-acao="esq"], body.inclina #toque [data-acao="dir"] { display: none; }
+body.inclina #toque [data-acao="poder"] { position: static; width: clamp(92px, 17vmin, 150px); height: clamp(92px, 17vmin, 150px); }
+body.inclina #toque #b-contrario { position: static; width: clamp(76px, 13vmin, 120px); }
+#virar { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; text-align: center; color: var(--creme); background: var(--tinta); }
+#virar svg { width: 150px; fill: none; stroke: var(--sol); stroke-width: 4; stroke-linecap: round; animation: virar 2.2s ease-in-out infinite; }
+@keyframes virar { 0%, 20% { transform: none; } 60%, 100% { transform: rotate(-90deg); } }
+#b-toque svg { width: 38px; } #b-toque .riscado { display: none; stroke: var(--fogo); } #b-toque[aria-pressed="false"] .riscado { display: block; }
+
 /* Semáforo da largada: a caixa preta com três luzes, uma para cada cor */
 #semaforo { display: flex; gap: 2.4vmin; padding: 2.2vmin 3vmin; border-radius: 4vmin; background: #1d1a2e; border: .8vmin solid #4a4668; box-shadow: 0 1.2vmin 0 #0006; }
 #semaforo i { width: 14vmin; height: 14vmin; border-radius: 50%; background: #37334f; box-shadow: inset 0 1vmin 1.6vmin #0009; }

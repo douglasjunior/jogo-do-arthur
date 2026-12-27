@@ -9,6 +9,7 @@ Jogo de kart em 3D para o navegador, feito por um pai e o filho de 6 anos. Este 
 - São sempre 6 karts. Os rivais são sorteados e variam sozinhos, sem escolha de dificuldade.
 - O personagem tem só nome, aparência e kart. Velocidade e arrancada vão de 1 a 5 e somam 8 nos heróis.
 - Tem que rodar bem em iPad, celular e computador, com toque, teclado, mouse ou controle, sozinho ou em dupla com a tela dividida.
+- No toque, dá para dirigir com as setas ou virando o aparelho como um volante. Virando, o jogo só anda deitado: em pé, ele pausa e pede para virar.
 - Os textos do jogo são curtos e em português, para uma criança entender.
 
 ## Código
@@ -21,6 +22,7 @@ Jogo de kart em 3D para o navegador, feito por um pai e o filho de 6 anos. Este 
 | Pasta | O que tem |
 |---|---|
 | `src/herois.js` | Os heróis e os robozinhos: nome, força e cores |
+| `src/controles.js`, `src/inclinacao.js` | Teclado, mouse, controle, toque e o sensor de virar o aparelho |
 | `src/kart/` | Peças, pinturas e pilotos |
 | `src/mundo/` | Traçado das pistas, estrada, cenário e partículas |
 | `src/mundo/temas/` | O mundo de cada pista |
@@ -60,6 +62,7 @@ As pistas ficam em `src/mundo/pistas.js`, e a conta do traçado em `src/mundo/pi
 ## Antes de publicar
 
 - `node --check` nos arquivos alterados.
+- O sensor de virar só funciona em endereço seguro (https ou localhost). No iPad pela rede de casa, teste na página publicada.
 - Uma corrida inteira em cada pista alterada, sem erros no console e sem kart fora do limite.
 - Olhar a tela no computador, no celular em pé e no celular deitado, e em dupla se a câmera mudou.
 - Atualizar o README e este guia quando algo daqui mudar.

@@ -11,10 +11,11 @@ import { darTurbo } from './corrida/direcao.js';
 import { largar, pausar, passo, verPodio } from './corrida/corrida.js';
 import { arrumarTela, desenhar } from './corrida/camera.js';
 import { irMenu, trocarHeroi, mostrarVitrine, darPronto, atualizarProntos, cuidarDaVitrine } from './tela/menu.js';
-import { ligarAjuda, abrirAjuda, fecharAjuda, ajudaAberta, atualizarAjuda, usandoToque } from './tela/ajuda.js';
+import { ligarAjuda, abrirAjuda, fecharAjuda, ajudaAberta, atualizarAjuda } from './tela/ajuda.js';
 import { resultadoAberto, podeFecharResultado } from './tela/resultado.js';
 import { tocouNaTela, cuidarDaTela } from './tela/telaAcesa.js';
 import { ligarTelaInteira } from './tela/telaInteira.js';
+import { ligarBotaoDoToque, mostrarToque } from './tela/toque.js';
 import { ligarDupla, abrirDupla, fecharDupla, duplaAberta, confirmarDupla, moverAparelho, atualizarDupla, lembrarDupla, cuidarDaDupla } from './tela/dupla.js';
 import { ligarPistas, abrirPistas, fecharPistas, pistasAbertas, pistaEscolhida, trocarPista, confirmarPista, cuidarDasPistas } from './tela/pistas.js';
 import { temaDoPodio, podeSairDoPodio } from './tela/podio.js';
@@ -96,13 +97,6 @@ function quadroDoJogo(agora) {
 }
 
 // ---------- Botões ----------
-let comToque = localStorage.getItem('toque') === null ? matchMedia('(pointer: coarse)').matches : localStorage.getItem('toque') === '1';
-function mostrarToque() {
-  // Quem está com controle ou teclado não precisa dos botões na tela
-  document.body.classList.toggle('com-toque', comToque && usandoToque() && !C.dupla.donos);
-  $('b-toque').setAttribute('aria-pressed', comToque);
-}
-$('b-toque').onclick = () => { comToque = !comToque; localStorage.setItem('toque', comToque ? '1' : '0'); C.soltarTudo(); mostrarToque(); };
 $('b-som').onclick = () => { S.iniciarSom(); $('b-som').setAttribute('aria-pressed', S.alternarSom()); };
 const mostrarVoltas = () => { $('b-voltas').textContent = `${VOLTAS} voltas`; };
 $('b-voltas').onclick = () => { trocarVoltas(); mostrarVoltas(); };
@@ -182,6 +176,7 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 C.ligarMouse(tela);
 C.ligarToque();
 ligarTelaInteira();
+ligarBotaoDoToque(() => pausar(true));
 ligarAjuda(() => { C.soltarToques(); mostrarToque(); });
 ligarDupla((donos) => {
   C.dupla.donos = donos;
