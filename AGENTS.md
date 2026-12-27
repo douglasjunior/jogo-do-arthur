@@ -133,6 +133,14 @@ The room server is a NestJS 12 / TypeScript service with `ws` and `zod`, keeping
 - `pnpm lint`, `pnpm lint:fix` — lint `packages/server` and root config files (`packages/game` is excluded)
 - `pnpm test`, `pnpm test:cov` — run Rstest specs (100% lines, statements, and functions required)
 
+### Deployment
+
+The server runs at `wss://jogo-do-arthur-sala.arc.douglasjunior.work/rooms`, in the CapRover app `jogo-do-arthur-sala`, built from `captain-definition-server` and `Dockerfile.server`. A push to `main` does not deploy it. The environment variables live only in CapRover. Deploying ends the open rooms, because they exist only in memory. To deploy the committed code:
+
+```bash
+git archive --format=tar -o /tmp/room-server.tar HEAD && caprover deploy --caproverName arc --caproverApp jogo-do-arthur-sala --tarFile /tmp/room-server.tar
+```
+
 ## Before committing and publishing
 
 - For `packages/server`: run `pnpm build`, `pnpm ts`, `pnpm lint`, and `pnpm test:cov` (100% coverage).
