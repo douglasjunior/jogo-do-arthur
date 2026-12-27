@@ -4,7 +4,7 @@ import { buildDriver } from './driver.js';
 import { dinoHand, bumperMouth } from './driver-dino.js';
 import { raptorTail, bumperClaws, applyScaleTexture } from './driver-raptor.js';
 import { kartWings, flapWings, handOnWheel } from './driver-ptero.js';
-import { heroPortrait, flightDrawing, snowflakeDrawing, pawDrawing, sunDrawing, judoLettering, giTexture, swordDrawing, footprintDrawing, scratchTexture, stripeTexture, camouflageTexture, eggshellTexture, applyPrint, jumpDecals } from './paintwork.js';
+import { heroPortrait, flightDrawing, snowflakeDrawing, pawDrawing, sunDrawing, judoLettering, giTexture, swordDrawing, footprintDrawing, scratchTexture, stripeTexture, camouflageTexture, eggshellTexture, applyPrint, webDecal } from './paintwork.js';
 import { addHeadlights } from './headlights.js';
 import { sailOnBack } from './driver-spino.js';
 import { loop, shihTzuTail } from './driver-shih-tzu.js';
@@ -59,10 +59,10 @@ export const copyKart = cacheModel((h) => {
     m.rotation.set(rx, ry, 0);
     body.add(m);
   };
-  if (h.drawings) {
-    const { waves, jumps } = jumpDecals();
-    applyDecal(waves, 1.45, 0.9, 0, 1.32, -1.335, 0, Math.PI);      // Behind the seat.
-    for (const l of [-1, 1]) applyDecal(jumps, 1.1, 0.42, l * 1.06, 0.64, 0, 0, (l * Math.PI) / 2);
+  if (h.webs) {
+    applyDecal(webDecal(1.46, 1.06, 0.5, 0.5, 0.5), 1.46, 1.06, 0, 1.185, 1.25, -Math.PI / 2, 0); // Hood, around the portrait.
+    applyDecal(webDecal(1.64, 1.04, 0.5, 0.52), 1.64, 1.04, 0, 1.32, -1.335, 0, Math.PI);         // Behind the seat.
+    for (const l of [-1, 1]) applyDecal(webDecal(1.3, 0.84, 0.5 - l * 0.12, 0.45), 1.3, 0.84, l * 1.06, 0.82, 0.05, 0, (l * Math.PI) / 2); // Doors.
   }
 
   if (h.scratchColors) {

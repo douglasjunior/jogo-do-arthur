@@ -8,7 +8,7 @@ export const HEROES = [
     speed: 3, acceleration: 5,
     colors: { clothing: 0x1f6fe5, accentDetail: 0xe8283c, accent: 0xffd23f, skin: 0xe0a578, hair: 0x4a2c1d, kart: 0x2fb84a, bumper: 0xffd23f, wheel: 0xe8283c, hub: 0x1f6fe5, headlight: 0xff2a2a },
     decal: true,   // A smiling portrait on the hood. 'sword' uses the crystal sword.
-    drawings: true,  // Jump waves painted on the kart.
+    webs: true,    // Spiderwebs painted on the kart.
     round: true,   // Uses spheres. With this off, the driver is made of blocks.
     power: null,     // Powers are assigned in the next stage.
   },

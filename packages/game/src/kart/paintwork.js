@@ -100,33 +100,41 @@ export function applyPrint(m, paintwork) {
   m.material = paintwork;
 }
 
-// Kart graphics use impact circles and a trail of jumps.
-let drawings;
-export function jumpDecals() {
-  if (drawings) return drawings;
-  const create = (l, a, paint) => {
-    const screen = document.createElement('canvas');
-    screen.width = l; screen.height = a;
-    const x = screen.getContext('2d');
-    x.strokeStyle = x.fillStyle = '#ffffff';
-    x.lineWidth = 13; x.lineCap = x.lineJoin = 'round';
-    paint(x);
-    const t = new THREE.CanvasTexture(screen);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    return new THREE.MeshLambertMaterial({ map: t, transparent: true });
-  };
-  drawings = {
-    waves: create(384, 256, (x) => {
-      for (const r of [28, 66, 104]) { x.beginPath(); x.ellipse(192, 128, r * 1.6, r, 0, 0, 7); x.stroke(); }
-    }),
-    jumps: create(384, 160, (x) => {
-      let px = 20;
-      for (const r of [32, 50, 70]) { x.beginPath(); x.ellipse(px + r, 140, r, r * 1.6, 0, Math.PI, 0); x.stroke(); px += r * 2; }
-      x.beginPath(); x.moveTo(px - 28, 112); x.lineTo(px, 142); x.lineTo(px + 26, 110); x.stroke();
-    }),
-  };
-  return drawings;
+// Spiderwebs that reach the edges of a panel. The threads leave from (cx, cy), in fractions of the panel, and the
+// rings between them sag toward the center. `hole` leaves room, in meters, for the portrait on the hood.
+const SPOKES = [0.12, 0.72, 1.2, 1.78, 2.4, 2.98, 3.62, 4.2, 4.78, 5.45];
+const webs = new Map();
+export function webDecal(width, height, cx = 0.5, cy = 0.5, hole = 0) {
+  const key = [width, height, cx, cy, hole].join();
+  if (webs.has(key)) return webs.get(key);
+  const scale = 320, screen = document.createElement('canvas');
+  screen.width = Math.round(width * scale); screen.height = Math.round(height * scale);
+  const x = screen.getContext('2d'), reach = Math.hypot(screen.width, screen.height);
+  // An almost invisible white keeps the green around the threads from darkening when the texture shrinks.
+  x.fillStyle = '#ffffff03'; x.fillRect(0, 0, screen.width, screen.height);
+  x.translate(cx * screen.width, cy * screen.height);
+  x.strokeStyle = '#ffffff'; x.lineCap = x.lineJoin = 'round';
+  const at = (i, r) => { const a = SPOKES[i % SPOKES.length]; return [Math.cos(a) * r, Math.sin(a) * r]; };
+  x.lineWidth = 9;
+  x.beginPath();
+  SPOKES.forEach((_, i) => { x.moveTo(...at(i, hole * scale)); x.lineTo(...at(i, reach)); });
+  x.stroke();
+  x.lineWidth = 7;
+  for (let r = Math.max(30, hole * scale + 26), step = 34; r < reach; r += step, step += 9) {
+    x.beginPath();
+    x.moveTo(...at(0, r));
+    SPOKES.forEach((a, i) => {
+      const next = SPOKES[i + 1] ?? SPOKES[0] + Math.PI * 2, middle = (a + next) / 2;
+      x.quadraticCurveTo(Math.cos(middle) * r * 0.76, Math.sin(middle) * r * 0.76, ...at(i + 1, r));
+    });
+    x.stroke();
+  }
+  const t = new THREE.CanvasTexture(screen);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  const material = new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false });
+  webs.set(key, material);
+  return material;
 }
 
 // Cream dinosaur eggshell with soft patches, speckles, and cracks. The pattern tiles seamlessly.
