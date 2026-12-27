@@ -18,6 +18,7 @@ import { createOnlineRace } from '../net/online-race.js';
 import { createBadNetwork, parseBadNetwork } from '../net/bad-network.js';
 import { decodeEvent, encodeEvent } from '../net/race-events.js';
 import { acceptRoomScreen, roomPlayers, roomScreenAction } from '../net/room-screen.js';
+import { createPing, updatePing } from './ping.js';
 import { renderPlayerList } from './player-list.js';
 import { buildPortrait, createPortrait, hasPortrait } from './portrait.js';
 import { giveWay, resolveCharacters } from '../net/host.js';
@@ -130,6 +131,8 @@ function showBraveNotice() {
   $('online-brave').hidden = false;
 }
 const say = (text) => { $('online-status').textContent = text; };
+const pings = new Map(); // By device, only the ones connected now.
+let raceDevices = []; // The device of each kart in the race, by id.
 export function showWaiting(text) {
   if ($('online-waiting').textContent === text) return;
   $('online-waiting').textContent = text;
@@ -162,21 +165,22 @@ function showRoom() {
   const places = session.info().flatMap((device) => {
     const chosen = device.self ? ownCharacters() : characters.get(device.id) ?? [];
     const note = device.self ? 'você' : device.updating ? 'atualizando' : !device.online ? 'caiu' : device.state !== 'connected' ? 'entrando' : '';
-    return Array.from({ length: device.seats }, (_, seat) => createPlace(CHARACTERS[chosen[seat]], note, device.self));
+    return Array.from({ length: device.seats }, (_, seat) => createPlace(CHARACTERS[chosen[seat]], note, device));
   });
   while (places.length < ROOM_SEATS) places.push(createPlace());
   $('online-players').replaceChildren(...places);
 }
-// One of the six places of the room: a face with a short note below, or an empty circle.
-function createPlace(hero, note = '', self = false) {
+// One of the six places of the room: a face with a short note or the ping below, or an empty circle.
+function createPlace(hero, note = '', device = null) {
   const place = document.createElement('li'), caption = document.createElement('small');
-  place.className = self ? 'self' : note ? 'away' : '';
+  place.className = device?.self ? 'self' : note ? 'away' : '';
   caption.textContent = note;
-  if (hero || note) {
+  if (device) {
     const face = createPortrait(hero);
     face.setAttribute('role', 'img');
     face.setAttribute('aria-label', hero?.name ?? 'Escolhendo…');
-    place.append(face, caption);
+    place.append(face, note ? caption : createPing());
+    if (!note) updatePing(place.lastChild, device.ping);
   } else {
     place.classList.add('empty');
     place.setAttribute('aria-hidden', 'true');
@@ -425,6 +429,7 @@ function buildPending() {
   ownChoices = { track: P.current, laps: LAPS };
   if (P.current !== pending.track) showTrack(pending.track);
   setLaps(start.laps);
+  raceDevices = start.grid.map(({ device }) => device);
   pending = null;
   race.online = online;
   startRace(start.grid.map((entry) => ({ ...entry,
@@ -467,6 +472,8 @@ export function updateOnline(frameTime) {
   if (!session?.state) return; // The room's devices arrive just after its code.
   if (PLAYERS !== seats) return leaveRoom('Mudou a quantidade de jogadores. Entre na sala de novo.');
   const devices = session.info(), guest = roomGuest();
+  pings.clear();
+  for (const { id, online, state, ping } of devices) if (online && state === 'connected') pings.set(id, ping);
   updateRoomControls();
   // No message is read while the page sleeps, so that time does not count as silence from the host.
   const slept = frameTime - (updatedAt ?? frameTime);
@@ -489,13 +496,14 @@ export function updateOnline(frameTime) {
   race.online?.update();
   if (!guest) openTracksWhenReady(devices);
   if (race.online) updateRacePanel(race.online);
+  if (race.online && $('live-ranking')) renderPlayerList($('live-ranking'), race.humans, true, ({ id }) => pings.get(raceDevices[id]) ?? null);
   if (race.online && !invitation) showWaiting(!race.online.frozen && !race.online.ended && race.online.untilGreen() === null ? 'Esperando todo mundo…' : '');
   avoidTakenCharacters(devices);
   shareCharacters(devices, frameTime);
   const own = ownCharacters();
   const people = roomPlayers(devices).map((player) => {
     const { device, self, seat } = player;
-    return { self, hero: CHARACTERS[(self ? own : characters.get(device))?.[seat]], ready: isPlayerReady(player) };
+    return { self, device, hero: CHARACTERS[(self ? own : characters.get(device))?.[seat]], ready: isPlayerReady(player) };
   });
   if (race.state === 'menu') {
     const unseen = people.find(({ hero }) => hero && !hasPortrait(hero));
@@ -503,7 +511,7 @@ export function updateOnline(frameTime) {
   }
   const list = $('room-heroes');
   if (race.state === 'menu' && !tracksOpen() && !onlineOpen()) {
-    renderPlayerList(list, people, false);
+    renderPlayerList(list, people, false, ({ device }) => pings.get(device) ?? null);
     list.hidden = false;
   } else list.hidden = true;
   if (frameTime - refreshedAt < REFRESH_INTERVAL) return;

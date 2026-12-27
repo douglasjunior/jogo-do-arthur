@@ -6,7 +6,6 @@ import { animateWorld } from '../world/scenery.js';
 import { moveParts } from '../world/particles.js';
 import { giantScale } from '../powers/transformations.js';
 import { drawPodium } from '../ui/podium.js';
-import { renderPlayerList } from '../ui/player-list.js';
 import { scaleNameTag } from '../ui/name-tag.js';
 import { race } from './state.js';
 import { applyPaintwork } from './animation.js';
@@ -115,7 +114,6 @@ export function draw(dt) {
   }
   race.karts.forEach((k) => applyPaintwork(k, race.state === 'paused' || race.state === 'countdown' ? 0 : dt));
   race.minimap();
-  if (race.online) renderPlayerList($('live-ranking'), race.humans, true);
   race.locals.forEach((k) => {
     updateCamera(k, race.state === 'paused' ? 0 : dt);
     const [x, y, l, a] = window(k.slot);

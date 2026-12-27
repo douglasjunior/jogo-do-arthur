@@ -354,10 +354,17 @@ body:not(.in-menu) #top #b-players, :is(.choosing-mode, .choosing-track, .choosi
 .player-list li { display: flex; gap: 5px; align-items: center; padding: 1px 7px 1px 3px; white-space: nowrap; }
 .player-list b { min-width: 1.4em; font-weight: 900; text-align: right; }
 .player-list small { margin-left: auto; font-size: .8em; }
+/* Three signal bars that light up from the shortest, with the milliseconds beside them. */
+.ping { --signal: #2fae66; display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ping[data-level="fair"] { --signal: #e09a00; } .ping[data-level="poor"] { --signal: #e8384f; }
+.ping > i { display: flex; align-items: flex-end; gap: 1px; height: .85em; } .ping > i > i { width: 3px; border-radius: 1px; background: var(--signal); }
+.ping i i:nth-child(1) { height: 40%; } .ping i i:nth-child(2) { height: 70%; } .ping i i:nth-child(3) { height: 100%; }
+.ping[data-level="fair"] i i:nth-child(3), .ping[data-level="poor"] i i:nth-child(n + 2), .ping[data-level="none"] i i { background: #2b245633; }
+.player-list .ping { padding-left: 4px; } .player-list .ping b { min-width: 0; font-weight: 700; } .player-list .ping + .check { margin-left: 0; }
 .player-list .check { display: grid; place-items: center; width: 1.5em; height: 1.5em; margin-left: auto; border-radius: 50%; background: #2fae66; color: #fff; font-style: normal; }
 .player-list .self { border-radius: 16px; background: #7138bb; color: #fff; }
 .self .portrait { border-color: #fff; }
-.in-room.in-menu { --roster-width: 184px; --roster-gutter: calc(var(--roster-width) + 14px + env(safe-area-inset-right)); }
+.in-room.in-menu { --roster-width: 200px; --roster-gutter: calc(var(--roster-width) + 14px + env(safe-area-inset-right)); }
 #room-heroes { position: absolute; z-index: 3; top: 50%; right: calc(8px + env(safe-area-inset-right)); width: var(--roster-width); transform: translateY(-50%); }
 .choosing-online #room-heroes, .choosing-track #room-heroes, body:not(.in-menu) #room-heroes { display: none; }
 .in-room.in-menu.duo:not(.choosing-track, .choosing-online)::after { left: calc((100% - var(--roster-gutter)) / 2 - 3px); bottom: 35%; }
@@ -366,7 +373,7 @@ body:not(.in-menu) #top #b-players, :is(.choosing-mode, .choosing-track, .choosi
 .duo #live-ranking { top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
 .in-room #results-list li { font-size: clamp(14px, 4vw, 22px); }
 @media (max-height: 460px) {
-  .player-list { --portrait: 22px; }
+  .player-list { --portrait: 22px; } .player-list .ping span { display: none; }
   .duo #room-heroes { --portrait: 20px; top: calc(62px + env(safe-area-inset-top)); font-size: 11px; transform: none; }
   /* The top is already full of buttons and numbers, so the list goes to the bottom right, above the pedals if they are there. */
   #live-ranking { top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
@@ -382,7 +389,7 @@ body:not(.in-menu) #top #b-players, :is(.choosing-mode, .choosing-track, .choosi
   #room-heroes, .duo #room-heroes { display: grid; grid-template-columns: repeat(2, auto); top: calc(76px + env(safe-area-inset-top)); left: 50%; right: auto; width: max-content; max-width: 96vw; transform: translateX(-50%); }
 }
 @media (min-width: 740px) and (min-height: 600px) {
-  .in-room.in-menu { --roster-width: 250px; }
+  .in-room.in-menu { --roster-width: 310px; }
   .player-list { --portrait: 38px; padding: 6px; font-size: 18px; border-radius: 22px; }
 }
 @media (max-width: 560px) {

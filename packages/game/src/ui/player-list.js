@@ -1,16 +1,23 @@
 import { rankingKey } from '../net/room-screen.js';
+import { createPing, updatePing } from './ping.js';
 import { createPortrait, hasPortrait } from './portrait.js';
 
-const rendered = new WeakMap();
+const rendered = new WeakMap(); // The key of what each list shows and the ping of each of its people.
 
 // Shows people by face and name: in seat order while they choose, with a check on who is ready, and by place during the race.
-export function renderPlayerList(list, players, ranking) {
+// Everyone but the people on this device comes with the ping between the two devices.
+export function renderPlayerList(list, players, ranking, pingOf) {
   const faces = players.map(({ hero }) => +hasPortrait(hero)).join('');
   const key = faces + (ranking ? rankingKey(players) : JSON.stringify(players.map(({ hero, self, ready }) => [hero?.name, self, ready])));
-  if (rendered.get(list) === key) return;
-  rendered.set(list, key);
+  if (rendered.get(list)?.key !== key) rendered.set(list, { key, pings: fill(list, players, ranking) });
+  const { pings } = rendered.get(list);
+  players.forEach((player, i) => { if (pings[i]) updatePing(pings[i], pingOf(player)); });
+}
+function fill(list, players, ranking) {
+  const pings = [];
   const ordered = ranking ? [...players].sort((a, b) => a.place - b.place) : players;
-  list.replaceChildren(...ordered.map(({ hero, place, self, local, ready }) => {
+  list.replaceChildren(...ordered.map((player) => {
+    const { hero, place, self, local, ready } = player;
     const li = document.createElement('li'), name = document.createElement('span');
     if (ranking) {
       const position = document.createElement('b');
@@ -25,6 +32,7 @@ export function renderPlayerList(list, players, ranking) {
       you.textContent = 'você';
       li.append(you);
     }
+    if (!self && !local) li.append(pings[players.indexOf(player)] = createPing());
     if (ready) {
       const check = document.createElement('i');
       check.className = 'check';
@@ -36,4 +44,5 @@ export function renderPlayerList(list, players, ranking) {
     if (self || local) li.classList.add('self');
     return li;
   }));
+  return pings;
 }
