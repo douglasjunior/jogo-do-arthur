@@ -66,20 +66,17 @@ export function updateDuo() {
     lastRendered = viewKey;
     places.forEach((id, j) => {
       const a = devices.find((x) => x.id === id);
-      $(`slot-${j + 1}`).replaceChildren(a ? card(a) : 'Falta um aqui');
+      $(`slot-${j + 1}`).replaceChildren(a ? card(a) : 'Aperte um botão para entrar');
     });
     $('duo-reserve').replaceChildren(...devices.filter((a) => !places.includes(a.id)).map(card));
     $('duo-warning').hidden = duoReady();
-    $('duo-hint').textContent = duoReady()
-      ? 'Vire para um lado no controle ou no teclado para trocar de jogador. Também dá para arrastar.'
-      : 'Já conectou? Aperte qualquer botão do controle ou qualquer tecla para ele aparecer.';
-    $('b-duo-ok').hidden = !duoReady();
+    $('duo-hint').hidden = $('b-duo-ok').hidden = !duoReady();
   }
   for (const el of $('duo').querySelectorAll('.device'))
     el.classList.toggle('moving', performance.now() - (lastMovedAt.get(el.dataset.id) ?? -PULSE) < PULSE);
 }
 
-// The optional callback runs when the setup closes, whatever the players decided.
+// The optional callback runs when the setup closes and says whether the players decided or just went back.
 export function openDuo(closed = null) {
   onClosed = closed;
   if (C.duo.owners) places = [...C.duo.owners];
@@ -89,18 +86,18 @@ export function openDuo(closed = null) {
   document.body.classList.add('choosing-duo');
   updateDuo();
 }
-export function closeDuo() {
+export function closeDuo(decided = false) {
   $('duo').hidden = true;
   document.body.classList.remove('choosing-duo');
   const closed = onClosed;
   onClosed = null;
-  closed?.();
+  closed?.(decided);
 }
 export function confirmDuo() {
   refreshAssignments(C.devices());
   if (!duoReady()) return;
   choose([...places]);
-  closeDuo();
+  closeDuo(true);
 }
 
 // Remember the selection on the device so it survives a reload.
@@ -141,8 +138,7 @@ export function pollDuo(inMenu) {
 export function initDuo(selectionCallback) {
   onChoose = selectionCallback;
   C.events.moved = (id) => lastMovedAt.set(String(id), performance.now());
-  $('b-duo').onclick = () => openDuo();
   $('b-duo-ok').onclick = confirmDuo;
-  $('b-duo-close').onclick = closeDuo;
-  $('b-solo').onclick = () => { chooseSolo(); closeDuo(); };
+  $('b-duo-close').onclick = () => closeDuo();
+  $('b-solo').onclick = () => { chooseSolo(); closeDuo(true); };
 }

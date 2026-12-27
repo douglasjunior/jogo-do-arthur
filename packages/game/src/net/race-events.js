@@ -138,7 +138,9 @@ function validateRoomScreen(raw) {
   if (![3, 6, 9].includes(laps)) return null;
   const base = { type: 'room-screen', epoch, revision, screen, laps };
   if (screen === 'menu' || screen === 'tracks') {
-    return raw.start === undefined && raw.results === undefined && raceHost === undefined ? base : null;
+    if (raw.start !== undefined || raw.results !== undefined || raceHost !== undefined) return null;
+    if (screen === 'menu') return raw.track === undefined ? base : null;
+    return TRACK_IDS.has(raw.track) ? { ...base, track: raw.track } : null;
   }
   if (!['race', 'results', 'podium'].includes(screen) || !isValidDeviceId(raceHost) || !isPlainObject(raw.start)) return null;
   const start = validateStart(raw.start);

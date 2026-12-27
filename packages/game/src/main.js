@@ -14,7 +14,7 @@ import { takeSnapshot, applySnapshot } from './race/snapshot.js';
 import { giveTurbo } from './race/steering.js';
 import { startRace, pause, isPaused, step, showPodium } from './race/race.js';
 import { resizeViewports, draw } from './race/camera.js';
-import { goToMenu, changeHero, showShowcase, markReady, updateReadyPlayers, updateShowcase } from './ui/menu.js';
+import { goToMenu, changeHero, showPlayersButton, showShowcase, markReady, updateReadyPlayers, updateShowcase } from './ui/menu.js';
 import { initHelp, openHelp, closeHelp, helpOpen, updateHelp } from './ui/help.js';
 import { resultsOpen, canCloseResults } from './ui/results.js';
 import { onUserGesture, keepScreenAwake } from './ui/keep-awake.js';
@@ -24,6 +24,7 @@ import { initTopBar } from './ui/top-bar.js';
 import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
 import { cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveOnlineFocus, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, showOnlinePlayers, startOnlineRace, updateOnline } from './ui/online.js';
+import { changeMode, confirmMode, dismissEntry, entryOpen, initEntry, openFirstEntry } from './ui/entry.js';
 import { podiumTheme, canLeavePodium } from './ui/podium.js';
 
 const powerButton = document.querySelector('[data-action="power"]');
@@ -67,6 +68,7 @@ function confirmHero(device) {
 }
 // In solo, the device that confirms the track is the one used for the race.
 function raceOnTrack(device) {
+  if (roomGuest()) return; // Only the host decides.
   if (race.inRoom && !checkRoomReady()) return;
   if (!confirmTrack(device)) return;
   if (!C.duo.owners) C.solo.controller = Number.isInteger(device) ? device : null;
@@ -165,7 +167,7 @@ $('b-podium-leave').onclick = () => { if (roomGuest()) leaveRoom(); };
 const toggleHelp = () => {
   if (race.online?.frozen) return;
   if (helpOpen()) return closeHelp();
-  if (duoOpen() || onlineOpen()) return;
+  if (entryOpen() || duoOpen() || onlineOpen()) return;
   pause(true);
   openHelp();
 };
@@ -175,6 +177,7 @@ const isOnPodium = () => race.state === 'podium' && canLeavePodium();
 const canAdvancePodium = () => isOnPodium() && !roomGuest();
 C.events.pause = (origin, device) => {
   if (helpOpen()) closeHelp();
+  else if (entryOpen()) { if (origin === 'controller') confirmMode(); else dismissEntry(); }
   else if (duoOpen()) { if (origin === 'controller') confirmDuo(); else closeDuo(); }
   else if (onlineOpen()) closeOnline();
   else if (resultsOpen()) { if (!roomGuest() && canCloseResults()) showPodium(); }
@@ -187,6 +190,7 @@ C.events.pause = (origin, device) => {
 // In duo, each device only changes its owner's character.
 C.events.choose = (side, device) => {
   if (race.state !== 'menu' || helpOpen()) return;
+  if (entryOpen()) return changeMode(side);
   if (onlineOpen()) return moveOnlineFocus(side);
   if (duoOpen()) return moveDevice(device, side);
   if (tracksOpen()) return changeTrack(side); // Either player can choose the track.
@@ -196,6 +200,7 @@ C.events.choose = (side, device) => {
 // Replays the same track with the same characters.
 C.events.replay = () => { if (canAdvancePodium() && !helpOpen()) runRace(); };
 C.events.leave = () => {
+  if (entryOpen()) return dismissEntry();
   if (duoOpen()) closeDuo();
   else if (onlineOpen()) closeOnline();
   else if (helpOpen()) return;
@@ -207,7 +212,8 @@ C.events.leave = () => {
 C.events.confirm = (origin, device) => {
   // When help is open, pressing A on the controller only lights up the diagram.
   if (helpOpen()) { if (origin !== 'controller') closeHelp(); return; }
-  if (duoOpen()) confirmDuo();
+  if (entryOpen()) confirmMode();
+  else if (duoOpen()) confirmDuo();
   else if (onlineOpen()) confirmOnline();
   else if (resultsOpen()) { if (!roomGuest() && canCloseResults()) showPodium(); }
   else if (tracksOpen()) raceOnTrack(device);
@@ -240,7 +246,7 @@ initDuo((owners) => {
   C.duo.owners = owners;
   setPlayers(owners ? 2 : 1);
   document.body.classList.toggle('duo', !!owners);
-  $('b-duo').setAttribute('aria-pressed', !!owners);
+  showPlayersButton();
   showOnlinePlayers();
   showTouch();
   closeTracks();
@@ -248,7 +254,8 @@ initDuo((owners) => {
 });
 showTouch();
 rememberDuo();
-initOnline();
+initEntry();
+if (!initOnline(openFirstEntry)) openFirstEntry();
 goToMenu();
 resizeViewports();
 requestAnimationFrame(gameLoop);

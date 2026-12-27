@@ -36,7 +36,8 @@ function makeResults() {
 
 function roomScreen(screen) {
   const base = { type: 'room-screen', epoch: 2, revision: 4, laps: 3, screen };
-  if (screen === 'menu' || screen === 'tracks') return base;
+  if (screen === 'menu') return base;
+  if (screen === 'tracks') return { ...base, track: 'candy' };
   const active = { ...base, raceHost: 'dev-1', start: makeStart() };
   return screen === 'race' ? active : { ...active, results: makeResults() };
 }
@@ -70,6 +71,12 @@ describe('race-events', () => {
       const state = roomScreen(screen);
       expect(decodeEvent(encodeEvent(state))).toEqual(state);
     }
+  });
+
+  it('ties the selected track to the screen where the host chooses it', () => {
+    expect(() => encodeEvent({ ...roomScreen('tracks'), track: undefined })).toThrow(RangeError);
+    expect(() => encodeEvent({ ...roomScreen('tracks'), track: 'nowhere' })).toThrow(RangeError);
+    expect(() => encodeEvent({ ...roomScreen('menu'), track: 'candy' })).toThrow(RangeError);
   });
 
   it('rejects malformed room screens and mismatched race data', () => {

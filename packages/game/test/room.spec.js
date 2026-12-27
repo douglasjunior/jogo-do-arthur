@@ -104,14 +104,20 @@ describe('room', () => {
       epoch: 1,
       hostId: 'dev-1',
       ownerId: 'dev-1',
-      devices: [{ id: 'dev-1', seats: 2, online: true, page: 1 }],
+      devices: [{ id: 'dev-1', seats: 2, online: true, page: 1, version: 2 }],
     };
     ws.triggerMessage(stateMsg);
     for (const patch of [{ epoch: 0 }, { epoch: 1.5 }, { hostId: 'dev-2' }, { devices: null },
-      { devices: [null] }, { devices: [] }, { devices: [...stateMsg.devices, ...stateMsg.devices] }])
+      { version: 0 }, { devices: [{ ...stateMsg.devices[0], version: undefined }] }, { devices: [null] }, { devices: [] }, { devices: [...stateMsg.devices, ...stateMsg.devices] }])
       ws.triggerMessage({ ...stateMsg, ...patch });
-    expect(room.state).toEqual(stateMsg);
-    expect(states).toEqual([stateMsg]);
+    const own = { ...stateMsg.devices[0], updating: false };
+    expect(states).toEqual([{ ...stateMsg, devices: [own] }]);
+
+    // A device on another version of the game counts as away. One that dropped is not updating anything.
+    const other = { id: 'dev-2', seats: 1, online: true, page: 1, version: 3 }, dropped = { ...other, id: 'dev-3', online: false };
+    ws.triggerMessage({ ...stateMsg, version: 3, devices: [...stateMsg.devices, other, dropped] });
+    expect(room.state.version).toBe(3);
+    expect(room.state.devices).toEqual([own, { ...other, online: false, updating: true }, { ...dropped, updating: false }]);
 
     ws.triggerMessage({ type: 'signal.received', from: 'dev-2', signal: { kind: 'offer', sdp: 'v=0' } });
     expect(signals).toEqual([['dev-2', { kind: 'offer', sdp: 'v=0' }]]);

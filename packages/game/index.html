@@ -5,27 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Jogo do Arthur">
-<title>Jogo do Arthur: corrida de kart 3D grátis no navegador</title>
+<meta name="apple-mobile-web-app-title" content="Karthur">
+<title>Karthur: corrida de kart 3D grátis no navegador</title>
 <meta name="description" content="Jogo de kart em 3D feito por um pai e o filho. Escolha seu herói e corra sozinho, em dupla ou online com até 6 pessoas. Grátis, sem instalar nada.">
 <meta name="author" content="Douglas Nassif Roma Junior">
 <!-- Room links carry ?sala=CODE. A canonical address or og:url would make some apps share the page without the room. -->
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Jogo do Arthur">
+<meta property="og:site_name" content="Karthur">
 <meta property="og:locale" content="pt_BR">
-<meta property="og:title" content="Jogo do Arthur">
+<meta property="og:title" content="Karthur">
 <meta property="og:description" content="Um jogo de kart em 3D feito por um pai e o filho. Escolha seu herói e venha correr!">
-<meta property="og:image" content="https://douglasjunior.work/jogo-do-arthur/cover.jpg">
+<meta property="og:image" content="https://douglasjunior.work/karthur/cover.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Arthur e outros quatro personagens correndo de kart na largada">
+<meta property="og:image:alt" content="Logotipo do Karthur e cinco personagens de kart na pista de blocos, ao pôr do sol">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:,">
+<link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="brand/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","rounded-box":"./vendor/RoundedBoxGeometry.js"}}</script>
 </head>
 <body>
+<svg hidden>
+  <symbol id="icon-one" viewBox="0 0 32 32"><circle class="filled" cx="16" cy="9" r="5"/><path class="filled" d="M6 28q0-12 10-12t10 12z"/></symbol>
+  <symbol id="icon-two" viewBox="0 0 40 32"><circle class="filled" cx="12" cy="9" r="4.5"/><path class="filled" d="M4 27q0-10 8-10t8 10z"/><circle class="filled" cx="28" cy="9" r="4.5"/><path class="filled" d="M23.500 27q0-6-2-8 2.500-2 6.500-2 8 0 8 10z"/></symbol>
+  <symbol id="icon-globe" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><path d="M4 16h24M16 4q-10 12 0 24 10-12 0-24"/></symbol>
+</svg>
 <canvas id="screen"></canvas>
 <div id="huds"></div>
 <div id="countdown" hidden>
@@ -35,8 +42,7 @@
 
 <div id="top">
   <button id="b-laps" title="Trocar a quantidade de voltas"></button>
-  <button id="b-duo" class="icon" aria-pressed="false" aria-label="Dois jogadores"><svg viewBox="0 0 40 32" aria-hidden="true"><circle class="filled" cx="12" cy="9" r="4.5"/><path class="filled" d="M4 27q0-10 8-10t8 10z"/><circle class="filled" cx="28" cy="9" r="4.5"/><path class="filled" d="M23.500 27q0-6-2-8 2.500-2 6.500-2 8 0 8 10z"/></svg></button>
-  <button id="b-online" class="icon" aria-pressed="false" aria-label="Jogar online"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12"/><path d="M4 16h24M16 4q-10 12 0 24 10-12 0-24"/></svg><span>Online</span></button>
+  <button id="b-players" class="icon"><svg aria-hidden="true"><use/></svg><span></span></button>
   <button id="b-touch" class="icon" aria-pressed="false"></button>
   <button id="b-help" hidden></button>
   <button id="b-sound" class="icon" aria-pressed="true" aria-label="Som"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="filled" d="M4 12v8h6l8 7V5l-8 7z"/><path class="enabled" d="M22 11q4 5 0 10m4-14q7 9 0 18"/><path class="muted" d="m22 12 8 8m0-8-8 8"/></svg></button>
@@ -59,8 +65,17 @@
 
 <ul id="room-heroes" class="player-list" aria-label="Heróis da sala" hidden></ul>
 
+<section id="entry" class="panel" aria-label="Como vocês vão jogar?" hidden>
+  <h1 class="logo"><img src="brand/logo.svg" alt="Karthur" width="2000" height="566"></h1>
+  <div id="modes">
+    <button id="b-mode-solo" class="card"><svg aria-hidden="true"><use href="#icon-one"/></svg>Sozinho<small>1 jogador</small></button>
+    <button id="b-mode-duo" class="card"><svg aria-hidden="true"><use href="#icon-two"/></svg>Em dupla<small>2 jogadores</small></button>
+    <button id="b-mode-online" class="card"><svg aria-hidden="true"><use href="#icon-globe"/></svg>Online<small>até 6 jogadores</small></button>
+  </div>
+</section>
+
 <section id="menu" class="panel">
-  <h1>Jogo do<br>Arthur</h1>
+  <h1 class="logo"><img src="brand/logo.svg" alt="Karthur" width="2000" height="566"></h1>
   <div class="player">
     <p class="label">Jogador 1</p>
     <div class="selection">
@@ -69,7 +84,7 @@
       <button id="next" aria-label="Próximo herói">&#9654;</button>
     </div>
     <div id="ratings" class="ratings"></div>
-    <button id="ready" class="ready"></button>
+    <button id="ready" class="ready primary"></button>
   </div>
   <div class="player second">
     <p class="label">Jogador 2</p>
@@ -79,47 +94,44 @@
       <button id="next2" aria-label="Próximo herói">&#9654;</button>
     </div>
     <div id="ratings2" class="ratings"></div>
-    <button id="ready2" class="ready"></button>
+    <button id="ready2" class="ready primary"></button>
   </div>
   <button id="b-play" class="large" data-controller="A" data-keyboard="Enter">Pronto!</button>
 </section>
 
 <section id="online" class="panel" hidden>
-  <h2 id="online-title">Jogar online</h2>
-  <div id="online-players" class="buttons" role="group" aria-label="Quantos vão jogar neste aparelho">
-    <button id="b-online-one">1 jogador</button>
-    <button id="b-online-two">2 jogadores</button>
-  </div>
+  <h2 id="online-title"></h2>
+  <button id="b-online-close" data-controller="Y" data-keyboard="Esc" aria-label="Voltar"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button>
   <div id="online-entry">
     <button id="b-online-create" class="large" data-controller="A" data-keyboard="Enter">Criar sala</button>
-    <p>ou</p>
-    <div class="buttons">
+    <div id="online-join">
       <input id="online-code-input" maxlength="6" placeholder="Código" aria-label="Código da sala" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false">
       <button id="b-online-join">Entrar</button>
     </div>
   </div>
   <button id="b-online-invite" class="large" data-controller="A" data-keyboard="Enter" hidden>Entrar</button>
+  <div id="online-players" role="group" aria-label="Quantos vão jogar neste aparelho">
+    <button id="b-online-one" aria-label="1 jogador"><svg aria-hidden="true"><use href="#icon-one"/></svg></button>
+    <button id="b-online-two" aria-label="2 jogadores"><svg aria-hidden="true"><use href="#icon-two"/></svg></button>
+  </div>
   <div id="online-room" hidden>
-    <div class="buttons">
-      <p>Código da sala <b id="online-code"></b></p>
-      <button id="b-online-share">Copiar link</button>
-      <input id="online-link" type="text" aria-label="Link da sala" readonly hidden>
-    </div>
+    <b id="online-code" aria-label="Código da sala"></b>
+    <button id="b-online-share">Copiar link</button>
+    <input id="online-link" type="text" aria-label="Link da sala" readonly hidden>
     <ul id="online-devices"></ul>
   </div>
   <p id="online-status" role="status"></p>
   <p id="online-brave" hidden>No Chrome o jogo online fica mais rápido!</p>
-  <div class="buttons">
-    <button id="b-online-ok" class="large" data-controller="A" data-keyboard="Enter" hidden>Escolher herói</button>
-    <button id="b-online-leave" hidden>Sair da sala</button>
-    <button id="b-online-close" data-controller="Y" data-keyboard="Esc">Voltar</button>
+  <div id="online-actions" class="buttons" hidden>
+    <button id="b-online-ok" class="large" data-controller="A" data-keyboard="Enter">Escolher herói</button>
+    <button id="b-online-leave">Sair da sala</button>
   </div>
 </section>
 <div id="online-waiting" role="status" hidden></div>
 
 <section id="tracks" class="panel" hidden>
   <div id="tracks-loading" aria-hidden="true"></div>
-  <h2>Escolha a pista</h2>
+  <h2 id="tracks-title" role="status"></h2>
   <div id="track-list"></div>
   <div class="buttons">
     <button id="b-track-confirm" class="large" data-controller="A" data-keyboard="Enter">Correr!</button>
@@ -151,7 +163,7 @@
     <div class="slot"><h3>Jogador 2</h3><div id="slot-2"></div></div>
   </div>
   <div id="duo-reserve"></div>
-  <p id="duo-hint"></p>
+  <p id="duo-hint">Vire para um lado no controle ou no teclado para trocar de jogador. Também dá para arrastar.</p>
   <div class="buttons">
     <button id="b-duo-ok" class="large" data-controller="A" data-keyboard="Enter">Pronto!</button>
     <button id="b-solo">Jogar sozinho</button>
@@ -162,7 +174,7 @@
 <section id="no-sensor" class="overlay" role="alert" hidden>
   <h2></h2>
   <ol></ol>
-  <div class="buttons"><button id="b-retry">Tentar de novo</button><button id="b-arrows">Voltar para o toque</button></div>
+  <div class="buttons"><button id="b-retry" class="primary">Tentar de novo</button><button id="b-arrows">Voltar para o toque</button></div>
 </section>
 
 <section id="tilt" class="overlay" role="alert" hidden>

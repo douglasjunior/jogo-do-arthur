@@ -36,7 +36,7 @@ jobs:
           # It also has its own folder: browsers keep files for ten minutes and would mix two versions after a reload.
           version="v$GITHUB_RUN_NUMBER"
           mkdir -p "site/$version/vendor"
-          cp packages/game/{index.html,network-test.html,cover.jpg} site/
+          cp -r packages/game/{index.html,network-test.html,manifest.webmanifest,cover.jpg,brand} site/
           cp -r packages/game/{style.css,src} "site/$version/"
           sed -i "s/GAME_VERSION = 1;/GAME_VERSION = $GITHUB_RUN_NUMBER;/" "site/$version/src/version.js"
           grep -q "GAME_VERSION = $GITHUB_RUN_NUMBER;" "site/$version/src/version.js"

@@ -52,15 +52,22 @@ export const readyPlayers = () => readySet.slice(0, PLAYERS);
 // Alone, the main button also confirms the player for the room.
 function showMainButton() {
   const b = $('b-play'), yes = race.inRoom && readySet[0];
-  b.textContent = yes ? (race.hostChoosesTrack ? '✓ Escolhendo a pista…' : '✓ Pronto! Esperando…') : 'Pronto!';
+  b.textContent = yes ? '✓ Pronto! Esperando…' : 'Pronto!';
   b.classList.toggle('yes', yes);
+}
+// One button says how this device is playing now and leads to the other ways.
+export function showPlayersButton() {
+  const b = $('b-players'), [icon, text] = race.inRoom ? ['globe', 'Sala'] : PLAYERS === 2 ? ['two', 'Em dupla'] : ['two', 'Jogar com amigos'];
+  b.querySelector('use').setAttribute('href', `#icon-${icon}`);
+  b.querySelector('span').textContent = text;
+  b.classList.toggle('active', race.inRoom || PLAYERS === 2);
 }
 function showReady(j) {
   if (!j) showMainButton();
   const b = $(`ready${finished(j)}`), key = duo.owners?.[j] === 'keyboard' ? 'Enter' : 'A';
   b.classList.toggle('yes', readySet[j]);
   if (needsController(j)) { b.textContent = 'Aperte um botão no controle'; return; }
-  b.innerHTML = readySet[j] ? (race.inRoom && race.hostChoosesTrack ? '✓ Escolhendo a pista…' : readySet[1 - j] && !race.inRoom ? '✓ Pronto!' : '✓ Pronto! Esperando…') : `Pronto? <kbd>${key}</kbd>`;
+  b.innerHTML = readySet[j] ? (readySet[1 - j] && !race.inRoom ? '✓ Pronto!' : '✓ Pronto! Esperando…') : `Pronto? <kbd>${key}</kbd>`;
 }
 function changeReady(j, yes) {
   readySet[j] = yes;
@@ -69,7 +76,7 @@ function changeReady(j, yes) {
 // Refresh the buttons on a frame when a controller or the room changes what they say.
 let previousState = '';
 export function updateReadyPlayers() {
-  const state = [needsController(0), needsController(1), race.inRoom, race.hostChoosesTrack].join();
+  const state = [needsController(0), needsController(1), race.inRoom].join();
   if (state === previousState) return;
   previousState = state;
   [0, 1].forEach(showReady);

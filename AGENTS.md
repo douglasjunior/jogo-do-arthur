@@ -18,12 +18,13 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 - Use plain JavaScript modules. The game has no build step, and its only dependency is Three.js from the npm package `three`. The browser loads it through the import map from `vendor/` URLs: `dev-server.mjs` serves those files from `node_modules`, and `.github/workflows/publish.yml` copies them into the published site, with Three.js's license. A new Three.js file must be listed in both places.
 - Use English throughout the repository. The README and everything the player reads or hears from a screen reader stay in Brazilian Portuguese. Write commit messages in English using Conventional Commits.
 - Comments explain why and describe the code as it works today. Keep change history out of comments.
-- Code generates the models, paintwork, music, and sounds. The game loads no external image or audio files.
+- Code generates the models, paintwork, music, and sounds. The game loads no external image or audio files. The only image files are the logo and the app icons in `brand/`, also drawn by code, and the cover shown when the page is shared.
 - The pnpm monorepo has two packages: `packages/game` (the browser game) and `packages/server` (the online room server). The game paths below are relative to `packages/game`.
 - Run `pnpm dev` to start both the game (http://localhost:8080) and the room server (http://localhost:3200), or `pnpm dev:game` / `pnpm dev:server` individually. The menu reloads automatically when a game file changes.
 
 | Path | Contents |
 |---|---|
+| `brand/`, `manifest.webmanifest` | The logo, which takes the place of the game's name on every screen, and what a device needs to install the game |
 | `src/heroes.js` | Heroes and bots, including names, ratings, and colors |
 | `src/controls.js`, `src/tilt.js` | Keyboard, mouse, controller, touch, and tilt sensor |
 | `src/kart/` | Parts, paintwork, and drivers |
@@ -42,6 +43,8 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/sound/ground.js` | The curb and the grass under the tires |
 | `src/sound/nearby.js`, `src/sound/rival-engines.js`, `src/sound/distance.js` | Sounds that powers make while they last, the engines of the other karts, and how loud each is from where the players are |
 | `src/ui/` | Menu, track selection, duo setup, podium, and help |
+| `style.css` | The look of every screen. All buttons share one recipe, at the top of the file: choose a size (plain, `large`, `card`) and a `--face` from the palette, and never give a button its own shadow, border or color |
+| `src/ui/entry.js` | The first window, which asks whether to play alone, as a duo or online |
 | `src/ui/top-bar.js` | The single button that opens the sound, screen, help and pause buttons during a race |
 | `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames |
 | `src/ui/podium.js` | The podium, which stands on the race's own track just past the start line, with the gate behind it |
@@ -56,11 +59,11 @@ Each kart has an `id` from 0 to 5 and three roles. Choose the field based on the
 
 ## Online race
 
-The globe button in the menu opens the room window (`src/ui/online.js`). A device connects only when a player creates or joins a room. A room holds up to six players, with one or two per device. Share the room link to open the window with the code from `?sala=CODE` already filled in. `race.online` holds the race in progress and is null offline, and `race.inRoom` says whether this device is in a room.
+The first window (`src/ui/entry.js`) asks whether to play alone, as a duo or online. It opens by itself on a device's first visit, unless the address has a room code, and from the “Jogar com amigos” button of the hero menu. In a room, that button says “Sala” and opens the room window (`src/ui/online.js`) directly. A device connects only when a player creates or joins a room. A room holds up to six players, with one or two per device. Share the room link to open the window with the code from `?sala=CODE` already filled in. `race.online` holds the race in progress and is null offline, and `race.inRoom` says whether this device is in a room.
 
-- The room host chooses the laps and track, advances from the results to the podium, and decides whether to replay or return to the heroes. Guests can change heroes while the host chooses the track. The hero menu shows everyone's choices, and the guest's own saved laps stay on their device.
+- The room host chooses the laps and track, advances from the results to the podium, and decides whether to replay or return to the heroes. Guests watch the host's selection live on the same track screen, without being able to change it, and can go back to change heroes, which takes their confirmation back. The hero menu shows everyone's choices, and the guest's own saved laps stay on their device.
 - While a device is in a room, its address holds `?sala=CODE` and the tab keeps its seat (`room-seat.js`), so reloading the page brings the same device back, even in the middle of a race. A closing page sends `page.closing`, and the server holds its seat for 30 seconds. Each reload raises the device's `page` in `room.state`, and the others open a new connection to it. A host that reloads during a race hands it over first; elsewhere it stays the host, in a new epoch.
-- Everyone in the room confirms with “Pronto!”, and the hero list shows a check on each person who did. The host's track selection opens by itself once all connected people are ready, and a race cannot start while someone is not. Changing heroes takes the confirmation back. A replay from the podium starts right away.
+- Everyone in the room confirms with “Pronto!”, and the hero list shows a check on each person who did. The track screen opens by itself for everyone once all connected people are ready, and a race cannot start while someone is not. Changing heroes takes the confirmation back. A replay from the podium starts right away.
 - The host repeats the current screen with the server's host epoch and a revision. Guests follow it, including after reconnection, and the next host can take over the results or podium. A guest can leave from the podium, and returns to the menu if the results screen loses its host.
 - People are told apart by their character's face and name, in the room window, the hero list, the live ranking, and the tag above each person's kart. Everyone in a room has a different character: the arrows skip the ones already taken, and when two devices arrive with the same one, the later device moves to a free one and says so. In duo, "Jogador 1" and "Jogador 2" are the two players of this device.
 - **Each device simulates the karts played on it.** The host also simulates the rivals and decides the green light, the finishing order, and the end. The race host follows the room server's elected device and epoch. The original host in the room screen identifies the start so an election never reloads the track.
@@ -79,7 +82,8 @@ The globe button in the menu opens the room window (`src/ui/online.js`). A devic
 - A guest freezes after 1.5 s without the host. The host freezes after 1.5 s without any of the other online racing devices, unless alone. The race clock, physics and engines stop behind “Tentando reconectar…”. Sleep does not count as silence, but a host that slept for 1.5 s stops and asks the guests where they are before going on, and states older than 1 s are ignored. Guests send `host.missing` with the current epoch after 4 s and every 2 s thereafter. After 30 s without recovery or election, or on losing the room, the device returns to the menu.
 - `race-packet.js` wraps all race traffic with the race number, election epoch and recovery round. The host sends a reliable full backup every second and at crossings, including control numbers and double-precision finish times. Guests feed backup samples through the motion and power predictors. The successor keeps their newer state and restores the rivals' decisions and finish book.
 - `race-recovery.js` coordinates the stop and restart. The returning or newly elected host waits up to 3 s for the online participants to acknowledge, then sends the full state and a restart time 1 s ahead. It moves the green light by the stopped interval and repeats `resume` until acknowledged. Late devices catch up from current state. After results, the room screen carries the standings.
-- Devices on different versions of the game cannot share a room. The server compares `GAME_VERSION` (`src/version.js`) when someone enters, and each publish gives it a new number.
+- Devices on different versions of the game do not race together. Each publish gives `GAME_VERSION` (`src/version.js`) a new number, and the room uses the newest one that entered it. A device on another version counts as away (`updating`). One that is behind reloads itself on the hero menu, after the race and the podium, and keeps its seat (`game-update.js`). Someone who arrives with an older version reloads first.
+- The published site keeps each version in its own folder (`v22/`), so a reload never mixes files that the browser kept from the previous one.
 - On local addresses, `?delay=150&jitter=50&loss=5` simulates a bad network. There, `?server=ws://localhost:3200/rooms` also overrides the room server, and room links keep it.
 
 ## Power rules and effects
@@ -125,14 +129,16 @@ Track definitions live in `src/world/tracks.js`. Layout calculations live in `sr
 1. Draw the layout as a function or list of points in `src/world/layouts.js`. Check that the road fits without touching itself where it should stay separate. Keep the drawing's shape, and give the lap more `length` if its curves get tighter than a radius of about 25 m.
 2. Add the track to `TRACKS` with its own `grass` settings.
 3. Create its theme in `src/world/themes/` and its music in `src/sound/tracks/`.
-4. Set the card and loading-screen colors in `style.css`.
+4. Set the loading-screen colors and the `--world` color behind the map on its card in `style.css`.
 5. Add the screenshot and description to the README.
 
 ## Room server (`packages/server`)
 
 Consult the skills in `.agents/skills/` (`clean-architecture-nestjs`, `code-organization`, `code-comments`, `tests-best-practices`) before changing server code.
 
-The room server is a NestJS 12 / TypeScript service with `ws` and `zod`, keeping all state in memory in a single process. It introduces browsers for WebRTC peer-to-peer races and appoints the race host. It stores nothing on disk and never logs tokens, SDP, ICE candidates, or TURN credentials.
+The room server is a NestJS 12 / TypeScript service with `ws` and `zod`, running in a single process. It introduces browsers for WebRTC peer-to-peer races and appoints the race host. The open rooms live in memory and are saved to SQLite (`node:sqlite`) on every change, so a restart does not end them. The file holds only codes, versions, seats, the host and a hash of each token. It never logs tokens, SDP, ICE candidates, or TURN credentials.
+
+A restarted server loads the rooms with every device away and gives them the usual 2 minutes to come back, which the game does by itself. A room is deleted when its last device leaves or runs out of time, so nothing else has to clean the file.
 
 ### Structure
 
@@ -151,7 +157,7 @@ The room server is a NestJS 12 / TypeScript service with `ws` and `zod`, keeping
 
 - **Client -> server**: `room.create`, `room.join`, `room.rejoin`, `room.leave`, `page.closing`, `signal.send` (`offer`, `answer`, `candidate`), `peers.report`, `host.missing`, `host.handover`, `turn.request`.
 - **Server -> client**: `room.joined` (with STUN-only `iceServers`), `room.state` (broadcast on every change), `signal.received`, `turn.credentials`, `error` (`room-full`, `room-not-found`, `version-mismatch`, `rejoin-refused`, `too-many-attempts`, `server-full`, `turn-unavailable`, `peer-unavailable`).
-- **Rules**: 6 seats per room (1 or 2 seats per device), 6-letter consonant codes (`BCDFGHJKLMNPQRSTVWXZ`), matching positive integer `version`, 2-minute seat hold on drop (30 seconds when the page closes), constant-time token verification, monotonic host `epoch`, and 1008 closure on 10 s idle before join, invalid payloads, pre-join room messages, or double joins.
+- **Rules**: 6 seats per room (1 or 2 seats per device), 6-letter consonant codes (`BCDFGHJKLMNPQRSTVWXZ`), `version` equal to or above the room's to enter, 2-minute seat hold on drop (30 seconds when the page closes), constant-time token verification, monotonic host `epoch`, and 1008 closure on 10 s idle before join, invalid payloads, pre-join room messages, or double joins.
 
 ### Environment variables
 
@@ -160,6 +166,7 @@ The room server is a NestJS 12 / TypeScript service with `ws` and `zod`, keeping
 | `PORT` | `3200` | HTTP and WebSocket listen port |
 | `ALLOWED_ORIGINS` | `https://douglasjunior.work` | Comma-separated allowed WebSocket `Origin` values (outside `NODE_ENV=production`, localhost and private network origins are also accepted) |
 | `TRUSTED_PROXY_HOPS` | `0` | Number of reverse proxies in front of the server for `X-Forwarded-For` |
+| `ROOMS_DB_PATH` | `:memory:` (`/data/rooms.db` in the image) | SQLite file with the open rooms. `/data` must be a persistent volume |
 | `STUN_URLS` | Google & Cloudflare STUN | Comma-separated STUN URLs |
 | `TURN_URLS` | *(empty)* | Comma-separated TURN relay URLs |
 | `TURN_SECRET` | *(empty)* | Shared coturn `use-auth-secret` key for HMAC-SHA1 credentials |
@@ -177,12 +184,13 @@ The room server is a NestJS 12 / TypeScript service with `ws` and `zod`, keeping
 
 The server runs at `wss://jogo-do-arthur-sala.arc.douglasjunior.work/rooms`, in the CapRover app `jogo-do-arthur-sala`, built from `captain-definition-server` and `Dockerfile.server`. The environment variables live only in CapRover.
 
-A push to `main` that changes something in the server image runs `.github/workflows/deploy-server.yml`: it checks types, lint, and tests, then calls the CapRover webhook, and CapRover builds `main` from GitHub. Deploying ends the open rooms, because they exist only in memory, so changes to the game alone deploy nothing. To deploy by hand, run the "Deploy room server" workflow.
+A push to `main` that changes something in the server image runs `.github/workflows/deploy-server.yml`: it checks types, lint, and tests, then calls the CapRover webhook, and CapRover builds `main` from GitHub. Open rooms survive a deploy as long as `/data` is a persistent volume of the app. Changes to the game alone deploy nothing. To deploy by hand, run the "Deploy room server" workflow.
 
 ## Before committing and publishing
 
 - For `packages/server`: run `pnpm build`, `pnpm ts`, `pnpm lint`, and `pnpm test:cov` (100% coverage).
 - For `packages/game`: run `node --check` on changed files and `pnpm test:cov` when changing `src/net/` or `src/race/grid.js`.
+- Check layouts and behavior in the desktop browser by resizing the window. Use an emulator, one at a time, only for touch, the tilt sensor, or the on-screen keyboard.
 - Tilt sensors require a secure address, either HTTPS or localhost. To test from an iPad on the home network, use the published page.
 - Run a full race on every changed track. Check that the console is clear and that the karts stay within the track limits.
 - Check desktop, portrait phone, and landscape phone layouts. Check split screen if the camera changed.

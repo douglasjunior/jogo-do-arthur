@@ -81,9 +81,9 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true, page: 1 },
-        { id: 'dev-2', seats: 1, online: true, page: 1 },
-        { id: 'dev-3', seats: 1, online: true, page: 1 },
+        { id: 'dev-1', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-2', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-3', seats: 1, online: true, page: 1, version: 2 },
       ],
     });
 
@@ -129,9 +129,9 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true, page: 1 },
-        { id: 'dev-2', seats: 1, online: true, page: 1 },
-        { id: 'dev-3', seats: 1, online: false, page: 1 },
+        { id: 'dev-1', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-2', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-3', seats: 1, online: false, page: 1, version: 2 },
       ],
     });
     expect(sparePc.closed).toBe(false);
@@ -145,8 +145,8 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true, page: 1 },
-        { id: 'dev-2', seats: 1, online: true, page: 1 },
+        { id: 'dev-1', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-2', seats: 1, online: true, page: 1, version: 2 },
       ],
     });
     expect(sparePc.closed).toBe(true);
@@ -199,8 +199,8 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true, page: 1 },
-        { id: 'dev-2', seats: 2, online: true, page: 1 },
+        { id: 'dev-1', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-2', seats: 2, online: true, page: 1, version: 2 },
       ],
     });
 
@@ -228,8 +228,8 @@ describe('session', () => {
 
     expect(session.hostTime()).toBe(7020);
     expect(session.info()).toEqual([
-      { id: 'dev-1', seats: 1, online: true, self: false, host: true, state: 'connected', path: 'relayed', ping: 20, jitter: 0 },
-      { id: 'dev-2', seats: 2, online: true, self: true, host: false, state: 'connected', path: null, ping: 0, jitter: 0 },
+      { id: 'dev-1', seats: 1, online: true, self: false, host: true, state: 'connected', path: 'relayed', ping: 20, jitter: 0, updating: false },
+      { id: 'dev-2', seats: 2, online: true, self: true, host: false, state: 'connected', path: null, ping: 0, jitter: 0, updating: false },
     ]);
 
     // Responding to an incoming ping sends back a pong with local time.
@@ -290,8 +290,8 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true, page: 1 },
-        { id: 'dev-2', seats: 1, online: true, page: 1 },
+        { id: 'dev-1', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-2', seats: 1, online: true, page: 1, version: 2 },
       ],
     });
 
@@ -352,9 +352,9 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true, page: 1 },
-        { id: 'dev-2', seats: 1, online: true, page: 1 },
-        { id: 'dev-3', seats: 1, online: true, page: 1 },
+        { id: 'dev-1', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-2', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-3', seats: 1, online: true, page: 1, version: 2 },
       ],
     });
     await flushMicrotasks();
@@ -379,10 +379,10 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true, page: 1 },
-        { id: 'dev-2', seats: 1, online: true, page: 1 },
-        { id: 'dev-3', seats: 1, online: true, page: 1 },
-        { id: 'dev-4', seats: 1, online: true, page: 1 },
+        { id: 'dev-1', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-2', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-3', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-4', seats: 1, online: true, page: 1, version: 2 },
       ],
     });
     await flushMicrotasks();
@@ -425,9 +425,9 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true, page: 1 },
-        { id: 'dev-2', seats: 1, online: true, page: 1 },
-        { id: 'dev-3', seats: 1, online: true, page: 1 },
+        { id: 'dev-1', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-2', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-3', seats: 1, online: true, page: 1, version: 2 },
       ],
     });
 
@@ -475,8 +475,8 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true, page: 1 },
-        { id: 'dev-2', seats: 1, online: true, page: 1 },
+        { id: 'dev-1', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-2', seats: 1, online: true, page: 1, version: 2 },
       ],
     });
 
@@ -549,8 +549,8 @@ describe('session', () => {
       hostId: 'dev-1',
       ownerId: 'dev-1',
       devices: [
-        { id: 'dev-1', seats: 1, online: true, page: 1 },
-        { id: 'dev-2', seats: 1, online: true, page: 1 },
+        { id: 'dev-1', seats: 1, online: true, page: 1, version: 2 },
+        { id: 'dev-2', seats: 1, online: true, page: 1, version: 2 },
       ],
     });
 
@@ -637,7 +637,7 @@ describe('session', () => {
       epoch: 1,
       hostId: 'dev-1',
       ownerId: 'dev-1',
-      devices: [{ id: 'dev-1', seats: 1, online: false, page: 1 }, { id: 'dev-2', seats: 1, online: true, page: 1 }],
+      devices: [{ id: 'dev-1', seats: 1, online: false, page: 1, version: 2 }, { id: 'dev-2', seats: 1, online: true, page: 1, version: 2 }],
     });
 
     await rs.advanceTimersByTimeAsync(30_000);
@@ -660,9 +660,9 @@ describe('session', () => {
     await resumed;
     expect(session.seat).toEqual(seat);
 
-    const showPage = (page) => ws.triggerMessage({
+    const showPage = (page, version = 2) => ws.triggerMessage({
       type: 'room.state', code: 'BCDFGH', version: 2, epoch: 1, hostId: 'dev-1', ownerId: 'dev-1',
-      devices: [{ id: 'dev-1', seats: 1, online: true, page: 2 }, { id: 'dev-2', seats: 1, online: true, page }],
+      devices: [{ id: 'dev-1', seats: 1, online: true, page: 2, version: 2 }, { id: 'dev-2', seats: 1, online: true, page, version }],
     });
     showPage(1);
     showPage(1);
@@ -672,6 +672,11 @@ describe('session', () => {
 
     pcFactory.instances[1].onicecandidate({ candidate: { candidate: 'c', sdpMid: '0' } });
     expect(ws.sent.at(-1)).toMatchObject({ type: 'signal.send', to: 'dev-2', page: 2 });
+
+    // On a newer version of the game it has nobody to talk to until this device updates too.
+    showPage(3, 3);
+    expect(pcFactory.instances).toHaveLength(2);
+    expect(session.info()[1]).toMatchObject({ online: false, updating: true, state: 'connecting' });
     session.leave();
   });
 });

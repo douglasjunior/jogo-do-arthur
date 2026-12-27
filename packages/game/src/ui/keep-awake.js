@@ -10,7 +10,7 @@ let lock = null, video = null, attemptedAt = -TRY_AGAIN, lastUsedAt = 0;
 function createVideo() {
   video = document.createElement('video');
   video.setAttribute('playsinline', '');
-  video.title = 'Jogo do Arthur';
+  video.title = 'Karthur';
   video.src = BLANK_VIDEO;
   video.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none';
   video.addEventListener('timeupdate', () => { if (video.currentTime > LOOP_AT) video.currentTime = 0; });

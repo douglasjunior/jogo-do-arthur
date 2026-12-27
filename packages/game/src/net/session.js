@@ -182,12 +182,12 @@ export function createSession({
   function handleRoomState(roomState) {
     const selfId = room.deviceId;
     const devices = roomState.devices;
-    const knownIds = new Set(devices.map((d) => d.id));
     const myIndex = devices.findIndex((d) => d.id === selfId);
 
     for (const [id, peer] of peers) {
       // A device that reloaded the game has a new page, with none of the old connection.
-      if (!knownIds.has(id) || devices.find((d) => d.id === id).page !== peer.page) {
+      const device = devices.find((d) => d.id === id);
+      if (!device || device.updating || device.page !== peer.page) {
         peer.link.close();
         peers.delete(id);
       }
@@ -195,7 +195,7 @@ export function createSession({
 
     for (let i = 0; i < devices.length; i++) {
       const device = devices[i];
-      if (device.id === selfId) continue;
+      if (device.id === selfId || device.updating) continue;
 
       const isHostLink = roomState.hostId === selfId || roomState.hostId === device.id;
       const existing = peers.get(device.id);
@@ -326,6 +326,7 @@ export function createSession({
           id: device.id,
           seats: device.seats,
           online: device.online,
+          updating: device.updating,
           self,
           host: device.id === hostId,
           state: self ? 'connected' : (peer?.link.state ?? 'connecting'),

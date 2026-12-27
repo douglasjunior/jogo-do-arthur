@@ -22,9 +22,10 @@ coverage/
 *.mp4
 *.zip
 
-# Allow the game screenshots used in the README and the cover shown when the page is shared
+# Allow the README screenshots, the cover shown when the page is shared, and the app icons
 !/docs/screenshots/*.jpg
 !/packages/game/cover.jpg
+!/packages/game/brand/*.png
 
 # Secrets and local machine settings
 .env*

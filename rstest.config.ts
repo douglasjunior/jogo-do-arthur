@@ -8,7 +8,7 @@ export default defineConfig({
     provider: 'v8',
     include: [
       'src/**/*.ts',
-      'src/net/{advance,clock,room,link,path,session,control,host,motion-codec,power-codec,online-powers,race-events,remote-motion,bad-network,race-recovery,race-packet,online-race,room-screen,room-link,room-seat}.js',
+      'src/net/{advance,clock,room,link,path,session,control,host,motion-codec,power-codec,online-powers,race-events,remote-motion,bad-network,race-recovery,race-packet,online-race,room-screen,room-link,room-seat,game-update}.js',
       'src/race/grid.js',
     ],
     exclude: ['**/*.spec.ts', '**/*.spec.js', 'src/**/testing/**', 'src/main.ts', 'test/**'],

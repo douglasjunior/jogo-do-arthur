@@ -35,7 +35,7 @@ function update() {
   b.setAttribute('aria-label', fullscreen() ? 'Sair da tela inteira' : 'Tela inteira');
 }
 export function initFullscreen() {
-  const isStandalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const isStandalone = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
   $('b-fullscreen').hidden = !!isStandalone;
   $('b-fullscreen').onclick = toggleFullscreen;
   $('screen-hint').onclick = () => { $('screen-hint').hidden = true; };

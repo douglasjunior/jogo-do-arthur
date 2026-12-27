@@ -10,14 +10,15 @@ const RECONNECT_COOLDOWN_MS = 10_000;
 const FATAL_REJOIN_ERRORS = new Set(['room-not-found', 'rejoin-refused']);
 
 function validElection(message, previous) {
-  const { epoch, hostId, devices } = message;
+  const { epoch, hostId, devices, version } = message;
+  if (!Number.isSafeInteger(version) || version < 1) return false;
   if (!Number.isSafeInteger(epoch) || epoch < 1 || epoch < previous?.epoch) return false;
   if (epoch === previous?.epoch && hostId !== previous.hostId) return false;
   if (!Array.isArray(devices) || devices.length > 6) return false;
   const ids = new Set();
   for (const d of devices) {
     if (typeof d?.id !== 'string' || !d.id || ids.has(d.id) || ![1, 2].includes(d.seats) || typeof d.online !== 'boolean' ||
-      !Number.isSafeInteger(d.page) || d.page < 1) return false;
+      !Number.isSafeInteger(d.page) || d.page < 1 || !Number.isSafeInteger(d.version) || d.version < 1) return false;
     ids.add(d.id);
   }
   return ids.has(hostId);
@@ -182,8 +183,12 @@ export function createRoom({
       }
       case 'room.state':
         if (!validElection(message, state)) return;
-        state = message;
-        onState?.(message);
+        // Different versions of the game do not understand each other, so those devices count as away until they match.
+        state = { ...message, devices: message.devices.map((device) => {
+          const same = device.version === version;
+          return { ...device, online: device.online && same, updating: device.online && !same };
+        }) };
+        onState?.(state);
         break;
       case 'signal.received':
         onSignal?.(message.from, message.signal);

@@ -9,13 +9,15 @@ import { worldUploaded, preloadWorld, preloadWorlds } from './preload.js';
 
 const LOADING_FRAME_BUDGET = 9; // Milliseconds per frame to build an unfinished world.
 let selected = current, cards = [], onStartRace, wantsToRace = null;
+let ownTrack = null; // A guest's own track, while it watches the host choose on the same screen.
 
 export const tracksOpen = () => !$('tracks').hidden;
+export const watchingTracks = () => ownTrack !== null;
 export const selectedTrack = () => TRACKS[selected].id;
 
 function mark() {
   cards.forEach((c, i) => c.setAttribute('aria-pressed', i === selected));
-  localStorage.setItem('track', TRACKS[selected].id);
+  if (!watchingTracks()) localStorage.setItem('track', TRACKS[selected].id);
   wantsToRace = null;
   showLoading();
 }
@@ -37,7 +39,7 @@ export function initTrackPicker(runRace) {
   onStartRace = runRace;
   cards = TRACKS.map((p, i) => {
     const b = document.createElement('button'), name = document.createElement('span');
-    b.className = `track ${p.id}`;
+    b.className = `track card ${p.id}`;
     drawTrackOutline(b, trackLayout(i));
     name.textContent = p.name;
     b.append(name);
@@ -47,19 +49,35 @@ export function initTrackPicker(runRace) {
   });
 }
 export function openTracks() {
+  $('tracks-title').textContent = watchingTracks() ? 'Escolhendo a pista…' : 'Escolha a pista';
+  $('b-track-confirm').hidden = watchingTracks();
+  for (const card of cards) card.disabled = watchingTracks();
   selected = current;
   mark();
   race.trackFlyover = race.clock;
   $('tracks').hidden = false;
   document.body.classList.add('choosing-track');
 }
+// Follows the track that the host has selected now.
+export function watchTracks(id) {
+  if (!watchingTracks()) {
+    if (tracksOpen()) closeTracks();
+    ownTrack = current;
+    openTracks();
+  }
+  if (id === selectedTrack()) return;
+  selected = TRACKS.findIndex((track) => track.id === id);
+  mark();
+}
 export function closeTracks() {
-  wantsToRace = null;
+  if (watchingTracks() && ownTrack !== current) showTrack(ownTrack);
+  ownTrack = wantsToRace = null;
   $('tracks').hidden = true;
   race.trackFlyover = null;
   document.body.classList.remove('choosing-track');
 }
 export function changeTrack(n) {
+  if (watchingTracks()) return;
   selected = (selected + n + TRACKS.length) % TRACKS.length;
   mark();
 }
