@@ -31,6 +31,12 @@ function pisouNaHora(k) {
   return pisa && k.pisouEm <= ANTES;
 }
 
+function arrancar(k) {
+  if (!darTurbo(k, ARRANCADINHA)) return false;
+  if (k.local) S.sons.turbo();
+  return true;
+}
+
 // Devolve true no instante do verde
 export function passoDaLargada(dt) {
   if (corrida.contagem <= -0.8) return false;
@@ -41,11 +47,11 @@ export function passoDaLargada(dt) {
   if (verde) {
     S.sons.vai();
     // Os rivais craques também acertam a largada de vez em quando
-    for (const k of corrida.karts) if (!k.pessoa && Math.random() < 0.5 * k.habilidade) darTurbo(k, ARRANCADINHA);
+    for (const k of corrida.karts) if (!k.pessoa && Math.random() < 0.5 * k.habilidade) arrancar(k);
   }
   if (corrida.contagem > -DEPOIS)
     for (const k of corrida.locais)
-      if (k.piloto === 'aqui' && pisouNaHora(k) && n === 0 && !k.largouBem) k.largouBem = darTurbo(k, ARRANCADINHA);
+      if (k.piloto === 'aqui' && pisouNaHora(k) && n === 0 && !k.largouBem) k.largouBem = arrancar(k);
   if (corrida.contagem <= -0.8) $('contagem').hidden = true;
   else mostrar(Math.min(3, n));
   return verde;

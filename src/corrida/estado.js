@@ -17,4 +17,5 @@ export const corrida = {
   classificacao: null, // karts do primeiro ao último, na lista e no pódio
   temNovidade: false,
   poderes: null,
+  efeitos: null,
 };

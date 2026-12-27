@@ -1,18 +1,16 @@
-import * as THREE from 'three';
 import * as P from '../mundo/pista.js';
-import { sons } from '../som/som.js';
-import { TIPOS, SENTIDO_NORMAL, pesoDoPoder, mostrarIcone } from './icones.js';
-import { DURACAO_TRANSFORMACAO, DURACAO_FESTA, progressoGigante, escalaGigante, imune, PULAO, criarTransformacoes } from './transformacoes.js';
+import { TIPOS, SENTIDO_NORMAL, pesoDoPoder } from './tipos.js';
+import { DURACAO_TRANSFORMACAO, DURACAO_FESTA, progressoGigante, escalaGigante, imune, derrubar, PULAO, criarTransformacoes } from './transformacoes.js';
 import { criarSistemaCaixas } from './caixas.js';
 import { criarSistemaTeias } from './teia.js';
 import { criarSistemaMisseis } from './missil.js';
-import { criarSistemaBumerangues } from './bumerangue.js';
+import { criarSistemaBumerangues, vindoAtras } from './bumerangue.js';
 import { criarSistemaFoguetes } from './foguete.js';
 import { criarSistemaEscudos } from './escudo.js';
-import { avisarPerigo } from './perigo.js';
 
-const DURACAO_OURO = 7;
-const TEMPO_NO_AR = 0.9, ALCANCE_ARREMESSO = 30; // teia e armadilha jogadas para frente
+export const DURACAO_OURO = 7;
+export const TEMPO_NO_AR = 0.9;
+const ALCANCE_ARREMESSO = 30; // teia e armadilha jogadas para frente
 
 function toca(item, k, ds, dd, h) {
   const extra = escalaGigante(k) - 1;
@@ -22,39 +20,20 @@ const limitarLado = P.naPista;
 const tocaArmadilha = (item, k) => toca(item, k, 2.4, 2.3, 3.2);
 const tocaBonus = (item, k) => toca(item, k, 2.7, 2.7, 3.4); // de propósito mais fácil de pegar
 
-const tiposPara = (lugar) => TIPOS.filter((tipo) => pesoDoPoder(tipo, lugar) > 0);
+export const tiposPara = (lugar) => TIPOS.filter((tipo) => pesoDoPoder(tipo, lugar) > 0);
 export function sortear(lugar) {
   const tipos = tiposPara(lugar);
   let numero = Math.random() * tipos.reduce((soma, tipo) => soma + pesoDoPoder(tipo, lugar), 0);
   return tipos.find((tipo) => (numero -= pesoDoPoder(tipo, lugar)) < 0);
 }
 
-export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrario, darTurbo) {
-  const grupo = new THREE.Group();
-  cena.add(grupo);
-  const q = P.novoQuadro(), ponto = new THREE.Vector3();
-  let tempo = 0;
-
-  function peca(pai, geo, mat, x = 0, y = 0, z = 0) {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    pai.add(m);
-    return m;
-  }
-  function posicao(s, d, h, destino) {
-    P.quadro(s, q);
-    destino.copy(q.p).addScaledVector(q.r, d);
-    destino.y += h;
-  }
-  function colocar(item, h) {
-    const g = item.malha;
-    posicao(item.s, item.d, h, g.position);
-    g.lookAt(ponto.copy(g.position).add(q.t));
-  }
-
-  const ctx = { grupo, q, soltar, peca, posicao, colocar, limitarLado, toca, bloquear: (k) => sistemaEscudos.bloquear(k, tempo),
+export function criarPoderes(karts, emCorrida, darTurbo, avisar) {
+  let tempo = 0, numero = 0;
+  const kart = (id) => karts().find((k) => k.id === id);
+  const ctx = { avisar, kart, novoNumero: () => ++numero, q: P.novoQuadro(), limitarLado, toca,
+    bloquear: (k) => sistemaEscudos.bloquear(k, tempo),
     // Quem lançou comemora quando acerta outro kart
-    acertou: (dono, k) => { if (dono !== k) dono.festa = DURACAO_FESTA; } };
+    acertou: (dono, k) => { if (dono !== k.id) kart(dono).festa = DURACAO_FESTA; } };
   const sistemaCaixas = criarSistemaCaixas(ctx);
   const sistemaTeias = criarSistemaTeias(ctx);
   const sistemaMisseis = criarSistemaMisseis(ctx);
@@ -76,14 +55,15 @@ export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrar
   }
   // O foguete joga para o alto quem estiver no caminho
   function atropelar(dono, k) {
-    if (!dono.fim && dono.foguete > 0 && !imune(k) && !k.cambalhota && vulneravel(k) && !ctx.bloquear(k)) sistemaCaixas.virarDeCabeca(k, { dono, malha: k.m.grupo }, tempo, PULAO);
+    if (dono.fim || !(dono.foguete > 0) || imune(k) || k.cambalhota || !vulneravel(k) || ctx.bloquear(k)) return;
+    derrubar(k, tempo, PULAO, ctx);
+    ctx.avisar({ tipo: 'acertou', quem: k.id, dono: dono.id, com: 'foguete' });
   }
   // A teia e a caixinha armadilha seguram o míssil e o bumerangue que passar por elas
   const barreiras = {
     noCaminho: (m) => [...teias, ...armadilhas].find((c) => c.h < 2 && Math.abs(P.distCurta(c.s, m.s)) < 2.4 && Math.abs(c.d - m.d) < 2.8),
     tirar(c) {
       const lista = teias.includes(c) ? teias : armadilhas;
-      grupo.remove(c.malha);
       lista.splice(lista.indexOf(c), 1);
     },
   };
@@ -103,39 +83,36 @@ export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrar
       c.d = limitarLado(c.s, c.d + c.vd * dt);
       const t = 1 - c.noAr / TEMPO_NO_AR;
       c.h = 1 - t + 13 * t * (1 - t);
-      if (teias.includes(c)) {
-        colocar(c, 0.09 + c.h);
-        c.malha.rotateY(t * Math.PI * 2);
-      }
-      if (!c.noAr) soltar(c.malha.position, 0xfffcf4, 8, 9);
+      if (!c.noAr) avisarBarreira('caiu', c, teias.includes(c) ? 'teia' : 'armadilha');
     }
   }
+  function avisarBarreira(tipo, c, com) {
+    ctx.avisar({ tipo, com, s: c.s, d: c.d, h: c.h });
+  }
   function largarBarreira(k, sentido) {
-    const m = sistemaMisseis.perseguindo(k) ?? sistemaBumerangues.vindoAtras(k), distancia = m ? P.distCurta(k.s, m.s) : Infinity;
-    const lista = k.poder === 'teia' ? teias : armadilhas;
-    if (k.poder === 'teia') sistemaTeias.largar(k, saidaDe(k, sentido));
-    else sistemaCaixas.largarArmadilha(k, saidaDe(k, sentido), tempo);
-    if (sentido > 0 && k.local) sons.arremesso();
+    const m = sistemaMisseis.perseguindo(k) ?? vindoAtras(k, bumerangues), distancia = m ? P.distCurta(k.s, m.s) : Infinity;
+    const saida = saidaDe(k, sentido);
+    const c = k.poder === 'teia' ? sistemaTeias.largar(k, saida) : sistemaCaixas.largarArmadilha(k, saida);
+    if (sentido > 0) ctx.avisar({ tipo: 'lancou', com: k.poder, dono: k.id });
     // Com o míssil ou o bumerangue já colado atrás, ela nasce em cima dele
-    if (sentido < 0 && distancia > 0 && distancia < 7) Object.assign(lista.at(-1), { s: m.s, d: m.d });
+    if (sentido < 0 && distancia > 0 && distancia < 7) Object.assign(c, { s: m.s, d: m.d });
   }
   const antesDeMover = (dt) => sistemaTransf.antesDeMover(karts(), dt, tempo);
 
   function limpar() {
-    grupo.clear();
     sistemaCaixas.limpar();
     sistemaTeias.limpar();
     sistemaMisseis.limpar();
     sistemaBumerangues.limpar();
-    sistemaTransf.limpar(karts());
-    sistemaFoguetes.limpar(karts());
-    sistemaEscudos.limpar(karts());
-    tempo = 0;
-    mostrarToque();
+    for (const k of karts()) {
+      k.gigante = k.cometa = k.amassado = k.desamassa = k.foguete = k.escudo = 0;
+      delete k.inicioFoguete;
+    }
+    tempo = numero = 0;
   }
-  function preparar() {
-    sistemaCaixas.preparar(tempo);
-  }
+  const preparar = () => sistemaCaixas.preparar();
+  const caixaDisponivel = (c) => c.some <= tempo;
+
   function dar(k, tipo) {
     if (!karts().includes(k) || k.fim || !TIPOS.includes(tipo)) return false;
     k.poder = tipo;
@@ -163,8 +140,6 @@ export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrar
       k[k.poder] = DURACAO_TRANSFORMACAO;
       k.tonto = k.grudado = k.amassado = k.desamassa = 0;
     } else if (k.poder === 'foguete') {
-      k.cometa = 0;
-      sistemaTransf.atualizar(k, tempo); // devolve as cores antes de copiar a cabeça
       sistemaFoguetes.lancar(k, tempo);
     } else if (k.poder === 'missil') {
       const alvo = sistemaMisseis.alvoDe(k, karts(), sentido);
@@ -179,6 +154,7 @@ export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrar
     } else {
       const dourado = k.poder === 'turboOuro';
       if ((dourado && k.ouroAte && k.ouroAte <= tempo) || !darTurbo(k, dourado ? 0.9 : 1.8)) return false;
+      ctx.avisar({ tipo: 'ativou', quem: k.id, com: 'turbo' });
       if (dourado) {
         k.ouroAte ||= tempo + DURACAO_OURO;
         k.usarEm = tempo + 0.8;
@@ -197,82 +173,36 @@ export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrar
     for (const c of [...teias, ...armadilhas]) {
       if (c.noAr > 0) continue;
       const ds = P.distCurta(c.s, k.s);
-      if (ds <= 0 || ds > 22 || Math.abs(c.d - alvo) >= 3.2 || (c.dono === k && tempo - c.nasceu < 1.5)) continue;
-      if (!c.desvios.has(k)) c.desvios.set(k, Math.random() < 0.15 + 0.8 * k.habilidade);
-      if (c.desvios.get(k)) alvo = c.d + (k.d >= c.d ? 3.8 : -3.8);
+      if (ds <= 0 || ds > 22 || Math.abs(c.d - alvo) >= 3.2 || (c.dono === k.id && tempo - c.nasceu < 1.5)) continue;
+      if (!(k.id in c.desvios)) c.desvios[k.id] = Math.random() < 0.15 + 0.8 * k.habilidade;
+      if (c.desvios[k.id]) alvo = c.d + (k.d >= c.d ? 3.8 : -3.8);
     }
     return limitarLado(k.s, alvo);
   }
-  function checarObstaculos(lista, ativos, encostou, acertar) {
+  function checarObstaculos(lista, ativos, encostou, acertar, com) {
     for (let i = lista.length - 1; i >= 0; i--) {
       const c = lista[i], idade = tempo - c.nasceu;
-      const atingido = idade < 30 && c.h < 2 && ativos.find((k) => (k === c.dono ? idade >= 1.5 : podeAcertar(k)) && encostou(c, k));
+      const atingido = idade < 30 && c.h < 2 && ativos.find((k) => (k.id === c.dono ? idade >= 1.5 : podeAcertar(k)) && encostou(c, k));
       // O que é do próprio kart some quando ele passa, mas não faz nada com ele
-      if (atingido === c.dono) soltar(c.malha.position, 0xfffcf4, 8, 9);
+      if (atingido?.id === c.dono) avisarBarreira('recolheu', c, com);
       else if (atingido && !imune(atingido) && !ctx.bloquear(atingido)) {
         acertar(atingido, c, tempo);
         ctx.acertou(c.dono, atingido);
       }
-      if (atingido || idade >= 30) {
-        grupo.remove(c.malha);
-        lista.splice(i, 1);
-      }
+      if (atingido || idade >= 30) lista.splice(i, 1);
     }
   }
 
-  const cargaOuro = (k) => k?.ouroAte ? Math.max(0, (k.ouroAte - tempo) / DURACAO_OURO) : 1;
-
-  // O que mostrar no placar e no botão: durante o sorteio, os poderes passam girando
-  function poderNaTela(k) {
-    if (k.fim) return '';
-    if (!k.sorteio) return k.poder;
-    const quadros = tiposPara(k.lugar);
-    return quadros[Math.floor((0.8 + tempo - k.sorteio) / 0.1) % quadros.length];
-  }
-  function atualizarPlacar(k, dt) {
-    if (!k.local) return;
-    const tipo = poderNaTela(k);
-    mostrarIcone(k.iconePoder, tipo, k.sorteio ? 3 : k.usos, cargaOuro(k));
-    avisarPerigo(k, karts(), misseis, sistemaBumerangues.vindoAtras(k), dt);
-  }
-  // O poder perdido voa para longe do kart e cai do placar
-  function mostrarPerda(k) {
-    k.perdeuPoder = false;
-    posicao(k.s, k.d, 2.4, ponto);
-    soltar(ponto, 0xb07cff, 8, 13);
-    soltar(ponto, 0xffd23f, 5, 10);
-    if (!k.local) return;
-    sons.perderPoder();
-    const caindo = k.iconePoder.cloneNode(true);
-    caindo.classList.add('perdido');
-    caindo.style.left = `${k.iconePoder.offsetLeft}px`;
-    caindo.style.top = `${k.iconePoder.offsetTop}px`;
-    caindo.onanimationend = () => caindo.remove();
-    k.placar.append(caindo);
-  }
-  function mostrarToque(k, ativo) {
-    const tipo = ativo && k?.piloto === 'aqui' ? poderNaTela(k) : '';
-    botao.hidden = !tipo;
-    mostrarIcone(botao, tipo, k?.sorteio ? 3 : k?.usos, cargaOuro(k), true);
-    // Ao lado, um botão menor lança para o lado contrário do normal
-    const normal = tipo && !k.sorteio && SENTIDO_NORMAL[tipo];
-    botaoContrario.hidden = !normal;
-    botao.classList.toggle('dividido', !!normal);
-    if (!normal) return;
-    botaoContrario.dataset.acao = normal > 0 ? 'tras' : 'frente';
-    botaoContrario.setAttribute('aria-label', normal > 0 ? 'Lançar para trás' : 'Lançar para frente');
-  }
   function passo(dt, emMovimento) {
     tempo += dt;
-    sistemaCaixas.animarCaixas(tempo);
     if (!emMovimento) return;
     const ativos = karts().filter((k) => !k.fim);
     moverArremessos(dt);
     sistemaMisseis.mover(dt, ativos, tempo, podeAcertar, barreiras);
     sistemaBumerangues.mover(dt, ativos, tempo, podeAcertar, barreiras);
     sistemaMisseis.baterNoAr();
-    checarObstaculos(teias, ativos, (c, k) => toca(c, k, 2, 2.15, 0.6), sistemaTeias.prender);
-    checarObstaculos(armadilhas, ativos, tocaArmadilha, sistemaCaixas.virarDeCabeca);
+    checarObstaculos(teias, ativos, (c, k) => toca(c, k, 2, 2.15, 0.6), sistemaTeias.prender, 'teia');
+    checarObstaculos(armadilhas, ativos, tocaArmadilha, sistemaCaixas.virarDeCabeca, 'armadilha');
     for (const k of ativos) {
       if (k.poder === 'turboOuro' && k.ouroAte && k.ouroAte <= tempo) k.poder = '';
       if (k.sorteio && k.sorteio <= tempo) dar(k, sortear(k.lugar));
@@ -287,16 +217,29 @@ export function criarPoderes(cena, karts, emCorrida, soltar, botao, botaoContrar
     for (const k of karts()) {
       // Quem é atingido para de comemorar
       k.festa = k.tonto > 0 || k.grudado > 0 || k.cambalhota > 0 || k.amassado > 0 ? 0 : Math.max(0, k.festa - dt);
-      sistemaTransf.atualizar(k, tempo);
+      sistemaTransf.atualizar(k);
       sistemaFoguetes.atualizar(k, tempo);
-      sistemaEscudos.atualizar(k, tempo);
-      const restante = k.protegidoAte - tempo;
-      k.m.grupo.visible = !(k.foguete > 0) && (k.fim || restante <= 0 || restante > 2 || restante % 0.28 > 0.035);
-      sistemaTeias.atualizarFios(k);
-      if (k.perdeuPoder) mostrarPerda(k); // antes de o placar apagar o ícone
-      atualizarPlacar(k, dt);
+      if (k.fim) k.escudo = 0;
     }
   }
 
-  return { caixas, misseis, bumerangues, teias, armadilhas, amassar, atropelar, dar, usar, limpar, preparar, antesDeMover, desviar, mostrarToque, passo };
+  const listas = { caixas, armadilhas, teias, misseis, bumerangues };
+
+  function copiar() {
+    return structuredClone({ tempo, numero, ultimoMissilContraPessoa: sistemaMisseis.ultimoMissilContraPessoa, ...listas });
+  }
+
+  function repor(copia) {
+    const dados = structuredClone(copia);
+    tempo = dados.tempo;
+    numero = dados.numero;
+    sistemaMisseis.ultimoMissilContraPessoa = dados.ultimoMissilContraPessoa;
+    for (const [nome, lista] of Object.entries(listas)) {
+      lista.length = 0;
+      for (const item of dados[nome]) lista.push(item);
+    }
+  }
+
+  return { caixas, misseis, bumerangues, teias, armadilhas, get tempo() { return tempo; },
+    amassar, atropelar, dar, usar, limpar, preparar, caixaDisponivel, antesDeMover, desviar, passo, copiar, repor };
 }

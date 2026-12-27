@@ -6,7 +6,9 @@ import { atual } from './mundo/pista.js';
 import { PISTAS } from './mundo/pistas.js';
 import { soltar } from './mundo/particulas.js';
 import { criarPoderes } from './poderes/poderes.js';
+import { criarEfeitos } from './poderes/efeitos/efeitos.js';
 import { corrida } from './corrida/estado.js';
+import { tirarCopia, porCopia } from './corrida/copia.js';
 import { darTurbo } from './corrida/direcao.js';
 import { largar, pausar, passo, verPodio } from './corrida/corrida.js';
 import { arrumarTela, desenhar } from './corrida/camera.js';
@@ -21,8 +23,10 @@ import { ligarPistas, abrirPistas, fecharPistas, pistasAbertas, pistaEscolhida, 
 import { temaDoPodio, podeSairDoPodio } from './tela/podio.js';
 
 const botaoPoder = document.querySelector('[data-acao="poder"]');
-corrida.poderes = criarPoderes(cena, () => corrida.karts, () => corrida.estado === 'corrida' || corrida.estado === 'fim',
-  (p, cor, n, forca, vida) => soltar(p, cor, n, forca, vida, true), botaoPoder, $('b-contrario'), darTurbo);
+corrida.efeitos = criarEfeitos(cena, () => corrida.karts, () => corrida.poderes,
+  (p, cor, n, forca, vida) => soltar(p, cor, n, forca, vida, true), botaoPoder, $('b-contrario'));
+corrida.poderes = criarPoderes(() => corrida.karts, () => corrida.estado === 'corrida' || corrida.estado === 'fim',
+  darTurbo, corrida.efeitos.mostrar);
 
 // Qual música toca agora e em que velocidade
 function musicaDoMomento() {
@@ -203,5 +207,5 @@ if (location.port) new EventSource('/novidades').onmessage = (e) => {
 };
 // Para testes no console
 const { dar, usar, misseis, bumerangues, teias, armadilhas, caixas } = corrida.poderes;
-window.jogo = { get estado() { return corrida.estado; }, get karts() { return corrida.karts; }, get vitrine() { return corrida.vitrines[0]; }, passo, desenhar,
-  poderes: { dar, usar, misseis, bumerangues, teias, armadilhas, caixas } };
+globalThis.jogo = { get estado() { return corrida.estado; }, get karts() { return corrida.karts; }, get vitrine() { return corrida.vitrines[0]; }, passo, desenhar,
+  poderes: { dar, usar, misseis, bumerangues, teias, armadilhas, caixas }, copia: { tirarCopia, porCopia } };

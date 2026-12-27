@@ -27,7 +27,10 @@ Jogo de kart em 3D para o navegador, feito por um pai e o filho de 6 anos. Este 
 | `src/mundo/` | Traçado das pistas, estrada, cenário e partículas |
 | `src/mundo/temas/` | O mundo de cada pista |
 | `src/corrida/` | Largada, direção, batidas, rivais e câmera |
-| `src/poderes/` | Os poderes das caixinhas |
+| `src/corrida/copia.js` | Cópia e reposição do estado da corrida |
+| `src/rede/mensagens.js` | Leitura e escrita do estado em bytes |
+| `src/poderes/` | Regra dos poderes, sorteios e itens na pista |
+| `src/poderes/efeitos/` | Malhas, faíscas, sons, ícones e avisos dos poderes |
 | `src/som/` | Motor, efeitos e músicas |
 | `src/tela/` | Menu, escolha de pista, dupla, pódio e ajuda |
 
@@ -38,6 +41,22 @@ Cada kart tem um `id` de 0 a 5 e três papéis. Escolha pelo que o código decid
 - `pessoa`: é de alguém, não um rival. Serve para as regras, como o fim da corrida. Lista em `corrida.pessoas`.
 - `local`: joga neste aparelho. Serve para câmera, placar e som. Lista em `corrida.locais`.
 - `piloto`: quem dirige agora, `'aqui'`, `'robo'` ou `'rede'` (outro aparelho).
+
+## Regra e efeito dos poderes
+
+`corrida.poderes` guarda os itens e decide o que acontece. `corrida.efeitos` lê o estado para montar a cena e usa `local` para decidir quem ouve. A regra usa `ctx.avisar` nos acontecimentos pontuais. A cada passo, o efeito atualiza as malhas e os rastros a partir do estado. Cada acontecimento leva só números, textos e booleanos. Karts são identificados pelo `id`, itens pelo `n` único na corrida e posições por `s`, `d` e `h`.
+
+| Acontecimento | Quando sai |
+|---|---|
+| `pegou` | Um kart pega uma caixa de bônus |
+| `lancou`, `mirou` | Um projétil sai, uma barreira é arremessada para frente ou um míssil encontra o alvo |
+| `quicou`, `estourou` | Um bumerangue quica ou um projétil estoura |
+| `caiu`, `recolheu` | Uma barreira pousa ou é recolhida pelo próprio dono |
+| `acertou`, `bloqueou` | Teia, caixa falsa ou foguete pega um kart, ou o escudo segura um golpe |
+| `ativou`, `terminou` | Turbo, escudo ou foguete liga, ou termina um voo ou amassado |
+| `perdeu` | Um golpe tira o poder guardado, antes de o placar apagar o ícone |
+
+Campo novo de kart ou item que a regra usa precisa entrar na lista de campos da cópia e dos bytes.
 
 ## Pistas
 

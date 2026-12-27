@@ -103,6 +103,5 @@ function contarVoltas(k, aoTerminar) {
 export function darTurbo(k, t) {
   if (k.tonto > 0 || k.grudado > 0 || k.cambalhota > 0 || k.amassado > 0 || k.foguete > 0) return false;
   k.turbo = Math.max(k.turbo, t);
-  if (k.local) S.sons.turbo();
   return true;
 }

@@ -29,7 +29,7 @@ export function comandoRival(k, { dt, relogio, lider, poderes }) {
     let perto = 65;
     for (const c of poderes.caixas) {
       const ds = P.distCurta(c.s, k.s);
-      if (!c.malha.visible || ds <= 2 || ds > 45) continue;
+      if (!poderes.caixaDisponivel(c) || ds <= 2 || ds > 45) continue;
       const custo = ds + Math.abs(c.d - k.d) * 1.5;
       if (custo < perto) { perto = custo; alvo = c.d; }
     }

@@ -26,7 +26,7 @@ export function novoKart(heroi, id, { pessoa, local, piloto }) {
   cena.add(m.grupo);
   // O piloto indica quem comanda o kart: 'aqui', 'robo' ou 'rede'.
   return { heroi, m, id, pessoa, local, piloto, s: -6 - id * 4, d: ((id % 3) - 1) * P.MEIA_ESTRADA * 0.52, a: 0, giro: 0, v: 0, h: 0, turbo: 0, tonto: 0, lugar: id + 1, fim: 0, tempo: 0, volta: 1, fase: id * 1.7,
-    poder: '', sorteio: 0, usarEm: Infinity, usos: 0, ouroAte: 0, grudado: 0, cambalhota: 0, protegidoAte: 0, pulsoPerigo: 1,
+    poder: '', sorteio: 0, usarEm: Infinity, usos: 0, ouroAte: 0, grudado: 0, cambalhota: 0, protegidoAte: 0,
     gigante: 0, amassado: 0, desamassa: 0, cometa: 0, foguete: 0, escudo: 0, festa: 0, empurrao: 0, batidas: new Map() };
 }
 
@@ -34,6 +34,7 @@ export function limpar() {
   fecharPodio();
   fecharResultado();
   corrida.poderes.limpar();
+  corrida.efeitos.limpar(true);
   limparParticulasPoder();
   corrida.karts.forEach((k) => { cena.remove(k.m.grupo); tirarEtiqueta(k); });
   corrida.karts = []; corrida.locais = []; corrida.pessoas = [];
@@ -80,6 +81,7 @@ export function largar() {
   corrida.mapa = criarMapa(JOGADORES > 1 ? $('placares') : corrida.locais[0].placar, corrida.karts, corrida.locais);
   sortearPilotos(corrida.karts);
   corrida.poderes.preparar();
+  corrida.efeitos.desenhar(corrida.poderes, 0, false);
   corrida.classificacao = null;
   corrida.chegaram = 0; corrida.relogio = 0; corrida.estado = 'contagem';
   prepararLargada();
@@ -92,7 +94,7 @@ export function largar() {
 export function pausar(forcar) {
   if (corrida.estado === 'pausa' && !forcar) { corrida.estado = corrida.antes; $('pausa').hidden = true; C.soltarTudo(); }
   else if (corrida.estado === 'corrida' || corrida.estado === 'contagem') { corrida.antes = corrida.estado; corrida.estado = 'pausa'; $('pausa').hidden = false; }
-  corrida.poderes.mostrarToque(corrida.locais[0], corrida.estado === 'corrida');
+  corrida.efeitos.mostrarToque(corrida.locais[0], corrida.estado === 'corrida');
 }
 
 export function terminou(k) {
@@ -134,7 +136,9 @@ export function passo(dt) {
   }
   if (corrida.estado === 'fim' && (corrida.esperaPodio -= dt) <= 0) depoisDaChegada();
   if (corrida.estado !== 'menu' && corrida.estado !== 'podio') {
-    corrida.poderes.passo(dt, corrida.estado === 'corrida' || corrida.estado === 'fim');
-    corrida.poderes.mostrarToque(corrida.locais[0], corrida.estado === 'corrida');
+    const emMovimento = corrida.estado === 'corrida' || corrida.estado === 'fim';
+    corrida.poderes.passo(dt, emMovimento);
+    corrida.efeitos.desenhar(corrida.poderes, dt, emMovimento);
+    corrida.efeitos.mostrarToque(corrida.locais[0], corrida.estado === 'corrida');
   }
 }
