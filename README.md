@@ -4,7 +4,7 @@ Um jogo de kart em 3D que eu fiz junto com o meu filho, o Arthur. Muitas das ide
 
 É inspirado em Mario Kart, mas com personagens, pistas, músicas e sons próprios.
 
-### [▶ Jogar agora](https://douglasjunior.work/karthur/)
+### [▶ Jogar agora](https://karthurgame.com/)
 
 Roda direto no navegador, sem instalar nada: computador, iPad, iPhone, tablet ou celular Android.
 

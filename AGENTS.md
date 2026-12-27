@@ -196,4 +196,4 @@ A push to `main` that changes something in the server image runs `.github/workfl
 - Check desktop, portrait phone, and landscape phone layouts. Check split screen if the camera changed.
 - Update the README and this guide when anything documented here changes.
 
-Every push to `main` publishes the game to GitHub Pages. The `privado/` folder holds backups and references and stays out of the repository.
+Every push to `main` publishes the game to GitHub Pages, at https://karthurgame.com. The domain is set in the Pages settings of the repository, and `ALLOWED_ORIGINS` of the room server must include it. The `privado/` folder holds backups and references and stays out of the repository.
