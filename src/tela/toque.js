@@ -13,7 +13,7 @@ const ICONES = {
 };
 // No Android ninguém pergunta: com o sensor bloqueado, como o Brave já vem, só a pessoa libera, nas configurações.
 // E o navegador nem sempre conta que bloqueou, então o aviso é o mesmo para quando a leitura não chega
-const LIBERAR = 'O navegador não deixou usar o sensor. No Chrome ou no Brave, abra o menu ⋮ e vá em Configurações, Configurações do site, Sensores de movimento, e permita. Depois volte aqui e toque na mãozinha de novo.';
+const LIBERAR = `${navigator.brave ? 'O Brave bloqueia o sensor de virar. Para liberar, abra o menu do Brave' : 'O navegador não deixou usar o sensor. Para liberar, abra o menu ⋮ do navegador'} e vá em Configurações → Configurações do site → Sensores de movimento. Permita, volte ao jogo e toque na mãozinha de novo.`;
 const MOTIVOS = {
   endereco: 'Para dirigir virando o aparelho, abra o jogo pelo endereço da internet, que começa com https.',
   negado: daApple ? 'O aparelho não deixou usar o sensor. Feche o jogo, abra de novo e toque em Permitir.' : LIBERAR,
