@@ -44,7 +44,7 @@ Em forma de coração, no mundo dos doces. É a que tem mais espaço para cortar
 
 ### Pista do Arthur
 
-O desenho do Arthur, em um mundo de bloquinhos.
+O desenho do Arthur, em um mundo de bloquinhos, ao pôr do sol.
 
 ![Pista do Arthur](docs/screenshots/arthurs-track.jpg)
 

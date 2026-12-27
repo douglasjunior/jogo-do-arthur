@@ -24,6 +24,8 @@ sun.shadow.normalBias = 0.03;
 sun.shadow.radius = 2.5;
 scene.add(sun, sun.target);
 
+const sunOffset = new THREE.Vector3(); // From the lit spot to the shadow light.
+
 // Switch the track and its world, including the sky and fog.
 let world = null;
 export function showTrack(i) {
@@ -32,17 +34,17 @@ export function showTrack(i) {
   if (world) scene.remove(world);
   world = worldGroup(i);
   scene.add(world);
-  const { backgroundColor, fogColor, fogNear, fogFar, high, low, light = 2.1, sunIntensity = 2.4, sunColor = 0xfff1d0 } = worldSky(i);
+  const { backgroundColor, fogColor, fogNear, fogFar, high, low, light = 2.1, sunIntensity = 2.4, sunColor = 0xfff1d0, sunOffset: offset = [35, 70, 25] } = worldSky(i);
   scene.background.setHex(backgroundColor);
   scene.fog.color.setHex(fogColor);
   scene.fog.near = fogNear; scene.fog.far = fogFar;
   skyLight.color.setHex(high); skyLight.groundColor.setHex(low);
   skyLight.intensity = light;
   sun.intensity = sunIntensity; sun.color.setHex(sunColor);
+  sunOffset.set(...offset);
 }
 showTrack(current);
 
-const sunOffset = new THREE.Vector3(35, 70, 25);
 export function illuminate(p) {
   sun.target.position.copy(p);
   sun.position.copy(p).add(sunOffset);

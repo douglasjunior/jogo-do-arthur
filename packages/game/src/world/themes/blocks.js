@@ -2,9 +2,63 @@ import * as THREE from 'three';
 import { createSeededRandom, replay, scatter, paintwork, roadsidePoints, offTrackPoints, distanceToTrack, CUBE, lambert } from '../workshop.js';
 import { createRoad, createStartGate, barrierWallPositions } from '../road.js';
 
-// A block world made of cubes with square-patterned textures.
-export const sky = { backgroundColor: 0x7cc4ff, fogColor: 0xb4deff, fogNear: 150, fogFar: 460, high: 0xffffff, low: 0x9db48a };
+// A block world at sunset, made of cubes with square-patterned textures.
+// The sun sets behind the start line, a little to one side, so it backs the podium without hiding behind the characters.
+const HAZE = 0xf59a6e; // The fog and the sky's horizon share it, so the edge of the ground never shows.
+const SUN_YAW = -35, SUN_HEIGHT = 6; // Degrees. Low enough to sit under the start gate's banner on the podium.
+// The light comes from the sun's side but further round, so the faces on the podium stay bright.
+export const sky = { backgroundColor: HAZE, fogColor: HAZE, fogNear: 150, fogFar: 460, high: 0xffe6da, low: 0x9c7688, light: 2.3, sunIntensity: 2.3, sunColor: 0xffbd78, sunOffset: [56, 54, 15] };
 const GROUND = -4, FLANK = 8; // Grass height and the size of each terrain block.
+
+// The sky and its square sun are painted by direction, so they stay infinitely far behind everything.
+function sunsetSky() {
+  // Screen colors, matching the fog, which is applied after the color space conversion.
+  const rgb = (hex) => ({ value: new THREE.Vector3(hex >> 16, (hex >> 8) & 255, hex & 255).divideScalar(255) });
+  const yaw = THREE.MathUtils.degToRad(SUN_YAW), up = THREE.MathUtils.degToRad(SUN_HEIGHT);
+  const material = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    uniforms: {
+      sunDirection: { value: new THREE.Vector3(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)) },
+      haze: rgb(HAZE), rose: rgb(0xec6a6c), plum: rgb(0xa9588f), dusk: rgb(0x53508f),
+      glow: rgb(0xffc86a), rim: rgb(0xffc23d), core: rgb(0xfff0a0),
+    },
+    vertexShader: `
+      varying vec3 direction;
+      void main() {
+        direction = position;
+        // Ignore where the camera is and sit on the far plane.
+        gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww;
+      }`,
+    fragmentShader: `
+      uniform vec3 sunDirection, haze, rose, plum, dusk, glow, rim, core;
+      varying vec3 direction;
+      float square(vec2 p, float half_) {
+        float edge = max(abs(p.x), abs(p.y)), soft = fwidth(edge);
+        return 1.0 - smoothstep(half_ - soft, half_ + soft, edge);
+      }
+      void main() {
+        vec3 d = normalize(direction);
+        vec3 color = mix(haze, rose, smoothstep(0.02, 0.16, d.y));
+        color = mix(color, plum, smoothstep(0.14, 0.36, d.y));
+        color = mix(color, dusk, smoothstep(0.32, 0.75, d.y));
+        float facing = dot(d, sunDirection);
+        if (facing > 0.0) {
+          vec3 right = normalize(cross(sunDirection, vec3(0.0, 1.0, 0.0)));
+          vec2 p = vec2(dot(d, right), dot(d, cross(right, sunDirection))) / facing;
+          // The glow fades out at the horizon to leave the fog's color there.
+          color = mix(color, glow, 0.85 * exp(-length(p) * 5.0) * smoothstep(0.0, 0.07, d.y));
+          color = mix(color, rim, 0.35 * square(p, 0.098));
+          color = mix(color, rim, square(p, 0.072));
+          color = mix(color, core, square(p, 0.05));
+        }
+        gl_FragColor = vec4(color, 1.0);
+      }`,
+  });
+  const dome = new THREE.Mesh(CUBE, material);
+  dome.renderOrder = -1;
+  dome.frustumCulled = false;
+  return dome;
+}
 
 export function* build(group, T) {
   const luck = createSeededRandom(41);
@@ -114,27 +168,29 @@ export function* build(group, T) {
   yield;
 
   // Block houses with stepped roofs.
-  const stone = material([255, 255, 255], 0.22);
+  const stone = material([255, 255, 255], 0.22), lamplight = new THREE.MeshBasicMaterial();
   const houses = offTrackPoints(T, luck, { howMany: 14, area: 230, clearance: 17 }).filter(dry).map((l) => ({ ...snapToTile(l), steering: Math.floor(luck() * 4) * Math.PI / 2, size: 1.15, roofTile: luck.one([0xb5493a, 0x4a6fb0, 0x8a5aa8]) }));
   yield* scatter(group, [
     { material: stone, tint: 0x9a9da6, y: 0.7, l: 9, a: 1.4 }, { material: wood, tint: 0xd2a066, y: 3.7, l: 8.2, a: 4.8 },
     ...[0, 1, 2, 3].map((n) => ({ material: wood, tint: 'roofTile', y: 6.7 + n * 1.2, l: 10 - n * 2.6, a: 1.2, p: 10 })),
     { tint: 0x6d4526, y: 2.9, z: 4.15, l: 1.8, a: 3.2, p: 0.2 },
-    ...[-2.6, 2.6].map((x) => ({ tint: 0xbfe9ff, x, y: 4, z: 4.15, l: 1.5, a: 1.5, p: 0.2 })),
-    ...[-1, 1].map((n) => ({ tint: 0xbfe9ff, x: n * 4.15, y: 4, l: 0.2, a: 1.6, p: 1.8 })),
+    ...[-2.6, 2.6].map((x) => ({ material: lamplight, tint: 0xffd86a, x, y: 4, z: 4.15, l: 1.5, a: 1.5, p: 0.2 })),
+    ...[-1, 1].map((n) => ({ material: lamplight, tint: 0xffd86a, x: n * 4.15, y: 4, l: 0.2, a: 1.6, p: 1.8 })),
   ], houses);
 
-  // Square clouds and sun.
+  // Square clouds, lit from below by the low sun. They have no fog, so all of them stay within the camera's reach.
   const clouds = [];
   for (let i = 0; i < 34; i++) {
-    const x = luck.between(-420, 420), z = luck.between(-420, 420), y = luck.between(62, 80), l = luck.between(22, 40);
+    const x = luck.between(-330, 330), z = luck.between(-330, 330), y = luck.between(62, 80), l = luck.between(22, 40);
     clouds.push({ x, y, z, l, a: 5, p: l * 0.6 }, { x: x + l * 0.4, y, z: z + l * 0.3, l: l * 0.6, a: 5.02, p: l * 0.5 });
   }
-  replay(group, CUBE, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, fog: true }), clouds);
+  // A cube lists its faces as +x, -x, +y, -y, +z, -z, with four corners each.
+  const cloudCube = CUBE.clone(), shades = [0xff9e94, 0xff9e94, 0xc987b4, 0xffc77d, 0xf58c9c, 0xf58c9c].map((c) => new THREE.Color(c));
+  cloudCube.setAttribute('color', new THREE.Float32BufferAttribute(shades.flatMap((c) => Array(4).fill([c.r, c.g, c.b]).flat()), 3));
+  // Fog would turn the far clouds into flat patches of horizon color against the darker sky above.
+  replay(group, cloudCube, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8, fog: false }), clouds);
   yield;
-  const sun = new THREE.Mesh(CUBE, new THREE.MeshBasicMaterial({ color: 0xfff3a0, fog: false }));
-  sun.scale.set(46, 46, 4); sun.position.set(230, 210, 330); sun.lookAt(0, 0, 0);
-  group.add(sun);
+  group.add(sunsetSky());
 
   createStartGate(group, T, (gate, x) => {
     for (let i = 0; i < 6; i++) {
