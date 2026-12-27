@@ -42,6 +42,8 @@
   </div>
 </div>
 
+<ul id="room-heroes" class="player-list" aria-label="Heróis da sala" hidden></ul>
+
 <section id="menu" class="panel">
   <h1>Jogo do<br>Arthur</h1>
   <div class="player">
@@ -78,10 +80,9 @@
     <button id="b-online-create" class="large" data-controller="A" data-keyboard="Enter">Criar sala</button>
     <p>ou</p>
     <div class="buttons">
-      <input id="online-code-input" maxlength="6" placeholder="Código" aria-label="Código da sala" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <input id="online-code-input" maxlength="6" placeholder="Código" aria-label="Código da sala" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false">
       <button id="b-online-join">Entrar</button>
     </div>
-    <div id="online-letters" hidden></div>
   </div>
   <div id="online-room" hidden>
     <p>Código da sala <b id="online-code"></b></p>
@@ -158,10 +159,12 @@
 </section>
 
 <section id="finish" class="panel" hidden>
+  <div id="podium-map"></div>
   <h2 id="finish-title"></h2>
   <p id="finish-text"></p>
   <div id="finish-buttons" hidden>
     <button id="b-menu2" class="large" data-controller="A" data-keyboard="Enter">Voltar ao início</button>
+    <button id="b-podium-leave" data-controller="Y" hidden>Sair da sala</button>
     <button id="b-retry-race" data-controller="Y" data-keyboard="R">De novo!</button>
   </div>
 </section>

@@ -13,8 +13,8 @@ function makeStart() {
       { id: 1, character: 1, bot: true },
       { id: 2, character: 2, bot: true },
       { id: 3, character: 3, bot: true },
-      { id: 4, character: 4, device: 'dev-1', seat: 0 },
-      { id: 5, character: 5, device: 'dev-1', seat: 1 },
+      { id: 4, character: 4, device: 'dev-1', seat: 0, number: 1 },
+      { id: 5, character: 5, device: 'dev-1', seat: 1, number: 2 },
     ],
   };
 }
@@ -34,11 +34,19 @@ function makeResults() {
   };
 }
 
+function roomScreen(screen) {
+  const base = { type: 'room-screen', epoch: 2, revision: 4, laps: 3, screen };
+  if (screen === 'menu' || screen === 'tracks') return base;
+  const active = { ...base, raceHost: 'dev-1', start: makeStart() };
+  return screen === 'race' ? active : { ...active, results: makeResults() };
+}
+
 describe('race-events', () => {
-  it('encodes and decodes all six reliable event types and strips extra keys', () => {
+  it('encodes and decodes the reliable event types and strips extra keys', () => {
     const events = [
       { type: 'chars', chars: [0, 3], extra: 'ignored' },
       makeStart(),
+      { ...roomScreen('race'), extra: 'ignored' },
       { type: 'ready', race: 2 },
       { type: 'go', race: 2, greenLightAt: 12345.6 },
       { type: 'cancel', race: 2 },
@@ -55,6 +63,33 @@ describe('race-events', () => {
       expect(decoded.type).toBe(event.type);
       expect(decoded.extra).toBeUndefined();
     }
+  });
+
+  it('round-trips the current room screen, with final standings for late peers', () => {
+    for (const screen of ['menu', 'tracks', 'race', 'results', 'podium']) {
+      const state = roomScreen(screen);
+      expect(decodeEvent(encodeEvent(state))).toEqual(state);
+    }
+  });
+
+  it('rejects malformed room screens and mismatched race data', () => {
+    for (const state of [
+      { ...roomScreen('menu'), epoch: 0 },
+      { ...roomScreen('menu'), revision: 1.1 },
+      { ...roomScreen('menu'), laps: 4 },
+      { ...roomScreen('menu'), raceHost: 'dev-1' },
+      { ...roomScreen('tracks'), start: makeStart() },
+      { ...roomScreen('tracks'), results: makeResults() },
+      { ...roomScreen('race'), screen: 'paused' },
+      { ...roomScreen('race'), raceHost: '' },
+      { ...roomScreen('race'), raceHost: 'absent' },
+      { ...roomScreen('race'), start: [] },
+      { ...roomScreen('race'), start: { ...makeStart(), race: 0 } },
+      { ...roomScreen('race'), start: { ...makeStart(), laps: 6 } },
+      { ...roomScreen('race'), results: makeResults() },
+      { ...roomScreen('results'), results: null },
+      { ...roomScreen('results'), results: { ...makeResults(), race: 2 } },
+    ]) expect(validateEvent(state)).toBeNull();
   });
 
   it('throws RangeError when encoding an invalid event', () => {
@@ -105,10 +140,14 @@ describe('race-events', () => {
     expect(badStart((s) => { s.grid[4].device = ''; })).toBeNull();
     expect(badStart((s) => { s.grid[4].seat = 2; })).toBeNull();
     expect(badStart((s) => { s.grid[5].seat = 0; })).toBeNull();
+    expect(badStart((s) => { s.grid[0].number = 1; })).toBeNull();
+    expect(badStart((s) => { delete s.grid[4].number; })).toBeNull();
+    expect(badStart((s) => { s.grid[4].number = 7; })).toBeNull();
+    expect(badStart((s) => { s.grid[5].number = 1; })).toBeNull();
     // Explicit bot: false on human is allowed and normalized out
     const withBotFalse = makeStart();
     withBotFalse.grid[4].bot = false;
-    expect(validateEvent(withBotFalse).grid[4]).toEqual({ id: 4, character: 4, device: 'dev-1', seat: 0 });
+    expect(validateEvent(withBotFalse).grid[4]).toEqual({ id: 4, character: 4, device: 'dev-1', seat: 0, number: 1 });
 
     // ready
     expect(validateEvent({ type: 'ready', race: -1 })).toBeNull();

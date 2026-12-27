@@ -84,6 +84,8 @@ No toque, há dois jeitos de dirigir. O botão com o desenho da mão, no alto da
 - **Setas na tela:** toque nas setas para virar.
 - **Virando o aparelho:** segure o celular ou o tablet deitado, como um volante, e vire para os lados. O acelerador e o freio ficam na direita, e o poder na esquerda. Na primeira vez, o iPhone e o iPad pedem permissão para usar o sensor. No Android não há pergunta. O Chrome já vem liberado, e no Brave é preciso permitir em Configurações, Configurações do site, Sensores de movimento.
 
+No celular, o jogo é sempre deitado. Em pé, ele pede para virar o aparelho.
+
 Se a tela girar sozinha no meio da corrida, trave a rotação do aparelho na horizontal.
 
 ## Rodar no seu computador

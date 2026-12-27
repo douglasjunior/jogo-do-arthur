@@ -14,7 +14,7 @@ const DEVICE_INTERVAL = 1 / 30, HOST_INTERVAL = 1 / 20;
 const FLAME = 0.1; // Seconds of turbo flames left after the last sample that had them.
 const FUTURE_LIMIT_MS = 1000;
 const REPEAT_INTERVAL_MS = 1000; // News that decides the race is repeated, because a dropped link loses messages.
-const ASLEEP_MS = 1000; // A longer gap between frames means this device was asleep.
+export const ASLEEP_MS = 1000; // A longer gap between frames means this device was asleep.
 
 // The grid is the one in the start message. Send(device, channel, bytes) and now() come from the session.
 // Silence is measured with localNow() because now() shifts as the clocks synchronize.
@@ -63,6 +63,7 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
   }
 
   function applyResults(results) {
+    standings = results;
     ended = true;
     order = results.map(({ id, finished, time }) => Object.assign(slots[id].kart, { finished, time }));
     for (const { id } of grid.filter((entry) => mine(entry.id))) slots[id].kart.driver = 'bot';
@@ -163,6 +164,12 @@ export function createOnlineRace({ number, grid, me, host, now, localNow, send, 
     lag: 0, // Seconds of this frame still to simulate, set before each step.
     get paused() { return paused; },
     get ended() { return ended; },
+    get results() { return standings; },
+    // The elected room host can relay the final order after the race host has left.
+    followResults(results) {
+      if (ended || !attached) return;
+      applyResults(results);
+    },
     get order() { return order; }, // The final order of the karts once the race ends.
     // Seconds until the green light, negative after it, or null while devices are still getting ready.
     untilGreen: () => (greenLightAt === null ? null : (greenLightAt - now()) / 1000),

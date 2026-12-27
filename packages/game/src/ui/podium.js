@@ -1,7 +1,9 @@
 // The trophy comes first, then the podium shows the top three.
 import * as THREE from 'three';
 import { $, smooth } from '../util.js';
-import { render } from '../world/scene.js';
+import { render, scene, illuminate } from '../world/scene.js';
+import * as P from '../world/track.js';
+import { drawTrackOutline } from './map.js';
 import { box, addMesh } from '../kart/parts.js';
 import { createStandingDriver } from '../kart/driver-standing.js';
 import { createTrophy, metalColor } from './trophy.js';
@@ -13,18 +15,11 @@ const METAL = { 1: 'ouro', 2: 'prata', 3: 'bronze' };
 const CELEBRATION = [0xff6b81, 0xffd23f, 0x4cc3ff, 0x58c322, 0xc58bff];
 const TROPHY_START_HEIGHT = new THREE.Vector3(0, 12, 0);
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x8fd3ff);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x9fb6a0, 2.1));
-const sun = new THREE.DirectionalLight(0xfff1d0, 2.4);
-sun.position.set(6, 16, 12);
-sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
-sun.shadow.bias = -0.0006;
-sun.shadow.normalBias = 0.03;
-scene.add(sun);
-const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200), lookTarget = new THREE.Vector3();
+// The stage stands on the track, past the start line and facing forward, so the gate shows behind it.
+const STAGE_DISTANCE = 14; // Meters after the line.
+const stage = new THREE.Group(), start = P.newFrame();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 700), lookTarget = new THREE.Vector3(), looking = new THREE.Vector3();
+stage.add(camera);
 
 function number(n) {
   const c = document.createElement('canvas');
@@ -40,26 +35,16 @@ function number(n) {
   return new THREE.MeshBasicMaterial({ map: t, transparent: true });
 }
 
-// Podium island surrounded by clouds.
-(function buildStage() {
-  const ground = (geo, podiumColor, x, y, z) => { addMesh(scene, geo, podiumColor, x, y, z).receiveShadow = true; };
-  ground(box(15, 1, 9), 0x7fdc6a, 0, -0.5, 0);
-  ground(box(12.5, 2.4, 7.4), 0xb98056, 0, -2, 0);
-  ground(box(8, 2.4, 5), 0x94603d, 0, -4, 0);
+(function buildSteps() {
+  const block = (geo, podiumColor, x, y, z) => { addMesh(stage, geo, podiumColor, x, y, z).receiveShadow = true; };
   for (const n of [1, 2, 3]) {
     const { x, a } = STEPS[n];
-    ground(box(2.9, a, 2.9), 0x6a45c9, x, a / 2, 0);
-    ground(box(3, 0.2, 3), metalColor(n), x, a, 0);
+    block(box(2.9, a, 2.9), 0x6a45c9, x, a / 2, 0);
+    block(box(3, 0.2, 3), metalColor(n), x, a, 0);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), number(n));
     sign.position.set(x, (a - 0.1) / 2, 1.47);
-    scene.add(sign);
+    stage.add(sign);
   }
-  for (const [x, y, z, t] of [[-17, 9, -26, 1.2], [15, 12, -30, 1.4], [-11, -3, -18, 1], [14, -1, -20, 1.1], [2, 16, -34, 1.5]])
-    for (let i = 0; i < 3; i++) {
-      const cloud = addMesh(scene, box(6, 3, 4), 0xffffff, x + (i - 1) * 4 * t, y + (i % 2) * 1.2, z);
-      cloud.scale.setScalar(t);
-      cloud.castShadow = false;
-    }
 })();
 
 // Spinning rays of light behind the trophy.
@@ -72,7 +57,7 @@ const lightRays = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasic
   }
   lightRays.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
   lightRays.position.set(0, TROPHY_START_HEIGHT.y + 1.4, -4);
-  scene.add(lightRays);
+  stage.add(lightRays);
 }
 
 const CONFETTI = 130, wrapper = new THREE.Object3D();
@@ -82,19 +67,19 @@ const roles = Array.from({ length: CONFETTI }, (_, i) => {
   confetti.setColorAt(i, new THREE.Color(CELEBRATION[i % CELEBRATION.length]));
   return { x: (Math.random() - 0.5) * 16, y: Math.random() * 18, z: (Math.random() - 0.5) * 9, v: 1.6 + Math.random() * 1.8, f: Math.random() * 6 };
 });
-scene.add(confetti);
+stage.add(confetti);
 
 const roster = new THREE.Group();
-scene.add(roster);
+stage.add(roster);
 let duoResultsText = ''; // In duo, show each player's finishing position.
 let podiumFinishers = [], time = 0, playerPlace = 0, phase = '';
 
 const onTop = ({ place }) => STEPS[place].a + 0.1;
 
 // Order contains all karts from first to last. Places contains the players' finishing positions.
-export function openPodium(finishOrder, places) {
+export function openPodium(finishOrder, places, numbers) {
   const place = Math.min(...places);
-  duoResultsText = places.length > 1 ? places.map((n, j) => `Jogador ${j + 1}: ${n}º lugar`).join('  •  ') : '';
+  duoResultsText = places.length > 1 ? places.map((n, j) => `Jogador ${numbers[j] ?? j + 1}: ${n}º lugar`).join('  •  ') : '';
   roster.clear();
   time = 0;
   playerPlace = place;
@@ -106,6 +91,12 @@ export function openPodium(finishOrder, places) {
     roster.add(p.group, p.trophy);
     return p;
   });
+  P.frame(STAGE_DISTANCE, start);
+  stage.position.copy(start.p);
+  stage.rotation.y = Math.atan2(start.t.x, start.t.z);
+  scene.add(stage);
+  $('podium-map').replaceChildren();
+  drawTrackOutline($('podium-map'), P);
   confetti.visible = place <= 3;
   document.body.classList.add('in-podium');
   $('finish').hidden = false;
@@ -113,6 +104,7 @@ export function openPodium(finishOrder, places) {
   updateCamera(1);
 }
 export function closePodium() {
+  scene.remove(stage);
   roster.clear();
   podiumFinishers = [];
   phase = '';
@@ -135,7 +127,8 @@ function updateCamera(amount) {
   const target = showingTrophy ? TROPHY_START_HEIGHT.y + 1.4 : 4.3;
   lookTarget.lerp(wrapper.position.set(0, target, 0), amount);
   camera.position.lerp(wrapper.position.set(0, showingTrophy ? target + 0.4 : 5.6, (showingTrophy ? 9 : 16.8) * distant), amount);
-  camera.lookAt(lookTarget);
+  stage.updateMatrixWorld();
+  camera.lookAt(stage.localToWorld(looking.copy(lookTarget)));
 }
 
 function animate(p) {
@@ -157,7 +150,7 @@ function animate(p) {
   t.rotation.y = time * (raised ? 2.2 : 1.5);
 }
 
-export function drawPodium(dt, islandWidth, tierHeight) {
+export function drawPodium(dt, width, height) {
   time += dt;
   if (phase === 'trophy' && time > TROPHY_DURATION) { setPodiumPhase('podium'); time = TROPHY_DURATION; }
   if ($('finish-buttons').hidden && phase === 'podium' && time > (playerPlace <= 3 ? TROPHY_DURATION : 0) + 1.6) $('finish-buttons').hidden = false;
@@ -173,10 +166,11 @@ export function drawPodium(dt, islandWidth, tierHeight) {
     confetti.setMatrixAt(i, wrapper.matrix);
   });
   confetti.instanceMatrix.needsUpdate = true;
-  camera.aspect = islandWidth / tierHeight;
+  camera.aspect = width / height;
   camera.updateProjectionMatrix();
   updateCamera(smooth(3.2, dt));
-  render.setViewport(0, 0, islandWidth, tierHeight);
-  render.setScissor(0, 0, islandWidth, tierHeight);
+  illuminate(stage.position);
+  render.setViewport(0, 0, width, height);
+  render.setScissor(0, 0, width, height);
   render.render(scene, camera);
 }

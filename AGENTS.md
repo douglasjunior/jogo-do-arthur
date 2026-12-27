@@ -9,7 +9,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 - There are always six karts. The game draws the rivals and varies their driving on its own, with no difficulty setting.
 - A character has a name, an appearance, and a kart. Heroes have speed and acceleration ratings from 1 to 5 that add up to 8.
 - The game should run well on iPad, phones, and computers, with touch, keyboard, mouse, or controller, in solo and two-player split screen.
-- Touch players can steer with on-screen arrows or tilt the device like a steering wheel. Tilt steering requires landscape orientation. In portrait, the game pauses and asks the player to rotate the device.
+- Touch players can steer with on-screen arrows or tilt the device like a steering wheel. Phones play only in landscape, menus included, and tilt steering needs landscape on tablets too. In portrait, the game pauses and asks the player to rotate the device.
 - Keep the game's Brazilian Portuguese text short and easy for a child to understand.
 
 ## Code
@@ -29,6 +29,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/world/` | Track layouts, roads, scenery, and particles |
 | `src/world/themes/` | Each track's world |
 | `src/race/` | Start, steering, collisions, rivals, and camera |
+| `src/race/camera-follow.js` | How the view behind a kart follows it: at once along the road, slowly when the kart zigzags |
 | `src/race/grid.js` | The six karts of a race and the draw of the rivals |
 | `src/race/snapshot.js` | Capturing and restoring race state |
 | `src/net/` | Room WebSocket client (`room.js`), WebRTC links (`link.js`, `path.js`), clock sync (`clock.js`), session (`session.js`), full-state encoding (`messages.js`), and the online race (see [Online race](#online-race)) |
@@ -38,6 +39,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/powers/effects/` | Meshes, sparks, sounds, icons, and power warnings |
 | `src/sound/` | Engine sounds, effects, and music |
 | `src/ui/` | Menu, track selection, duo setup, podium, and help |
+| `src/ui/podium.js` | The podium, which stands on the race's own track just past the start line, with the gate behind it |
 
 ## Kart roles
 
@@ -51,7 +53,10 @@ Each kart has an `id` from 0 to 5 and three roles. Choose the field based on the
 
 Open the game with `?online` to see the globe button, which opens the room window (`src/ui/online.js`). Without it, the button stays hidden and the game never connects. A device enters a room with one or two players, chosen in that window or taken from the duo setup. Online races have no bonus boxes or powers yet. `race.online` holds the race in progress and is null offline, and `race.inRoom` says whether this device is in a room.
 
-- **Each device simulates the karts played on it.** The host also simulates the rivals and decides the green light, the finishing order, and the end. The device that starts a race stays its host until the end.
+- The room host chooses the laps and track, advances from the results to the podium, and decides whether to replay or return to the heroes. Guests can change heroes while the host chooses the track. The hero menu shows everyone's choices, and the guest's own saved laps stay on their device.
+- The host repeats the current screen with the server's host epoch and a revision. Guests follow it, including after reconnection, and the next host can take over the results or podium. A guest can leave from the podium, and returns to the menu if the results screen loses its host.
+- Player numbers come from the room window's seat order and are fixed in the starting grid. The tags and live ranking follow those seats even when a bot drives for a person. The results use the same numbers.
+- **Each device simulates the karts played on it.** The host also simulates the rivals and decides the green light, the finishing order, and the end. The device that starts a race stays its simulation host until the end.
 - Devices send their karts 30 times per second, and the host sends all six 20 times per second (`motion-codec.js`, `state` channel). Rare messages use the `events` channel (`race-events.js`). Everything is validated on arrival, because one broken device must not stop the race for the others.
 - `remote-motion.js` predicts the other karts between packets and fades corrections. A device settles only its own half of a collision.
 - All times are in the host's clock. Finishers are ordered by when they crossed the line, not by when the news arrived. The race ends when every person finishes or 30 s after the first one.

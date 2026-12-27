@@ -6,13 +6,15 @@ import * as P from '../world/track.js';
 import { TRACKS } from '../world/tracks.js';
 import { showTrack } from '../world/scene.js';
 import { race } from '../race/state.js';
-import { startRace, finishOnline, pause } from '../race/race.js';
+import { startRace, finishOnline, openRacePodium, pause } from '../race/race.js';
 import { buildGrid } from '../race/grid.js';
 import { VERSION } from '../net/messages.js';
 import { createSession } from '../net/session.js';
-import { createOnlineRace } from '../net/online-race.js';
+import { createOnlineRace, ASLEEP_MS, HOST_SILENCE_MS } from '../net/online-race.js';
 import { createBadNetwork, parseBadNetwork } from '../net/bad-network.js';
 import { decodeEvent, encodeEvent } from '../net/race-events.js';
+import { acceptRoomScreen, roomPlayers, roomScreenAction } from '../net/room-screen.js';
+import { renderPlayerList } from './player-list.js';
 import { resolveCharacters } from '../net/host.js';
 import { finishTimes } from './results.js';
 import { goToMenu } from './menu.js';
@@ -22,7 +24,7 @@ import { chooseSolo, closeDuo, duoOpen, openDuo } from './duo.js';
 import { showHint } from './fullscreen.js';
 import { preloadWorld } from './preload.js';
 
-const LOADING_FRAME_BUDGET = 9, REFRESH_INTERVAL = 500, INVITE_TIMEOUT = 8000; // Milliseconds.
+const LOADING_FRAME_BUDGET = 9, REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_RELAY_MS = 2000; // Milliseconds.
 const parameters = new URLSearchParams(location.search);
 const ENTRY_BUTTONS = ['b-online-create', 'b-online-join', 'b-online-one', 'b-online-two'];
 const ERRORS = {
@@ -38,9 +40,12 @@ let session = null, seats = 1, network = null, refreshedAt = 0;
 let pending = null; // The race waiting for this device to build the track.
 let ownChoices = null; // This device's track and laps, back after a race with the host's.
 let lastNumber = 0;
-let cancelledNumber = null; // The race this host ended early, for devices that missed the news.
-let invitingSince = null; // When the host asked to start, while a device is still connecting.
-const characters = new Map(), sentCharacters = new Map(); // By device.
+let invitation = null; // The host's track and laps while waiting for devices to connect.
+let previousStart = null, activeRace = null; // The start message and original host shared by all participants.
+let roomScreen = null, heardScreenAt = null, sentScreen = null, sentScreenAt = -Infinity;
+let updatedAt = null, hostGoneAt = null; // Frame times: the last update, and when the race lost its host.
+let sentChoicesAt = -Infinity, sentChoices = '';
+const characters = new Map(); // By device.
 const frame = P.newFrame();
 const track = {
   curvatureAt: (s) => { P.frame(s, frame); return frame.k; },
@@ -48,19 +53,16 @@ const track = {
   steeringRate: STEERING_RATE,
 };
 
-// On touch screens the window shows its own letters, because the device's keyboard covers most of a phone on its side.
-const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', touchScreen = matchMedia('(pointer: coarse)');
-const typingCode = () => !$('online-letters').hidden;
-function showLetters(on) {
-  $('online-letters').hidden = !on;
+// A phone on its side has little room left above its keyboard, so typing the code there uses a thin bar at the top.
+const lowTouchScreen = matchMedia('(pointer: coarse) and (max-height: 460px)');
+const typingCode = () => $('online').classList.contains('typing-code');
+function showCodeBar(on) {
   $('online').classList.toggle('typing-code', on);
+  followKeyboard();
 }
-function letterButton(text, name, change) {
-  const button = document.createElement('button'), input = $('online-code-input');
-  button.textContent = text;
-  button.setAttribute('aria-label', name);
-  button.onclick = () => { input.value = change(input.value).slice(0, input.maxLength); };
-  return button;
+// Safari may scroll the page when its keyboard opens, and the bar has to stay in the visible part.
+function followKeyboard() {
+  $('online').style.top = typingCode() ? `${(window.visualViewport?.offsetTop ?? 0) + 6}px` : '';
 }
 
 export const onlineOpen = () => !$('online').hidden;
@@ -71,7 +73,7 @@ export function openOnline() {
 }
 export function closeOnline() {
   $('online-code-input').blur(); // Closes the on-screen keyboard.
-  showLetters(false);
+  showCodeBar(false);
   $('online').hidden = true;
   document.body.classList.remove('choosing-online');
 }
@@ -102,7 +104,7 @@ function send(device, channel, bytes) {
 function showRoom() {
   race.inRoom = !!session?.code;
   document.body.classList.toggle('in-room', race.inRoom);
-  document.body.classList.toggle('room-guest', race.inRoom && !session.isHost);
+  updateRoomControls();
   $('online-entry').hidden = $('online-players').hidden = race.inRoom;
   showOnlinePlayers();
   $('online-room').hidden = $('b-online-ok').hidden = $('b-online-leave').hidden = !race.inRoom;
@@ -112,14 +114,14 @@ function showRoom() {
   $('b-menu').textContent = race.inRoom ? 'Sair da sala' : 'Sair da corrida';
   $('b-leave-room').hidden = true;
   if (!race.inRoom) return;
-  showLetters(false);
+  showCodeBar(false);
   $('online-code').textContent = session.code;
-  let player = 0;
+  const players = roomPlayers(session.info());
   $('online-devices').replaceChildren(...session.info().map((device) => {
     const chosen = device.self ? ownCharacters() : characters.get(device.id) ?? [];
     const names = Array.from({ length: device.seats }, (_, seat) => {
       const name = CHARACTERS[chosen[seat]]?.name;
-      return `Jogador ${++player}${name ? ` · ${name}` : ''}`;
+      return `Jogador ${players.find((entry) => entry.device === device.id && entry.seat === seat).number}${name ? ` · ${name}` : ''}`;
     });
     const link = !device.online ? 'caiu' : device.state !== 'connected' ? 'conectando…'
       : `${Math.round(device.ping ?? 0)} ms · ${device.path === 'relayed' ? 'pelo servidor' : 'direto'}`;
@@ -133,35 +135,75 @@ function showRoom() {
 }
 
 const ownCharacters = () => race.chosen.slice(0, seats);
-// Everyone hears about each choice, and a device that connects later hears about it then.
-// The host only invites devices it heard from, so waiting for the first ping also means every clock is in sync.
-function shareCharacters() {
-  const chars = ownCharacters(), key = chars.join();
-  for (const { id, self, state, ping } of session.info()) {
-    if (self) continue;
-    if (state !== 'connected') sentCharacters.delete(id);
-    else if (ping !== null && sentCharacters.get(id) !== key && send(id, 'events', encodeEvent({ type: 'chars', chars }))) sentCharacters.set(id, key);
+export const roomGuest = () => race.inRoom && !session?.isHost;
+
+function updateRoomControls() {
+  const guest = roomGuest(), laps = $('b-laps');
+  document.body.classList.toggle('room-guest', guest);
+  if (laps.disabled !== guest) {
+    laps.disabled = guest;
+    if (guest) laps.removeAttribute('title');
+    else laps.title = 'Trocar a quantidade de voltas';
   }
+  $('b-podium').hidden = $('b-menu2').hidden = $('b-retry-race').hidden = guest;
+  $('b-podium-leave').hidden = !guest;
+  const current = roomScreen?.epoch === session?.state?.epoch ? roomScreen : null;
+  const count = guest ? current?.laps : LAPS;
+  const label = count ? `${count} voltas` : 'Voltas…';
+  if (laps.textContent !== label) laps.textContent = label;
+  const waiting = current?.screen === 'tracks' ? 'Escolhendo a pista…' : 'Espere a corrida começar!';
+  if ($('online-guest').textContent !== waiting) $('online-guest').textContent = waiting;
+}
+
+// A changed choice is sent on the next frame. Repetition also reaches newly connected devices.
+// The host only invites devices it heard from, so waiting for the first ping also means every clock is in sync.
+function shareCharacters(devices, now) {
+  const chars = ownCharacters(), key = chars.join();
+  if (key === sentChoices && now - sentChoicesAt < REPEAT_INTERVAL) return;
+  sentChoices = key;
+  sentChoicesAt = now;
+  const bytes = encodeEvent({ type: 'chars', chars });
+  for (const { id, self, state, ping } of devices) if (!self && state === 'connected' && ping !== null) send(id, 'events', bytes);
+}
+
+export function shareRoomScreen(now) {
+  if (!session?.isHost) return;
+  const results = race.online?.results;
+  const screen = results ? (race.state === 'podium' ? 'podium' : 'results')
+    : activeRace ? 'race' : tracksOpen() || invitation ? 'tracks' : 'menu';
+  const epoch = session.state.epoch, laps = activeRace?.start.laps ?? LAPS;
+  const previous = sentScreen;
+  const changed = previous?.epoch !== epoch || previous.screen !== screen || previous.laps !== laps || previous.start !== activeRace?.start;
+  if (changed) {
+    sentScreen = { type: 'room-screen', epoch, revision: (previous?.revision ?? 0) + 1, screen, laps, ...activeRace };
+    if (results) sentScreen.results = { type: 'results', race: activeRace.start.race, standings: results };
+  } else if (now - sentScreenAt < REPEAT_INTERVAL) return;
+  sentScreenAt = now;
+  const bytes = encodeEvent(sentScreen);
+  for (const { id, self, state } of session.info()) if (!self && state === 'connected') send(id, 'events', bytes);
 }
 
 function receive(from, channel, bytes) {
   const event = channel === 'events' ? decodeEvent(bytes) : null;
-  if (event?.type === 'chars') characters.set(from, event.chars);
-  else if (event?.type === 'start') { if (from === session.hostId && isNewStart(event, from)) prepare(event, from); }
-  else if (pending || race.online) (pending?.online ?? race.online).receive(from, channel, bytes);
-  // This device is back at the menu, so the sender is still in the race that was cancelled.
-  else if (cancelledNumber !== null) send(from, 'events', encodeEvent({ type: 'cancel', race: cancelledNumber }));
-}
-
-// The grid must seat exactly the players of this device, and a repeated message must not restart the race.
-function isNewStart({ race: number, grid }, from) {
-  const current = pending?.online ?? race.online;
-  return grid.filter((entry) => entry.device === session.deviceId).length === seats && !(current?.number === number && current.host === from);
+  if (event?.type === 'chars') {
+    const device = session.state?.devices.find(({ id }) => id === from);
+    if (event.chars.length === device?.seats) characters.set(from, event.chars);
+  } else if (event?.type === 'room-screen') {
+    const { hostId, state } = session;
+    if (from !== hostId || event.epoch !== state?.epoch) return;
+    if (acceptRoomScreen(roomScreen, event, from, hostId, state.epoch)) roomScreen = event;
+    if (roomScreen.revision === event.revision) heardScreenAt = performance.now();
+  } else {
+    const online = pending?.online ?? race.online;
+    // Once the room elects a new host, only its screen message can relay the previous results.
+    if (['results', 'cancel'].includes(event?.type) && from !== session.hostId) return;
+    // The current screen also carries the final order if the track is still being built.
+    if (!(pending && event?.type === 'results')) online?.receive(from, channel, bytes);
+  }
 }
 
 function endRace() {
-  invitingSince = null;
-  pending = race.online = null;
+  invitation = pending = race.online = activeRace = null;
   showWaiting('');
   if (!ownChoices) return;
   setLaps(ownChoices.laps);
@@ -171,25 +213,22 @@ function endRace() {
 
 const canJoin = (device) => device.self || (device.online && device.state === 'connected' && characters.get(device.id)?.length === device.seats);
 
-// The host calls this with the track already on screen. A device that has just entered gets some time to connect.
 export function startOnlineRace() {
-  if (!session?.isHost) return goToMenu();
-  if (race.state !== 'menu') goToMenu();
-  endRace();
-  invitingSince = performance.now();
+  if (!session?.isHost || invitation || pending) return;
+  invitation = { at: performance.now(), track: P.current, laps: LAPS };
   showWaiting('Esperando todo mundo…');
 }
 
-function invite() {
-  if (!session.isHost) return endRace();
-  if (performance.now() - invitingSince < INVITE_TIMEOUT && session.info().some((device) => device.online && !canJoin(device))) return;
-  endRace();
-  const devices = session.info().filter(canJoin)
-    .map(({ id, self }) => ({ id, chars: self ? ownCharacters() : characters.get(id) }));
-  const grid = buildGrid(resolveCharacters(devices, CHARACTERS.length), CHARACTERS.length);
-  const start = { type: 'start', race: (lastNumber % 65535) + 1, track: TRACKS[P.current].id, laps: LAPS, grid };
-  for (const { id } of devices) if (id !== session.deviceId) send(id, 'events', encodeEvent(start));
-  prepare(start, session.deviceId);
+function invite(devices) {
+  if (performance.now() - invitation.at < INVITE_TIMEOUT && devices.some((device) => device.online && !canJoin(device))) return;
+  const { track, laps } = invitation;
+  const players = roomPlayers(devices);
+  const people = resolveCharacters(devices.filter(canJoin)
+    .map(({ id, self }) => ({ id, chars: self ? ownCharacters() : characters.get(id) })), CHARACTERS.length);
+  const grid = buildGrid(people.map((entry) => ({
+    ...entry, number: players.find(({ device, seat }) => device === entry.device && seat === entry.seat).number,
+  })), CHARACTERS.length);
+  prepare({ type: 'start', race: (lastNumber % 65535) + 1, track: TRACKS[track].id, laps, grid }, session.deviceId);
 }
 
 function prepare(start, host) {
@@ -197,10 +236,10 @@ function prepare(start, host) {
   if (helpOpen()) closeHelp();
   if (duoOpen()) closeDuo();
   if (onlineOpen()) closeOnline();
-  if (race.state !== 'menu') goToMenu();
+  if (race.state !== 'menu' && race.state !== 'podium') goToMenu();
   endRace();
   lastNumber = start.race;
-  cancelledNumber = null;
+  previousStart = activeRace = { start, raceHost: host };
   const current = session;
   pending = {
     start, track: TRACKS.findIndex(({ id }) => id === start.track),
@@ -213,20 +252,26 @@ function prepare(start, host) {
 }
 
 function returnToMenu() {
+  if (helpOpen()) closeHelp();
   goToMenu();
   endRace();
 }
 
-// The host takes everyone back to the character selection, still in the room.
+export function returnFromPodium() {
+  if (roomGuest()) return;
+  if (race.inRoom) returnToMenu();
+  else goToMenu();
+}
+
+// The cancel event ends the race immediately. The repeated menu screen reaches anyone who missed it.
 export function cancelOnlineRace() {
   race.online.cancel();
-  cancelledNumber = race.online.number;
   returnToMenu();
 }
 
 function lostHost() {
   returnToMenu();
-  showHint('A conexão com quem criou a sala caiu.');
+  showHint('A conexão com o anfitrião caiu.');
 }
 
 function buildPending() {
@@ -249,32 +294,76 @@ function buildPending() {
   if (document.hidden || !$('tilt').hidden || !$('no-sensor').hidden) pause(true);
 }
 
+// The results can still come from the next host's screen.
+function raceLostHost() {
+  const online = pending?.online ?? race.online;
+  if (!online || online.ended || session.info().some(({ id }) => id === online.host)) return false;
+  return !(roomGuest() && roomScreen?.epoch === session.state.epoch && roomScreen.results?.race === online.number);
+}
+
+function followRoomScreen() {
+  const action = roomScreenAction(roomScreen, session.state.epoch, activeRace, previousStart, session.deviceId, seats);
+  if (action === 'menu') (raceLostHost() ? lostHost : returnToMenu)();
+  else if (action === 'start') prepare(roomScreen.start, roomScreen.raceHost);
+  else if (action === 'results' && race.online) {
+    race.online.followResults(roomScreen.results.standings);
+    if (roomScreen.screen === 'podium' && race.state === 'finished') {
+      if (helpOpen()) closeHelp();
+      openRacePodium();
+    }
+  }
+}
+
 // Runs on every frame, before the race steps.
 export function updateOnline(frameTime) {
-  if (!session) return;
+  if (!session?.state) return; // The room's devices arrive just after its code.
   if (PLAYERS !== seats) return leaveRoom('Mudou a quantidade de jogadores. Entre na sala de novo.');
-  if (race.online && race.state === 'menu') endRace();
-  const online = pending?.online ?? race.online;
+  const devices = session.info(), guest = roomGuest();
+  updateRoomControls();
+  // No message is read while the page sleeps, so that time does not count as silence from the host.
+  const slept = frameTime - (updatedAt ?? frameTime);
+  updatedAt = frameTime;
+  if (slept > ASLEEP_MS && heardScreenAt) heardScreenAt += slept;
+  if (guest) {
+    if (tracksOpen()) closeTracks();
+    invitation = null;
+    followRoomScreen();
+    if (race.state === 'finished' && race.standings && performance.now() - (heardScreenAt ?? frameTime) > HOST_SILENCE_MS) {
+      return lostHost();
+    }
+  }
+  const hostGone = raceLostHost();
+  if (!hostGone) hostGoneAt = null;
+  else hostGoneAt ??= frameTime;
   if (pending?.online.ended) endRace();
-  else if (online && !online.ended && !session.state?.devices.some(({ id }) => id === online.host)) lostHost();
+  // A host that leaves right after the finish may have given the results to the next host, who repeats them.
+  else if (hostGone && (!guest || frameTime - hostGoneAt > RESULTS_RELAY_MS)) lostHost();
   else if (pending) buildPending();
-  else if (invitingSince !== null) invite();
+  else if (invitation) invite(devices);
   race.online?.update();
-  if (race.online) showWaiting(race.online.untilGreen() === null ? 'Esperando todo mundo…' : '');
+  if (race.online && !invitation) showWaiting(!race.online.ended && race.online.untilGreen() === null ? 'Esperando todo mundo…' : '');
+  shareCharacters(devices, frameTime);
+  const list = $('room-heroes');
+  if (race.state === 'menu' && !tracksOpen() && !onlineOpen()) {
+    const own = ownCharacters();
+    renderPlayerList(list, roomPlayers(devices).map(({ device, self, seat }) => ({
+      self, hero: CHARACTERS[(self ? own : characters.get(device))?.[seat]],
+    })), false);
+    list.hidden = false;
+  } else list.hidden = true;
   if (frameTime - refreshedAt < REFRESH_INTERVAL) return;
   refreshedAt = frameTime;
-  if (!session.code) return;
-  shareCharacters();
-  if (race.state === 'menu') showRoom();
+  if (onlineOpen()) showRoom();
 }
 
 export function leaveRoom(reason = '') {
   const previous = session;
-  session = cancelledNumber = null;
+  session = roomScreen = sentScreen = heardScreenAt = previousStart = updatedAt = hostGoneAt = null;
+  sentChoicesAt = sentScreenAt = -Infinity;
+  $('room-heroes').hidden = true;
   network?.clear();
   previous?.leave();
   characters.clear();
-  sentCharacters.clear();
   if (race.state !== 'menu' && race.inRoom) goToMenu();
   endRace();
   showRoom();
@@ -286,7 +375,8 @@ async function enter(action) {
   leaveRoom();
   seats = PLAYERS;
   const entering = session = createSession({
-    version: VERSION, seats, url: parameters.get('server') || undefined, onMessage: receive,
+    version: VERSION, seats, url: parameters.get('server') || undefined,
+    onMessage: (...args) => { if (session === entering) receive(...args); },
     onLost: () => { if (session === entering) leaveRoom('A conexão com a sala caiu.'); },
   });
   for (const id of ENTRY_BUTTONS) $(id).disabled = true;
@@ -302,7 +392,10 @@ async function enter(action) {
 }
 
 const create = () => enter((entering) => entering.create());
-const join = () => enter((entering) => entering.join($('online-code-input').value.trim().toUpperCase()));
+function join() {
+  $('online-code-input').blur(); // Without the keyboard, the whole window is back to show how it went.
+  return enter((entering) => entering.join($('online-code-input').value.trim().toUpperCase()));
+}
 // The main button of the window, also pressed from a controller or the keyboard.
 export function confirmOnline() {
   if (race.inRoom) closeOnline();
@@ -325,11 +418,15 @@ export function initOnline() {
   });
   $('b-online').onclick = () => (onlineOpen() ? closeOnline() : openOnline());
   $('b-online-ok').onclick = closeOnline;
-  $('b-online-close').onclick = () => (typingCode() ? showLetters(false) : closeOnline());
-  $('online-letters').replaceChildren(...[...CODE_LETTERS].map((letter) => letterButton(letter, letter, (code) => code + letter)),
-    letterButton('⌫', 'Apagar', (code) => code.slice(0, -1)));
-  input.addEventListener('pointerdown', () => { input.inputMode = touchScreen.matches ? 'none' : 'text'; });
-  input.addEventListener('click', () => { if (touchScreen.matches) showLetters(true); });
+  $('b-online-close').onclick = () => {
+    if (!typingCode()) return closeOnline();
+    input.blur();
+  };
+  input.addEventListener('focus', () => showCodeBar(lowTouchScreen.matches));
+  input.addEventListener('blur', () => showCodeBar(false));
+  // Pressing a button of the bar would close the keyboard and move the button away before the tap counts.
+  $('online').addEventListener('mousedown', (e) => { if (typingCode() && e.target !== input) e.preventDefault(); });
+  for (const type of ['resize', 'scroll']) window.visualViewport?.addEventListener(type, followKeyboard);
   $('b-online-one').onclick = () => { if (PLAYERS === 2) chooseSolo(); };
   $('b-online-two').onclick = chooseTwo;
   $('b-online-create').onclick = create;

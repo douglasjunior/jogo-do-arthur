@@ -49,7 +49,7 @@ function validateStart(raw) {
   if (!Array.isArray(raw.grid) || raw.grid.length !== RACERS) return null;
 
   const usedChars = new Set();
-  const usedSeats = new Set();
+  const usedSeats = new Set(), usedNumbers = new Set();
   const grid = [];
 
   for (let i = 0; i < RACERS; i++) {
@@ -60,16 +60,18 @@ function validateStart(raw) {
     usedChars.add(entry.character);
 
     if (entry.bot === true) {
-      if (entry.device !== undefined || entry.seat !== undefined) return null;
+      if (entry.device !== undefined || entry.seat !== undefined || entry.number !== undefined) return null;
       grid.push({ id: i, character: entry.character, bot: true });
       continue;
     }
     if (entry.bot !== undefined && entry.bot !== false) return null;
     if (!isValidDeviceId(entry.device) || !isIntInRange(entry.seat, 0, 1)) return null;
+    if (!isIntInRange(entry.number, 1, RACERS) || usedNumbers.has(entry.number)) return null;
+    usedNumbers.add(entry.number);
     const seatKey = `${entry.device}:${entry.seat}`;
     if (usedSeats.has(seatKey)) return null;
     usedSeats.add(seatKey);
-    grid.push({ id: i, character: entry.character, device: entry.device, seat: entry.seat });
+    grid.push({ id: i, character: entry.character, device: entry.device, seat: entry.seat, number: entry.number });
   }
 
   return { type: 'start', race: raw.race, track: raw.track, laps: raw.laps, grid };
@@ -127,10 +129,28 @@ function validateResults(raw) {
   return { type: 'results', race: raw.race, standings };
 }
 
+// The room keeps one current screen, so a peer can catch up without replaying old transitions.
+function validateRoomScreen(raw) {
+  const { epoch, revision, screen, laps, raceHost } = raw;
+  if (!isIntInRange(epoch, 1, Number.MAX_SAFE_INTEGER) || !isIntInRange(revision, 1, Number.MAX_SAFE_INTEGER)) return null;
+  if (![3, 6, 9].includes(laps)) return null;
+  const base = { type: 'room-screen', epoch, revision, screen, laps };
+  if (screen === 'menu' || screen === 'tracks') {
+    return raw.start === undefined && raw.results === undefined && raceHost === undefined ? base : null;
+  }
+  if (!['race', 'results', 'podium'].includes(screen) || !isValidDeviceId(raceHost) || !isPlainObject(raw.start)) return null;
+  const start = validateStart(raw.start);
+  if (!start || start.laps !== laps || !start.grid.some(({ device }) => device === raceHost)) return null;
+  if (screen === 'race') return raw.results === undefined ? { ...base, raceHost, start } : null;
+  const results = isPlainObject(raw.results) && validateResults(raw.results);
+  return results && results.race === start.race ? { ...base, raceHost, start, results } : null;
+}
+
 export function validateEvent(raw) {
   if (!isPlainObject(raw) || typeof raw.type !== 'string') return null;
   switch (raw.type) {
     case 'chars': return validateChars(raw);
+    case 'room-screen': return validateRoomScreen(raw);
     case 'start': return validateStart(raw);
     case 'ready': return validateReady(raw);
     case 'cancel': return validateCancel(raw);

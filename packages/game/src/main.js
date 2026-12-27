@@ -20,7 +20,7 @@ import { initFullscreen } from './ui/fullscreen.js';
 import { initTouchToggle, showTouch } from './ui/touch.js';
 import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
-import { cancelOnlineRace, closeOnline, confirmOnline, initOnline, leaveRoom, onlineOpen, showOnlinePlayers, startOnlineRace, updateOnline } from './ui/online.js';
+import { cancelOnlineRace, closeOnline, confirmOnline, initOnline, leaveRoom, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, showOnlinePlayers, startOnlineRace, updateOnline } from './ui/online.js';
 import { podiumTheme, canLeavePodium } from './ui/podium.js';
 
 const powerButton = document.querySelector('[data-action="power"]');
@@ -58,7 +58,7 @@ function runRace() {
 }
 // Solo goes straight to track selection. In duo, each player confirms on their own device.
 function confirmHero(device) {
-  if (document.body.classList.contains('room-guest')) return; // The host starts the race.
+  if (roomGuest()) return;
   if (!C.duo.owners) return openTracks();
   const j = C.duo.owners.indexOf(device);
   if (j >= 0 && markReady(j)) openTracks();
@@ -97,12 +97,14 @@ function gameLoop(frameTime) {
   if (tracksOpen()) updateTrackSelection();
   else if (race.state === 'menu') updateShowcase();
   updateOnline(frameTime);
+  const roomHost = race.inRoom && !roomGuest();
   if (race.state !== 'paused') for (let r = dt; r > 0; r -= 1 / 60) {
     if (race.online) race.online.lag = Math.max(0, r - 1 / 60);
-    step(Math.min(r, 1 / 60));
+    step(Math.min(r, 1 / 60), roomHost);
     C.endFrame();
   }
   race.online?.share(dt);
+  if (race.inRoom) shareRoomScreen(frameTime);
   // A paused scene stays still, so rendering it occasionally saves battery.
   if (race.state !== 'paused' || frameTime - lastDrawAt > PAUSED_RENDER_INTERVAL) { draw(dt); lastDrawAt = frameTime; }
   // During the countdown the player can hear and rev the engine while stationary.
@@ -119,23 +121,25 @@ function gameLoop(frameTime) {
 // ---------- Buttons ----------
 $('b-sound').onclick = () => { S.startSound(); $('b-sound').setAttribute('aria-pressed', S.toggleSound()); };
 const showLaps = () => { $('b-laps').textContent = `${LAPS} voltas`; };
-$('b-laps').onclick = () => { changeLaps(); showLaps(); };
+$('b-laps').onclick = () => { if (!roomGuest()) { changeLaps(); showLaps(); } };
 showLaps();
 $('b-pause').onclick = () => pause();
 $('b-resume').onclick = () => pause();
-$('b-play').onclick = openTracks;
+$('b-play').onclick = () => { if (!roomGuest()) openTracks(); };
 $('b-retry-race').onclick = runRace; // Replays the same track.
 $('b-track-confirm').onclick = raceOnTrack;
 $('b-track-back').onclick = returnFromTracks;
 initTrackPicker(raceOnTrack);
-$('b-podium').onclick = showPodium;
+$('b-podium').onclick = () => { if (!roomGuest()) showPodium(); };
 $('b-menu').onclick = leaveRace;
 $('b-leave-room').onclick = () => leaveRoom();
-$('b-menu2').onclick = goToMenu;
+$('b-menu2').onclick = returnFromPodium;
+$('b-podium-leave').onclick = () => { if (roomGuest()) leaveRoom(); };
 ['', '2'].forEach((finished, j) => {
   $(`prev${finished}`).onclick = () => changeHero(-1, j);
   $(`next${finished}`).onclick = () => changeHero(1, j);
   $(`ready${finished}`).onclick = () => {
+    if (roomGuest()) return;
     if (C.needsController(j)) openDuo(); // The duo setup lets players connect a controller or switch to solo.
     else if (markReady(j)) openTracks();
   };
@@ -149,15 +153,16 @@ const toggleHelp = () => {
 $('b-help').onclick = C.events.help = toggleHelp;
 $('b-help-ok').onclick = closeHelp;
 const isOnPodium = () => race.state === 'podium' && canLeavePodium();
+const canAdvancePodium = () => isOnPodium() && !roomGuest();
 C.events.pause = (origin, device) => {
   if (helpOpen()) closeHelp();
   else if (duoOpen()) { if (origin === 'controller') confirmDuo(); else closeDuo(); }
   else if (onlineOpen()) closeOnline();
-  else if (resultsOpen()) { if (canCloseResults()) showPodium(); }
+  else if (resultsOpen()) { if (!roomGuest() && canCloseResults()) showPodium(); }
   else if (tracksOpen()) { if (origin === 'controller') raceOnTrack(device); else returnFromTracks(); }
   // Outside a race, the controller's menu button also starts the game.
   else if (origin === 'controller' && race.state === 'menu') confirmHero(device);
-  else if (origin === 'controller' && isOnPodium()) goToMenu();
+  else if (origin === 'controller' && canAdvancePodium()) returnFromPodium();
   else pause();
 };
 // In duo, each device only changes its owner's character.
@@ -169,13 +174,14 @@ C.events.choose = (side, device) => {
   if (j >= 0) changeHero(side, j);
 };
 // Replays the same track with the same characters.
-C.events.replay = () => { if (isOnPodium() && !helpOpen()) runRace(); };
+C.events.replay = () => { if (canAdvancePodium() && !helpOpen()) runRace(); };
 C.events.leave = () => {
   if (duoOpen()) closeDuo();
   else if (onlineOpen()) closeOnline();
   else if (helpOpen()) return;
   else if (tracksOpen()) returnFromTracks();
   else if (isPaused()) leaveRace();
+  else if (isOnPodium() && roomGuest()) leaveRoom();
   else C.events.replay(); // On the podium, the secondary button replays the race.
 };
 C.events.confirm = (origin, device) => {
@@ -183,10 +189,10 @@ C.events.confirm = (origin, device) => {
   if (helpOpen()) { if (origin !== 'controller') closeHelp(); return; }
   if (duoOpen()) confirmDuo();
   else if (onlineOpen()) confirmOnline();
-  else if (resultsOpen()) { if (canCloseResults()) showPodium(); }
+  else if (resultsOpen()) { if (!roomGuest() && canCloseResults()) showPodium(); }
   else if (tracksOpen()) raceOnTrack(device);
   else if (race.state === 'menu') confirmHero(device);
-  else if (isOnPodium()) goToMenu(); // Confirming on the podium takes players back to character selection.
+  else if (canAdvancePodium()) returnFromPodium(); // Confirming on the podium takes players back to character selection.
   else if (isPaused()) pause();
 };
 // The browser needs a tap or keypress to enable audio. A controller press may not count.

@@ -1,5 +1,6 @@
 // The results list shows each driver's place and time before showing the trophy.
 import { $, LAPS, PLAYERS } from '../util.js';
+import { clothingColor } from './player-list.js';
 import * as P from '../world/track.js';
 
 const WAIT = 1; // Seconds before accepting input so players do not skip the results accidentally.
@@ -30,8 +31,9 @@ export function openResults(finishOrder, elapsed) {
     li.className = k.local ? 'self' : '';
     li.style.setProperty('--order', i);
     li.dataset.place = i + 1;
-    color.style.background = `#${k.hero.colors.clothing.toString(16).padStart(6, '0')}`;
-    name.textContent = k.hero.name + (k.local && PLAYERS > 1 ? ` (Jogador ${k.slot + 1})` : '');
+    color.style.background = clothingColor(k.hero);
+    const number = k.number ?? (k.local && PLAYERS > 1 ? k.slot + 1 : null);
+    name.textContent = k.hero.name + (number ? ` (Jogador ${number})` : '');
     time.textContent = clock(times[i]);
     li.append(color, name, time);
     return li;

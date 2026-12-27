@@ -1,7 +1,7 @@
 import { RACE_FIELDS, KART_FIELDS } from '../race/snapshot.js';
 import { TYPES } from '../powers/types.js';
 
-export const VERSION = 4;
+export const VERSION = 5;
 const STATES = ['menu', 'countdown', 'racing', 'paused', 'finished', 'podium'];
 const POWERS = ['', ...TYPES];
 const BARRIER = {

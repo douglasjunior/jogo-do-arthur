@@ -7,10 +7,10 @@ import * as S from '../sound/sound.js';
 import { $, PLAYERS } from '../util.js';
 import { scene } from '../world/scene.js';
 import { release, clearPowerParticles } from '../world/particles.js';
-import { createNameTag, removeNameTag } from '../ui/name-tag.js';
+import { createNameTag, nameTagLayer, removeNameTag } from '../ui/name-tag.js';
 import { createMinimap } from '../ui/map.js';
 import { openPodium, closePodium } from '../ui/podium.js';
-import { openResults, closeResults } from '../ui/results.js';
+import { openResults, closeResults, resultsOpen } from '../ui/results.js';
 import { race } from './state.js';
 import { buildGrid } from './grid.js';
 import { moveKart } from './steering.js';
@@ -20,6 +20,7 @@ import { prepareCountdown, stepCountdown } from './start-line.js';
 import { resizeViewports } from './camera.js';
 
 const RESULTS_DURATION = 12; // Seconds to show the results if no one presses anything.
+let resultsUntil = 0;
 const confettiPosition = new THREE.Vector3();
 
 export function newKart(hero, id, { human, local, driver }) {
@@ -53,22 +54,34 @@ export function startRace(grid) {
   race.showcases = [];
   reset();
   $('huds').replaceChildren();
-  for (const { id, character, bot, seat, driver = 'bot' } of grid ?? localGrid()) {
+  for (const { id, character, bot, seat, number, driver = 'bot' } of grid ?? localGrid()) {
     const local = driver === 'local', k = newKart(CHARACTERS[character], id, { human: !bot, local, driver });
     race.karts.push(k);
+    if (number !== undefined) k.number = number;
     if (!local) continue;
     k.slot = seat;
     k.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700);
-    if (PLAYERS > 1) createNameTag(k);
+    if (PLAYERS > 1 && !race.online) createNameTag(k);
     k.lookTarget = null;
     k.hud = document.createElement('div');
     k.hud.className = 'hud';
-    k.hud.innerHTML = '<div class="place"></div><div class="info">' + (PLAYERS > 1 ? `<span class="player-tag">Jogador ${seat + 1}</span>` : '') + '<span class="lap"></span></div><div class="power" role="img" aria-label="Sem poder"></div><div class="danger" role="img" hidden></div>';
+    k.hud.innerHTML = '<div class="place"></div><div class="info">' + (PLAYERS > 1 ? `<span class="player-tag">Jogador ${number ?? seat + 1}</span>` : '') + '<span class="lap"></span></div><div class="power" role="img" aria-label="Sem poder"></div><div class="danger" role="img" hidden></div>';
     [, , k.powerIcon, k.danger] = k.hud.children;
     $('huds').append(k.hud);
     race.locals.push(k);
   }
   race.humans = race.karts.filter((k) => k.human);
+  if (race.online) {
+    for (const k of race.humans) {
+      if (!k.local || PLAYERS > 1) createNameTag(k);
+      for (const viewer of race.locals) if (viewer !== k) viewer.camera.layers.enable(nameTagLayer(k));
+    }
+    const ranking = document.createElement('ol');
+    ranking.className = 'player-list';
+    ranking.id = 'live-ranking';
+    ranking.setAttribute('aria-label', 'Posições dos jogadores');
+    $('huds').append(ranking);
+  }
   // In duo, the players share one minimap in the middle of the screen.
   race.minimap = createMinimap(PLAYERS > 1 ? $('huds') : race.locals[0].hud, race.karts, race.locals);
   assignRivalSkills(race.karts);
@@ -113,15 +126,30 @@ function afterFinish() {
   if (!race.standings) {
     race.standings = race.online?.order ?? [...race.karts].sort((a, b) => a.place - b.place);
     race.resultsDelay = RESULTS_DURATION;
+    if (race.online) resultsUntil = performance.now() + RESULTS_DURATION * 1000;
     openResults(race.standings, race.clock - race.greenLightAt);
     return;
   }
+  openRacePodium();
+}
+
+export function openRacePodium() {
+  if (race.state !== 'finished') return;
+  race.standings ??= race.online.order;
   closeResults();
   race.state = 'podium';
   document.body.classList.remove('racing');
-  openPodium(race.standings, race.locals.map((k) => race.standings.indexOf(k) + 1));
+  // The podium stands on the track, where the karts would run through it.
+  for (const k of race.karts) {
+    k.m.group.visible = false;
+    if (k.nameTag) k.nameTag.visible = false;
+  }
+  openPodium(race.standings, race.locals.map((k) => race.standings.indexOf(k) + 1), race.locals.map((k) => k.number));
 }
-export const showPodium = () => { race.resultsDelay = 0; };
+export function showPodium() {
+  if (!race.online) race.resultsDelay = 0;
+  else if (resultsOpen()) resultsUntil = 0;
+}
 
 // Seconds that bring the countdown to the shared green light, or null while a device is still getting ready.
 function onlineCountdownStep() {
@@ -137,7 +165,7 @@ export function finishOnline() {
   $('pause').hidden = true;
 }
 
-export function step(dt) {
+export function step(dt, roomHost = false) {
   if (race.state === 'paused') return;
   race.clock += dt;
   const countdownStep = race.online ? onlineCountdownStep() : dt;
@@ -154,7 +182,11 @@ export function step(dt) {
         release(confettiPosition, [0xff6b81, 0xffd23f, 0x4cc3ff, 0x58c322][Math.floor(Math.random() * 4)], 5, 14, 1.6);
       });
   }
-  if (race.state === 'finished' && (race.resultsDelay -= dt) <= 0) afterFinish();
+  if (race.state === 'finished') {
+    if (!race.online || !race.standings) {
+      if ((race.resultsDelay -= dt) <= 0) afterFinish();
+    } else if (roomHost && performance.now() >= resultsUntil) openRacePodium();
+  }
   if (race.state !== 'menu' && race.state !== 'podium') {
     const inMotion = race.state === 'racing' || race.state === 'finished';
     race.powers.step(dt, inMotion);

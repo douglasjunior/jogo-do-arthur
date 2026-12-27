@@ -373,3 +373,17 @@ describe('losing the host', () => {
     expect(devices.host.online.ended).toBe(false);
   });
 });
+
+it('recovers final standings from the new room host and applies them only once', () => {
+  const { devices, attach } = createRoom();
+  const { online, calls } = devices.ana;
+  const standings = GRID.map(({ id }) => ({ id, finished: 0, time: id + 10 }));
+  online.followResults(standings);
+  expect(calls.results).toBe(0);
+  attach('ana');
+  online.followResults(standings);
+  online.followResults(standings);
+  expect(online.results).toEqual(standings);
+  expect(online.order.map(({ id, time }) => ({ id, time }))).toEqual(standings.map(({ id, time }) => ({ id, time })));
+  expect(calls.results).toBe(1);
+});

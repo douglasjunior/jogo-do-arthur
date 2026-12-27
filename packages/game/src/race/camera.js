@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import * as P from '../world/track.js';
-import { LAPS, PLAYERS, WHEEL_HEIGHT, smooth } from '../util.js';
+import { $, LAPS, PLAYERS, WHEEL_HEIGHT, smooth } from '../util.js';
 import { render, scene, illuminate } from '../world/scene.js';
 import { animateWorld } from '../world/scenery.js';
 import { moveParts } from '../world/particles.js';
 import { giantScale } from '../powers/transformations.js';
 import { drawPodium } from '../ui/podium.js';
+import { renderPlayerList } from '../ui/player-list.js';
 import { scaleNameTag } from '../ui/name-tag.js';
 import { race } from './state.js';
 import { applyPaintwork } from './animation.js';
+import { newView, followView, sideOffset } from './camera-follow.js';
 
-const q = P.newFrame(), forward = new THREE.Vector3(), support = new THREE.Vector3();
+const q = P.newFrame(), forward = new THREE.Vector3(), support = new THREE.Vector3(), base = new THREE.Vector3();
 const menuHeight = new THREE.Vector3(0, 3.6, 0);
 
 // ---------- Rendering, one viewport per player ----------
@@ -39,17 +41,19 @@ export function updateCamera(k, dt) {
   P.frame(k.s, q);
   const g = k.tumble > 0 ? support.copy(q.p).addScaledVector(q.r, k.d) : k.m.group.position;
   if (k.tumble > 0) g.y += k.h + WHEEL_HEIGHT;
-  // The camera follows behind the kart in whichever direction it points.
-  forward.copy(q.t).multiplyScalar(Math.cos(k.a)).addScaledVector(q.r, Math.sin(k.a));
+  k.view ??= newView(k.a, k.d);
+  followView(k.view, k.a, k.d, dt);
+  forward.copy(q.t).multiplyScalar(Math.cos(k.view.a)).addScaledVector(q.r, Math.sin(k.view.a));
   if (!k.lookTarget) k.lookTarget = forward.clone();
   k.lookTarget.lerp(forward, smooth(6, dt)).normalize();
+  base.copy(g).addScaledVector(q.r, -sideOffset(k.view, k.d, 0.8));
   // Pull back when the kart grows or turns into a rocket.
   const extra = k.rocket > 0 ? 0.7 : giantScale(k) - 1;
   k.extra = (k.extra ?? 0) + (extra - (k.extra ?? 0)) * smooth(6, dt);
   const aim = 9 + 3 * k.extra;
-  cam.position.copy(g).addScaledVector(k.lookTarget, -9.5 - 5 * k.extra);
+  cam.position.copy(base).addScaledVector(k.lookTarget, -9.5 - 5 * k.extra);
   cam.position.y = g.y - k.h * 0.6 + 4.9 + 3.4 * k.extra - k.lookTarget.y * 2;
-  cam.lookAt(g.x + k.lookTarget.x * aim, g.y - k.h * 0.6 + 1.6 + 1.8 * k.extra + k.lookTarget.y * aim, g.z + k.lookTarget.z * aim);
+  cam.lookAt(base.x + k.lookTarget.x * aim, g.y - k.h * 0.6 + 1.6 + 1.8 * k.extra + k.lookTarget.y * aim, base.z + k.lookTarget.z * aim);
   const target = (cam.aspect < 1 ? 78 : cam.aspect > 2.2 ? 52 : 62) + (k.rocket > 0 ? 20 : k.turbo > 0 ? 12 : 0);
   cam.fov += (target - cam.fov) * smooth(5, dt);
   cam.updateProjectionMatrix();
@@ -79,9 +83,12 @@ export function draw(dt) {
     P.frame(P.LENGTH - 14, q);
     illuminate(q.p);
     // In duo, each player's kart appears in their own half.
-    const n = race.showcases.length, l = L / n, landscape = n === 1 && L > A;
-    menuCamera.aspect = l / A; menuCamera.updateProjectionMatrix();
-    menuCamera.position.copy(q.p).addScaledVector(q.t, n > 1 ? -12.5 * Math.max(1, 0.6 / menuCamera.aspect) : -10.5).add(menuHeight);
+    const n = race.showcases.length, landscape = n === 1 && L > A;
+    const roster = $('room-heroes'), gutter = roster.hidden || L < A ? 0 : L - roster.offsetLeft + 6;
+    const l = (L - gutter) / n, aspect = l / A;
+    menuCamera.aspect = aspect; menuCamera.updateProjectionMatrix();
+    const distance = n > 1 ? 12.5 * Math.max(1, 0.6 / aspect) : 10.5 * (gutter ? Math.max(1, 0.52 / aspect) : 1);
+    menuCamera.position.copy(q.p).addScaledVector(q.t, -distance).add(menuHeight);
     // In solo, offset the camera so the hero sits to the right of the title.
     forward.copy(q.p).addScaledVector(q.r, landscape ? -2.6 : 0);
     menuCamera.lookAt(forward.x, forward.y + (landscape ? 1.7 : n > 1 ? 0.2 : -0.6), forward.z);
@@ -93,18 +100,25 @@ export function draw(dt) {
       g.rotateY(Math.PI + 0.45 + race.clock * 0.7);
       flag(dt, 0, 0, 16);
       race.showcases.forEach((v, i) => { v.group.visible = i === j; });
-      render.setViewport(j * l, 0, l, A); render.setScissor(j * l, 0, l, A);
+      // Extend the last camera into the roster space while keeping its kart centered beside the list.
+      const extra = j === n - 1 ? gutter : 0;
+      if (extra) menuCamera.setViewOffset(l, A, 0, 0, l + extra, A);
+      render.setViewport(j * l, 0, l + extra, A); render.setScissor(j * l, 0, l + extra, A);
       render.render(scene, menuCamera);
+      if (extra) menuCamera.clearViewOffset();
     });
     return;
   }
   race.karts.forEach((k) => applyPaintwork(k, race.state === 'paused' || race.state === 'countdown' ? 0 : dt));
   race.minimap();
+  if (race.online) renderPlayerList($('live-ranking'), race.humans, true);
   race.locals.forEach((k) => {
-    updateCamera(k, dt);
+    updateCamera(k, race.state === 'paused' ? 0 : dt);
     const [x, y, l, a] = window(k.slot);
     render.setViewport(x, A - y - a, l, a); render.setScissor(x, A - y - a, l, a);
-    race.locals.forEach((other) => { if (other !== k) scaleNameTag(other, k); });
+    for (const other of race.online ? race.humans : race.locals) {
+      if (other !== k && other.nameTag) scaleNameTag(other, k);
+    }
     illuminate(k.m.group.position);
     render.render(scene, k.camera);
     const [place, info] = k.hud.children;
