@@ -1,4 +1,4 @@
-import type { Seats } from '../models/room-message.model.js';
+import type { KartCount, Seats } from '../models/room-message.model.js';
 
 
 export type StoredDevice = {
@@ -11,6 +11,7 @@ export type StoredDevice = {
 
 export type StoredRoom = {
   readonly code: string;
+  readonly karts: KartCount;
   readonly version: number;
   readonly epoch: number;
   readonly hostId: string;

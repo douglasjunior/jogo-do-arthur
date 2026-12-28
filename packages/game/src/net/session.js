@@ -274,7 +274,7 @@ export function createSession({
     get state() { return room.state; },
     get hostId() { return room.state?.hostId ?? null; },
     get isHost() { return room.deviceId !== null && room.state?.hostId === room.deviceId; },
-    create: () => enter(() => room.create()),
+    create: (karts) => enter(() => room.create(karts)),
     join: (code) => enter(() => room.join(code)),
     resume: (seat) => enter(() => room.resume(seat)),
     leave() {

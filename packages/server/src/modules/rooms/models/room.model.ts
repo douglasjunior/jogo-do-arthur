@@ -1,6 +1,6 @@
 import type { IRoomSocket } from '../ports/room-transport.port.js';
 
-import type { Seats } from './room-message.model.js';
+import type { KartCount, Seats } from './room-message.model.js';
 
 
 export type PeerLink = {
@@ -21,6 +21,7 @@ export type RoomDevice = {
 };
 
 export type Room = {
+  readonly karts: KartCount;
   readonly code: string;
   version: number;
   epoch: number;

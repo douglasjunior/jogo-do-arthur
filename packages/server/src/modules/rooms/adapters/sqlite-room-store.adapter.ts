@@ -1,15 +1,16 @@
 import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 
-import type { Seats } from '../models/room-message.model.js';
+import type { KartCount, Seats } from '../models/room-message.model.js';
 import type { IRoomStorePort, StoredDevice, StoredRoom } from '../ports/room-store.port.js';
 
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const DEFAULT_DB_PATH = ':memory:';
 
 type RoomRow = {
   readonly code: string;
+  readonly karts: KartCount;
   readonly version: number;
   readonly epoch: number;
   readonly host_id: string;
@@ -47,14 +48,14 @@ export class SqliteRoomStoreAdapter implements IRoomStorePort, OnApplicationShut
     this.ensureSchema();
 
     this.selectRoomsStmt = this.db.prepare(
-      'SELECT code, version, epoch, host_id, owner_id FROM rooms',
+      'SELECT code, karts, version, epoch, host_id, owner_id FROM rooms',
     );
     this.selectDevicesStmt = this.db.prepare(
       'SELECT id, seats, token_hash, page, version FROM room_devices WHERE room_code = ? ORDER BY position ASC',
     );
     this.upsertRoomStmt = this.db.prepare(`
-      INSERT INTO rooms (code, version, epoch, host_id, owner_id)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO rooms (code, karts, version, epoch, host_id, owner_id)
+      VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(code) DO UPDATE SET
         version = excluded.version,
         epoch = excluded.epoch,
@@ -86,6 +87,7 @@ export class SqliteRoomStoreAdapter implements IRoomStorePort, OnApplicationShut
       const devices = this.selectDevicesStmt.all(row.code) as DeviceRow[];
       return {
         code: row.code,
+        karts: row.karts,
         version: row.version,
         epoch: row.epoch,
         hostId: row.host_id,
@@ -104,7 +106,7 @@ export class SqliteRoomStoreAdapter implements IRoomStorePort, OnApplicationShut
   save(room: StoredRoom): void {
     this.beginStmt.run();
     try {
-      this.upsertRoomStmt.run(room.code, room.version, room.epoch, room.hostId, room.ownerId);
+      this.upsertRoomStmt.run(room.code, room.karts, room.version, room.epoch, room.hostId, room.ownerId);
       this.deleteDevicesStmt.run(room.code);
       for (let position = 0; position < room.devices.length; position += 1) {
         const device = room.devices[position]!;
@@ -142,6 +144,7 @@ export class SqliteRoomStoreAdapter implements IRoomStorePort, OnApplicationShut
       DROP TABLE IF EXISTS rooms;
       CREATE TABLE rooms (
         code TEXT PRIMARY KEY,
+        karts INTEGER NOT NULL CHECK (karts IN (6, 10)),
         version INTEGER NOT NULL,
         epoch INTEGER NOT NULL,
         host_id TEXT NOT NULL,

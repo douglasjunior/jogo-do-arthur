@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 
-import { DEFAULT_KARTS, KART_COUNTS, MAX_KARTS, buildGrid, kartCount, shuffle, startPosition } from '../src/race/grid.js';
+import { DEFAULT_KARTS, KART_COUNTS, MAX_KARTS, buildGrid, shuffle, startPosition } from '../src/race/grid.js';
 
 describe('grid', () => {
   it('shuffles a copy without mutating the original list', () => {
@@ -44,12 +44,6 @@ describe('grid', () => {
     expect(grid.every((entry) => !entry.bot)).toBe(true);
     expect(grid.map((entry) => entry.id)).toEqual(people.map((_, i) => i));
   });
-});
-
-it('keeps the chosen size until the room exceeds the small grid', () => {
-  expect(kartCount(DEFAULT_KARTS, DEFAULT_KARTS)).toBe(DEFAULT_KARTS);
-  expect(kartCount(DEFAULT_KARTS, DEFAULT_KARTS + 1)).toBe(MAX_KARTS);
-  expect(kartCount(MAX_KARTS, 2)).toBe(MAX_KARTS);
 });
 
 it('keeps the ten starting positions behind the painted line and clear on every track', async () => {

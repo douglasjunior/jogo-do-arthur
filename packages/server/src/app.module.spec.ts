@@ -93,7 +93,7 @@ describe('AppModule', () => {
 
   it('should create a room, join with duo seats, exchange offer and answer, enforce limits, and switch host', async () => {
     const host = await connect();
-    host.send({ type: 'room.create', version: 2, seats: 2 });
+    host.send({ type: 'room.create', karts: 10, version: 2, seats: 2 });
     const hostJoined = await host.next() as Extract<ServerMessage, { type: 'room.joined' }>;
     const hostState1 = await host.next() as Extract<ServerMessage, { type: 'room.state' }>;
     expect(hostJoined.type).toBe('room.joined');
@@ -174,7 +174,7 @@ describe('AppModule', () => {
 
   it('should relay a joining device’s signaling burst and accept reports for all nine peers', async () => {
     const host = await connect();
-    host.send({ type: 'room.create', version: 2, seats: 1 });
+    host.send({ type: 'room.create', karts: 10, version: 2, seats: 1 });
     const hostJoined = await host.next() as Extract<ServerMessage, { type: 'room.joined' }>;
     await host.next();
     const present = [{ client: host, id: hostJoined.deviceId }];
@@ -191,6 +191,7 @@ describe('AppModule', () => {
     last.send({ type: 'room.join', version: 2, code: hostJoined.code, seats: 1 });
     const joined = await last.next() as Extract<ServerMessage, { type: 'room.joined' }>;
     const state = await last.next() as Extract<ServerMessage, { type: 'room.state' }>;
+    expect(state.karts).toBe(10);
     expect(state.devices).toHaveLength(10);
     await Promise.all(present.map(peer => peer.client.next()));
 
@@ -215,7 +216,7 @@ describe('AppModule', () => {
     expect(await host.next()).toEqual({ type: 'signal.received', from: joined.deviceId, signal: candidates[0] });
   });
 
-  it('should preserve persisted rooms across graceful shutdown without electing or removing devices', async () => {
+  it('should preserve the room and its kart count across a restart and host page reload', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'jogo-app-'));
     const dbPath = join(dir, 'rooms.db');
     rs.stubEnv('ROOMS_DB_PATH', dbPath);
@@ -239,7 +240,7 @@ describe('AppModule', () => {
       await firstApp.listen(0, '127.0.0.1');
 
       const host = await connectTo(firstApp);
-      host.send({ type: 'room.create', version: 2, seats: 1 });
+      host.send({ type: 'room.create', karts: 10, version: 2, seats: 1 });
       const hostJoined = await host.next() as Extract<ServerMessage, { type: 'room.joined' }>;
       await host.next();
 
@@ -265,7 +266,7 @@ describe('AppModule', () => {
         code: hostJoined.code,
         deviceId: guestJoined.deviceId,
         token: guestJoined.token,
-        reloaded: false,
+        reloaded: true,
       });
       const rejoinAck = await rejoinedGuest.next() as Extract<ServerMessage, { type: 'room.joined' }>;
       const state = await rejoinedGuest.next() as Extract<ServerMessage, { type: 'room.state' }>;
@@ -279,13 +280,14 @@ describe('AppModule', () => {
       expect(state).toMatchObject({
         type: 'room.state',
         code: hostJoined.code,
+        karts: 10,
         version: 2,
-        epoch: 2,
+        epoch: 3,
         hostId: guestJoined.deviceId,
         ownerId: hostJoined.deviceId,
         devices: [
           { id: hostJoined.deviceId, online: false, version: 2 },
-          { id: guestJoined.deviceId, online: true, version: 2 },
+          { id: guestJoined.deviceId, online: true, page: 2, version: 2 },
         ],
       });
     } finally {

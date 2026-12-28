@@ -5,8 +5,8 @@ import { parseClientMessage } from './room-message.model.js';
 
 describe('parseClientMessage', () => {
   it.each([
-    { type: 'room.create', version: 1, seats: 1 },
-    { type: 'room.create', version: 2, seats: 2 },
+    { type: 'room.create', karts: 6, version: 1, seats: 1 },
+    { type: 'room.create', karts: 6, version: 2, seats: 2 },
     { type: 'room.join', version: 1, code: 'bcdfgh', seats: 1 },
     { type: 'room.rejoin', version: 1, code: 'BCDFGH', deviceId: 'dev-1', token: 'tok-1', reloaded: false },
     { type: 'room.leave' },
@@ -28,9 +28,11 @@ describe('parseClientMessage', () => {
     'raw text',
     {},
     { type: 'unknown' },
-    { type: 'room.create', version: 0, seats: 1 },
-    { type: 'room.create', version: 1.5, seats: 1 },
-    { type: 'room.create', version: 1, seats: 3 },
+    { type: 'room.create', version: 1, seats: 1 },
+    { type: 'room.create', version: 1, seats: 1, karts: 8 },
+    { type: 'room.create', karts: 6, version: 0, seats: 1 },
+    { type: 'room.create', karts: 6, version: 1.5, seats: 1 },
+    { type: 'room.create', karts: 6, version: 1, seats: 3 },
     { type: 'room.join', version: 1, code: '', seats: 1 },
     { type: 'room.rejoin', version: 1, code: 'BCDFGH', deviceId: '', token: 'tok', reloaded: false },
     { type: 'signal.send', to: 'dev-2', page: 1, signal: { kind: 'offer', sdp: '' } },

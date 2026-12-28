@@ -35,7 +35,7 @@ function makeResults() {
 }
 
 function roomScreen(screen) {
-  const base = { type: 'room-screen', epoch: 2, revision: 4, laps: 3, karts: 6, screen };
+  const base = { type: 'room-screen', epoch: 2, revision: 4, laps: 3, screen };
   if (screen === 'menu') return base;
   if (screen === 'tracks') return { ...base, track: 'candy' };
   const active = { ...base, raceHost: 'dev-1', start: makeStart() };
@@ -244,12 +244,12 @@ describe('power events', () => {
 
 it('validates ten-kart screens, standings and race events against their own grid', () => {
   const screen = roomScreen('results');
-  screen.karts = 10;
-  expect(validateEvent(screen)).toBeNull();
+  expect(decodeEvent(encodeEvent(screen), 10)).toBeNull();
   for (let id = 6; id < 10; id++) screen.start.grid.push({ id, character: id, bot: true });
   expect(validateEvent(screen)).toBeNull();
   for (let id = 6; id < 10; id++) screen.results.standings.push({ id, finished: 0, time: 0 });
-  expect(decodeEvent(encodeEvent(screen))).toEqual(screen);
+  expect(decodeEvent(encodeEvent(screen), 10)).toEqual(screen);
+  expect(decodeEvent(encodeEvent(screen), 6)).toBeNull();
   expect(decodeEvent(encodeEvent(screen.results), 6)).toBeNull();
   const pick = { type: 'pick', race: 1, id: 9, control: 0, box: 23 };
   expect(decodeEvent(encodeEvent(pick), 10)).toEqual(pick);

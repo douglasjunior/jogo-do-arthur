@@ -24,7 +24,7 @@ export class CreateRoomUseCase {
       socket.send({ type: 'error', code: 'too-many-attempts' });
       return false;
     }
-    const { room, device, token } = this.registry.createRoom(message.version, message.seats, socket);
+    const { room, device, token } = this.registry.createRoom(message.version, message.karts, message.seats, socket);
     socket.send({
       type: 'room.joined',
       code: room.code,

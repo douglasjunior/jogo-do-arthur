@@ -12,6 +12,7 @@ import { SqliteRoomStoreAdapter } from './sqlite-room-store.adapter.js';
 function makeRoom(overrides: Partial<StoredRoom> = {}): StoredRoom {
   return {
     code: 'BCDFGH',
+    karts: 10,
     version: 3,
     epoch: 2,
     hostId: 'dev-1',
@@ -127,9 +128,19 @@ describe('SqliteRoomStoreAdapter', () => {
     const legacy = new DatabaseSync(dbPath);
     try {
       legacy.exec(`
-        CREATE TABLE rooms (code TEXT PRIMARY KEY);
-        INSERT INTO rooms (code) VALUES ('OLDOLD');
-        PRAGMA user_version = 99;
+        CREATE TABLE rooms (
+          code TEXT PRIMARY KEY, version INTEGER NOT NULL, epoch INTEGER NOT NULL,
+          host_id TEXT NOT NULL, owner_id TEXT NOT NULL
+        );
+        CREATE TABLE room_devices (
+          room_code TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
+          position INTEGER NOT NULL, id TEXT NOT NULL, seats INTEGER NOT NULL,
+          token_hash TEXT NOT NULL, page INTEGER NOT NULL, version INTEGER NOT NULL,
+          PRIMARY KEY (room_code, id)
+        );
+        INSERT INTO rooms VALUES ('BCDFGH', 3, 1, 'dev-1', 'dev-1');
+        INSERT INTO room_devices VALUES ('BCDFGH', 0, 'dev-1', 1, 'hash-1', 1, 3);
+        PRAGMA user_version = 1;
       `);
     } finally {
       legacy.close();

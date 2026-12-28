@@ -24,7 +24,7 @@ describe('RelaySignalUseCase', () => {
   it('should relay a signal to an online peer in the same room', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
-    const { room, device: d1 } = registry.createRoom(1, 1, s1);
+    const { room, device: d1 } = registry.createRoom(1, 6, 1, s1);
     const { device: d2 } = registry.addDevice(room, 1, 1, s2);
 
     useCase.execute(s1, { type: 'signal.send', to: d2.id, page: 1, signal: { kind: 'offer', sdp: 'v=0' } });
@@ -34,7 +34,7 @@ describe('RelaySignalUseCase', () => {
   it('should drop a signal meant for a page that has reloaded', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
-    const { room } = registry.createRoom(1, 1, s1);
+    const { room } = registry.createRoom(1, 6, 1, s1);
     const { device: d2 } = registry.addDevice(room, 1, 1, s2);
     d2.page = 2;
 
@@ -47,9 +47,9 @@ describe('RelaySignalUseCase', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
     const otherRoomSocket = new FakeRoomSocket();
-    const { room, device: d1 } = registry.createRoom(1, 1, s1);
+    const { room, device: d1 } = registry.createRoom(1, 6, 1, s1);
     const { device: d2 } = registry.addDevice(room, 1, 1, s2);
-    const { device: outsider } = registry.createRoom(1, 1, otherRoomSocket);
+    const { device: outsider } = registry.createRoom(1, 6, 1, otherRoomSocket);
     d2.socket = null;
 
     useCase.execute(new FakeRoomSocket(), { type: 'signal.send', to: d2.id, page: 1, signal: { kind: 'offer', sdp: 'v=0' } });

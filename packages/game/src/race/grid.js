@@ -3,10 +3,6 @@
 export const KART_COUNTS = [6, 10];
 export const [DEFAULT_KARTS, MAX_KARTS] = KART_COUNTS;
 
-export function kartCount(choice, people) {
-  return people > DEFAULT_KARTS ? MAX_KARTS : choice;
-}
-
 export function startPosition(id, roadHalfWidth) {
   return { s: -6 - id * 4, d: ((id % 3) - 1) * roadHalfWidth * 0.52 };
 }

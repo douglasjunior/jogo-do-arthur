@@ -24,7 +24,7 @@ describe('JoinRoomUseCase', () => {
 
   it('should join a room case-insensitively, raise room version on a newer client, and broadcast state to all devices', () => {
     const creatorSocket = new FakeRoomSocket('198.51.100.1');
-    const { room } = registry.createRoom(2, 2, creatorSocket);
+    const { room } = registry.createRoom(2, 6, 2, creatorSocket);
     const guestSocket = new FakeRoomSocket('198.51.100.2');
 
     expect(useCase.execute(guestSocket, { type: 'room.join', version: 3, code: room.code.toLowerCase(), seats: 2 })).toBe(true);
@@ -42,8 +42,8 @@ describe('JoinRoomUseCase', () => {
   });
 
   it('should reject older versions and full rooms', () => {
-    const { room } = registry.createRoom(2, 2, new FakeRoomSocket());
-    for (let i = 0; i < 7; i += 1) registry.addDevice(room, 2, 1, new FakeRoomSocket());
+    const { room } = registry.createRoom(2, 6, 2, new FakeRoomSocket());
+    for (let i = 0; i < 3; i += 1) registry.addDevice(room, 2, 1, new FakeRoomSocket());
 
     const wrongVersion = new FakeRoomSocket();
     expect(useCase.execute(wrongVersion, { type: 'room.join', version: 1, code: room.code, seats: 1 })).toBe(false);
@@ -52,10 +52,17 @@ describe('JoinRoomUseCase', () => {
     const tooManySeats = new FakeRoomSocket();
     expect(useCase.execute(tooManySeats, { type: 'room.join', version: 2, code: room.code, seats: 2 })).toBe(false);
     expect(tooManySeats.sent).toEqual([{ type: 'error', code: 'room-full' }]);
+
+    const lastSeat = new FakeRoomSocket();
+    expect(useCase.execute(lastSeat, { type: 'room.join', version: 2, code: room.code, seats: 1 })).toBe(true);
+    expect(lastSeat.sent[1]).toMatchObject({ type: 'room.state', karts: 6 });
+    const extra = new FakeRoomSocket();
+    expect(useCase.execute(extra, { type: 'room.join', version: 2, code: room.code, seats: 1 })).toBe(false);
+    expect(extra.sent).toEqual([{ type: 'error', code: 'room-full' }]);
   });
 
   it('should rate limit an address after 10 failed joins even for valid codes', () => {
-    const { room } = registry.createRoom(1, 1, new FakeRoomSocket('198.51.100.1'));
+    const { room } = registry.createRoom(1, 6, 1, new FakeRoomSocket('198.51.100.1'));
     const attacker = '198.51.100.99';
 
     for (let i = 0; i < 10; i += 1) {

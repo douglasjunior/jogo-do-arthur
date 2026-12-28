@@ -17,7 +17,6 @@ export function changeLaps() {
 }
 const savedKarts = Number(localStorage.getItem('karts'));
 export let KARTS = KART_COUNTS.includes(savedKarts) ? savedKarts : DEFAULT_KARTS;
-export const setKarts = (n) => { KARTS = n; };
 export function changeKarts() {
   KARTS = KART_COUNTS[(KART_COUNTS.indexOf(KARTS) + 1) % KART_COUNTS.length];
   localStorage.setItem('karts', KARTS);

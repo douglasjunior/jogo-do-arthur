@@ -20,7 +20,7 @@ describe('room', () => {
       WebSocket: prodWs.FakeWebSocket,
       window: createFakeWindow('douglasjunior.work'),
     });
-    const p1 = prod.create();
+    const p1 = prod.create(6);
     expect(prodWs.instances[0].url).toBe('wss://jogo-do-arthur-sala.arc.douglasjunior.work/rooms');
     prod.leave();
     await expect(p1).rejects.toThrow('room-left');
@@ -41,7 +41,7 @@ describe('room', () => {
         WebSocket: ws.FakeWebSocket,
         window: createFakeWindow(host),
       });
-      const pending = room.create();
+      const pending = room.create(6);
       expect(ws.instances[0].url).toBe(expected);
       room.leave();
       await expect(pending).rejects.toThrow('room-left');
@@ -86,7 +86,7 @@ describe('room', () => {
     expect(room.iceServers).toEqual([{ urls: ['stun:a'] }]);
 
     const stateMsg = {
-      type: 'room.state',
+      type: 'room.state', karts: 6,
       code: 'BCDFGH',
       version: 2,
       epoch: 1,
@@ -95,7 +95,9 @@ describe('room', () => {
       devices: [{ id: 'dev-1', seats: 2, online: true, page: 1, version: 2 }],
     };
     ws.triggerMessage(stateMsg);
-    for (const patch of [{ epoch: 0 }, { epoch: 1.5 }, { hostId: 'dev-2' }, { devices: null },
+    const moreDevices = Array.from({ length: 6 }, (_, i) => ({ ...stateMsg.devices[0], id: `dev-${i + 2}` }));
+    for (const patch of [{ karts: undefined }, { karts: 8 }, { karts: 10, epoch: 2 },
+      { devices: [...stateMsg.devices, ...moreDevices] }, { devices: [...stateMsg.devices, ...moreDevices.slice(0, 3)] }, { epoch: 0 }, { epoch: 1.5 }, { hostId: 'dev-2' }, { devices: null },
       { version: 0 }, { devices: [{ ...stateMsg.devices[0], version: undefined }] }, { devices: [null] }, { devices: [] }, { devices: [...stateMsg.devices, ...stateMsg.devices] }])
       ws.triggerMessage({ ...stateMsg, ...patch });
     const own = { ...stateMsg.devices[0], updating: false };
@@ -139,7 +141,7 @@ describe('room', () => {
     expect(room.sendSignal('dev-2', 3, { kind: 'answer', sdp: 'v=0' })).toBe(false);
     // Calling leave again is a no-op; connecting after leave rejects.
     room.leave();
-    await expect(room.create()).rejects.toThrow('room-closed');
+    await expect(room.create(6)).rejects.toThrow('room-closed');
     expect(errors).toEqual([]);
   });
 
@@ -159,7 +161,7 @@ describe('room', () => {
     await expect(p1).rejects.toThrow('room-not-found');
     expect(errors).toEqual(['room-not-found']);
 
-    const p2 = room.create();
+    const p2 = room.create(6);
     instances[1].triggerError();
     instances[1].triggerClose();
     await expect(p2).rejects.toThrow('connection-closed');
@@ -178,7 +180,7 @@ describe('room', () => {
       onLost: (r) => lost.push(r),
     });
 
-    const p = room.create();
+    const p = room.create(6);
     instances[0].triggerOpen();
     instances[0].triggerMessage({
       type: 'room.joined',
@@ -245,7 +247,7 @@ describe('room', () => {
       onLost: (r) => lost.push(r),
     });
 
-    const p = room.create();
+    const p = room.create(6);
     instances[0].triggerOpen();
     instances[0].triggerMessage({
       type: 'room.joined',
@@ -276,7 +278,7 @@ describe('room', () => {
       window: createFakeWindow(),
       onLost: (r) => lost2.push(r),
     });
-    const p2 = room2.create();
+    const p2 = room2.create(6);
     ws2.instances[0].triggerOpen();
     ws2.instances[0].triggerMessage({
       type: 'room.joined',
@@ -307,7 +309,7 @@ describe('room', () => {
       onLost: (r) => lost.push(r),
     });
 
-    const p = room.create();
+    const p = room.create(6);
     const first = instances[0];
     first.triggerOpen();
     first.triggerMessage({
@@ -334,7 +336,7 @@ describe('room', () => {
 
     // Late events from the old socket must be completely ignored.
     first.triggerOpen();
-    first.triggerMessage({ type: 'room.state', code: 'STALE', version: 2, epoch: 99, hostId: 'x', ownerId: 'x', devices: [] });
+    first.triggerMessage({ type: 'room.state', karts: 6, code: 'STALE', version: 2, epoch: 99, hostId: 'x', ownerId: 'x', devices: [] });
     first.triggerClose();
 
     expect(states).toEqual([]);
@@ -351,7 +353,7 @@ describe('room', () => {
     });
 
     // Initial create stuck in CONNECTING rejects after 8 s.
-    const p1 = room.create();
+    const p1 = room.create(6);
     rs.advanceTimersByTime(7999);
     expect(instances[0].closed).toBe(false);
     rs.advanceTimersByTime(1);
@@ -359,7 +361,7 @@ describe('room', () => {
     expect(instances[0].closed).toBe(true);
 
     // Join succeeds, then drops; rejoin socket stuck in CONNECTING times out after 8 s and advances to next attempt.
-    const p2 = room.create();
+    const p2 = room.create(6);
     instances[1].triggerOpen();
     instances[1].triggerMessage({
       type: 'room.joined',
@@ -399,7 +401,7 @@ describe('room', () => {
     // Before joining, reconnect is a no-op.
     expect(room.reconnect()).toBe(false);
 
-    const p = room.create();
+    const p = room.create(6);
     instances[0].triggerOpen();
     instances[0].triggerMessage({
       type: 'room.joined',

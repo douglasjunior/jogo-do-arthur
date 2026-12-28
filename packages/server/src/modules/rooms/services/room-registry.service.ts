@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 
-import type { RoomDeviceSummary, Seats, ServerMessage } from '../models/room-message.model.js';
+import type { RoomDeviceSummary, KartCount, Seats, ServerMessage } from '../models/room-message.model.js';
 import type { Room, RoomDevice, SocketMembership } from '../models/room.model.js';
 import { IRoomStorePort, type StoredDevice, type StoredRoom } from '../ports/room-store.port.js';
 import type { IRoomSocket } from '../ports/room-transport.port.js';
@@ -86,6 +86,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
       }));
       const room: Room = {
         code: stored.code,
+        karts: stored.karts,
         version: stored.version,
         epoch: stored.epoch,
         hostId: stored.hostId,
@@ -167,6 +168,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
 
   createRoom(
     version: number,
+    karts: KartCount,
     seats: Seats,
     socket: IRoomSocket,
   ): { readonly room: Room; readonly device: RoomDevice; readonly token: string } {
@@ -174,6 +176,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
     const { device, token } = this.createDevice(version, seats, socket);
     const room: Room = {
       code,
+      karts,
       version,
       epoch: 1,
       hostId: device.id,
@@ -274,6 +277,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
     const message: ServerMessage = {
       type: 'room.state',
       code: room.code,
+      karts: room.karts,
       version: room.version,
       epoch: room.epoch,
       hostId: room.hostId,
@@ -303,6 +307,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
   private toStoredRoom(room: Room): StoredRoom {
     return {
       code: room.code,
+      karts: room.karts,
       version: room.version,
       epoch: room.epoch,
       hostId: room.hostId,

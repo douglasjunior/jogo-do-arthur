@@ -3,7 +3,8 @@ import { z } from 'zod';
 
 export const ROOMS_WS_PATH = '/rooms';
 export const MAX_MESSAGE_BYTES = 64 * 1024;
-export const MAX_SEATS = 10;
+const kartCountSchema = z.union([z.literal(6), z.literal(10)]);
+const MAX_PEERS = 9;
 
 const seatsSchema = z.union([z.literal(1), z.literal(2)]);
 const positiveIntSchema = z.number().int().positive();
@@ -35,6 +36,7 @@ const peerReportSchema = z.object({
 const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('room.create'),
+    karts: kartCountSchema,
     version: positiveIntSchema,
     seats: seatsSchema,
   }),
@@ -66,7 +68,7 @@ const clientMessageSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('peers.report'),
-    peers: z.array(peerReportSchema).max(MAX_SEATS - 1),
+    peers: z.array(peerReportSchema).max(MAX_PEERS),
   }),
   z.object({
     type: z.literal('host.missing'),
@@ -81,6 +83,7 @@ const clientMessageSchema = z.discriminatedUnion('type', [
   }),
 ]);
 
+export type KartCount = z.infer<typeof kartCountSchema>;
 export type Seats = z.infer<typeof seatsSchema>;
 export type SignalPayload = z.infer<typeof signalPayloadSchema>;
 export type PeerReport = z.infer<typeof peerReportSchema>;
@@ -120,6 +123,7 @@ export type ServerMessage =
   }
   | {
     readonly type: 'room.state';
+    readonly karts: KartCount;
     readonly code: string;
     readonly version: number;
     readonly epoch: number;

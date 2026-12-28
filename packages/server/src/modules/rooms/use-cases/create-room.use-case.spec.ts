@@ -25,7 +25,7 @@ describe('CreateRoomUseCase', () => {
 
   it('should create a room and send room.joined followed by room.state', () => {
     const socket = new FakeRoomSocket();
-    expect(useCase.execute(socket, { type: 'room.create', version: 1, seats: 2 })).toBe(true);
+    expect(useCase.execute(socket, { type: 'room.create', karts: 6, version: 1, seats: 2 })).toBe(true);
 
     expect(socket.sent).toHaveLength(2);
     expect(socket.sent[0]).toMatchObject({ type: 'room.joined', iceServers: [{ urls: expect.any(Array) }] });
@@ -41,16 +41,16 @@ describe('CreateRoomUseCase', () => {
     rs.spyOn(registry, 'isServerFull').mockReturnValue(true);
     const socket = new FakeRoomSocket();
 
-    expect(useCase.execute(socket, { type: 'room.create', version: 1, seats: 1 })).toBe(false);
+    expect(useCase.execute(socket, { type: 'room.create', karts: 6, version: 1, seats: 1 })).toBe(false);
     expect(socket.sent).toEqual([{ type: 'error', code: 'server-full' }]);
   });
 
   it('should return too-many-attempts when creation rate limit is exceeded', () => {
     for (let i = 0; i < 10; i += 1) {
-      expect(useCase.execute(new FakeRoomSocket('198.51.100.1'), { type: 'room.create', version: 1, seats: 1 })).toBe(true);
+      expect(useCase.execute(new FakeRoomSocket('198.51.100.1'), { type: 'room.create', karts: 6, version: 1, seats: 1 })).toBe(true);
     }
     const eleventh = new FakeRoomSocket('198.51.100.1');
-    expect(useCase.execute(eleventh, { type: 'room.create', version: 1, seats: 1 })).toBe(false);
+    expect(useCase.execute(eleventh, { type: 'room.create', karts: 6, version: 1, seats: 1 })).toBe(false);
     expect(eleventh.sent).toEqual([{ type: 'error', code: 'too-many-attempts' }]);
   });
 });

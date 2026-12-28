@@ -44,11 +44,11 @@ function validateChars(raw) {
   return { type: 'chars', chars, ready };
 }
 
-function validateStart(raw) {
+function validateStart(raw, size) {
   if (!isIntInRange(raw.race, 1, MAX_RACE)) return null;
   if (typeof raw.track !== 'string' || !TRACK_IDS.has(raw.track)) return null;
   if (!isIntInRange(raw.laps, 1, MAX_LAPS)) return null;
-  if (!Array.isArray(raw.grid) || !KART_COUNTS.includes(raw.grid.length)) return null;
+  if (!Array.isArray(raw.grid) || !KART_COUNTS.includes(raw.grid.length) || (size !== undefined && raw.grid.length !== size)) return null;
 
   const usedChars = new Set();
   const usedSeats = new Set(), usedNumbers = new Set();
@@ -132,21 +132,21 @@ function validateResults(raw, size = raw.standings?.length) {
 }
 
 // The room keeps one current screen, so a peer can catch up without replaying old transitions.
-function validateRoomScreen(raw) {
-  const { epoch, revision, screen, laps, karts, raceHost } = raw;
+function validateRoomScreen(raw, size) {
+  const { epoch, revision, screen, laps, raceHost } = raw;
   if (!isIntInRange(epoch, 1, Number.MAX_SAFE_INTEGER) || !isIntInRange(revision, 1, Number.MAX_SAFE_INTEGER)) return null;
-  if (![3, 6, 9].includes(laps) || !KART_COUNTS.includes(karts)) return null;
-  const base = { type: 'room-screen', epoch, revision, screen, laps, karts };
+  if (![3, 6, 9].includes(laps)) return null;
+  const base = { type: 'room-screen', epoch, revision, screen, laps };
   if (screen === 'menu' || screen === 'tracks') {
     if (raw.start !== undefined || raw.results !== undefined || raceHost !== undefined) return null;
     if (screen === 'menu') return raw.track === undefined ? base : null;
     return TRACK_IDS.has(raw.track) ? { ...base, track: raw.track } : null;
   }
   if (!['race', 'results', 'podium'].includes(screen) || !isValidDeviceId(raceHost) || !isPlainObject(raw.start)) return null;
-  const start = validateStart(raw.start);
-  if (!start || start.laps !== laps || start.grid.length !== karts || !start.grid.some(({ device }) => device === raceHost)) return null;
+  const start = validateStart(raw.start, size);
+  if (!start || start.laps !== laps || !start.grid.some(({ device }) => device === raceHost)) return null;
   if (screen === 'race') return raw.results === undefined ? { ...base, raceHost, start } : null;
-  const results = isPlainObject(raw.results) && validateResults(raw.results, karts);
+  const results = isPlainObject(raw.results) && validateResults(raw.results, start.grid.length);
   return results && results.race === start.race ? { ...base, raceHost, start, results } : null;
 }
 
@@ -213,8 +213,8 @@ export function validateEvent(raw, size) {
   if (Object.hasOwn(flatMessages, raw.type)) return matches(raw, flatMessages[raw.type], size ?? MAX_KARTS) ? raw : null;
   switch (raw.type) {
     case 'chars': return validateChars(raw);
-    case 'room-screen': return validateRoomScreen(raw);
-    case 'start': return validateStart(raw);
+    case 'room-screen': return validateRoomScreen(raw, size);
+    case 'start': return validateStart(raw, size);
     case 'ready': return validateReady(raw);
     case 'cancel': return validateCancel(raw);
     case 'go': return validateGo(raw);

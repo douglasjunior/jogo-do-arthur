@@ -22,6 +22,7 @@ function makeDevice(id: string, online = true, peers: [string, PeerLink][] = [],
 function makeRoom(devices: RoomDevice[], hostId = devices[0]!.id): Room {
   return {
     code: 'BCDFGH',
+    karts: 10,
     version: 1,
     epoch: 1,
     hostId,

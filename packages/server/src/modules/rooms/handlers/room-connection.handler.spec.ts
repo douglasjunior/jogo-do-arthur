@@ -84,26 +84,26 @@ describe('RoomConnectionHandler', () => {
 
     const s1 = transport.connect();
     s1.receive('not valid');
-    s1.receive({ type: 'room.create', version: 1, seats: 1 });
+    s1.receive({ type: 'room.create', karts: 6, version: 1, seats: 1 });
     expect(s1.closed).toEqual({ code: 1008, reason: 'invalid message' });
     expect(s1.sent).toEqual([]);
     expect(registry.roomCount()).toBe(0);
 
     const s2 = transport.connect();
     s2.receive({ type: 'room.leave' });
-    s2.receive({ type: 'room.create', version: 1, seats: 1 });
+    s2.receive({ type: 'room.create', karts: 6, version: 1, seats: 1 });
     expect(s2.closed).toEqual({ code: 1008, reason: 'not in room' });
     expect(registry.roomCount()).toBe(0);
 
     const s3 = transport.connect();
-    s3.receive({ type: 'room.create', version: 1, seats: 1 });
-    s3.receive({ type: 'room.create', version: 1, seats: 1 });
+    s3.receive({ type: 'room.create', karts: 6, version: 1, seats: 1 });
+    s3.receive({ type: 'room.create', karts: 6, version: 1, seats: 1 });
     expect(s3.closed).toEqual({ code: 1008, reason: 'already joined' });
   });
 
   it('should dispatch every room message type and handle disconnect and rejoin', () => {
     const s1 = transport.connect();
-    s1.receive({ type: 'room.create', version: 1, seats: 1 });
+    s1.receive({ type: 'room.create', karts: 6, version: 1, seats: 1 });
     const joined1 = s1.sent[0] as Extract<ServerMessage, { type: 'room.joined' }>;
 
     const s2 = transport.connect();
@@ -142,7 +142,7 @@ describe('RoomConnectionHandler', () => {
 
     s2Rejoin.receive({ type: 'room.leave' });
     expect(s2Rejoin.closed).toEqual({ code: 1000, reason: 'left' });
-    s2Rejoin.receive({ type: 'room.create', version: 1, seats: 1 });
+    s2Rejoin.receive({ type: 'room.create', karts: 6, version: 1, seats: 1 });
     s2Rejoin.emitClose();
     expect(s1.sent.at(-1)).toMatchObject({
       type: 'room.state',
@@ -152,7 +152,7 @@ describe('RoomConnectionHandler', () => {
 
   it('should hold the seat of a page that closes so a reload can take it back', () => {
     const host = transport.connect();
-    host.receive({ type: 'room.create', version: 1, seats: 1 });
+    host.receive({ type: 'room.create', karts: 6, version: 1, seats: 1 });
     const { code } = host.sent[0] as Extract<ServerMessage, { type: 'room.joined' }>;
     const guest = transport.connect();
     guest.receive({ type: 'room.join', version: 1, code, seats: 1 });

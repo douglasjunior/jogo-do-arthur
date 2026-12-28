@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import { type ClientMessage, MAX_SEATS } from '../models/room-message.model.js';
+import { type ClientMessage } from '../models/room-message.model.js';
 import type { IRoomSocket } from '../ports/room-transport.port.js';
 import { IceServersService } from '../services/ice-servers.service.js';
 import { RoomRegistryService } from '../services/room-registry.service.js';
@@ -30,7 +30,7 @@ export class JoinRoomUseCase {
       socket.send({ type: 'error', code: 'version-mismatch' });
       return false;
     }
-    if (this.registry.seatCount(room) + message.seats > MAX_SEATS) {
+    if (this.registry.seatCount(room) + message.seats > room.karts) {
       socket.send({ type: 'error', code: 'room-full' });
       return false;
     }

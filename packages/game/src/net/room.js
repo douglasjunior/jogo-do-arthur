@@ -1,5 +1,5 @@
 // WebSocket client for the room server with automatic rejoin on unexpected drops.
-import { MAX_KARTS } from '../race/grid.js';
+import { KART_COUNTS } from '../race/grid.js';
 
 const PRODUCTION_URL = 'wss://jogo-do-arthur-sala.arc.douglasjunior.work/rooms';
 const LOCAL_PORT = 3200;
@@ -11,11 +11,12 @@ const RECONNECT_COOLDOWN_MS = 10_000;
 const FATAL_REJOIN_ERRORS = new Set(['room-not-found', 'rejoin-refused']);
 
 function validElection(message, previous) {
-  const { epoch, hostId, devices, version } = message;
+  const { epoch, hostId, devices, version, karts } = message;
   if (!Number.isSafeInteger(version) || version < 1) return false;
   if (!Number.isSafeInteger(epoch) || epoch < 1 || epoch < previous?.epoch) return false;
   if (epoch === previous?.epoch && hostId !== previous.hostId) return false;
-  if (!Array.isArray(devices) || devices.length > MAX_KARTS) return false;
+  if (!KART_COUNTS.includes(karts) || (previous && previous.karts !== karts)) return false;
+  if (!Array.isArray(devices) || devices.length > karts) return false;
   const ids = new Set();
   let seats = 0;
   for (const d of devices) {
@@ -24,7 +25,7 @@ function validElection(message, previous) {
     ids.add(d.id);
     seats += d.seats;
   }
-  return ids.has(hostId) && seats <= MAX_KARTS;
+  return ids.has(hostId) && seats <= karts;
 }
 
 function isPrivateHost(host) {
@@ -268,7 +269,7 @@ export function createRoom({
     get seat() { return { code, deviceId, token }; },
     get state() { return state; },
     get iceServers() { return iceServers; },
-    create: () => connect({ type: 'room.create', version, seats }),
+    create: (karts) => connect({ type: 'room.create', version, seats, karts }),
     join: (roomCode) => connect({
       type: 'room.join',
       version,

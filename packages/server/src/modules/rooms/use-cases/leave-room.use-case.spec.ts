@@ -24,7 +24,7 @@ describe('LeaveRoomUseCase', () => {
   it('should free seats immediately and ignore sockets without an active room', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
-    const { room } = registry.createRoom(1, 2, s1);
+    const { room } = registry.createRoom(1, 6, 2, s1);
     registry.addDevice(room, 1, 1, s2);
 
     useCase.execute(new FakeRoomSocket());
