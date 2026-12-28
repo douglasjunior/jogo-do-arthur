@@ -12,6 +12,7 @@ import { createPowers } from './powers/powers.js';
 import { createEffects } from './powers/effects/effects.js';
 import { race } from './race/state.js';
 import { giveTurbo } from './race/steering.js';
+import { driftOf } from './race/drift.js';
 import { startRace, pause, isPaused, step, showPodium } from './race/race.js';
 import { resizeViewports, draw } from './race/camera.js';
 import { goToMenu, changeHero, showPlayersButton, showShowcase, markReady, updateReadyPlayers, updateShowcase } from './ui/menu.js';
@@ -99,7 +100,7 @@ function updateNearbySounds() {
     shield: closest(karts.filter((k) => k.shield > 0)), comet: closest(rivals.filter((k) => k.comet > 0)),
   }, karts.map((k) => ({
     // The accelerator of a kart from another device is not known, so a moving one counts as accelerating.
-    id: k.id, local: k.local, ground: groundUnder(k), speed: k.v, throttle: k.driver === 'remote' ? k.v > 1 : k.accelerating, giant: k.giant > 0, rocket: k.rocket > 0, distance: distance(k),
+    id: k.id, local: k.local, ground: { ...groundUnder(k), skid: driftOf(k) }, speed: k.v, throttle: k.driver === 'remote' ? k.v > 1 : k.accelerating, giant: k.giant > 0, rocket: k.rocket > 0, distance: distance(k),
   })));
 }
 let last = performance.now(), lastDrawAt = 0;

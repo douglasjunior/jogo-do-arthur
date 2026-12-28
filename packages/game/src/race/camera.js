@@ -4,6 +4,7 @@ import { $, LAPS, PLAYERS, WHEEL_HEIGHT, limit, smooth, topSpeed } from '../util
 import { render, scene, illuminate } from '../world/scene.js';
 import { animateWorld } from '../world/scenery.js';
 import { moveParts } from '../world/particles.js';
+import { moveSmoke } from '../world/smoke.js';
 import { giantScale } from '../powers/transformations.js';
 import { drawPodium } from '../ui/podium.js';
 import { scaleNameTag } from '../ui/name-tag.js';
@@ -118,6 +119,7 @@ function frameOnStage() {
 
 export function draw(dt) {
   moveParts(race.state === 'paused' ? 0 : dt);
+  moveSmoke(race.state === 'paused' ? 0 : dt);
   render.setScissorTest(true);
   animateWorld(P.current, race.clock);
   if (race.state === 'podium') return drawPodium(dt, L, A);

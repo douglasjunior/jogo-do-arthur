@@ -36,6 +36,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/race/` | Start, steering, collisions, rivals, and camera |
 | `src/race/camera-follow.js` | How the view behind a kart follows it: only where the kart points, never the road, and slowly when it zigzags |
 | `src/race/camera.js` | What each player sees. Past the finish line the kart drives on by itself, the camera circles it inside the track limits, large loose letters show the place, and the touch controls leave once everyone on the device has arrived |
+| `src/race/drift.js` | When the tires slip, with smoke and a squeal: a hard turn held for a moment, above 70% of the top speed and on the asphalt. It never changes how the kart drives, and each device works it out for every kart |
 | `src/race/grid.js` | Kart counts, start positions and the draw of the rivals |
 | `src/race/snapshot.js` | Capturing and restoring race state |
 | `src/net/` | Room WebSocket client (`room.js`), WebRTC links (`link.js`, `path.js`), clock sync (`clock.js`), session (`session.js`), full-state encoding (`messages.js`), and the online race (see [Online race](#online-race)) |
@@ -46,7 +47,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/sound/band/`, `src/sound/tracks/`, `src/sound/themes.js` | The instruments, the player and the songs (see [Music](#music)) |
 | `src/sound/opening.js` | The sounds of the logo arriving when the game opens |
 | `src/sound/releases.js` | The sounds of letting go of a web or trap box and of turning into a giant or a comet |
-| `src/sound/ground.js` | The curb and the grass under the tires |
+| `src/sound/ground.js` | The curb and the grass under the tires, and the squeal when they slip |
 | `src/sound/nearby.js`, `src/sound/rival-engines.js`, `src/sound/distance.js` | Sounds that powers make while they last, the engines of the other karts, and how loud each is from where the players are |
 | `src/ui/` | Menu, track selection, duo setup, podium, and help |
 | `style.css` | The look of every screen. All buttons share one recipe, at the top of the file: choose a size (plain, `large`, `card`) and a `--face` from the palette, and never give a button its own shadow, border or color. Windows share one recipe too: a `panel window` with a `header`, the content and one row of `buttons`. The way back is always the `back icon` arrow, in the left corner of the header or of the screen |
@@ -133,7 +134,7 @@ The first window (`src/ui/entry.js`) asks whether to play alone, as a duo or onl
 
 ## Power rules and effects
 
-`race.powers` holds the items and decides what happens. `race.effects` builds the scene from that state. **Every power has a sound that nearby players hear, whoever uses it.** Players hear in full what happens to them and what they throw, and `hear` in `effects.js` plays the rest by distance. Powers that last keep sounding through `updateNearbySounds` in `main.js`. Everything a rival does is heard by distance too: its engine, tires, launch boost, bonus boxes, and hits against other rivals. The rules call `ctx.notify` for one-off events. At each step, the effects update meshes and trails from the state. Events carry only numbers, strings, and booleans. Karts use their `id`, items use an `n` unique within the race, and positions use `s`, `d`, and `h`.
+`race.powers` holds the items and decides what happens. `race.effects` builds the scene from that state. **Every power has a sound that nearby players hear, whoever uses it.** Players hear in full what happens to them and what they throw, and `hear` in `effects.js` plays the rest by distance. Powers that last keep sounding through `updateNearbySounds` in `main.js`. Everything a rival does is heard by distance too: its engine, tires, skids, launch boost, bonus boxes, and hits against other rivals. The rules call `ctx.notify` for one-off events. At each step, the effects update meshes and trails from the state. Events carry only numbers, strings, and booleans. Karts use their `id`, items use an `n` unique within the race, and positions use `s`, `d`, and `h`.
 
 On a guest, `race.powers` follows the latest host sample until reset. It predicts projectile and barrier motion with the same functions as the host. Items keep their identity by `n`, and a burst prevents a delayed sample from reviving an item. Box positions are fixed, so only their hidden deadlines travel. Power weights interpolate from the first kart to the last across the six reference places. The guest derives powers time from the host clock, the step's remaining lag and the sample's clock offset. Timers use deadlines in powers time, including the end of a jump. The local driver applies the movement penalty once per hit. Tumble height and spin follow the jump on every device.
 

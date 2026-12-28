@@ -1,4 +1,4 @@
-// What the tires run over: the curb rattles them, tooth by tooth, and the grass brushes against them.
+// The tires on the ground: the curb rattles them, tooth by tooth, the grass brushes against them, and they squeal when they slip.
 import { CURB_WIDTH, ROAD_HALF_WIDTH } from '../world/tracks.js';
 import { giantScale } from '../powers/transformations.js';
 import { createHiss } from './hiss.js';
@@ -60,8 +60,24 @@ export function createGroundSounds(ctx, exit) {
     };
   }
 
-  const voices = { curb: [createVoice(ctx, exit, curb, FADE), 0.24], grass: [createVoice(ctx, exit, grass, FADE), 0.16] };
-  // One sound for each surface, following the kart that is heard the most on it.
+  // Iiiiih: rubber dragged sideways, two notes that never quite agree, over the hiss of the asphalt.
+  function skid(volume) {
+    const squeal = filter('bandpass', 1250, 1.1, gain(0.85, volume)), notes = [wave('sawtooth', squeal), wave('sawtooth', squeal)];
+    const tremble = wave('sine', gain(22, notes[0].frequency)), sway = wave('sine', gain(34, notes[1].frequency));
+    tremble.frequency.value = 23;
+    sway.frequency.value = 7;
+    return {
+      sources: [...notes, tremble, sway, wind(filter('bandpass', 1900, 1.1, gain(0.75, volume)))],
+      tune(speed, t) {
+        const f = 640 + 240 * Math.min(1, speed / TOP_SPEED);
+        notes[0].frequency.setTargetAtTime(f, t, 0.08);
+        notes[1].frequency.setTargetAtTime(f * 1.19, t, 0.08);
+      },
+    };
+  }
+
+  const voices = { curb: [createVoice(ctx, exit, curb, FADE), 0.24], grass: [createVoice(ctx, exit, grass, FADE), 0.16], skid: [createVoice(ctx, exit, skid, 0.04), 0.075] };
+  // One sound of each kind, following the kart that is heard the most.
   return function update(karts) {
     for (const kind in voices) {
       const [voice, volume] = voices[kind];

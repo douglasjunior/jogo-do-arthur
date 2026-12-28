@@ -3,13 +3,16 @@ import * as P from '../world/track.js';
 import { WHEEL_HEIGHT } from '../util.js';
 import { release } from '../world/particles.js';
 import { giantScale, recoveryScale } from '../powers/transformations.js';
+import { puff } from '../world/smoke.js';
 import { race } from './state.js';
+import { updateDrift } from './drift.js';
 import { CELEBRATION_DURATION } from '../powers/transformations.js';
 import { RAISED } from '../kart/arm.js';
 
 const q = P.newFrame(), forward = new THREE.Vector3();
 const pivot = new THREE.Vector3(0, 1.5, 0), normal = new THREE.Vector3();
 const steering = new THREE.Quaternion(), support = new THREE.Vector3(), turboPosition = new THREE.Vector3();
+const tire = new THREE.Vector3(), velocity = new THREE.Vector3();
 
 export function turnKart(g, remaining, laps) {
   const progress = 1 - remaining;
@@ -65,6 +68,17 @@ function wheelRotation(v, radius, dt) {
   return Math.sign(v) * Math.min(seen * dt, MAX_WHEEL_STEP);
 }
 
+// Smoke comes out from under the two back wheels.
+const SMOKE_RATE = 50, BACK_WHEEL = { side: 1.3, back: 1.5 }; // Puffs per second from each wheel, and meters.
+function smokeTires(k, level, dt) {
+  const g = k.m.group, scale = giantScale(k);
+  velocity.copy(forward).multiplyScalar(k.v);
+  for (const side of [-1, 1]) {
+    if (Math.random() > SMOKE_RATE * level * dt) continue;
+    puff(tire.set(side * BACK_WHEEL.side, 0.3, -BACK_WHEEL.back).applyMatrix4(g.matrixWorld), velocity, 0.8 * scale);
+  }
+}
+
 export function applyPaintwork(k, dt) {
   const m = k.m, g = m.group;
   const kartScale = giantScale(k), shape = recoveryScale(k);
@@ -91,6 +105,8 @@ export function applyPaintwork(k, dt) {
   if (k.tumble > 0) turnKart(g, k.tumble, k.jump.laps);
   m.flag(race.state === 'paused' ? 0 : dt, k.v, k.steering);
   celebrate(k);
+  const drift = updateDrift(k, q.k, dt);
+  if (drift) smokeTires(k, drift, dt);
   if (k.turbo > 0 && race.state !== 'paused') {
     turboPosition.copy(g.position).addScaledVector(forward, -2.4);
     turboPosition.y += 0.8;
