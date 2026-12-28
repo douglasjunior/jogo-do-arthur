@@ -42,8 +42,6 @@ function toBytes(data) {
 export function createSession({
   version,
   seats = 1,
-  url,
-  forceRelay = false,
   WebSocket,
   RTCPeerConnection,
   window: win = globalThis.window,
@@ -67,7 +65,6 @@ export function createSession({
   const room = createRoom({
     version,
     seats,
-    url,
     WebSocket,
     window: win,
     now: wallNow,
@@ -217,7 +214,6 @@ export function createSession({
         iceServers: room.iceServers,
         polite: myIndex > i,
         isHostLink,
-        forceRelay,
         RTCPeerConnection,
         now: wallNow,
         onSignal: (signal) => room.sendSignal(device.id, device.page, signal),
@@ -243,7 +239,7 @@ export function createSession({
     turnServers = servers;
     turnReceivedAt = wallNow();
     for (const peer of peers.values()) {
-      if (!peer.needsTurn && !forceRelay) continue;
+      if (!peer.needsTurn) continue;
       peer.needsTurn = false;
       peer.turnAppliedAt = turnReceivedAt;
       peer.link.applyTurn(servers, turnReceivedAt);
@@ -332,7 +328,6 @@ export function createSession({
           state: self ? 'connected' : (peer?.link.state ?? 'connecting'),
           path: self ? null : (peer?.link.path ?? null),
           ping: self ? 0 : (peer?.clock.rtt() ?? null),
-          jitter: self ? 0 : (peer?.clock.jitter() ?? null),
         };
       });
     },

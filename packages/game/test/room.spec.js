@@ -46,18 +46,6 @@ describe('room', () => {
       room.leave();
       await expect(pending).rejects.toThrow('room-left');
     }
-
-    const customWs = createFakeWebSocketClass();
-    const custom = createRoom({
-      version: 2,
-      url: 'ws://example.test:9999/rooms',
-      WebSocket: customWs.FakeWebSocket,
-      window: createFakeWindow('localhost'),
-    });
-    const pending = custom.create();
-    expect(customWs.instances[0].url).toBe('ws://example.test:9999/rooms');
-    custom.leave();
-    await expect(pending).rejects.toThrow('room-left');
   });
 
   it('creates, joins, relays messages, and leaves cleanly', async () => {

@@ -9,13 +9,12 @@ import { startRace, finishOnline, openRacePodium, pause } from '../race/race.js'
 import { buildGrid } from '../race/grid.js';
 import { GAME_VERSION } from '../version.js';
 import { createSession } from '../net/session.js';
-import { buildRoomLink, readRoomCode, readServer } from '../net/room-link.js';
+import { buildRoomLink, readRoomCode } from '../net/room-link.js';
 import { forgetSeat, readSeat, saveSeat } from '../net/room-seat.js';
 import { forgetUpdate, planUpdate } from '../net/game-update.js';
 import { startSound } from '../sound/sound.js';
 import { ASLEEP_MS } from '../net/race-recovery.js';
 import { createOnlineRace } from '../net/online-race.js';
-import { createBadNetwork, parseBadNetwork } from '../net/bad-network.js';
 import { decodeEvent, encodeEvent } from '../net/race-events.js';
 import { acceptRoomScreen, roomPlayers, roomScreenAction } from '../net/room-screen.js';
 import { createPing, updatePing } from './ping.js';
@@ -31,7 +30,6 @@ import { showHint } from './fullscreen.js';
 import { preloadWorld } from './preload.js';
 
 const LOADING_FRAME_BUDGET = 9, PORTRAIT_FRAME_BUDGET = 3, REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_SILENCE_MS = 5000; // Milliseconds.
-const server = readServer(location.href);
 const ENTRY_BUTTONS = ['b-online-create', 'b-online-join', 'b-online-invite'];
 const BRAVE_NOTICE_KEY = 'online-brave-notice';
 const ROOM_SEATS = 6;
@@ -44,7 +42,7 @@ const ERRORS = {
   'server-full': 'Muita gente jogando agora. Tente daqui a pouco.',
 };
 
-let session = null, seats = 1, network = null, refreshedAt = 0;
+let session = null, seats = 1, refreshedAt = 0;
 let inviteCode = null, braveNoticeSeen = false, copyTimer = null;
 let pending = null; // The race waiting for this device to build the track.
 let ownChoices = null; // This device's track and laps, back after a race with the host's.
@@ -139,12 +137,7 @@ export function showWaiting(text) {
   $('online-waiting').hidden = !text;
 }
 
-function send(device, channel, bytes) {
-  const current = session, deliver = () => current?.sendTo(device, channel, bytes);
-  if (!network) return deliver();
-  network.send(channel, deliver);
-  return true;
-}
+const send = (device, channel, bytes) => session?.sendTo(device, channel, bytes);
 
 function showRoom() {
   race.inRoom = !!session?.code;
@@ -532,7 +525,6 @@ export function leaveRoom(reason = '') {
   for (const id of ENTRY_BUTTONS) $(id).disabled = false;
   sentChoicesAt = sentScreenAt = -Infinity;
   $('room-heroes').hidden = true;
-  network?.clear();
   previous?.leave();
   characters.clear();
   readiness.clear();
@@ -550,7 +542,7 @@ async function enter(action, code) {
   if (session) return;
   seats = PLAYERS; // A device enters with the players it has: two after choosing to play as a duo.
   const entering = session = createSession({
-    version: GAME_VERSION, seats, url: server,
+    version: GAME_VERSION, seats,
     onMessage: (...args) => { if (session === entering) receive(...args); },
     onState: (state) => {
       if (session !== entering) return;
@@ -625,8 +617,6 @@ export function confirmOnline() {
 
 // Returns true when the address leads to a room. Otherwise, or when the player gives up on it, the first window opens.
 export function initOnline(back) {
-  const settings = parseBadNetwork(location.search, location.hostname);
-  if (settings) network = createBadNetwork(settings);
   const input = $('online-code-input');
   // Typing the code must not drive the menu.
   for (const type of ['keydown', 'keyup']) {

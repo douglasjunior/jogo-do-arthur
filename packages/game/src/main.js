@@ -11,7 +11,6 @@ import { release } from './world/particles.js';
 import { createPowers } from './powers/powers.js';
 import { createEffects } from './powers/effects/effects.js';
 import { race } from './race/state.js';
-import { takeSnapshot, applySnapshot } from './race/snapshot.js';
 import { giveTurbo } from './race/steering.js';
 import { startRace, pause, isPaused, step, showPodium } from './race/race.js';
 import { resizeViewports, draw } from './race/camera.js';
@@ -268,7 +267,9 @@ import.meta.webpackHot?.addStatusHandler((status) => {
   race.hasUpdate = true;
   if (race.state === 'menu' && !race.inRoom) location.reload();
 });
-// Console testing hooks.
-const { grant, use, missiles, boomerangs, webs, traps, boxes } = race.powers;
-globalThis.game = { get state() { return race.state; }, get karts() { return race.karts; }, get showcase() { return race.showcases[0]; }, step, draw,
-  powers: { grant, use, missiles, boomerangs, webs, traps, boxes }, snapshot: { takeSnapshot, applySnapshot } };
+// Development only: lets the browser console look at a race and change it.
+if (import.meta.env.DEV) {
+  const { grant, use, missiles, boomerangs, webs, traps, boxes } = race.powers;
+  globalThis.game = { get state() { return race.state; }, get karts() { return race.karts; }, get showcase() { return race.showcases[0]; }, step, draw,
+    powers: { grant, use, missiles, boomerangs, webs, traps, boxes } };
+}
