@@ -27,6 +27,7 @@ import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, ch
 import { cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveOnlineFocus, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, startOnlineRace, updateOnline } from './ui/online.js';
 import { changeMode, confirmMode, dismissEntry, entryOpen, initEntry, openFirstEntry } from './ui/entry.js';
 import { podiumTheme, canLeavePodium } from './ui/podium.js';
+import { initAnalytics } from './analytics.js';
 
 const powerButton = document.querySelector('[data-action="power"]');
 race.effects = createEffects(scene, () => race.karts, () => race.powers,
@@ -259,6 +260,7 @@ if (!initOnline(openFirstEntry)) openFirstEntry();
 goToMenu();
 resizeViewports();
 requestAnimationFrame(gameLoop);
+initAnalytics();
 // Reload when the game changes, but wait until the race is over.
 // Only the development server sends updates. New styles apply on their own, and new code stops at 'abort'.
 import.meta.webpackHot?.addStatusHandler((status) => {

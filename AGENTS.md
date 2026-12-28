@@ -26,6 +26,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 |---|---|
 | `public/brand/`, `public/manifest.webmanifest` | The logo, which takes the place of the game's name on every screen, and what a device needs to install the game |
 | `src/heroes.js` | Heroes and bots, including names, ratings, and colors |
+| `src/analytics.js` | How many people are playing, sent to the Firebase project `karthur-80225` (see [Analytics](#analytics)) |
 | `src/controls.js`, `src/tilt.js` | Keyboard, mouse, controller, touch, and tilt sensor |
 | `src/kart/` | Parts, paintwork, and drivers. `kart.js` puts a kart together |
 | `src/kart/kits.js`, `src/kart/wheels.js` | What makes each hero's kart different: bumper, sides, exhausts and back, and the wheel styles. A hero picks them with `kit` and `wheels` in `heroes.js` |
@@ -115,6 +116,14 @@ The first window (`src/ui/entry.js`) asks whether to play alone, as a duo or onl
 - Devices on different versions of the game do not race together. Each publish gives `GAME_VERSION` (`src/version.js`) a new number, and the room uses the newest one that entered it. A device on another version counts as away (`updating`). One that is behind reloads itself on the hero menu, after the race and the podium, and keeps its seat (`game-update.js`). Someone who arrives with an older version reloads first.
 - The name of each built script and style has a hash of its content, so a reload never mixes files that the browser kept from the previous version.
 - On local addresses, `?delay=150&jitter=50&loss=5` simulates a bad network. There, `?server=ws://localhost:3200/rooms` also overrides the room server, and room links keep it.
+
+## Analytics
+
+`src/analytics.js` counts visits and race starts in Google Analytics, through the Firebase project `karthur-80225`. The number of people online is in the Firebase console, under Analytics, in the real-time view. It counts devices, so a duo is one.
+
+- Only `karthurgame.com` counts. Local addresses send nothing.
+- Children play this game: keep ad features off, and never send names, characters, or room codes. The page address goes without its `?sala=CODE`.
+- The game must work the same when a blocker stops the Google tag.
 
 ## Power rules and effects
 
