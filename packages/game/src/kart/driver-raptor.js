@@ -37,6 +37,21 @@ export function raptorTail(parent, h, path) {
   for (const t of [0.26, 0.38, 0.5, 0.62, 0.74, 0.86]) addMesh(parent, tube(bend, (q) => thickness(q) + 0.008, t, t + 0.055), c.accent, 0, 0, 0);
 }
 
+// The snout and the jaw are made of ovals: center, and half of the width, height and depth.
+const SNOUT = [[0, 0.19, 0.48, 0.29, 0.36, 0.56], [0, 0.17, 0.86, 0.225, 0.29, 0.25]], JAW = [[0, -0.35, 0.36, 0.27, 0.16, 0.6]];
+// The height of the gum at a point of the mouth: the lowest of the snout, or the highest of the jaw.
+const gum = (ovals, x, z, side) => side * Math.max(...ovals.map(([, y, cz, l, a, f]) => side * y + a * Math.sqrt(Math.max(0, 1 - (x / l) ** 2 - ((z - cz) / f) ** 2))));
+// A row of teeth inside the lips. The roots go into the gum, and every third tooth is a fang.
+const ROOT = 0.1, REACH = 1.45; // Meters, and how far back the row goes on each side, in radians.
+function row(ovals, count, half, z0, depth, small, fang, side) {
+  return Array.from({ length: count }, (_, i) => {
+    const angle = ((i / (count - 1)) * 2 - 1) * REACH, x = Math.sin(angle) * half, z = z0 + Math.cos(angle) * depth;
+    const size = (i % 3 === 1 ? fang : small) + ROOT;
+    return [x, gum(ovals, x, z, side) + side * (size / 2 - ROOT), z, size, side < 0 ? Math.PI : 0];
+  });
+}
+const teeth = tips([...row(SNOUT, 11, 0.16, 0.48, 0.44, 0.1, 0.15, -1), ...row(JAW, 10, 0.16, 0.4, 0.4, 0.08, 0.11, 1)], 0.3);
+
 export function raptorDriver(p, head, h) {
   const c = h.colors;
   // Lean body with a light belly and stripes on the back.
@@ -58,17 +73,11 @@ export function raptorDriver(p, head, h) {
   head.scale.set(1.24, 1.04, 1);
   neckAndHead.add(head);
   oval(head, c.clothing, 0, 0.2, -0.02, 0.42, 0.52, 0.48);
-  oval(head, c.clothing, 0, 0.19, 0.48, 0.29, 0.36, 0.56);
-  oval(head, c.clothing, 0, 0.17, 0.86, 0.225, 0.29, 0.25);
-  oval(head, 0x7a2230, 0, -0.13, 0.42, 0.27, 0.09, 0.58);
-  oval(head, c.clothing, 0, -0.27, 0.36, 0.27, 0.16, 0.6);
-  oval(head, c.belly, 0, -0.33, 0.38, 0.235, 0.14, 0.56);
-  const teeth = [];
-  for (let i = 0; i < 11; i++) {
-    const a = ((i / 10) * 2 - 1) * 1.75, t = i % 3 === 1 ? 0.19 : 0.13;
-    teeth.push([Math.sin(a) * 0.25, -0.06 - t / 2, 0.46 + Math.cos(a) * 0.55, t, Math.PI]);
-  }
-  addMesh(head, tips(teeth), IVORY, 0, 0, 0);
+  for (const part of SNOUT) oval(head, c.clothing, ...part);
+  oval(head, 0x7a2230, 0, -0.17, 0.32, 0.135, 0.17, 0.46);
+  for (const part of JAW) oval(head, c.clothing, ...part);
+  oval(head, c.belly, 0, -0.41, 0.38, 0.235, 0.14, 0.56);
+  addMesh(head, teeth, IVORY, 0, 0, 0);
 
   for (const x of [-1, 1]) {
     // A pronounced cheek and raised mouth corner make the raptor look like it is laughing.
