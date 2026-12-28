@@ -3,13 +3,13 @@ import { defineConfig } from '@rsbuild/core';
 
 export default defineConfig({
   source: {
-    entry: { index: './src/main.js', 'network-test': './src/net-test.js' },
+    entry: { index: './src/main.js' },
     // Devices share a room only when they run the same version, so each publish gets its own number.
     define: { 'import.meta.env.GAME_VERSION': JSON.stringify(Number(process.env.GAME_VERSION) || 1) },
   },
   html: {
-    template: ({ entryName }) => `./${entryName}.html`,
-    // The pages carry their own title and tags.
+    template: './index.html',
+    // The page carries its own title and tags.
     title: '',
     meta: { charset: false, viewport: false },
   },

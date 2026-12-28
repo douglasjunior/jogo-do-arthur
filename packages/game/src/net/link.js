@@ -17,7 +17,6 @@ export function createLink({
   iceServers = [],
   polite = false,
   isHostLink = false,
-  forceRelay = false,
   RTCPeerConnection: PC = globalThis.RTCPeerConnection,
   now = () => Date.now(),
   onSignal,
@@ -26,10 +25,7 @@ export function createLink({
   onMessage,
   onStateChange,
 }) {
-  const pc = new PC({
-    iceServers,
-    ...(forceRelay ? { iceTransportPolicy: 'relay' } : {}),
-  });
+  const pc = new PC({ iceServers });
 
   const channels = {
     state: pc.createDataChannel('state', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 }),
@@ -104,15 +100,14 @@ export function createLink({
   }
 
   function needsFreshTurn() {
-    if (!hostLink && !forceRelay) return false;
+    if (!hostLink) return false;
     if (hasTurn) return now() - turnReceivedAt >= TURN_MAX_AGE_MS;
-    if (forceRelay) return true;
     return unconnectedSince !== null && now() - unconnectedSince >= TURN_FALLBACK_MS;
   }
 
   function nextDelay() {
-    if (!hostLink && !forceRelay) return SPARE_RETRY_MS;
-    const untilTurn = !forceRelay && !hasTurn && unconnectedSince !== null
+    if (!hostLink) return SPARE_RETRY_MS;
+    const untilTurn = !hasTurn && unconnectedSince !== null
       ? TURN_FALLBACK_MS - (now() - unconnectedSince)
       : 0;
     return untilTurn > 0 ? untilTurn : HOST_RETRY_MS;
@@ -176,7 +171,7 @@ export function createLink({
     if (needsFreshTurn()) {
       onNeedTurn?.();
       // First TURN request waits for applyTurn instead of racing it with an immediate restart.
-      if (turnExpired || forceRelay || !turnAsked) {
+      if (turnExpired || !turnAsked) {
         turnAsked = true;
         scheduleRecovery(HOST_RETRY_MS);
         return;
@@ -184,7 +179,7 @@ export function createLink({
     }
 
     triggerRestart();
-    scheduleRecovery(hostLink || forceRelay ? HOST_RETRY_MS : SPARE_RETRY_MS);
+    scheduleRecovery(hostLink ? HOST_RETRY_MS : SPARE_RETRY_MS);
   }
 
   async function refreshPath() {
@@ -291,19 +286,12 @@ export function createLink({
     syncState();
     if (connState === 'failed') {
       clearRecovery();
-      if (hostLink || forceRelay) runRecovery();
+      if (hostLink) runRecovery();
       else scheduleRecovery(SPARE_RETRY_MS);
     }
   };
 
-  if (forceRelay) {
-    queueMicrotask(() => {
-      if (!closed && !hasTurn) onNeedTurn?.();
-    });
-    scheduleRecovery(HOST_RETRY_MS);
-  } else {
-    scheduleRecovery(nextDelay());
-  }
+  scheduleRecovery(nextDelay());
 
   return {
     get state() { return state; },
@@ -319,16 +307,13 @@ export function createLink({
       runRecovery();
     },
     applyTurn(servers, receivedAt = now()) {
-      if (closed || (!hostLink && !forceRelay)) return;
-      // Do not disrupt an already-connected direct link unless relay is forced.
-      if (isHealthy() && !forceRelay) return;
+      if (closed || !hostLink) return;
+      // Do not disrupt an already-connected direct link.
+      if (isHealthy()) return;
       hasTurn = true;
       turnAsked = false;
       turnReceivedAt = receivedAt;
-      pc.setConfiguration({
-        iceServers: servers,
-        iceTransportPolicy: forceRelay ? 'relay' : 'all',
-      });
+      pc.setConfiguration({ iceServers: servers });
       clearRecovery();
       triggerRestart();
       scheduleRecovery(HOST_RETRY_MS);

@@ -8,13 +8,12 @@ describe('clock', () => {
     const clock = createClock(() => time);
 
     expect(clock.rtt()).toBeNull();
-    expect(clock.jitter()).toBeNull();
     expect(clock.offset()).toBe(0);
     expect(clock.toRemote()).toBe(500);
     expect(clock.toLocal(500)).toBe(500);
   });
 
-  it('computes smoothed rtt, jitter, and offset from samples', () => {
+  it('computes smoothed rtt and offset from samples', () => {
     let time = 120;
     const clock = createClock(() => time);
 
@@ -22,15 +21,13 @@ describe('clock', () => {
     // Sent at 100, received at 120 -> rtt = 20, midpoint = 110, remote = 1110 -> offset = 1000.
     expect(clock.sample(100, 1110)).toBe(true);
     expect(clock.rtt()).toBe(20);
-    expect(clock.jitter()).toBe(0);
     expect(clock.offset()).toBe(1000);
     expect(clock.toRemote(200)).toBe(1200);
     expect(clock.toLocal(1200)).toBe(200);
 
-    // Second sample with rtt = 40 -> smoothed rtt = 20 + (40 - 20) * 0.2 = 24, jitter = 20 * 0.25 = 5.
+    // Second sample with rtt = 40 -> smoothed rtt = 20 + (40 - 20) * 0.2 = 24.
     expect(clock.sample(200, 1220, 240)).toBe(true);
     expect(clock.rtt()).toBe(24);
-    expect(clock.jitter()).toBe(5);
   });
 
   it('keeps the lowest-rtt offset across a slow outlier and rolls the 16-sample window', () => {

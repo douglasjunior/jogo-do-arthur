@@ -11,7 +11,6 @@ import * as stars from './themes/stars.js';
 const THEMES = { clouds, candy, blocks, northPole, stars };
 const worlds = TRACKS.map((p) => ({ theme: THEMES[p.theme], group: new THREE.Group(), buildIterator: null, ready: false }));
 
-export const worldReady = (i) => worlds[i].ready;
 export const worldSky = (i) => worlds[i].theme.sky;
 export const worldGroup = (i) => worlds[i].group;
 

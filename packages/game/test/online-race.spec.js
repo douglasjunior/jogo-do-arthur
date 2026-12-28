@@ -4,7 +4,7 @@ import { encodeClientMotion, encodeHostMotion } from '../src/net/motion-codec.js
 import { START_DELAY_MS, createOnlineRace } from '../src/net/online-race.js';
 import { encodeEvent } from '../src/net/race-events.js';
 
-import { createBadNetwork } from '../src/net/bad-network.js';
+import { createBadNetwork } from './bad-network.js';
 import { takeSnapshot } from '../src/race/snapshot.js';
 import { packState, unwrapRace, wrapRace } from '../src/net/race-packet.js';
 import { raceWorld, initialPowers, loadPowerRules } from './power-fixture.js';

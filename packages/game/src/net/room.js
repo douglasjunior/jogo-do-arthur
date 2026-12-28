@@ -33,8 +33,7 @@ function isPrivateHost(host) {
   return /^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(host);
 }
 
-function resolveUrl(override, win) {
-  if (override) return override;
+function resolveUrl(win) {
   const host = win?.location?.hostname ?? '';
   if (!isPrivateHost(host)) return PRODUCTION_URL;
   const formatted = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
@@ -44,7 +43,6 @@ function resolveUrl(override, win) {
 export function createRoom({
   version,
   seats = 1,
-  url,
   WebSocket: WS = globalThis.WebSocket,
   window: win = globalThis.window,
   now = () => Date.now(),
@@ -55,7 +53,7 @@ export function createRoom({
   onError,
   onLost,
 }) {
-  const endpoint = resolveUrl(url, win);
+  const endpoint = resolveUrl(win);
   let socket = null;
   let code = null;
   let deviceId = null;

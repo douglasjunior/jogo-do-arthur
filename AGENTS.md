@@ -38,7 +38,6 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/race/grid.js` | The six karts of a race and the draw of the rivals |
 | `src/race/snapshot.js` | Capturing and restoring race state |
 | `src/net/` | Room WebSocket client (`room.js`), WebRTC links (`link.js`, `path.js`), clock sync (`clock.js`), session (`session.js`), full-state encoding (`messages.js`), and the online race (see [Online race](#online-race)) |
-| `network-test.html`, `src/net-test.js` | Standalone page for testing real-device WebRTC and TURN connectivity |
 | `test/` | Rstest unit specs for `src/net/` and `src/race/grid.js` (not published to GitHub Pages) |
 | `src/powers/` | Power rules, draws, and track items |
 | `src/powers/effects/` | Meshes, sparks, sounds, icons, and power warnings |
@@ -115,7 +114,8 @@ The first window (`src/ui/entry.js`) asks whether to play alone, as a duo or onl
 - `race-recovery.js` coordinates the stop and restart. The returning or newly elected host waits up to 3 s for the online participants to acknowledge, then sends the full state and a restart time 1 s ahead. It moves the green light by the stopped interval and repeats `resume` until acknowledged. Late devices catch up from current state. After results, the room screen carries the standings.
 - Devices on different versions of the game do not race together. Each publish gives `GAME_VERSION` (`src/version.js`) a new number, and the room uses the newest one that entered it. A device on another version counts as away (`updating`). One that is behind reloads itself on the hero menu, after the race and the podium, and keeps its seat (`game-update.js`). Someone who arrives with an older version reloads first.
 - The name of each built script and style has a hash of its content, so a reload never mixes files that the browser kept from the previous version.
-- On local addresses, `?delay=150&jitter=50&loss=5` simulates a bad network. There, `?server=ws://localhost:3200/rooms` also overrides the room server, and room links keep it.
+- On local addresses, home network included, rooms open on the local server that `pnpm dev` starts.
+- The specs simulate a bad network with `test/bad-network.js`. The `game` object in the browser console exists only in development.
 
 ## Analytics
 

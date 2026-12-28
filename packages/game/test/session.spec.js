@@ -228,8 +228,8 @@ describe('session', () => {
 
     expect(session.hostTime()).toBe(7020);
     expect(session.info()).toEqual([
-      { id: 'dev-1', seats: 1, online: true, self: false, host: true, state: 'connected', path: 'relayed', ping: 20, jitter: 0, updating: false },
-      { id: 'dev-2', seats: 2, online: true, self: true, host: false, state: 'connected', path: null, ping: 0, jitter: 0, updating: false },
+      { id: 'dev-1', seats: 1, online: true, self: false, host: true, state: 'connected', path: 'relayed', ping: 20, updating: false },
+      { id: 'dev-2', seats: 2, online: true, self: true, host: false, state: 'connected', path: null, ping: 0, updating: false },
     ]);
 
     // Responding to an incoming ping sends back a pong with local time.
@@ -316,7 +316,7 @@ describe('session', () => {
     session.leave();
   });
 
-  it('deduplicates TURN requests, shares fresh TURN credentials, and supports forceRelay', async () => {
+  it('deduplicates TURN requests and shares fresh TURN credentials', async () => {
     const wsFactory = createFakeWebSocketClass();
     const pcFactory = createFakePeerConnectionClass();
     const errors = [];
@@ -324,7 +324,6 @@ describe('session', () => {
 
     const session = createSession({
       version: 2,
-      forceRelay: true,
       WebSocket: wsFactory.FakeWebSocket,
       RTCPeerConnection: pcFactory.FakeRTCPeerConnection,
       window: createFakeWindow(),
@@ -343,7 +342,7 @@ describe('session', () => {
     });
     await p;
 
-    // Two peers join at once -> forceRelay requests TURN immediately, deduplicated to 1 turn.request.
+    // Two peers join at once and neither connects -> both ask for TURN after 4 s, deduplicated to 1 turn.request.
     ws.triggerMessage({
       type: 'room.state',
       code: 'BCDFGH',
@@ -357,6 +356,7 @@ describe('session', () => {
         { id: 'dev-3', seats: 1, online: true, page: 1, version: 2 },
       ],
     });
+    rs.advanceTimersByTime(4000);
     await flushMicrotasks();
     expect(ws.sent.filter((m) => m.type === 'turn.request')).toHaveLength(1);
 
@@ -385,6 +385,7 @@ describe('session', () => {
         { id: 'dev-4', seats: 1, online: true, page: 1, version: 2 },
       ],
     });
+    rs.advanceTimersByTime(4000);
     await flushMicrotasks();
     expect(ws.sent.filter((m) => m.type === 'turn.request')).toHaveLength(1);
     expect(pcFactory.instances[2].config.iceServers).toEqual(turnServers);
@@ -394,7 +395,7 @@ describe('session', () => {
     expect(rs.getTimerCount()).toBe(0);
   });
 
-  it('applies TURN credentials only to peers that requested them when forceRelay is off', async () => {
+  it('applies TURN credentials only to peers that requested them', async () => {
     const wsFactory = createFakeWebSocketClass();
     const pcFactory = createFakePeerConnectionClass();
 

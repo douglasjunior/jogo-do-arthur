@@ -173,7 +173,7 @@ describe('link', () => {
     const turnServers = [{ urls: ['stun:a'] }, { urls: ['turn:b'], username: 'u', credential: 'c' }];
     hostLink.applyTurn(turnServers);
     await flushMicrotasks();
-    expect(hostFactory.instances[0].config).toEqual({ iceServers: turnServers, iceTransportPolicy: 'all' });
+    expect(hostFactory.instances[0].config).toEqual({ iceServers: turnServers });
     expect(hostFactory.instances[0].iceRestartCount).toBe(1);
     hostLink.close();
 
@@ -241,31 +241,6 @@ describe('link', () => {
     link.setHostLink(true);
     rs.advanceTimersByTime(4000);
     expect(turnRequests).toBe(1);
-    link.close();
-  });
-
-  it('requests TURN immediately when forceRelay is enabled', async () => {
-    const { FakeRTCPeerConnection, instances } = createFakePeerConnectionClass();
-    let turnRequests = 0;
-    const link = createLink({
-      forceRelay: true,
-      RTCPeerConnection: FakeRTCPeerConnection,
-      onNeedTurn: () => turnRequests++,
-    });
-
-    expect(instances[0].config.iceTransportPolicy).toBe('relay');
-    await flushMicrotasks();
-    expect(turnRequests).toBe(1);
-
-    // If TURN credentials have not arrived yet, recovery asks again after 5 s without restarting ICE.
-    rs.advanceTimersByTime(5000);
-    expect(turnRequests).toBe(2);
-    expect(instances[0].iceRestartCount).toBe(0);
-
-    link.applyTurn([{ urls: ['turn:r'], username: 'u', credential: 'c' }]);
-    await flushMicrotasks();
-    expect(instances[0].config.iceTransportPolicy).toBe('relay');
-    expect(instances[0].iceRestartCount).toBe(1);
     link.close();
   });
 
