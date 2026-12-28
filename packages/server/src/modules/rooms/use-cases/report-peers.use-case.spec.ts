@@ -77,17 +77,32 @@ describe('ReportPeersUseCase', () => {
       expect(handshakes.reported).toEqual([{ id: expect.stringMatching(/^[0-9a-f]{64}$/), relayed: true }]);
     });
 
-    it('should give the same id from both sides and after a drop', () => {
+    it('should give the same id from both sides', () => {
       report(first, second);
       report(first, second);
       report(second, first);
       report(second, first);
+
+      expect(handshakes.reported).toHaveLength(2);
+      expect(new Set(handshakes.reported.map(({ id }) => id)).size).toBe(1);
+    });
+
+    it('should not report again a connection that keeps dropping and coming back', () => {
+      for (let index = 0; index < 5; index += 1) {
+        report(first, second);
+        report(first, second);
+        useCase.execute(first.socket, { type: 'peers.report', peers: [] });
+      }
+
+      expect(handshakes.reported).toHaveLength(1);
+    });
+
+    it('should wait for two reports in a row', () => {
+      report(first, second);
       useCase.execute(first.socket, { type: 'peers.report', peers: [] });
       report(first, second);
-      report(first, second);
 
-      expect(handshakes.reported).toHaveLength(3);
-      expect(new Set(handshakes.reported.map(({ id }) => id)).size).toBe(1);
+      expect(handshakes.reported).toEqual([]);
     });
 
     it('should give another id when a page reloads, even without a report in between', () => {
