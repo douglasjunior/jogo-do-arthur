@@ -28,29 +28,14 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      - run: pnpm install --frozen-lockfile --filter @jogo-do-arthur/game --prod
-      # Serve only the files the browser uses because the game has no build step
-      - name: Stage game files
-        run: |
-          # Each published version gets its own number, so devices on different versions do not race together.
-          # It also has its own folder: browsers keep files for ten minutes and would mix two versions after a reload.
-          version="v$GITHUB_RUN_NUMBER"
-          mkdir -p "site/$version/vendor"
-          cp -r packages/game/{index.html,network-test.html,manifest.webmanifest,cover.jpg,brand} site/
-          cp -r packages/game/{style.css,src} "site/$version/"
-          sed -i "s/GAME_VERSION = 1;/GAME_VERSION = $GITHUB_RUN_NUMBER;/" "site/$version/src/version.js"
-          grep -q "GAME_VERSION = $GITHUB_RUN_NUMBER;" "site/$version/src/version.js"
-          sed -i -E "s#\"(\./)?(style\.css|src/|vendor/)#\"./$version/\2#g" site/index.html site/network-test.html
-          for file in style.css src/main.js vendor/three.module.js vendor/RoundedBoxGeometry.js; do
-            grep -q "\"./$version/$file\"" site/index.html
-          done
-          grep -q "\"./$version/src/net-test.js\"" site/network-test.html
-          three=packages/game/node_modules/three
-          cp "$three"/build/three.{module,core}.js "$three"/examples/jsm/geometries/RoundedBoxGeometry.js "site/$version/vendor/"
-          cp "$three"/LICENSE "site/$version/vendor/LICENSE-three.txt"
+      - run: pnpm install --frozen-lockfile --filter @jogo-do-arthur/game
+      # Each published version gets its own number, so devices on different versions do not race together
+      - run: pnpm --filter @jogo-do-arthur/game build
+        env:
+          GAME_VERSION: ${{ github.run_number }}
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: site
+          path: packages/game/dist
       - id: deployment
         uses: actions/deploy-pages@v5

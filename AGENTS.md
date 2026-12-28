@@ -15,16 +15,16 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 ## Code
 
 - **Quality comes before compatibility with older versions.** Rewrite what needs rewriting instead of patching around it. Breaking changes are fine, saved data and online messages included.
-- Use plain JavaScript modules. The game has no build step, and its only dependency is Three.js from the npm package `three`. The browser loads it through the import map from `vendor/` URLs: `dev-server.mjs` serves those files from `node_modules`, and `.github/workflows/publish.yml` copies them into the published site, with Three.js's license. A new Three.js file must be listed in both places.
+- The game uses plain JavaScript modules, bundled by Rsbuild (`packages/game/rsbuild.config.js`) for both development and publishing. Its only runtime dependency is Three.js. Prefer the tools of the `agent-remote-control` project when a new one is needed.
 - Use English throughout the repository. The README and everything the player reads or hears from a screen reader stay in Brazilian Portuguese. Write commit messages in English using Conventional Commits.
 - Comments explain why and describe the code as it works today. Keep change history out of comments.
-- Code generates the models, paintwork, music, and sounds. The game loads no external image or audio files. The only image files are the logo and the app icons in `brand/`, also drawn by code, and the cover shown when the page is shared.
+- Code generates the models, paintwork, music, and sounds. The game loads no external image or audio files. The only image files are the logo and the app icons in `public/brand/`, also drawn by code, and the cover shown when the page is shared.
 - The pnpm monorepo has two packages: `packages/game` (the browser game) and `packages/server` (the online room server). The game paths below are relative to `packages/game`.
 - Run `pnpm dev` to start both the game (http://localhost:8080) and the room server (http://localhost:3200), or `pnpm dev:game` / `pnpm dev:server` individually. The menu reloads automatically when a game file changes.
 
 | Path | Contents |
 |---|---|
-| `brand/`, `manifest.webmanifest` | The logo, which takes the place of the game's name on every screen, and what a device needs to install the game |
+| `public/brand/`, `public/manifest.webmanifest` | The logo, which takes the place of the game's name on every screen, and what a device needs to install the game |
 | `src/heroes.js` | Heroes and bots, including names, ratings, and colors |
 | `src/analytics.js` | How many people are playing, sent to the Firebase project `karthur-80225` (see [Analytics](#analytics)) |
 | `src/controls.js`, `src/tilt.js` | Keyboard, mouse, controller, touch, and tilt sensor |
@@ -114,7 +114,7 @@ The first window (`src/ui/entry.js`) asks whether to play alone, as a duo or onl
 - `race-packet.js` wraps all race traffic with the race number, election epoch and recovery round. The host sends a reliable full backup every second and at crossings, including control numbers and double-precision finish times. Guests feed backup samples through the motion and power predictors. The successor keeps their newer state and restores the rivals' decisions and finish book.
 - `race-recovery.js` coordinates the stop and restart. The returning or newly elected host waits up to 3 s for the online participants to acknowledge, then sends the full state and a restart time 1 s ahead. It moves the green light by the stopped interval and repeats `resume` until acknowledged. Late devices catch up from current state. After results, the room screen carries the standings.
 - Devices on different versions of the game do not race together. Each publish gives `GAME_VERSION` (`src/version.js`) a new number, and the room uses the newest one that entered it. A device on another version counts as away (`updating`). One that is behind reloads itself on the hero menu, after the race and the podium, and keeps its seat (`game-update.js`). Someone who arrives with an older version reloads first.
-- The published site keeps each version in its own folder (`v22/`), so a reload never mixes files that the browser kept from the previous one.
+- The name of each built script and style has a hash of its content, so a reload never mixes files that the browser kept from the previous version.
 - On local addresses, `?delay=150&jitter=50&loss=5` simulates a bad network. There, `?server=ws://localhost:3200/rooms` also overrides the room server, and room links keep it.
 
 ## Analytics
@@ -220,7 +220,8 @@ A private dashboard, in the repository `webrtc-dashboard`, counts the WebRTC con
 ### Commands
 
 - `pnpm dev`, `pnpm dev:game`, `pnpm dev:server` — run game and/or server in watch mode
-- `pnpm build` — build `packages/server`
+- `pnpm build` — build `packages/server` and `packages/game` (into `dist/`)
+- `pnpm --filter @jogo-do-arthur/game preview` — serve the built game, to test what will be published
 - `pnpm ts` — type-check `packages/server`
 - `pnpm lint`, `pnpm lint:fix` — lint `packages/server` and root config files (`packages/game` is excluded)
 - `pnpm test`, `pnpm test:cov` — run Rstest specs for `packages/server` and `packages/game/src/net/` (100% lines, statements, and functions required for `packages/server/src` and the modules of `packages/game` listed in `rstest.config.ts`)
@@ -234,7 +235,7 @@ A push to `main` that changes something in the server image runs `.github/workfl
 ## Before committing and publishing
 
 - For `packages/server`: run `pnpm build`, `pnpm ts`, `pnpm lint`, and `pnpm test:cov` (100% coverage).
-- For `packages/game`: run `node --check` on changed files and `pnpm test:cov` when changing `src/net/` or `src/race/grid.js`.
+- For `packages/game`: run `pnpm build` and `pnpm test:cov` when changing `src/net/` or `src/race/grid.js`.
 - Check layouts and behavior in the desktop browser by resizing the window. Use an emulator, one at a time, only for touch, the tilt sensor, or the on-screen keyboard.
 - Tilt sensors require a secure address, either HTTPS or localhost. To test from an iPad on the home network, use the published page.
 - Run a full race on every changed track. Check that the console is clear and that the karts stay within the track limits.

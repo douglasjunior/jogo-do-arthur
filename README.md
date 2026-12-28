@@ -1,4 +1,4 @@
-<h1 align="center"><img src="packages/game/brand/logo.svg" alt="Karthur" width="640"></h1>
+<h1 align="center"><img src="packages/game/public/brand/logo.svg" alt="Karthur" width="640"></h1>
 
 Um jogo de kart em 3D que eu fiz junto com o meu filho, o Arthur. Todas as ideias vieram dele, e três das pistas ele mesmo desenhou no papel. Eu só ajudei no balanceamento dos karts e dos poderes e nos detalhes técnicos, como jogar em dupla e online. Fizemos tudo com inteligência artificial.
 

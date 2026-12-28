@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'rounded-box';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { flamesOnSkin } from './paintwork-rock.js';
 
 const geos = new Map(), mats = new Map();
