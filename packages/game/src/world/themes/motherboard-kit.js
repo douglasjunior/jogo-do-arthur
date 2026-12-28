@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { paintwork } from '../workshop.js';
+import { surface } from '../../look/look.js';
 
 // Shared pieces of the giant computer: its colors, its one material and the rounded shapes the other files build with.
 export const GROUND = -2.4;
@@ -70,7 +71,7 @@ export const RAINBOW = `
 
 // One lit material for the whole computer. Metal mirrors a painted sky and board, and plastic keeps a soft toy shine.
 export function computerMaterial(time, fan) {
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const material = surface({ vertexColors: true });
   const sheet = printSheet();
   material.onBeforeCompile = (program) => {
     Object.assign(program.uniforms, { time, fan: { value: fan }, sheet: { value: sheet } });

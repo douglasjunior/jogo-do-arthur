@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../look/look.js';
 
 // Scenery tools draw repeated geometry with a single InstancedMesh.
 export function createSeededRandom(seed) {
@@ -10,7 +11,6 @@ const o = new THREE.Object3D(), base = new THREE.Matrix4(), cr = new THREE.Color
 export const CUBE = new THREE.BoxGeometry(1, 1, 1);
 export const BALL = new THREE.SphereGeometry(1, 11, 7);
 export const SMALL_BALL = new THREE.SphereGeometry(1, 8, 5); // For small or distant geometry.
-export const lambert = (options = {}) => new THREE.MeshLambertMaterial(options);
 
 // Each instance sets x, y, z, width l, height a, depth p, turn, rx, rz, and tint.
 export function replay(group, geo, material, list, shadow = false) {
@@ -43,7 +43,7 @@ export function* scatter(group, pieces, places) {
     return o.matrix.clone();
   });
   for (const b of pieces) {
-    const m = new THREE.InstancedMesh(b.geo ?? CUBE, b.material ?? lambert(), places.length);
+    const m = new THREE.InstancedMesh(b.geo ?? CUBE, b.material ?? surface(), places.length);
     o.position.set(b.x ?? 0, b.y ?? 0, b.z ?? 0);
     o.rotation.set(b.rx ?? 0, b.steering ?? 0, b.rz ?? 0, 'YXZ');
     o.scale.set(b.l ?? 1, b.a ?? b.l ?? 1, b.p ?? b.l ?? 1);
@@ -60,7 +60,7 @@ export function* scatter(group, pieces, places) {
 }
 
 // Merge pieces into one shape with per-vertex colors. Use it with repeat and the color-at-points option.
-export const vertexColored = () => lambert({ vertexColors: true });
+export const vertexColored = () => surface({ vertexColors: true });
 export function shape(pieces) {
   const v = [], n = [], c = [];
   for (const b of pieces) {

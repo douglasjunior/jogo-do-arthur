@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { shape, replay, createSeededRandom, SMALL_BALL } from '../workshop.js';
 import { GUNMETAL, DARK, STEEL, SAND, OLIVE, CONCRETE, AMBER, RED, tube, hex, slope, worn, glowing } from './stars-kit.js';
 import { raider } from './stars-ships.js';
+import { surface } from '../../look/look.js';
 
 // The fighting around the outpost: soldiers, the chase overhead, anti-aircraft guns and smoke.
 // Every pose comes straight from the clock, so the race clock may jump or restart.
@@ -92,7 +93,7 @@ export function* createFirefight(group, luck, rockShape, sites) {
     // Scorch marks across the open ground, among loose stones.
     ...[[-2.4, -1.4, 1.2], [1.6, 1, 1.5], [3.2, -2, 0.8], [-1, 2.4, 0.9]].map(([px, pz, l]) => ({ geo: new THREE.CircleGeometry(1, 8), x: px, y: 0.02, z: pz, rx: -Math.PI / 2, l, a: l * 0.7, tint: 0x3a2e2a })),
     ...Array.from({ length: 40 }, () => ({ geo: pebble, x: luck.between(-11, 11), y: 0.03, z: luck.between(-3.5, 3.5), steering: luck() * 6, l: luck.between(0.08, 0.3), a: luck.between(0.06, 0.18), p: luck.between(0.08, 0.28), tint: luck.one([0x5f4a3f, 0x9a7c66, 0x4a3c36]) })),
-  ]), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), placed);
+  ]), surface({ vertexColors: true, flatShading: true }), placed);
   yield;
   replay(group, shape(SQUADS.flatMap(({ side }) => [
     ...[-2.4, 0, 2.3].flatMap((depth, i) => [
@@ -105,7 +106,7 @@ export function* createFirefight(group, luck, rockShape, sites) {
   ])), worn(0.9), placed);
   yield;
   const rocks = [[-12.6, 2], [-12, -2.6], [12.2, -2.4], [12.6, 2.2], [-6, 4.2], [0, 4.4], [6, 4.2], [-8, -4], [0, -4.1], [8, -4]];
-  replay(group, rockShape, new THREE.MeshLambertMaterial({ flatShading: true, color: 0x8a6a58 }), sites.flatMap((q) => rocks.map(([px, pz], i) => {
+  replay(group, rockShape, surface({ flatShading: true, color: 0x8a6a58 }), sites.flatMap((q) => rocks.map(([px, pz], i) => {
     const y = i < 4 ? -0.9 : -2, at = new THREE.Vector3(px, y, pz).multiplyScalar(STAGE).applyAxisAngle(UP, q.steering);
     return { x: q.x + at.x, y: q.y + at.y, z: q.z + at.z, l: STAGE * (i < 4 ? 1.5 : 1.3), a: STAGE * (i < 4 ? 2 : 1.3), steering: i * 2.1 };
   })));

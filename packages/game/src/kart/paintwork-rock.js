@@ -1,5 +1,6 @@
 // Rocker paintwork includes flames for the skin and kart and a lightning decal for the hood.
 import * as THREE from 'three';
+import { surface } from '../look/look.js';
 
 const toHex = (n) => `#${n.toString(16).padStart(6, '0')}`;
 function createTexture(l, a, paint) {
@@ -38,7 +39,7 @@ function fire(x, flameWidth, heights, outline) {
 // Tattoo flames start at the cuff, at the top of the image, and climb along the arm or hand.
 const skins = new Map();
 export function flamesOnSkin(skin) {
-  if (!skins.has(skin)) skins.set(skin, new THREE.MeshLambertMaterial({ map: createTexture(512, 256, (x) => {
+  if (!skins.has(skin)) skins.set(skin, surface({ map: createTexture(512, 256, (x) => {
     x.fillStyle = toHex(skin); x.fillRect(0, 0, 512, 256);
     fire(x, 512, [205, 160, 215, 175, 200, 150], '#1d1416');
   }) }));
@@ -48,7 +49,7 @@ export function flamesOnSkin(skin) {
 // Flames run along the sides of the kart from front to back.
 const doors = new Map();
 export function flamesOnDoor(side) {
-  if (!doors.has(side)) doors.set(side, new THREE.MeshLambertMaterial({ transparent: true, map: createTexture(1024, 156, (x) => {
+  if (!doors.has(side)) doors.set(side, surface({ transparent: true, map: createTexture(1024, 156, (x) => {
     if (side > 0) { x.translate(0, 156); x.rotate(-Math.PI / 2); } else { x.translate(1024, 0); x.rotate(Math.PI / 2); }
     fire(x, 156, [900, 640, 980, 560]);
   }) }));

@@ -1,5 +1,6 @@
 // Hull paint for the rocket kart: plates in slightly different whites with seams, rivets, and a few colored patches.
 import * as THREE from 'three';
+import { surface } from '../look/look.js';
 
 const toHex = (n) => `#${n.toString(16).padStart(6, '0')}`;
 // Plates as [left, top, width, height, shade] on a tile split into 16 units each way. Negative shades are colored patches.
@@ -28,6 +29,6 @@ export function hullTexture([base, shade, light, seam, ...patches]) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  material = new THREE.MeshLambertMaterial({ map: t });
+  material = surface({ map: t });
   return material;
 }

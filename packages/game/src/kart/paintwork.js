@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../look/look.js';
 
 // Draw the hero smiling in their own colors.
 const photos = new Map();
@@ -82,7 +83,7 @@ export function camouflageTexture(colors) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.NearestFilter;
   t.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshLambertMaterial({ map: t });
+  return surface({ map: t });
 }
 
 // Project the pattern by position on the kart so the squares stay the same size on every part.
@@ -133,7 +134,7 @@ export function webDecal(width, height, cx = 0.5, cy = 0.5, hole = 0) {
   const t = new THREE.CanvasTexture(screen);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  const material = new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false });
+  const material = surface({ map: t, transparent: true, depthWrite: false });
   webs.set(key, material);
   return material;
 }
@@ -165,7 +166,7 @@ export function eggshellTexture([shell, shadow, speck, crack]) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  return new THREE.MeshLambertMaterial({ map: t });
+  return surface({ map: t });
 }
 
 // Decal of a pterodactyl flying in front of the moon.
@@ -240,7 +241,7 @@ export function scales(skinColor) {
   t.repeat.set(3, 2);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
-  skins.set(skinColor, new THREE.MeshLambertMaterial({ map: t }));
+  skins.set(skinColor, surface({ map: t }));
   return skins.get(skinColor);
 }
 
@@ -271,7 +272,7 @@ export function scratchTexture([shadow, metal], ratio = 1) {
   const t = new THREE.CanvasTexture(screen);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  return new THREE.MeshLambertMaterial({ map: t, transparent: true });
+  return surface({ map: t, transparent: true });
 }
 
 // Animal stripes with a seamless repeat.
@@ -294,7 +295,7 @@ export function stripeTexture([depth, stripe]) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  return new THREE.MeshLambertMaterial({ map: t });
+  return surface({ map: t });
 }
 
 // Snowflake.
@@ -348,7 +349,7 @@ export function giTexture([depth, shadow, glow]) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  return new THREE.MeshLambertMaterial({ map: t });
+  return surface({ map: t });
 }
 
 // The hood decal is the red circle from the Japanese flag.

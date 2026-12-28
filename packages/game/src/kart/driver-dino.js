@@ -1,6 +1,7 @@
 // A boy in a T. rex costume, with his face inside the open mouth of the hood.
 import * as THREE from 'three';
 import { materialForColor, addMesh, sphere, hoodShape, capsule } from './parts.js';
+import { surface } from '../look/look.js';
 
 const IVORY = 0xfff6dc, MOUTH = 0x8f2238;
 const cone = new THREE.ConeGeometry(1, 1, 8);
@@ -21,7 +22,7 @@ export function tips(list, thickness = 0.42) {
 const OPENING = 0.86;
 const hood = new THREE.SphereGeometry(1, 28, 18, 0, Math.PI * 2, OPENING, Math.PI - OPENING).rotateX(Math.PI / 2);
 const edgeLip = new THREE.TorusGeometry(Math.sin(OPENING), 0.075, 8, 30).translate(0, 0, Math.cos(OPENING));
-const lining = new THREE.MeshLambertMaterial({ color: MOUTH, side: THREE.BackSide });
+const lining = surface({ color: MOUTH, side: THREE.BackSide });
 
 const onArc = (n, open, make) => Array.from({ length: n }, (_, i) => make(((i / (n - 1)) * 2 - 1) * open));
 // The largest teeth are the fangs.

@@ -2,9 +2,9 @@
 // Rendering one large mesh is much faster than rendering a hundred smaller ones.
 import * as THREE from 'three';
 import { lowPolyShape } from './lightweight.js';
+import { look } from '../look/look.js';
 
-const smooth = new THREE.MeshLambertMaterial({ vertexColors: true }); // Bake each part's color into its vertices.
-const isSmooth = (m) => m.isMeshLambertMaterial && !m.map && !m.vertexColors && !m.transparent && m.side === THREE.FrontSide && !m.emissive.getHex();
+const merged = look.merged(); // Bake each part's color into its vertices.
 
 // Generator functions pause at each yield and resume later.
 // This lets the game build characters between frames without freezing video or audio.
@@ -44,7 +44,7 @@ function* mergeParts(root, movingParts) {
   for (const m of sourceMeshes) {
     let owner = m.parent;
     while (!inverseMatrices.has(owner)) owner = owner.parent;
-    const untextured = isSmooth(m.material), material = untextured ? smooth : m.material;
+    const untextured = Boolean(m.material.userData.plain), material = untextured ? merged : m.material;
     const key = `${owner.uuid} ${material.uuid} ${m.castShadow}`;
     if (!groups.has(key)) groups.set(key, { owner, material, shadow: m.castShadow, pieces: [] });
     groups.get(key).pieces.push({ geo: lowPolyShape(m.geometry, size.setFromMatrixScale(m.matrixWorld)), vertexColor: untextured ? m.material.color : null, matrix: inverseMatrices.get(owner).clone().multiply(m.matrixWorld) });

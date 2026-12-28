@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { createSeededRandom, replay, shape, vertexColored, paintwork, roadsidePoints, offTrackPoints, distanceToTrack, SMALL_BALL, CUBE, lambert } from '../workshop.js';
+import { createSeededRandom, replay, shape, vertexColored, paintwork, roadsidePoints, offTrackPoints, distanceToTrack, SMALL_BALL, CUBE } from '../workshop.js';
 import { createRoad, createStartGate, barrierWallPositions } from '../road.js';
 import { HAZE, PLANET_YAW, bakeSky, duskSky } from './stars-sky.js';
 import { GUNMETAL, DARK, STEEL, CONCRETE, AMBER, RED, worn, glowing, pack, indexQuads, slope } from './stars-kit.js';
 import { strikeFighter, gunship, bomber, wreck, cruiser } from './stars-ships.js';
 import * as base from './stars-base.js';
 import { createFirefight, LEDGE, createDogfight, createGuns, createSmoke } from './stars-battle.js';
+import { surface } from '../../look/look.js';
 
 // A besieged outpost on a dusty moon at dusk: canyon rock, bunkers, hangars and towers, military ships on their slabs,
 // a war cruiser circling overhead, a chase in the sky and squads trading fire on rock ledges around the lap.
@@ -85,7 +86,7 @@ function* createGround(group, luck) {
     }
   }, { repeats: true });
   grit.repeat.set(48, 48);
-  const ground = new THREE.Mesh(plane, lambert({ map: grit, vertexColors: true }));
+  const ground = new THREE.Mesh(plane, surface({ map: grit, vertexColors: true }));
   ground.position.y = GROUND;
   group.add(ground);
 }
@@ -230,7 +231,7 @@ export function* build(group, T) {
       const tall = q.y + 0.6 - GROUND + 0.5;
       return { x: q.x, y: GROUND - 0.5 + tall / 2, z: q.z, l: wide / TOP, a: tall, p: deep / TOP, steering: q.steering };
     }));
-  replay(group, slope(TOP), lambert({ color: 0x75594a, flatShading: true }), shelves);
+  replay(group, slope(TOP), surface({ color: 0x75594a, flatShading: true }), shelves);
   both(base.hangar(), sized(hangars, 1.25), sheet);
   replay(group, designs[0].body, metal, sized(hangars, 1.2).map((q) => ({ ...q, y: q.y + 0.2 })));
   yield;
@@ -284,9 +285,9 @@ export function* build(group, T) {
   // Boulders, mesas in the middle distance and canyon walls around the horizon.
   const rocks = [...roadsidePoints(T, luck, { each: 15, fromOffset: 6, until: 18, clearance: 6, startPoint: 9 }), ...offTrackPoints(T, luck, { howMany: 100, area: 320, clearance: 10 })]
     .filter((q) => free(q.x, q.z, 3)).map((q) => ({ x: q.x, y: GROUND, z: q.z, l: luck.between(0.7, 2.6), a: luck.between(0.5, 2), p: luck.between(0.7, 2.6), steering: luck() * 6, tint: luck.one([0x8a6c5a, 0x6e5850, 0x9c7c62]) }));
-  replay(group, rockShape, lambert({ flatShading: true }), rocks);
+  replay(group, rockShape, surface({ flatShading: true }), rocks);
   yield;
-  const stone = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const stone = surface({ vertexColors: true, flatShading: true });
   const forms = [base.mesa(luck), base.mesa(luck, 9), base.mesa(luck, 13)], masses = [[], [], []];
   offTrackPoints(T, luck, { howMany: 60, area: 340, clearance: 34 }).filter((q) => free(q.x, q.z, 14)).slice(0, 30).forEach((q, i) => {
     const l = luck.between(14, 30);

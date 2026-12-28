@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { createSeededRandom, replay, BALL, lambert, CUBE } from '../workshop.js';
+import { createSeededRandom, replay, BALL, CUBE } from '../workshop.js';
 import { createRoad, createStartGate, barrierWallPositions } from '../road.js';
 import { buildCloudside, cloudMaterial, puff, placeCloudBatches } from './clouds-scenery.js';
 import { buildLandmarks } from './clouds-landmarks.js';
 import { buildCloudSky, HORIZON } from './clouds-sky.js';
+import { surface } from '../../look/look.js';
 
 const BALLOON_COLORS = [0xff7fb5, 0xffc145, 0x5ccb8f, 0x8e7bff, 0x3fb4f0];
 const GATE_BALL = new THREE.SphereGeometry(1, 24, 14);
@@ -46,7 +47,7 @@ function* sweep(group, T, stride, profile, material) {
 }
 
 function* cloudRail(group, T) {
-  const material = lambert({ color: 0xfffaf8, emissive: 0xfff4ee, emissiveIntensity: 0.18 });
+  const material = surface({ color: 0xfffaf8, emissive: 0xfff4ee, emissiveIntensity: 0.18 });
   const section = Array.from({ length: 8 }, (_, n) => {
     const angle = n * Math.PI / 4;
     return [Math.cos(angle), Math.sin(angle)];
@@ -69,11 +70,11 @@ function* cloudRail(group, T) {
       })));
     }
   }
-  yield* placeCloudBatches(group, batches, lambert(), 73);
+  yield* placeCloudBatches(group, batches, surface(), 73);
 }
 
 function* cloudDeck(group, T) {
-  const material = lambert({ color: 0xfff1e9, emissive: 0xffe8db, emissiveIntensity: 0.20, vertexColors: true });
+  const material = surface({ color: 0xfff1e9, emissive: 0xffe8db, emissiveIntensity: 0.20, vertexColors: true });
   yield* sweep(group, T, 2, (i) => {
     const left = -T.grassWidths[-1][i], right = T.grassWidths[1][i];
     const phase = i * 2 * Math.PI * 184 / T.pos.length;
@@ -106,10 +107,10 @@ function startGate(group, T) {
 
   // The checkerboard is one instanced row pair, with the same spacing as the shared gate.
   const gate = group.children.at(-1);
-  replay(gate, GATE_BALL, lambert(), balls, true);
+  replay(gate, GATE_BALL, surface(), balls, true);
   replay(gate, BALL, cloudMaterial(), clouds);
   const banner = gate.children.filter((part) => part.geometry === CUBE);
-  replay(gate, CUBE, lambert(), banner.map((part) => ({
+  replay(gate, CUBE, surface(), banner.map((part) => ({
     x: part.position.x, y: part.position.y, z: part.position.z,
     l: part.scale.x, a: part.scale.y, p: part.scale.z, tint: part.material.color.getHex(),
   })));

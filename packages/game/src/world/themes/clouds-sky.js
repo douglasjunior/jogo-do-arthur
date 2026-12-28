@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { BALL, CUBE, replay, lambert } from '../workshop.js';
+import { BALL, CUBE, replay } from '../workshop.js';
 import { puff } from './clouds-scenery.js';
+import { surface } from '../../look/look.js';
 
 export const HORIZON = 0xcdebff;
 
@@ -50,7 +51,7 @@ export function* buildCloudSky(group, luck) {
     colors.push(color.r, color.g, color.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const material = lambert({ vertexColors: true, emissive: 0xffe5d6, emissiveIntensity: 0.29 });
+  const material = surface({ vertexColors: true, emissive: 0xffe5d6, emissiveIntensity: 0.29 });
   const layers = [];
   for (let band = 0; band < 2; band++) {
     const places = [];

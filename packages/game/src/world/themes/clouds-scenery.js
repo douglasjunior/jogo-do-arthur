@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { distanceToTrack, replay, lambert } from '../workshop.js';
+import { distanceToTrack, replay } from '../workshop.js';
 import { newFrame } from '../track.js';
+import { surface } from '../../look/look.js';
 
 const CANOPIES = [0xff7eb5, 0x48c99e, 0xffc658, 0xa694ff, 0x47bdea];
 const TREE_SHAPES = [
@@ -9,7 +10,7 @@ const TREE_SHAPES = [
   [[0, 0.04, 1.24, 0.52, 0.92], [-0.81, -0.12, 0.72, 0.44, 0.65], [0.75, -0.09, 0.72, 0.44, 0.68]],
 ];
 
-export const cloudMaterial = () => lambert({ emissive: 0xffdfce, emissiveIntensity: 0.17 });
+export const cloudMaterial = () => surface({ emissive: 0xffdfce, emissiveIntensity: 0.17 });
 
 export function puff(list, x, y, z, l, a, p, steering) {
   const dx = Math.cos(steering) * l, dz = -Math.sin(steering) * l;
@@ -138,6 +139,6 @@ export function* buildCloudside(group, T, luck, reserved) {
   replay(group, FAR_PUFF, cloudMaterial(), tufts);
   yield;
   yield* placeCloudBatches(group, cells.map((cell) => cell.islands), cloudMaterial(), 106);
-  yield* placeCloudBatches(group, cells.map((cell) => cell.treetops), lambert(), 107);
-  replay(group, TREE_TRUNK, lambert(), cells.flatMap((cell) => cell.trunks));
+  yield* placeCloudBatches(group, cells.map((cell) => cell.treetops), surface(), 107);
+  replay(group, TREE_TRUNK, surface(), cells.flatMap((cell) => cell.trunks));
 }

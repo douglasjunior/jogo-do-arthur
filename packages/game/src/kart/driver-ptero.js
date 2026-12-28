@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { addMesh } from './parts.js';
 import { oval, tube } from './driver-raptor.js';
 import { claw } from './driver-dino.js';
+import { surface } from '../look/look.js';
 
 const v3 = (q) => new THREE.Vector3(...q);
-const painted = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+const painted = surface({ vertexColors: true, side: THREE.DoubleSide });
 export function mesh(parent, points, colors, faces, material = painted, uvs) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));

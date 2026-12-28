@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../../look/look.js';
 
 // A flat V with round white tips.
 function arm(fromOffset, until) {
@@ -13,10 +14,10 @@ function arm(fromOffset, until) {
 }
 const right = arm(1, 1), left = arm(-1, 1);
 const tip = new THREE.SphereGeometry(0.33, 14, 10).scale(1, 0.62, 1);
-const white = new THREE.MeshLambertMaterial({ color: 0xfffcf1, emissive: 0x555046 });
+const white = surface({ color: 0xfffcf1, emissive: 0x555046 });
 const inks = new Map();
 function ink(boomerangColor) {
-  if (!inks.has(boomerangColor)) inks.set(boomerangColor, new THREE.MeshLambertMaterial({ color: boomerangColor, emissive: boomerangColor, emissiveIntensity: 0.3, side: THREE.DoubleSide }));
+  if (!inks.has(boomerangColor)) inks.set(boomerangColor, surface({ color: boomerangColor, emissive: boomerangColor, emissiveIntensity: 0.3, side: THREE.DoubleSide }));
   return inks.get(boomerangColor);
 }
 

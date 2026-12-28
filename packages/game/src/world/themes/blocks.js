@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { createSeededRandom, replay, scatter, paintwork, roadsidePoints, offTrackPoints, distanceToTrack, CUBE, lambert } from '../workshop.js';
+import { createSeededRandom, replay, scatter, paintwork, roadsidePoints, offTrackPoints, distanceToTrack, CUBE } from '../workshop.js';
 import { createRoad, createStartGate, barrierWallPositions } from '../road.js';
+import { surface } from '../../look/look.js';
 
 // A block world at sunset, made of cubes with square-patterned textures.
 // The sun sets behind the start line, a little to one side, so it backs the podium without hiding behind the characters.
@@ -71,7 +72,7 @@ export function* build(group, T) {
     }
     extra?.(x, n);
   }, { pixels: true, repeats: true });
-  const material = (...a) => lambert({ map: dots(...a) });
+  const material = (...a) => surface({ map: dots(...a) });
 
   const mutedColors = [0x8b8f99, 0x838791, 0x92969f, 0x7c808a], tile = Array.from({ length: 997 }, () => luck.one(mutedColors));
   yield* createRoad(group, T, {
@@ -90,7 +91,7 @@ export function* build(group, T) {
   // Grass stretches to the horizon.
   const turf = dots([112, 188, 74], 0.16, 16);
   turf.repeat.set(75, 75);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), lambert({ map: turf }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), surface({ map: turf }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND;
   group.add(ground);
 
@@ -115,7 +116,7 @@ export function* build(group, T) {
   yield;
   replay(group, CUBE, material([255, 255, 255], 0.14), landBlocks);
   yield;
-  replay(group, CUBE, lambert(), [...waterBlocks, ...sandBlocks]);
+  replay(group, CUBE, surface(), [...waterBlocks, ...sandBlocks]);
   yield;
   // Ground height for placing objects on the terrain.
   const minimap = new Map(tops.map((b) => [`${b.x},${b.z}`, b.y + 0.5]));

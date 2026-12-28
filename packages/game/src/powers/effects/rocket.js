@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ROCKET_WIDTH, ROCKET_SIZE } from '../rocket.js';
+import { surface } from '../../look/look.js';
 
 const TRANSFORMS = 0.55; // Seconds spent spinning and growing into a rocket.
 const BURST_COLORS = [0xfffaf0, 0xffd23f, 0xff6a2b, 0x4cc3ff];
@@ -12,7 +13,7 @@ const cockpit = new THREE.TorusGeometry(0.62, 0.14, 12, 30).rotateX(Math.PI / 2)
 const wing = new THREE.ExtrudeGeometry(new THREE.Shape([[0.7, -0.4], [1.75, -1.7], [1.75, -2.3], [0.6, -1.6]].map(([x, y]) => new THREE.Vector2(x, y))),
   { depth: 0.14, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 }).translate(0, 0, -0.07).rotateX(Math.PI / 2);
 const flameGeometry = new THREE.ConeGeometry(0.55, 1, 20).rotateX(-Math.PI / 2).translate(0, 0, -0.5);
-const white = new THREE.MeshLambertMaterial({ color: 0xfffaf0, side: THREE.DoubleSide }), gray = new THREE.MeshLambertMaterial({ color: 0x4a5270 });
+const white = surface({ color: 0xfffaf0, side: THREE.DoubleSide }), gray = surface({ color: 0x4a5270 });
 const fire = new THREE.MeshBasicMaterial({ color: 0xff7a2b }), brightFlame = new THREE.MeshBasicMaterial({ color: 0xffe36a });
 
 // The cockpit carries the driver's head during flight.
@@ -21,8 +22,8 @@ export function createRockets(ctx) {
 
   function build(k) {
     const { colors } = k.hero, mesh = new THREE.Group(), body = new THREE.Group();
-    const ink = new THREE.MeshLambertMaterial({ color: colors.kart, side: THREE.DoubleSide });
-    const accent = new THREE.MeshLambertMaterial({ color: colors.bumper ?? colors.accentDetail });
+    const ink = surface({ color: colors.kart, side: THREE.DoubleSide });
+    const accent = surface({ color: colors.bumper ?? colors.accentDetail });
     mesh.add(body);
     ctx.addMesh(body, hull, white).castShadow = true;
     ctx.addMesh(body, beak, ink).castShadow = true;

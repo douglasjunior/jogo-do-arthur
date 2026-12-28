@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../look/look.js';
 
 // The game's original trophy is a two-handled cup with a star on the front and back.
 const METALS = { 1: [0xffc21a, 0x7a4300], 2: [0xcdd7e6, 0x3d4660], 3: [0xd07a3c, 0x5a2408] };
@@ -17,9 +18,9 @@ export const metalColor = (place) => METALS[place][0];
 
 export function createTrophy(place) {
   const [cupColor, shadow] = METALS[place], g = new THREE.Group();
-  const metal = new THREE.MeshPhongMaterial({ color: cupColor, emissive: shadow, emissiveIntensity: 0.45, specular: 0xffffff, shininess: 70, side: THREE.DoubleSide });
-  const brightness = new THREE.MeshPhongMaterial({ color: 0xfffaf0, emissive: cupColor, emissiveIntensity: 0.35, specular: 0xffffff, shininess: 60 });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x3b2a78 });
+  const metal = surface({ finish: 'gold', color: cupColor, emissive: shadow, emissiveIntensity: 0.45, shininess: 70, side: THREE.DoubleSide });
+  const brightness = surface({ finish: 'gold', color: 0xfffaf0, emissive: cupColor, emissiveIntensity: 0.35, shininess: 60 });
+  const dark = surface({ color: 0x3b2a78 });
   const put = (geo, mat, x, y, z) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);

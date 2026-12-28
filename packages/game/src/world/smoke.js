@@ -1,10 +1,11 @@
 // Chunky puffs of tire smoke, like the ones behind the wheel of the logo.
 import * as THREE from 'three';
 import { scene } from './scene.js';
+import { surface } from '../look/look.js';
 
 const MAX = 320, COLORS = [0xffffff, 0xf1edfb, 0xdcd5ee].map((color) => new THREE.Color(color));
 const puffs = Array.from({ length: MAX }, () => ({ left: 0, life: 1, size: 0, place: new THREE.Vector3(), speed: new THREE.Vector3() }));
-const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 10, 7), new THREE.MeshLambertMaterial({ emissive: 0x6f6889 }), MAX);
+const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 10, 7), surface({ emissive: 0x6f6889 }), MAX);
 mesh.frustumCulled = false;
 mesh.visible = false;
 puffs.forEach((_, i) => mesh.setColorAt(i, COLORS[i % COLORS.length]));

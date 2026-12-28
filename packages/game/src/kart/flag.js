@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box, cylinder, sphere, addMesh } from './parts.js';
+import { surface } from '../look/look.js';
 
 // The flag defaults to the headlight color. The minimap uses the same flag color.
 export const flagColor = ({ colors }) => colors.flag ?? colors.headlight ?? 0xffe878;
@@ -17,7 +18,7 @@ export function createFlag(g, flagTint) {
   addMesh(pole, sphere, 0xffffff, 0, ELEVATION, 0).scale.setScalar(0.09);
 
   const geo = new THREE.PlaneGeometry(1, 1, COLUMNS, 1), vertices = geo.attributes.position;
-  const fabric = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: flagTint, emissive: flagTint, emissiveIntensity: 0.25, side: THREE.DoubleSide }));
+  const fabric = new THREE.Mesh(geo, surface({ color: flagTint, emissive: flagTint, emissiveIntensity: 0.25, side: THREE.DoubleSide }));
   fabric.castShadow = true;
   fabric.frustumCulled = false;
   pole.add(fabric);

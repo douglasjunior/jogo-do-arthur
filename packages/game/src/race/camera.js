@@ -12,6 +12,7 @@ import { scaleNameTag } from '../ui/name-tag.js';
 import { race } from './state.js';
 import { applyPaintwork } from './animation.js';
 import { newView, followView } from './camera-follow.js';
+import { look } from '../look/look.js';
 
 const ORBIT_SPEED = (2 * Math.PI) / 10; // Once around the kart every ten seconds.
 const ORBIT_DISTANCE = 7.2, ORBIT_HEIGHT = 2.8, MIN_CLEARANCE = 1.6; // Meters.
@@ -104,7 +105,7 @@ function flyOver() {
   menuCamera.lookAt(q.p.x, q.p.y + 8, q.p.z);
   race.showcases.forEach((v) => { v.group.visible = false; });
   render.setViewport(0, 0, L, A); render.setScissor(0, 0, L, A);
-  render.render(scene, menuCamera);
+  look.draw(render, scene, menuCamera);
 }
 
 // Alone, the kart fills the space that the menu leaves free for it.
@@ -163,7 +164,7 @@ export function draw(dt) {
       const extra = j === n - 1 ? gutter : 0;
       if (extra) menuCamera.setViewOffset(l, A, 0, 0, l + extra, A);
       render.setViewport(j * l, 0, l + extra, A); render.setScissor(j * l, 0, l + extra, A);
-      render.render(scene, menuCamera);
+      look.draw(render, scene, menuCamera);
       menuCamera.clearViewOffset();
     });
     return;
@@ -180,7 +181,7 @@ export function draw(dt) {
       if (other !== k && other.nameTag) scaleNameTag(other, k);
     }
     illuminate(k.m.group.position);
-    render.render(scene, k.camera);
+    look.draw(render, scene, k.camera);
     updateRaceText(k);
   });
 }

@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { surface } from '../../look/look.js';
 
 const BOX_SIZE = 1.25; // Traps match the box size to blend in.
 const BOX_COLORS = [0xb881ff, 0xffd95c, 0x7af8de, 0xff87be];
 
 // The parts share geometry and materials across races.
 const cube = new THREE.BoxGeometry(1.8, 1.8, 1.8), edges = new THREE.EdgesGeometry(cube);
-const purple = new THREE.MeshLambertMaterial({ color: 0x8d45f2, emissive: 0x4a1a9c, emissiveIntensity: 0.55 });
+const purple = surface({ color: 0x8d45f2, emissive: 0x4a1a9c, emissiveIntensity: 0.55 });
 const glow = new THREE.LineBasicMaterial({ color: 0xf0d3ff });
 const star = Array.from({ length: 10 }, (_, i) => {
   const a = i * Math.PI / 5, r = i % 2 ? 0.33 : 0.72;
@@ -21,7 +22,7 @@ const boxStars = (portrait) => {
   return geo;
 };
 const uprightStars = boxStars(true), invertedStars = boxStars(false);
-const yellow = new THREE.MeshLambertMaterial({ color: 0xffde51, emissive: 0xc46d16, emissiveIntensity: 0.4 });
+const yellow = surface({ color: 0xffde51, emissive: 0xc46d16, emissiveIntensity: 0.4 });
 const sphere = new THREE.SphereGeometry(1, 16, 10);
 const darkFace = new THREE.MeshBasicMaterial({ color: 0x502b48 });
 const smileCurve = new THREE.QuadraticBezierCurve3(

@@ -20,6 +20,7 @@ import { freeArm } from './arm.js';
 import { buildSleigh } from './sleigh.js';
 import { createFlag, flagColor } from './flag.js';
 import { cacheModel } from './merge.js';
+import { surface } from '../look/look.js';
 
 const DECALS = { sword: swordDrawing, footprint: footprintDrawing, flight: flightDrawing, snowflake: snowflakeDrawing, paw: pawDrawing, sun: sunDrawing, lightning: lightningDrawing };
 
@@ -50,7 +51,7 @@ export const copyKart = cacheModel((h) => {
   addMesh(body, box(0.2, 0.16, 0.7), 0x3c4260, 0.95, 0.6, -1.8); // Holds the flagpole.
 
   if (h.decal) {
-    const photo = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1.06).scale(h.decalSize ?? 1, h.decalSize ?? 1, 1), new THREE.MeshLambertMaterial({ map: (DECALS[h.decal] ?? heroPortrait)(h), transparent: true }));
+    const photo = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1.06).scale(h.decalSize ?? 1, h.decalSize ?? 1, 1), surface({ map: (DECALS[h.decal] ?? heroPortrait)(h), transparent: true }));
     photo.position.set(0, 1.19, 1.25); // Lies flat on the hood.
     photo.rotation.x = -Math.PI / 2;
     body.add(photo);
@@ -78,10 +79,10 @@ export const copyKart = cacheModel((h) => {
     }
   }
 
-  if (h.ptero) applyDecal(new THREE.MeshLambertMaterial({ map: flightDrawing(h), transparent: true }), 0.92, 0.92, 0, 1.36, -1.335, 0, Math.PI); // Behind the seat.
+  if (h.ptero) applyDecal(surface({ map: flightDrawing(h), transparent: true }), 0.92, 0.92, 0, 1.36, -1.335, 0, Math.PI); // Behind the seat.
 
   if (h.judoFighter) {
-    const letters = new THREE.MeshLambertMaterial({ map: judoLettering(), transparent: true });
+    const letters = surface({ map: judoLettering(), transparent: true });
     for (const l of [-1, 1]) applyDecal(letters, 1.04, 0.52, l * 1.062, 0.985, 0.05, 0, (l * Math.PI) / 2); // On the doors.
   }
 

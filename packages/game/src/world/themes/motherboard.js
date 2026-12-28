@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { createSeededRandom, lambert, paintwork } from '../workshop.js';
+import { createSeededRandom, paintwork } from '../workshop.js';
 import { createRoad, createStartGate } from '../road.js';
 import { indexQuads, pack } from './stars-kit.js';
 import { FAN, buildSky, sky } from './motherboard-sky.js';
 import { buildParts } from './motherboard-parts.js';
 import { buildLandmarks, gateColumn } from './motherboard-landmarks.js';
 import { GROUND, BLACK, INK, IVORY, GOLD, BLUE, AQUA, WHITE, METAL, WAVE, block, hose, part, assemble, computerMaterial } from './motherboard-kit.js';
+import { surface } from '../../look/look.js';
 
 export { sky };
 
@@ -205,7 +206,7 @@ export function* build(group, T) {
   yield;
   const map = boardTexture(luck);
   map.repeat.set(17, 17);
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2), lambert({ map }));
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2), surface({ map }));
   board.name = 'Solder mask';
   board.position.y = GROUND;
   board.receiveShadow = true;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { shape, createSeededRandom } from '../workshop.js';
+import { surface } from '../../look/look.js';
 
 // Shared parts of the outpost: its colors, its worn materials and the geometry the other files build with.
 export const GUNMETAL = 0x565d66, DARK = 0x2a2d33, STEEL = 0x8b9098, BONE = 0xcfc8b6, RUST = 0x8c4a2f, SAND = 0xa89272, OLIVE = 0x666a48,
@@ -38,7 +39,7 @@ function grimeTexture() {
 // A lit material with hull plates, panel seams and grime, computed from the model's own coordinates.
 // Plates are `plate` meters wide. Closed shapes need only their front faces.
 export function worn(plate = 1.4, options) {
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...options });
+  const material = surface({ vertexColors: true, flatShading: true, ...options });
   const grime = grimeTexture();
   material.onBeforeCompile = (program) => {
     program.uniforms.plate = { value: plate };

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { createSeededRandom, replay, scatter, paintwork, roadsidePoints, offTrackPoints, BALL, SMALL_BALL, lambert } from '../workshop.js';
+import { createSeededRandom, replay, scatter, paintwork, roadsidePoints, offTrackPoints, BALL, SMALL_BALL } from '../workshop.js';
 import { createRoad, createStartGate, barrierWallPositions } from '../road.js';
 import { HORIZON, buildCandySky } from './candy-sky.js';
+import { surface } from '../../look/look.js';
 
 // Candy world with pink frosting ground, a chocolate road, and giant sweets along the sides.
 // The light comes from beside the start line, so the gate and the faces on the podium stay bright.
@@ -23,7 +24,7 @@ const stripes = (a, b) => paintwork(64, 64, (x) => {
   x.fillStyle = b;
   for (const d of [-64, 0, 64]) { x.beginPath(); x.moveTo(d, 64); x.lineTo(d + 32, 64); x.lineTo(d + 96, 0); x.lineTo(d + 64, 0); x.fill(); }
 }, { repeats: true });
-const striped = (a, b, timesX, timesY) => { const t = stripes(a, b); t.repeat.set(timesX, timesY); return lambert({ map: t }); };
+const striped = (a, b, timesX, timesY) => { const t = stripes(a, b); t.repeat.set(timesX, timesY); return surface({ map: t }); };
 
 export function* build(group, T) {
   const luck = createSeededRandom(23);
@@ -38,18 +39,18 @@ export function* build(group, T) {
     },
   });
   yield;
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(900, 40), lambert({ color: 0xffc3dc }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(900, 40), surface({ color: 0xffc3dc }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND;
   group.add(ground);
   // Chocolate lakes and patches of icing.
   const spots = offTrackPoints(T, luck, { howMany: 26, clearance: 24 }).map((m, i) => ({ ...m, y: GROUND + 0.05, l: luck.between(11, 20), a: 0.12, p: luck.between(9, 17), steering: luck() * 3, tint: [0x8a5234, 0xfff0d6, 0xd6f3e6][i % 3] }));
-  replay(group, new THREE.CylinderGeometry(1, 1, 1, 26), lambert(), spots);
+  replay(group, new THREE.CylinderGeometry(1, 1, 1, 26), surface(), spots);
   yield;
   // A barrier wall of small candies.
-  replay(group, SMALL_BALL, lambert({ emissive: 0xffffff, emissiveIntensity: 0.05 }), barrierWallPositions(T, 4, 0.35).map((m) => ({ ...m, l: 0.95, a: 0.85, tint: HAPPY_THEMES[m.number % 6] })));
+  replay(group, SMALL_BALL, surface({ emissive: 0xffffff, emissiveIntensity: 0.05 }), barrierWallPositions(T, 4, 0.35).map((m) => ({ ...m, l: 0.95, a: 0.85, tint: HAPPY_THEMES[m.number % 6] })));
   yield;
   // Gumdrop hills in the distance.
-  replay(group, new THREE.SphereGeometry(1, 22, 10, 0, 6.284, 0, 1.6), lambert(), offTrackPoints(T, luck, { howMany: 34, area: 430, clearance: 34 }).map((m) => { const l = luck.between(12, 24); return { ...m, y: GROUND - 0.2, l, a: l * luck.between(0.55, 0.95), tint: luck.one([0xff9cc0, 0xb9f0c6, 0xffdf94, 0xc9b6ff, 0xa9e4ff]) }; }));
+  replay(group, new THREE.SphereGeometry(1, 22, 10, 0, 6.284, 0, 1.6), surface(), offTrackPoints(T, luck, { howMany: 34, area: 430, clearance: 34 }).map((m) => { const l = luck.between(12, 24); return { ...m, y: GROUND - 0.2, l, a: l * luck.between(0.55, 0.95), tint: luck.one([0xff9cc0, 0xb9f0c6, 0xffdf94, 0xc9b6ff, 0xa9e4ff]) }; }));
   yield;
 
   // Alternate the sweets along the track.
@@ -59,9 +60,9 @@ export function* build(group, T) {
   slots.forEach((v, i) => candy[types[(i * 5 + (i >> 3)) % types.length]].push(v));
   offTrackPoints(T, luck, { howMany: 60, clearance: 22 }).forEach((l, i) => candy[types[i % types.length]].push({ ...l, y: GROUND, steering: luck() * 6, size: luck.between(1.3, 2) }));
 
-  const cylinder = new THREE.CylinderGeometry(1, 1, 1, 10), wheel = new THREE.CylinderGeometry(1, 1, 1, 24), white = lambert({ color: 0xffffff });
+  const cylinder = new THREE.CylinderGeometry(1, 1, 1, 10), wheel = new THREE.CylinderGeometry(1, 1, 1, 24), white = surface({ color: 0xffffff });
   for (const [n, [a, b]] of [['#ff4f7b', '#fff4f8'], ['#35b8ff', '#fff7c9'], ['#9b5bf0', '#ffd0ee'], ['#ff8a2b', '#fff3b8']].entries()) {
-    const face = lambert({ map: spiral(a, b) }), edgeLip = lambert({ color: a });
+    const face = surface({ map: spiral(a, b) }), edgeLip = surface({ color: a });
     yield* scatter(group, [
       { geo: cylinder, material: white, y: 5, l: 0.32, a: 10 },
       { geo: wheel, material: [edgeLip, face, face], y: 11.6, rx: Math.PI / 2, l: 3.7, a: 1.1 },
@@ -75,7 +76,7 @@ export function* build(group, T) {
   // Wrapped candy lying on the ground.
   const cone = new THREE.ConeGeometry(1, 1, 12, 1, true);
   for (const n of [0, 1, 2]) {
-    const pair = [['#ff4f7b', '#ffffff'], ['#2fbf71', '#f4ffd9'], ['#ffb01f', '#fff6d8']][n], wrapper = lambert({ color: pair[0], side: THREE.DoubleSide });
+    const pair = [['#ff4f7b', '#ffffff'], ['#2fbf71', '#f4ffd9'], ['#ffb01f', '#fff6d8']][n], wrapper = surface({ color: pair[0], side: THREE.DoubleSide });
     yield* scatter(group, [
       { geo: new THREE.SphereGeometry(1, 14, 9), material: striped(...pair, 4, 2), l: 3, a: 2.5, p: 2.5, y: 2.3 },
       { geo: cone, material: wrapper, x: -3.7, y: 2.3, rz: -Math.PI / 2, l: 1.7, a: 2.6 },
@@ -113,7 +114,7 @@ export function* build(group, T) {
   ], candy.cupcake.map((d, i) => ({ ...d, cream: [0xfff6e6, 0xffc0da, 0xc7f2dd][i % 3] })));
   yield;
   // Small candies scattered on the ground.
-  replay(group, SMALL_BALL, lambert(), roadsidePoints(T, luck, { each: 5, fromOffset: 4, until: 24, clearance: 4 }).map((m, i) => ({ ...m, y: GROUND + 0.3, l: luck.between(0.5, 1.1), a: 0.5, tint: HAPPY_THEMES[i % 6] })));
+  replay(group, SMALL_BALL, surface(), roadsidePoints(T, luck, { each: 5, fromOffset: 4, until: 24, clearance: 4 }).map((m, i) => ({ ...m, y: GROUND + 0.3, l: luck.between(0.5, 1.1), a: 0.5, tint: HAPPY_THEMES[i % 6] })));
   yield;
   group.userData.animate = yield* buildCandySky(group, T, luck);
   yield;

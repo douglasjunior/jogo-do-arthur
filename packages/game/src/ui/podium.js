@@ -9,6 +9,7 @@ import { box, addMesh } from '../kart/parts.js';
 import { createStandingDriver } from '../kart/driver-standing.js';
 import { createTrophy, metalColor } from './trophy.js';
 import { sounds } from '../sound/sound.js';
+import { look } from '../look/look.js';
 
 const TROPHY_DURATION = 3.4; // Seconds to show the trophy by itself.
 const STEPS = { 1: { x: 0, a: 2.3 }, 2: { x: -3, a: 1.55 }, 3: { x: 3, a: 1 } };
@@ -188,5 +189,5 @@ export function drawPodium(dt, width, height) {
   illuminate(stage.position);
   render.setViewport(0, 0, width, height);
   render.setScissor(0, 0, width, height);
-  render.render(scene, camera);
+  look.draw(render, scene, camera);
 }

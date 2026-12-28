@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import { N } from './track.js';
 import { CURB_WIDTH } from './tracks.js';
-import { CUBE, lambert } from './workshop.js';
+import { CUBE } from './workshop.js';
 import { MAX_KARTS, startPosition } from '../race/grid.js';
+import { surface } from '../look/look.js';
 
 // A painted starting slot: a line across the kart's nose and a short one along each side, open at the back.
 const SLOT = { front: 3, wide: 4.6, side: 2.4, thick: 0.28 };
 
 // The road is made of long strips. The theme supplies colors as functions of the track segment.
 export function* createRoad(group, T, colors) {
-  const { pos, right, grassWidths, ROAD_HALF_WIDTH: M } = T, material = lambert({ vertexColors: true, side: THREE.DoubleSide });
+  const { pos, right, grassWidths, ROAD_HALF_WIDTH: M } = T, material = surface({ vertexColors: true, side: THREE.DoubleSide });
   let v = [], c = [];
   const q = [0, 1, 2, 3].map(() => new THREE.Vector3()), cr = new THREE.Color();
   // d is the distance from the center, either constant or a function of the segment.
@@ -108,7 +109,7 @@ export function createStartGate(group, T, column, [light, dark]) {
   for (const l of [-1, 1]) column(gate, l * center, l);
   const wide = (center * 2 + 1.7) / 13;
   for (let i = 0; i < 26; i++) {
-    const b = new THREE.Mesh(CUBE, lambert({ color: (i % 13 + (i > 12)) % 2 ? light : dark }));
+    const b = new THREE.Mesh(CUBE, surface({ color: (i % 13 + (i > 12)) % 2 ? light : dark }));
     b.scale.set(wide, 1.2, 1.2);
     b.position.set(((i % 13) - 6) * wide, 12 + (i > 12 ? 1.2 : 0), 0);
     gate.add(b);

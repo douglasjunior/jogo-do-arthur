@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { flamesOnSkin } from './paintwork-rock.js';
+import { surface } from '../look/look.js';
 
 const geos = new Map(), mats = new Map();
 export const box = (x, y, z) => {
@@ -9,7 +10,7 @@ export const box = (x, y, z) => {
   return geos.get(k);
 };
 export const materialForColor = (c) => {
-  if (!mats.has(c)) mats.set(c, new THREE.MeshLambertMaterial({ color: c }));
+  if (!mats.has(c)) mats.set(c, surface({ color: c }));
   return mats.get(c);
 };
 export const cylinder = new THREE.CylinderGeometry(1, 1, 1, 40).rotateZ(Math.PI / 2);

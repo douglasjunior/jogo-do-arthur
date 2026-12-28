@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { createSeededRandom, replay, shape, vertexColored, paintwork, roadsidePoints, offTrackPoints, distanceToTrack, BALL, SMALL_BALL, lambert } from '../workshop.js';
+import { createSeededRandom, replay, shape, vertexColored, paintwork, roadsidePoints, offTrackPoints, distanceToTrack, BALL, SMALL_BALL } from '../workshop.js';
 import { createRoad, createStartGate, barrierWallPositions } from '../road.js';
 import { N, MIN_GRASS as G } from '../track.js';
 import { NORTH_POLE_CROSSINGS } from '../layouts.js';
+import { surface } from '../../look/look.js';
 
 // North Pole night with snow, stars, northern lights, houses with blinking lights, reindeer, and ice tunnels.
 export const sky = { backgroundColor: 0x14235c, fogColor: 0x2a4488, fogNear: 110, fogFar: 430, high: 0xc4d4ff, low: 0x5a6cb0, light: 1.75, sunIntensity: 1.3, sunColor: 0xcfdcff };
@@ -286,7 +287,7 @@ export function* build(group, T) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
     g.computeVertexNormals();
-    group.add(new THREE.Mesh(g, lambert({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x2c4a94, emissiveIntensity: 0.55 })));
+    group.add(new THREE.Mesh(g, surface({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x2c4a94, emissiveIntensity: 0.55 })));
     yield;
     const arches = Math.round((until - fromOffset) / 7);
     for (let k = 0; k <= arches; k++) {
@@ -315,12 +316,12 @@ export function* build(group, T) {
   });
   const outsideLoops = (v) => trees.every((q) => Math.hypot(v.x - q.x, v.z - q.z) > 17);
   // Snowy ground, drifts, and mountains in the distance.
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(520, 40), lambert({ color: 0xe9f0ff }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(520, 40), surface({ color: 0xe9f0ff }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND;
   group.add(ground);
   yield;
   const drifts = offTrackPoints(T, luck, { howMany: 46, area: 330, clearance: 17 }).filter(outsideLoops).map((m) => { const l = luck.between(8, 16); return { ...m, y: GROUND - 0.5, l, a: l * luck.between(0.16, 0.34), p: l * luck.between(0.8, 1.2) }; });
-  replay(group, BALL, lambert(), drifts);
+  replay(group, BALL, surface(), drifts);
   yield;
   const peaks = Array.from({ length: 30 }, (_, i) => { const a = (i / 30) * 6.283 + luck() * 0.15, r = luck.between(340, 400), l = luck.between(38, 66); return { x: Math.cos(a) * r, z: Math.sin(a) * r, y: GROUND - 2, l, a: l * luck.between(0.8, 1.35), steering: luck() * 3 }; });
   replay(group, shape([{ geo: new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0), tint: 0x7f95cf }, { geo: new THREE.ConeGeometry(0.47, 0.46, 7).translate(0, 0.775, 0), tint: 0xffffff }]), vertexColored(), peaks);
@@ -328,7 +329,7 @@ export function* build(group, T) {
 
   // Snowdrifts line the edge with a light every so often.
   const barrierWall = barrierWallPositions(T, 4, 0.2);
-  replay(group, SMALL_BALL, lambert(), barrierWall.map((m) => ({ ...m, l: 0.95, a: 0.75, p: 2.35 })));
+  replay(group, SMALL_BALL, surface(), barrierWall.map((m) => ({ ...m, l: 0.95, a: 0.75, p: 2.35 })));
   barrierWall.forEach((m) => { if (m.number % 2) keepAwake(m.number >> 1, m.x, m.y + 0.85, m.z, 0.24); });
   yield;
 
@@ -362,7 +363,7 @@ export function* build(group, T) {
     else pines.push({ ...l, steering: luck() * 6, l: luck.between(1.3, 2.5) });
   });
   yield;
-  replay(group, new THREE.CylinderGeometry(1, 1.35, 1, 14), lambert(), hills);
+  replay(group, new THREE.CylinderGeometry(1, 1.35, 1, 14), surface(), hills);
   replay(group, pineModel(), vertexColored(), pines);
   yield;
   const paintworks = [[0x9a5a36, 0xc92f3a], [0xb8483c, 0x2f7d4f], [0x4f7a9a, 0xe0a030]];
@@ -415,7 +416,7 @@ export function* build(group, T) {
   // Candy canes hold up the start banner.
   createStartGate(group, T, (gate, x) => {
     for (let i = 0; i < 8; i++) {
-      const b = new THREE.Mesh(trunk, lambert({ color: i % 2 ? 0xe0283a : 0xffffff }));
+      const b = new THREE.Mesh(trunk, surface({ color: i % 2 ? 0xe0283a : 0xffffff }));
       b.scale.set(0.95, 1.5, 0.95); b.position.set(x, 0.75 + i * 1.5, 0); b.castShadow = true;
       gate.add(b);
     }

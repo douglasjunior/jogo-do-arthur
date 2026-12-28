@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { $ } from '../util.js';
 import { current, useTrack } from './track.js';
+import { look } from '../look/look.js';
 import { buildWorldUntil, worldSky, worldGroup } from './scenery.js';
 
 export const screen = $('screen');
 export const render = new THREE.WebGLRenderer({ canvas: screen, antialias: true });
-render.shadowMap.enabled = true;
-render.shadowMap.type = THREE.PCFShadowMap;
+look.prepare(render);
 
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color();
@@ -34,13 +34,11 @@ export function showTrack(i) {
   if (world) scene.remove(world);
   world = worldGroup(i);
   scene.add(world);
-  const { backgroundColor, fogColor, fogNear, fogFar, high, low, light = 2.1, sunIntensity = 2.4, sunColor = 0xfff1d0, sunOffset: offset = [35, 70, 25] } = worldSky(i);
+  const sky = worldSky(i), { backgroundColor, fogColor, fogNear, fogFar, sunOffset: offset = [35, 70, 25] } = sky;
   scene.background.setHex(backgroundColor);
   scene.fog.color.setHex(fogColor);
   scene.fog.near = fogNear; scene.fog.far = fogFar;
-  skyLight.color.setHex(high); skyLight.groundColor.setHex(low);
-  skyLight.intensity = light;
-  sun.intensity = sunIntensity; sun.color.setHex(sunColor);
+  look.light(scene, { skyLight, sun }, sky);
   sunOffset.set(...offset);
 }
 showTrack(current);

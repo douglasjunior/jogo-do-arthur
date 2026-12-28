@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { BALL, CUBE, lambert, replay, shape } from '../workshop.js';
+import { BALL, CUBE, replay, shape } from '../workshop.js';
 import { newFrame } from '../track.js';
 import { cloudMaterial, puff } from './clouds-scenery.js';
+import { surface } from '../../look/look.js';
 
-const TOY = lambert({ vertexColors: true, emissive: 0xffeeee, emissiveIntensity: 0.07 });
+const TOY = surface({ vertexColors: true, emissive: 0xffeeee, emissiveIntensity: 0.07 });
 const POST = new THREE.CylinderGeometry(1, 1, 1, 12);
 const ROOF = new THREE.LatheGeometry([
   new THREE.Vector2(0, 0), new THREE.Vector2(1, 0), new THREE.Vector2(0.98, 0.13),
@@ -125,7 +126,7 @@ function* castle(group, sites) {
     ], 3));
     cloth.setIndex([0, 2, 1, 0, 3, 2, 2, 3, 5, 2, 5, 4]);
     cloth.computeVertexNormals();
-    const flag = new THREE.Mesh(cloth, lambert({ color: flagTint, side: THREE.DoubleSide }));
+    const flag = new THREE.Mesh(cloth, surface({ color: flagTint, side: THREE.DoubleSide }));
     flag.position.set(tx, h + roofHeight + 1.24, tz);
     flags.push(flag);
     island.add(flag);
