@@ -112,6 +112,19 @@ describe('online race start', () => {
     expect(devices.bia.online.untilGreen()).toBe(devices.host.online.untilGreen());
   });
 
+  it('shows everyone who burns rubber before the green light', () => {
+    const { devices, attach, run } = createRoom();
+    ['host', 'ana', 'bia'].forEach(attach);
+    devices.ana.karts[4].burnout = true;
+    run(0.5);
+    const seenBy = (name) => [4, 5].map((id) => devices[name].online.burnsOut(devices[name].karts[id]));
+    expect(seenBy('host')).toEqual([true, false]);
+    expect(seenBy('bia')).toEqual([true, false]);
+    devices.ana.karts[4].burnout = false;
+    run(0.5);
+    expect(seenBy('bia')).toEqual([false, false]);
+  });
+
   it('starts without a slow device, drives its kart, and hands it over when the device is ready', () => {
     const { devices, attach, run } = createRoom();
     attach('host');
@@ -171,7 +184,7 @@ describe('online race motion', () => {
     const { devices, start, run, now } = createRoom();
     start();
     const { online, karts } = devices.host, before = karts[5].s;
-    const fake = { control: 0, s: 900, d: 0, a: 0, v: 0, h: 0, turbo: false, guided: false, steering: 0, lap: 1, finished: 6 };
+    const fake = { control: 0, s: 900, d: 0, a: 0, v: 0, h: 0, turbo: false, guided: false, burnout: false, steering: 0, lap: 1, finished: 6 };
     online.receive('ana', 'state', wrapRace(7, 1, 0, 'data', encodeClientMotion({ race: 7, time: now(), karts: [{ ...fake, id: 5 }] })));
     online.receive('bia', 'state', wrapRace(7, 1, 0, 'data', encodeClientMotion({ race: 8, time: now(), karts: [{ ...fake, id: 5 }] })));
     online.receive('bia', 'state', wrapRace(7, 1, 0, 'data', encodeClientMotion({ race: 7, time: now() + 60_000, karts: [{ ...fake, id: 5 }] })));
@@ -188,7 +201,7 @@ describe('online race motion', () => {
     const { devices, start, now } = createRoom(undefined, undefined, { grid });
     start();
     const { online, karts } = devices.host;
-    const kart = { ...karts[4], lap: 2, turbo: false, guided: false, control: 0 };
+    const kart = { ...karts[4], lap: 2, turbo: false, guided: false, burnout: false, control: 0 };
     const partial = encodeClientMotion({ race: 7, time: now() + 1, karts: [kart] }, grid.length);
     online.receive('ana', 'state', wrapRace(7, 1, 0, 'data', partial));
     expect(karts[4].lap).toBe(1);
@@ -196,7 +209,7 @@ describe('online race motion', () => {
 
   it('does nothing with karts before this device has built them', () => {
     const { devices, attach, now } = createRoom();
-    const { host, ana } = devices, motion = { id: 3, control: 0, s: 1, d: 0, a: 0, v: 0, h: 0, turbo: false, guided: false, steering: 0, lap: 1, finished: 0 };
+    const { host, ana } = devices, motion = { id: 3, control: 0, s: 1, d: 0, a: 0, v: 0, h: 0, turbo: false, guided: false, burnout: false, steering: 0, lap: 1, finished: 0 };
     ana.online.update();
     ana.online.share(1);
     ana.online.receive('host', 'state', wrapRace(7, 1, 0, 'data', encodeHostMotion({ race: 7, time: now(), karts: hostSamples(motion) })));
@@ -272,7 +285,7 @@ describe('online race finish', () => {
     const { devices, start, run, now } = createRoom();
     start();
     run(0.2);
-    const old = { control: 0, s: 1, d: 0, a: 0, v: 0, h: 0, turbo: false, guided: false, steering: 0, lap: 1, finished: 1 };
+    const old = { control: 0, s: 1, d: 0, a: 0, v: 0, h: 0, turbo: false, guided: false, burnout: false, steering: 0, lap: 1, finished: 1 };
     devices.ana.online.receive('host', 'state', wrapRace(7, 1, 0, 'data', encodeHostMotion({ race: 7, time: now() - 5000, karts: hostSamples(old, [{ ...old, id: 3 }, { ...old, id: 4, finished: 2 }]) })));
     expect(devices.ana.karts[3].finished).toBe(0);
     expect(devices.ana.karts[4].finished).toBe(0);
@@ -636,7 +649,7 @@ describe('race recovery', () => {
     start();
     run(1);
     const { ana, bia } = devices;
-    const kart = { ...ana.karts[4], s: ana.karts[4].s + 40, lap: 2, control: 1, turbo: false, guided: true };
+    const kart = { ...ana.karts[4], s: ana.karts[4].s + 40, lap: 2, control: 1, turbo: false, guided: true, burnout: false };
     for (const { online } of [ana, bia]) online.receive('host', 'state', wrapRace(7, 1, 0, 'data', encodeHostMotion({ race: 7, time: now() + 1, karts: hostSamples(kart) })));
     elect('bia', 2);
     expect(ana.karts[4].s).toBeCloseTo(kart.s, 1);
@@ -749,7 +762,7 @@ describe('recovery boundaries', () => {
     ana.online.receive('host', 'events', new Uint8Array(1));
     elect('ana', 2);
     const motion = encodeClientMotion({ race: 7, time: now(),
-      karts: [{ ...host.karts[3], control: 4, guided: false, turbo: false }] });
+      karts: [{ ...host.karts[3], control: 4, guided: false, burnout: false, turbo: false }] });
     const forged = new Uint8Array(motion.length + 16);
     forged.set(motion, 16);
     const ack = () => ana.online.receive('host', 'events', wrapRace(7, 2, 0, 'ack', forged));

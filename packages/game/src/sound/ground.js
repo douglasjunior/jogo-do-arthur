@@ -83,7 +83,7 @@ export function createGroundSounds(ctx, exit) {
       const [voice, volume] = voices[kind];
       let level = 0, speed = 0;
       for (const k of karts) {
-        const v = Math.abs(k.speed), heard = k.ground[kind] * Math.min(1, v / FULL_SPEED) * (k.local ? 1 : RIVAL_VOLUME * loudness(k.distance, RANGE));
+        const v = k.tireSpeed, heard = k.ground[kind] * Math.min(1, v / FULL_SPEED) * (k.local ? 1 : RIVAL_VOLUME * loudness(k.distance, RANGE));
         if (heard > level) { level = heard; speed = v; }
       }
       voice(level > 0.02 ? level * volume : 0, speed);

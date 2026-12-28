@@ -39,6 +39,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/race/camera-follow.js` | How the view behind a kart follows it: only where the kart points, never the road, and slowly when it zigzags |
 | `src/race/camera.js` | What each player sees. Past the finish line the kart drives on by itself, the camera circles it inside the track limits, large loose letters show the place, and the touch controls leave once everyone on the device has arrived |
 | `src/race/drift.js` | When the tires slip, with smoke and a squeal: a hard turn held for a moment, above 70% of the top speed and on the asphalt. It never changes how the kart drives, and each device works it out for every kart |
+| `src/race/burnout.js` | Holding the accelerator before the green light spins the back wheels in place, with smoke, a squeal and vibration. It never moves the kart or changes the launch boost. Only people do it, and online everyone sees it |
 | `src/race/grid.js` | Kart counts, start positions and the draw of the rivals |
 | `src/race/snapshot.js` | Capturing and restoring race state |
 | `src/net/` | Room WebSocket client (`room.js`), WebRTC links (`link.js`, `path.js`), clock sync (`clock.js`), session (`session.js`), full-state encoding (`messages.js`), and the online race (see [Online race](#online-race)) |

@@ -6,6 +6,7 @@ import { giantScale, recoveryScale } from '../powers/transformations.js';
 import { puff } from '../world/smoke.js';
 import { race } from './state.js';
 import { updateDrift } from './drift.js';
+import { SPIN, updateBurnout } from './burnout.js';
 import { CELEBRATION_DURATION } from '../powers/transformations.js';
 import { RAISED } from '../kart/arm.js';
 
@@ -70,13 +71,24 @@ function wheelRotation(v, radius, dt) {
 
 // Smoke comes out from under the two back wheels.
 const SMOKE_RATE = 50, BACK_WHEEL = { side: 1.3, back: 1.5 }; // Puffs per second from each wheel, and meters.
-function smokeTires(k, level, dt) {
+function smokeTires(k, level, dt, speed = k.v) {
   const g = k.m.group, scale = giantScale(k);
-  velocity.copy(forward).multiplyScalar(k.v);
+  velocity.copy(forward).multiplyScalar(speed);
   for (const side of [-1, 1]) {
     if (Math.random() > SMOKE_RATE * level * dt) continue;
     puff(tire.set(side * BACK_WHEEL.side, 0.3, -BACK_WHEEL.back).applyMatrix4(g.matrixWorld), velocity, 0.8 * scale);
   }
+}
+
+// The back wheels spin and push the smoke behind them, and the kart shakes while it waits.
+const SMOKE_SPEED = -5, SQUAT = 0.035, SHAKE = 0.012; // Meters per second, and radians.
+export function burnRubber(k, dt) {
+  const level = updateBurnout(k, dt), m = k.m;
+  if (!level) return;
+  m.wheels.forEach((r) => { if (!m.forward.includes(r.parent)) r.rotation.x += wheelRotation(SPIN * level, r.parent.position.y, dt); });
+  m.body.rotation.x -= SQUAT * level;
+  m.body.rotation.z += Math.sin(race.clock * 70 + k.id) * SHAKE * level;
+  smokeTires(k, level, dt, k.v + SMOKE_SPEED);
 }
 
 export function applyPaintwork(k, dt) {

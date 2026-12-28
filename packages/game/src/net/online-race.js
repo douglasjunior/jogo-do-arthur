@@ -289,9 +289,9 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
   function sample(slot, id) {
     const { lap, finished, driver, rocket } = slot.kart;
     const remote = driver === 'remote' ? slot.motion.target() : null;
-    const { s, d, a, v, h, turbo, steering } = remote ?? slot.kart;
+    const { s, d, a, v, h, turbo, steering, burnout } = remote ?? slot.kart;
     const guided = rocket > 0 || (driver === 'remote' ? remote?.guided ?? true : driver === 'bot' || finished > 0);
-    return { id, control: recovery.isHost ? control.control(id) : slot.control, s, d, a, v, h: slot.kart.tumble ? 0 : h, turbo: turbo > 0, steering, guided, lap, finished };
+    return { id, control: recovery.isHost ? control.control(id) : slot.control, s, d, a, v, h: slot.kart.tumble ? 0 : h, turbo: turbo > 0, burnout: !!burnout, steering, guided, lap, finished };
   }
 
   function receiveDevice(from, { time, karts }) {
@@ -437,6 +437,9 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
       if (!motion) return;
       kart.turbo = motion.turbo ? FLAME : Math.max(0, kart.turbo - dt);
     },
+
+    // Whether the wheels of a kart from another device spin in place before the green light.
+    burnsOut: (kart) => !!slots[kart.id].motion.target()?.burnout,
 
     // A kart simulated here crossed the finish line some time ago.
     crossed(kart, ago) {

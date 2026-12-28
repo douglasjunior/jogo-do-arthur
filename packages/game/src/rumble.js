@@ -6,6 +6,7 @@ import { groundUnder } from './sound/ground.js';
 import { hasOrbit } from './powers/types.js';
 import { TRANSFORMATION_DURATION } from './powers/transformations.js';
 import { driftOf } from './race/drift.js';
+import { burnoutOf } from './race/burnout.js';
 
 // [strength from 0 to 1, milliseconds]. The worse it is for the player, the stronger. Bumps add the force of the impact.
 const HITS = {
@@ -66,7 +67,7 @@ function newHit(now, before, time) {
 function lastingStrength(k, now) {
   if (now.tumble) return LASTING.air;
   const ground = groundUnder(k), speed = Math.abs(k.v), moving = speed < SLOW ? 0 : 0.6 + 0.4 * Math.min(1, speed / TURBO_SPEED);
-  return Math.max(now.rocket && LASTING.rocket, now.turbo > 0 && LASTING.turbo, driftOf(k) > 0.3 && LASTING.skid,
+  return Math.max(now.rocket && LASTING.rocket, now.turbo > 0 && LASTING.turbo, Math.max(driftOf(k), burnoutOf(k)) > 0.3 && LASTING.skid,
     moving * (ground.curb && LASTING.curb), moving * (ground.grass > 0 && LASTING.grass));
 }
 

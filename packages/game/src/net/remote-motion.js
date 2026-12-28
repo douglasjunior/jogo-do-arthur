@@ -102,6 +102,7 @@ export function createRemoteMotion({
         h: Math.max(0, sample.h),
         turbo: Boolean(sample.turbo),
         guided: Boolean(sample.guided),
+        burnout: Boolean(sample.burnout),
       };
 
       if (hostNow !== undefined) {

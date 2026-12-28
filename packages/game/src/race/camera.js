@@ -10,7 +10,7 @@ import { giantScale } from '../powers/transformations.js';
 import { drawPodium } from '../ui/podium.js';
 import { scaleNameTag } from '../ui/name-tag.js';
 import { race } from './state.js';
-import { applyPaintwork } from './animation.js';
+import { applyPaintwork, burnRubber } from './animation.js';
 import { newView, followView } from './camera-follow.js';
 import { look } from '../look/look.js';
 
@@ -169,7 +169,10 @@ export function draw(dt) {
     });
     return;
   }
-  race.karts.forEach((k) => applyPaintwork(k, race.state === 'paused' || race.state === 'countdown' ? 0 : dt));
+  race.karts.forEach((k) => {
+    applyPaintwork(k, race.state === 'paused' || race.state === 'countdown' ? 0 : dt);
+    if (race.state !== 'paused') burnRubber(k, dt);
+  });
   race.minimap();
   // With nothing left to steer, the touch controls leave the screen.
   document.body.classList.toggle('arrived', race.locals.every(hasArrived));

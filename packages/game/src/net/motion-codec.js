@@ -14,6 +14,7 @@ const MAX_CONTROL = 255;
 const MAX_LAP = 9;
 const FLAG_TURBO = 1;
 const FLAG_GUIDED = 2; // A bot steers toward a line instead of turning freely.
+const FLAG_BURNOUT = 4; // The wheels spin in place before the green light.
 const S_MIN = -100_000; // A player can drive the wrong way around the track.
 const S_MAX = 100_000;
 const RECEIVED_S_LIMIT = 99_000; // Leaves room for the prediction to move on before the kart is sent again.
@@ -50,7 +51,7 @@ function writeHeader(view, kind, race, time, count, size) {
 function writeCommonKart(view, offset, kart, size) {
   assertValid(isIntInRange(kart.id, 0, size - 1), 'Kart id out of range.');
   assertValid(isIntInRange(kart.control, 0, MAX_CONTROL), 'Control number out of range.');
-  assertValid(typeof kart.turbo === 'boolean' && typeof kart.guided === 'boolean', 'Flags must be boolean.');
+  assertValid(typeof kart.turbo === 'boolean' && typeof kart.guided === 'boolean' && typeof kart.burnout === 'boolean', 'Flags must be boolean.');
   assertValid(isFiniteInRange(kart.s, S_MIN, S_MAX), 'Track progress s out of range.');
   assertValid(isFiniteInRange(kart.d, -D_LIMIT, D_LIMIT), 'Lateral offset d out of range.');
   assertValid(isFiniteInRange(kart.a, -A_LIMIT, A_LIMIT), 'Angle a out of range.');
@@ -60,7 +61,7 @@ function writeCommonKart(view, offset, kart, size) {
 
   view.setUint8(offset, kart.id);
   view.setUint8(offset + 1, kart.control);
-  view.setUint8(offset + 2, (kart.turbo ? FLAG_TURBO : 0) | (kart.guided ? FLAG_GUIDED : 0));
+  view.setUint8(offset + 2, (kart.turbo ? FLAG_TURBO : 0) | (kart.guided ? FLAG_GUIDED : 0) | (kart.burnout ? FLAG_BURNOUT : 0));
   view.setFloat32(offset + 3, kart.s, true);
   view.setFloat32(offset + 7, kart.d, true);
   view.setFloat32(offset + 11, kart.a, true);
@@ -140,7 +141,7 @@ export function decodeMotion(bytes, expectedSize) {
     const rawHeight = view.getUint16(offset + 21, true);
 
     if (id >= size || seen.has(id)) return null;
-    if ((flags & ~(FLAG_TURBO | FLAG_GUIDED)) !== 0) return null;
+    if ((flags & ~(FLAG_TURBO | FLAG_GUIDED | FLAG_BURNOUT)) !== 0) return null;
     if (!isFiniteInRange(s, -RECEIVED_S_LIMIT, RECEIVED_S_LIMIT)) return null;
     if (!isFiniteInRange(d, -D_LIMIT, D_LIMIT)) return null;
     if (!isFiniteInRange(a, -A_LIMIT, A_LIMIT)) return null;
@@ -155,6 +156,7 @@ export function decodeMotion(bytes, expectedSize) {
       control,
       turbo: (flags & FLAG_TURBO) !== 0,
       guided: (flags & FLAG_GUIDED) !== 0,
+      burnout: (flags & FLAG_BURNOUT) !== 0,
       s,
       d,
       a,
