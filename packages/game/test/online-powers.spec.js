@@ -4,7 +4,7 @@ import { KIND_POWERS, decodePowers, encodePowers } from '../src/net/power-codec.
 import { decodeEvent, encodeEvent } from '../src/net/race-events.js';
 import { decodeMotion } from '../src/net/motion-codec.js';
 import { BIG_JUMP, recoveryScale } from '../src/powers/transformations.js';
-import { TYPES } from '../src/powers/types.js';
+import { TYPES, powerWeight } from '../src/powers/types.js';
 
 import { wrapRace, unwrapRace } from '../src/net/race-packet.js';
 import { raceWorld, initialPowers, loadPowerRules } from './power-fixture.js';
@@ -12,9 +12,8 @@ import { raceWorld, initialPowers, loadPowerRules } from './power-fixture.js';
 let createPowers;
 beforeAll(async () => { createPowers = await loadPowerRules(); });
 
-const grid = Array.from({ length: 6 }, (_, id) => id < 2 ? { id, device: ['host', 'guest'][id] } : { id, bot: true });
-
-function room() {
+function room(size = 6) {
+  const grid = Array.from({ length: size }, (_, id) => id < 2 ? { id, device: ['host', 'guest'][id] } : { id, bot: true });
   let now = 100;
   const advance = (seconds) => { now += 1000 * seconds; };
   function device(me) {
@@ -48,7 +47,7 @@ function room() {
     host.deliver(guest);
   }
   function packet() {
-    return { race: 7, time: now, karts: host.karts, powers: host.powers, sequences: new Uint8Array(6) };
+    return { race: 7, time: now, karts: host.karts, powers: host.powers, sequences: new Uint8Array(size) };
   }
   return { host, guest, advance, share, packet };
 }
@@ -352,7 +351,7 @@ it('drops late effects and inputs after results and never restarts an expired ju
   expect(guest.kart.tumble).toBe(0);
   host.kart.tumble = 0;
   host.powers.grant(host.kart, 'rocket');
-  const results = grid.map(({ id }) => ({ id, finished: 0, time: 10 + id }));
+  const results = host.karts.map(({ id }) => ({ id, finished: 0, time: 10 + id }));
   guest.online.followResults(results);
   host.online.followResults(results);
   host.receive('guest', 'events', encodeEvent({ type: 'use', id: 1, race: 7, control: 0, seq: 1, aim: 0 }));
@@ -416,4 +415,40 @@ it('expires old items without deciding a collision or playing a burst', () => {
   guest.receive('host', 'state', bytes);
   for (const list of ['missiles', 'boomerangs', 'traps', 'webs']) expect(guest.powers[list]).toEqual([]);
   expect(guest.events).toEqual([]);
+});
+
+it.each([6, 10])('builds matching bonus boxes and validates power packets for %i karts', (size) => {
+  const { host, guest, packet } = room(size);
+  const boxes = host.powers.boxes;
+  expect(boxes).toEqual(guest.powers.boxes);
+  expect(boxes).toHaveLength(4 * size);
+  for (let i = 0; i < boxes.length; i += size) {
+    const front = boxes.slice(i, i + 6);
+    const back = boxes.slice(i + 6, i + size);
+    const middle = (left, right) => (front[left].d + front[right].d) / 2;
+    for (const [j, box] of back.entries()) {
+      const gap = [0, 1, 3, 4][j];
+      expect(box.s).toBeCloseTo(front[0].s - 9);
+      expect(box.d).toBeCloseTo(middle(gap, gap + 1));
+    }
+  }
+  const bytes = encodePowers(packet());
+  expect(decodePowers(bytes, size).karts).toHaveLength(size);
+  expect(decodePowers(bytes, size === 6 ? 10 : 6)).toBeNull();
+});
+
+it('preserves the six places’ weights and interpolates from first to last with ten karts', () => {
+  const weights = {
+    turbo3: [0, 2, 3, 10, 13, 16],
+    goldenTurbo: [0, 1, 1, 4, 6, 8],
+    rocket: [0, 0, 0, 8, 17, 30],
+    comet: [0, 0, 0, 4, 9, 16],
+    shield: [28, 25, 22, 10, 8, 6],
+  };
+  for (const [kind, odds] of Object.entries(weights)) {
+    expect(odds.map((_, i) => powerWeight(kind, i + 1, 6))).toEqual(odds);
+    expect(powerWeight(kind, 1, 10)).toBe(odds[0]);
+    expect(powerWeight(kind, 10, 10)).toBe(odds.at(-1));
+    expect(powerWeight(kind, 5, 10)).toBeCloseTo(odds[2] + (odds[3] - odds[2]) * 2 / 9);
+  }
 });

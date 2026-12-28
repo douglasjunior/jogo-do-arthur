@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 export const ROOMS_WS_PATH = '/rooms';
 export const MAX_MESSAGE_BYTES = 64 * 1024;
-export const MAX_SEATS = 6;
+export const MAX_SEATS = 10;
 
 const seatsSchema = z.union([z.literal(1), z.literal(2)]);
 const positiveIntSchema = z.number().int().positive();
@@ -66,7 +66,7 @@ const clientMessageSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('peers.report'),
-    peers: z.array(peerReportSchema).max(MAX_SEATS),
+    peers: z.array(peerReportSchema).max(MAX_SEATS - 1),
   }),
   z.object({
     type: z.literal('host.missing'),

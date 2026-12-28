@@ -38,9 +38,10 @@ describe('motion-codec', () => {
 
     expect(bytes[0]).toBe(KIND_CLIENT);
     expect(bytes[0]).toBeGreaterThanOrEqual(16);
-    expect(bytes.byteLength).toBe(12 + 2 * 24);
+    expect(bytes.byteLength).toBe(13 + 2 * 24);
 
     const decoded = decodeMotion(bytes);
+    expect(decodeMotion(bytes, 10)).toBeNull();
     expect(decoded.kind).toBe('client');
     expect(decoded.race).toBe(7);
     expect(decoded.time).toBe(123456.789);
@@ -61,8 +62,8 @@ describe('motion-codec', () => {
     expect(decoded.karts[1].h).toBeCloseTo(4.5, 3);
   });
 
-  it('round-trips host motion packets including lap and finish place and supports subarray views', () => {
-    const karts = Array.from({ length: 6 }, (_, id) => makeKart({
+  it.each([6, 10])('round-trips %i-kart host motion including lap and finish place in a subarray', (size) => {
+    const karts = Array.from({ length: size }, (_, id) => makeKart({
       id,
       control: id,
       turbo: id % 2 === 0,
@@ -71,14 +72,15 @@ describe('motion-codec', () => {
     }));
     const raw = encodeHostMotion({ race: 1, time: 9876.5, karts });
     expect(raw[0]).toBe(KIND_HOST);
-    expect(raw.byteLength).toBe(12 + 6 * 25);
+    expect(raw.byteLength).toBe(13 + size * 25);
 
     const padded = new Uint8Array(raw.byteLength + 4);
     padded.set(raw, 2);
     const decoded = decodeMotion(padded.subarray(2, 2 + raw.byteLength));
 
+    expect(decodeMotion(raw, size === 6 ? 10 : 6)).toBeNull();
     expect(decoded.kind).toBe('host');
-    expect(decoded.karts).toHaveLength(6);
+    expect(decoded.karts).toHaveLength(size);
     expect(decoded.karts[0].lap).toBe(1);
     expect(decoded.karts[0].finished).toBe(1);
     expect(decoded.karts[5].lap).toBe(6);
@@ -94,11 +96,13 @@ describe('motion-codec', () => {
     expect(() => encodeClientMotion({ race: 1, time: -1, karts: [valid] })).toThrow(RangeError);
     expect(() => encodeClientMotion({ race: 1, time: 0, karts: [null] })).toThrow(RangeError);
     expect(() => encodeClientMotion({ race: 1, time: 0, karts: [valid, valid] })).toThrow(RangeError);
-    expect(() => encodeClientMotion({ race: 1, time: 0, karts: [makeKart({ id: 6 })] })).toThrow(RangeError);
+    expect(() => encodeClientMotion({ race: 1, time: 0, karts: [makeKart({ id: 10 })] })).toThrow(RangeError);
     expect(() => encodeClientMotion({ race: 1, time: 0, karts: [makeKart({ turbo: 1 })] })).toThrow(RangeError);
     expect(() => encodeClientMotion({ race: 1, time: 0, karts: [makeKart({ steering: 1.5 })] })).toThrow(RangeError);
-    expect(() => encodeHostMotion({ race: 1, time: 0, karts: [makeKart({ lap: 0, finished: 0 })] })).toThrow(RangeError);
-    expect(() => encodeHostMotion({ race: 1, time: 0, karts: [makeKart({ lap: 1, finished: 7 })] })).toThrow(RangeError);
+    const host = (patch) => encodeHostMotion({ race: 1, time: 0, karts: Array.from({ length: 6 }, (_, id) => makeKart({ id, finished: 0, ...patch })) });
+    expect(() => host({ lap: 0 })).toThrow(RangeError);
+    expect(() => host({ finished: 7 })).toThrow(RangeError);
+    expect(() => encodeHostMotion({ race: 1, time: 0, karts: [valid] })).toThrow(RangeError);
   });
 
   it('returns null without throwing for malformed, truncated, oversized, out-of-range, or duplicate packets', () => {
@@ -131,24 +135,26 @@ describe('motion-codec', () => {
     expect(decodeMotion(mutate(baseClient, (v) => v.setUint8(11, 0)))).toBeNull();
     expect(decodeMotion(mutate(baseClient, (v) => v.setUint8(11, 3)))).toBeNull();
 
+    expect(decodeMotion(mutate(baseClient, (v) => v.setUint8(12, 7)))).toBeNull();
+
     // Invalid per-kart fields
-    expect(decodeMotion(mutate(baseClient, (v) => v.setUint8(12, 6)))).toBeNull();
-    expect(decodeMotion(mutate(baseClient, (v) => v.setUint8(14, 4)))).toBeNull();
-    expect(decodeMotion(mutate(baseClient, (v) => v.setFloat32(15, NaN, true)))).toBeNull();
-    expect(decodeMotion(mutate(baseClient, (v) => v.setFloat32(19, 999, true)))).toBeNull();
-    expect(decodeMotion(mutate(baseClient, (v) => v.setFloat32(23, 5, true)))).toBeNull();
-    expect(decodeMotion(mutate(baseClient, (v) => v.setFloat32(27, Infinity, true)))).toBeNull();
-    expect(decodeMotion(mutate(baseClient, (v) => v.setInt16(31, -32768, true)))).toBeNull();
-    expect(decodeMotion(mutate(baseClient, (v) => v.setUint16(33, 60000, true)))).toBeNull();
+    expect(decodeMotion(mutate(baseClient, (v) => v.setUint8(13, 10)))).toBeNull();
+    expect(decodeMotion(mutate(baseClient, (v) => v.setUint8(15, 4)))).toBeNull();
+    expect(decodeMotion(mutate(baseClient, (v) => v.setFloat32(16, NaN, true)))).toBeNull();
+    expect(decodeMotion(mutate(baseClient, (v) => v.setFloat32(20, 999, true)))).toBeNull();
+    expect(decodeMotion(mutate(baseClient, (v) => v.setFloat32(24, 5, true)))).toBeNull();
+    expect(decodeMotion(mutate(baseClient, (v) => v.setFloat32(28, Infinity, true)))).toBeNull();
+    expect(decodeMotion(mutate(baseClient, (v) => v.setInt16(32, -32768, true)))).toBeNull();
+    expect(decodeMotion(mutate(baseClient, (v) => v.setUint16(34, 60000, true)))).toBeNull();
 
     // Duplicate ids
     const twoKarts = encodeClientMotion({ race: 1, time: 50, karts: [makeKart({ id: 2 }), makeKart({ id: 3 })] });
-    expect(decodeMotion(mutate(twoKarts, (v) => v.setUint8(12 + 24, 2)))).toBeNull();
+    expect(decodeMotion(mutate(twoKarts, (v) => v.setUint8(13 + 24, 2)))).toBeNull();
 
     // Host-specific invalid lap / finished
-    const baseHost = encodeHostMotion({ race: 1, time: 50, karts: [makeKart({ lap: 1, finished: 0 })] });
-    expect(decodeMotion(mutate(baseHost, (v) => v.setUint8(12 + 23, 0)))).toBeNull();
-    expect(decodeMotion(mutate(baseHost, (v) => v.setUint8(12 + 23, 10)))).toBeNull();
-    expect(decodeMotion(mutate(baseHost, (v) => v.setUint8(12 + 24, 7)))).toBeNull();
+    const baseHost = encodeHostMotion({ race: 1, time: 50, karts: Array.from({ length: 6 }, (_, id) => makeKart({ id, lap: 1, finished: 0 })) });
+    expect(decodeMotion(mutate(baseHost, (v) => v.setUint8(13 + 23, 0)))).toBeNull();
+    expect(decodeMotion(mutate(baseHost, (v) => v.setUint8(13 + 23, 10)))).toBeNull();
+    expect(decodeMotion(mutate(baseHost, (v) => v.setUint8(13 + 24, 7)))).toBeNull();
   });
 });

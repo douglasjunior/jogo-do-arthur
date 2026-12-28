@@ -35,7 +35,7 @@ describe('parseClientMessage', () => {
     { type: 'room.rejoin', version: 1, code: 'BCDFGH', deviceId: '', token: 'tok', reloaded: false },
     { type: 'signal.send', to: 'dev-2', page: 1, signal: { kind: 'offer', sdp: '' } },
     { type: 'peers.report', peers: [{ deviceId: 'dev-2', pingMs: -1, relayed: false }] },
-    { type: 'peers.report', peers: Array.from({ length: 7 }, (_, i) => ({ deviceId: `d${i}`, pingMs: 10, relayed: false })) },
+    { type: 'peers.report', peers: Array.from({ length: 10 }, (_, i) => ({ deviceId: `d${i}`, pingMs: 10, relayed: false })) },
     { type: 'host.missing', epoch: 0 },
     { type: 'host.handover', epoch: -1 },
   ])('should reject invalid payload %o', (payload) => {

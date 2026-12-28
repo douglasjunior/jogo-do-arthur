@@ -6,7 +6,7 @@ import { encodeEvent } from '../src/net/race-events.js';
 
 import { createBadNetwork } from './bad-network.js';
 import { takeSnapshot } from '../src/race/snapshot.js';
-import { packState, unwrapRace, wrapRace } from '../src/net/race-packet.js';
+import { packState, unpackState, unwrapRace, wrapRace } from '../src/net/race-packet.js';
 import { raceWorld, initialPowers, loadPowerRules } from './power-fixture.js';
 
 let createPowers;
@@ -22,7 +22,13 @@ const GRID = [
   { id: 5, character: 5, device: 'bia', seat: 0 },
 ];
 
+const gridOfSize = (size) => [...GRID, ...Array.from({ length: size - GRID.length }, (_, i) => ({ id: GRID.length + i, bot: true }))];
+
 // A room whose devices share one clock and exchange messages instantly unless they are cut off.
+function hostSamples(sample, overrides = [sample]) {
+  return GRID.map(({ id }) => overrides.find((kart) => kart.id === id) ?? { ...sample, id, finished: 0 });
+}
+
 function createRoom(names = ['host', 'ana', 'bia'], startAt = 1000, { finishLine = 0, grid = GRID, delay = false, offsets = {}, drop } = {}) {
   let time = startAt;
   const reports = [], handovers = [], penalties = [];
@@ -171,10 +177,21 @@ describe('online race motion', () => {
     online.receive('bia', 'state', wrapRace(7, 1, 0, 'data', encodeClientMotion({ race: 7, time: now() + 60_000, karts: [{ ...fake, id: 5 }] })));
     online.receive('bia', 'state', wrapRace(7, 1, 0, 'data', new Uint8Array([16, 1, 2])));
     online.receive('bia', 'events', wrapRace(7, 1, 0, 'data', new Uint8Array([18, 1, 2])));
-    devices.bia.online.receive('ana', 'state', wrapRace(7, 1, 0, 'data', encodeHostMotion({ race: 7, time: now(), karts: [{ ...fake, id: 3 }] })));
+    devices.bia.online.receive('ana', 'state', wrapRace(7, 1, 0, 'data', encodeHostMotion({ race: 7, time: now(), karts: hostSamples({ ...fake, id: 3 }) })));
     run(0.1);
     expect(Math.abs(karts[5].s - before)).toBeLessThan(10);
     expect(devices.bia.karts[3].finished).toBe(0);
+  });
+
+  it('rejects a motion packet that omits a kart on a two-player device', () => {
+    const grid = gridOfSize(10).map((entry) => entry.id === 9 ? { id: 9, device: 'ana', seat: 1 } : entry);
+    const { devices, start, now } = createRoom(undefined, undefined, { grid });
+    start();
+    const { online, karts } = devices.host;
+    const kart = { ...karts[4], lap: 2, turbo: false, guided: false, control: 0 };
+    const partial = encodeClientMotion({ race: 7, time: now() + 1, karts: [kart] }, grid.length);
+    online.receive('ana', 'state', wrapRace(7, 1, 0, 'data', partial));
+    expect(karts[4].lap).toBe(1);
   });
 
   it('does nothing with karts before this device has built them', () => {
@@ -182,7 +199,7 @@ describe('online race motion', () => {
     const { host, ana } = devices, motion = { id: 3, control: 0, s: 1, d: 0, a: 0, v: 0, h: 0, turbo: false, guided: false, steering: 0, lap: 1, finished: 0 };
     ana.online.update();
     ana.online.share(1);
-    ana.online.receive('host', 'state', wrapRace(7, 1, 0, 'data', encodeHostMotion({ race: 7, time: now(), karts: [motion] })));
+    ana.online.receive('host', 'state', wrapRace(7, 1, 0, 'data', encodeHostMotion({ race: 7, time: now(), karts: hostSamples(motion) })));
     host.online.receive('ana', 'state', wrapRace(7, 1, 0, 'data', encodeClientMotion({ race: 7, time: now(), karts: [{ ...motion, id: 4 }] })));
     attach('ana');
     const kart = ana.karts[3];
@@ -204,8 +221,8 @@ describe('online race motion', () => {
 });
 
 describe('online race finish', () => {
-  it('orders finishers by the moment they crossed, not by when the news arrives', () => {
-    const { devices, start, run } = createRoom();
+  it.each([6, 10])('orders %i karts by the moment they crossed, not by when the news arrives', (size) => {
+    const { devices, start, run } = createRoom(undefined, undefined, { grid: gridOfSize(size) });
     start();
     run(1);
     const { host, ana, bia } = devices;
@@ -225,7 +242,7 @@ describe('online race finish', () => {
       expect(online.ended).toBe(true);
       expect(online.order.map((kart) => kart.id)).toEqual(host.online.order.map((kart) => kart.id));
       expect(online.order.map((kart) => kart.time)).toEqual(host.online.order.map((kart) => kart.time));
-      expect(online.order.map((kart) => kart.finished)).toEqual([1, 2, 3, 0, 0, 0]);
+      expect(online.order.map((kart) => kart.finished)).toEqual([1, 2, 3, ...Array(size - 3).fill(0)]);
       expect(karts.filter((kart) => kart.driver === 'local')).toEqual([]);
       online.crossed(karts[0], 0);
       online.pause(true);
@@ -256,7 +273,7 @@ describe('online race finish', () => {
     start();
     run(0.2);
     const old = { control: 0, s: 1, d: 0, a: 0, v: 0, h: 0, turbo: false, guided: false, steering: 0, lap: 1, finished: 1 };
-    devices.ana.online.receive('host', 'state', wrapRace(7, 1, 0, 'data', encodeHostMotion({ race: 7, time: now() - 5000, karts: [{ ...old, id: 3 }, { ...old, id: 4 }] })));
+    devices.ana.online.receive('host', 'state', wrapRace(7, 1, 0, 'data', encodeHostMotion({ race: 7, time: now() - 5000, karts: hostSamples(old, [{ ...old, id: 3 }, { ...old, id: 4, finished: 2 }]) })));
     expect(devices.ana.karts[3].finished).toBe(0);
     expect(devices.ana.karts[4].finished).toBe(0);
   });
@@ -533,8 +550,8 @@ describe('race recovery', () => {
     expect(bia.karts[4].driver).toBe('bot');
   });
 
-  it('keeps newer power samples, hidden boxes and rival decisions on promotion', () => {
-    const { devices, start, run, elect } = createRoom();
+  it.each([6, 10])('keeps newer power samples, hidden boxes and rival decisions on promotion with %i karts', (size) => {
+    const { devices, start, run, elect } = createRoom(undefined, undefined, { grid: gridOfSize(size) });
     start();
     const { host, ana, bia } = devices;
     host.karts[0].skill = 0.45;
@@ -605,7 +622,7 @@ describe('race recovery', () => {
     run(1.5);
     const { ana, bia } = devices;
     elect('ana', 3);
-    const old = packState(takeSnapshot(ana.world), new Uint8Array(6), now() - 1600, ana.online.untilGreen() * 1000);
+    const old = packState(takeSnapshot(ana.world), new Uint8Array(ana.world.karts.length), now() - 1600, ana.online.untilGreen() * 1000);
     bia.online.receive('ana', 'events', wrapRace(7, 3, 0, 'resume', old));
     bia.online.update();
     expect(bia.online.frozen).toBe(true);
@@ -620,7 +637,7 @@ describe('race recovery', () => {
     run(1);
     const { ana, bia } = devices;
     const kart = { ...ana.karts[4], s: ana.karts[4].s + 40, lap: 2, control: 1, turbo: false, guided: true };
-    for (const { online } of [ana, bia]) online.receive('host', 'state', wrapRace(7, 1, 0, 'data', encodeHostMotion({ race: 7, time: now() + 1, karts: [kart] })));
+    for (const { online } of [ana, bia]) online.receive('host', 'state', wrapRace(7, 1, 0, 'data', encodeHostMotion({ race: 7, time: now() + 1, karts: hostSamples(kart) })));
     elect('bia', 2);
     expect(ana.karts[4].s).toBeCloseTo(kart.s, 1);
     expect(ana.karts[4].lap).toBe(2);
@@ -665,7 +682,7 @@ describe('race recovery', () => {
     elect('ana', 2);
     const snapshot = takeSnapshot(ana.world);
     const resume = (body) => bia.online.receive('ana', 'events', wrapRace(7, 2, 0, 'resume', body));
-    const pack = () => packState(snapshot, new Uint8Array(6), now(), 0);
+    const pack = () => packState(snapshot, new Uint8Array(ana.world.karts.length), now(), 0);
     resume(new Uint8Array());
     resume(pack().slice(0, 200));
     snapshot.karts[0].v = 1000;
@@ -723,7 +740,7 @@ describe('recovery boundaries', () => {
     run(1.1);
     const snapshot = takeSnapshot(host.world);
     const checkpoint = (at) => ana.online.receive('host', 'events',
-      wrapRace(7, 1, 0, 'checkpoint', packState(snapshot, new Uint8Array(6), at, -1000)));
+      wrapRace(7, 1, 0, 'checkpoint', packState(snapshot, new Uint8Array(snapshot.karts.length), at, -1000)));
     checkpoint(now());
     snapshot.karts[1].collisions = [];
     checkpoint(now() - 500);
@@ -853,4 +870,38 @@ describe('impossible advances', () => {
     expect(host.karts[5].time).toBeLessThan(4.5);
     expect(penalties).toEqual([]);
   });
+});
+
+it('recovers a ten-device race from a full backup after the host changes', () => {
+  const names = ['host', ...Array.from({ length: 9 }, (_, i) => `guest-${i}`)];
+  const grid = names.map((device, id) => ({ id, device, seat: 0, character: id }));
+  const { devices, start, run, elect, offline, now } = createRoom(names, undefined, { grid, finishLine: 100 });
+  start();
+  run(1);
+  const { world } = devices.host;
+  const powers = world.powers;
+  powers.traps.push({ n: 1, owner: 8, s: 99, d: 7, h: 0, airborne: 0, spawned: powers.time, dodges: { 9: true } });
+  powers.boxes.at(-1).hiddenUntil = powers.time + 4;
+  const snapshot = takeSnapshot(world);
+  snapshot.powers.number = 1;
+  const finishTime = 0.987654321;
+  Object.assign(snapshot.karts[9], { finished: 1, time: finishTime });
+  const controls = Uint8Array.from(grid, ({ id }) => id);
+  const backup = packState(snapshot, controls, now(), -900);
+  expect(unpackState(backup, now(), 6)).toBeNull();
+  const restored = unpackState(backup, now(), 10);
+  expect(restored.controls).toEqual(controls);
+  expect(restored.snapshot.karts[9].time).toBe(finishTime);
+  expect(restored.sample.items.traps[0].dodges).toEqual({ 9: true });
+  expect(restored.sample.boxes).toHaveLength(40);
+  for (const name of names.slice(1)) devices[name].online.receive('host', 'events', wrapRace(7, 1, 0, 'checkpoint', backup));
+  offline.add('host');
+  elect(names[1], 2);
+  run(1.2, ['host']);
+  for (const name of names.slice(1)) {
+    expect(devices[name].online.frozen).toBe(false);
+    expect(devices[name].world.karts).toHaveLength(10);
+    expect(devices[name].world.powers.boxes.at(-1).hiddenUntil).toBeCloseTo(powers.boxes.at(-1).hiddenUntil);
+  }
+  expect(devices[names[1]].world.karts[9].time).toBe(finishTime);
 });

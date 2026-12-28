@@ -5,7 +5,7 @@ import { comingFromBehind } from '../boomerang.js';
 import { showIcon } from './icons.js';
 import { updateThreatWarning } from './danger.js';
 
-export function createHud(ctx, button, reverseLaunchButton) {
+export function createHud(ctx, button, reverseLaunchButton, karts) {
   const pulses = new Map(), falling = new Set();
 
   const goldenCharge = (k, time) => k?.goldenTurboUntil ? Math.max(0, (k.goldenTurboUntil - time) / GOLDEN_TURBO_DURATION) : 1;
@@ -14,7 +14,7 @@ export function createHud(ctx, button, reverseLaunchButton) {
   function displayedPower(k, time) {
     if (k.finished) return '';
     if (!k.drawUntil) return k.power;
-    const frames = powersForPlace(k.place);
+    const frames = powersForPlace(k.place, karts().length);
     return frames[Math.floor(Math.max(0, 0.8 + time - k.drawUntil) / 0.1) % frames.length];
   }
   function updateHud(k, karts, state, dt) {

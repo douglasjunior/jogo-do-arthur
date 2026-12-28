@@ -43,7 +43,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
     return greenLightAt === null ? null : greenLightAt - Math.min(localNow(), lastFrame + FREEZE_MS) - offset;
   }
   const recovery = createRecovery({
-    number, me, host, epoch, others, localNow, now, send: transmit, reportMissing, handover, remaining,
+    number, size: grid.length, me, host, epoch, others, localNow, now, send: transmit, reportMissing, handover, remaining,
     onFreeze() {
       for (const slot of slots) slot.justTaken = localNow() - slot.takeoverAt < 750;
     },
@@ -134,7 +134,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
   }
 
   function clientMotion() {
-    return encodeClientMotion({ race: number, time: now(), karts: slots.map(sample).filter(({ id }) => mine(id)) });
+    return encodeClientMotion({ race: number, time: now(), karts: slots.map(sample).filter(({ id }) => mine(id)) }, grid.length);
   }
 
   // Include crossings that might still be travelling to the departed host.
@@ -147,7 +147,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
   }
 
   function acceptAck(from, bytes) {
-    const packet = decodeMotion(bytes.subarray(16));
+    const packet = decodeMotion(bytes.subarray(16), grid.length);
     if (packet?.kind !== 'client' || packet.race !== number || packet.karts.length !== grid.filter((k) => k.device === from).length ||
         packet.karts.some((k) => control.owner(k.id) !== from)) return false;
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -296,6 +296,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
 
   function receiveDevice(from, { time, karts }) {
     if (!recovery.isHost || !world || time > now() + FUTURE_LIMIT_MS || time < now() - 5000) return;
+    if (karts.length !== grid.filter(({ device }) => device === from).length) return;
     for (const received of karts) {
       const action = control.accept(received.id, from, received.control);
       if (control.owner(received.id) === from) { control.heard(from, now()); recovery.hear(); }
@@ -402,7 +403,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
       }
       const body = message.body;
       if (channel === 'events') {
-        const event = decodeEvent(body);
+        const event = decodeEvent(body, grid.length);
         if (event?.race === number) receiveEvent(from, event);
         return;
       }
@@ -411,7 +412,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
         if (!recovery.isHost && !ended && powerSync?.state(body)) recovery.hear();
         return;
       }
-      const packet = decodeMotion(body);
+      const packet = decodeMotion(body, grid.length);
       if (packet?.race !== number) return;
       if (packet.kind === 'client') receiveDevice(from, packet);
       else receiveHost(from, packet);

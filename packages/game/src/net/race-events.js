@@ -3,7 +3,8 @@
 
 import { CHARACTERS } from '../heroes.js';
 import { TRACKS } from '../world/tracks.js';
-import { RACERS } from '../race/grid.js';
+import { KART_COUNTS, MAX_KARTS } from '../race/grid.js';
+import { boxCount } from '../powers/box-layout.js';
 
 export const KIND_EVENT = 18;
 
@@ -48,13 +49,13 @@ function validateStart(raw) {
   if (!isIntInRange(raw.race, 1, MAX_RACE)) return null;
   if (typeof raw.track !== 'string' || !TRACK_IDS.has(raw.track)) return null;
   if (!isIntInRange(raw.laps, 1, MAX_LAPS)) return null;
-  if (!Array.isArray(raw.grid) || raw.grid.length !== RACERS) return null;
+  if (!Array.isArray(raw.grid) || !KART_COUNTS.includes(raw.grid.length)) return null;
 
   const usedChars = new Set();
   const usedSeats = new Set(), usedNumbers = new Set();
   const grid = [];
 
-  for (let i = 0; i < RACERS; i++) {
+  for (let i = 0; i < raw.grid.length; i++) {
     const entry = raw.grid[i];
     if (!isPlainObject(entry)) return null;
     if (entry.id !== i) return null;
@@ -68,7 +69,7 @@ function validateStart(raw) {
     }
     if (entry.bot !== undefined && entry.bot !== false) return null;
     if (!isValidDeviceId(entry.device) || !isIntInRange(entry.seat, 0, 1)) return null;
-    if (!isIntInRange(entry.number, 1, RACERS) || usedNumbers.has(entry.number)) return null;
+    if (!isIntInRange(entry.number, 1, MAX_KARTS) || usedNumbers.has(entry.number)) return null;
     usedNumbers.add(entry.number);
     const seatKey = `${entry.device}:${entry.seat}`;
     if (usedSeats.has(seatKey)) return null;
@@ -95,27 +96,27 @@ function validateGo(raw) {
   return { type: 'go', race: raw.race, greenLightAt: raw.greenLightAt };
 }
 
-function validateFinish(raw) {
+function validateFinish(raw, size) {
   if (!isIntInRange(raw.race, 1, MAX_RACE)) return null;
-  if (!isIntInRange(raw.id, 0, RACERS - 1)) return null;
+  if (!isIntInRange(raw.id, 0, size - 1)) return null;
   if (!isNonNegativeFinite(raw.time, MAX_RACE_TIME)) return null;
   if (!isIntInRange(raw.control, 0, 255)) return null;
   return { type: 'finish', race: raw.race, id: raw.id, time: raw.time, control: raw.control };
 }
 
-function validateResults(raw) {
+function validateResults(raw, size = raw.standings?.length) {
   if (!isIntInRange(raw.race, 1, MAX_RACE)) return null;
-  if (!Array.isArray(raw.standings) || raw.standings.length !== RACERS) return null;
+  if (!Array.isArray(raw.standings) || !KART_COUNTS.includes(size) || raw.standings.length !== size) return null;
 
   const seenIds = new Set();
   const standings = [];
   let sawUnfinished = false;
 
-  for (let i = 0; i < RACERS; i++) {
+  for (let i = 0; i < size; i++) {
     const entry = raw.standings[i];
     if (!isPlainObject(entry)) return null;
-    if (!isIntInRange(entry.id, 0, RACERS - 1) || seenIds.has(entry.id)) return null;
-    if (!isIntInRange(entry.finished, 0, RACERS)) return null;
+    if (!isIntInRange(entry.id, 0, size - 1) || seenIds.has(entry.id)) return null;
+    if (!isIntInRange(entry.finished, 0, size)) return null;
     if (!isNonNegativeFinite(entry.time, MAX_RACE_TIME)) return null;
 
     if (entry.finished === 0) {
@@ -133,10 +134,10 @@ function validateResults(raw) {
 
 // The room keeps one current screen, so a peer can catch up without replaying old transitions.
 function validateRoomScreen(raw) {
-  const { epoch, revision, screen, laps, raceHost } = raw;
+  const { epoch, revision, screen, laps, karts, raceHost } = raw;
   if (!isIntInRange(epoch, 1, Number.MAX_SAFE_INTEGER) || !isIntInRange(revision, 1, Number.MAX_SAFE_INTEGER)) return null;
-  if (![3, 6, 9].includes(laps)) return null;
-  const base = { type: 'room-screen', epoch, revision, screen, laps };
+  if (![3, 6, 9].includes(laps) || !KART_COUNTS.includes(karts)) return null;
+  const base = { type: 'room-screen', epoch, revision, screen, laps, karts };
   if (screen === 'menu' || screen === 'tracks') {
     if (raw.start !== undefined || raw.results !== undefined || raceHost !== undefined) return null;
     if (screen === 'menu') return raw.track === undefined ? base : null;
@@ -144,14 +145,14 @@ function validateRoomScreen(raw) {
   }
   if (!['race', 'results', 'podium'].includes(screen) || !isValidDeviceId(raceHost) || !isPlainObject(raw.start)) return null;
   const start = validateStart(raw.start);
-  if (!start || start.laps !== laps || !start.grid.some(({ device }) => device === raceHost)) return null;
+  if (!start || start.laps !== laps || start.grid.length !== karts || !start.grid.some(({ device }) => device === raceHost)) return null;
   if (screen === 'race') return raw.results === undefined ? { ...base, raceHost, start } : null;
-  const results = isPlainObject(raw.results) && validateResults(raw.results);
+  const results = isPlainObject(raw.results) && validateResults(raw.results, karts);
   return results && results.race === start.race ? { ...base, raceHost, start, results } : null;
 }
 
-const id = (value) => isIntInRange(value, 0, RACERS - 1);
-const target = (value) => value === -1 || id(value);
+const id = (value, size) => isIntInRange(value, 0, size - 1);
+const target = (value, size) => value === -1 || id(value, size);
 const item = (value) => isIntInRange(value, 1, 65535);
 const position = {
   s: (v) => Number.isFinite(v) && Math.abs(v) <= 105_000,
@@ -190,27 +191,27 @@ const effects = {
   lost: [{ who: id }],
 };
 
-function matches(value, fields) {
+function matches(value, fields, size) {
   return Object.keys(value).length === Object.keys(fields).length && Object.entries(fields).every(([key, rule]) =>
-    Object.hasOwn(value, key) && (typeof rule === 'function' ? rule(value[key]) : rule === value[key]));
+    Object.hasOwn(value, key) && (typeof rule === 'function' ? rule(value[key], size) : rule === value[key]));
 }
 
-function validEffect(event) {
+function validEffect(event, size) {
   if (!isPlainObject(event) || typeof event.kind !== 'string' || !Object.hasOwn(effects, event.kind)) return false;
-  return effects[event.kind].some((shape) => matches(event, { kind: event.kind, ...shape }));
+  return effects[event.kind].some((shape) => matches(event, { kind: event.kind, ...shape }, size));
 }
 
 const request = { race: (v) => isIntInRange(v, 1, MAX_RACE), id, control: (v) => isIntInRange(v, 0, 255) };
 const flatMessages = {
   use: { type: 'use', ...request, aim: (v) => isIntInRange(v, -1, 1), seq: (v) => isIntInRange(v, 1, 255) },
-  pick: { type: 'pick', ...request, box: (v) => isIntInRange(v, 0, 23) },
+  pick: { type: 'pick', ...request, box: (v, size) => isIntInRange(v, 0, boxCount(size) - 1) },
   penalty: { type: 'penalty', race: request.race, id },
   power: { type: 'power', race: request.race, event: validEffect },
 };
 
-export function validateEvent(raw) {
+export function validateEvent(raw, size) {
   if (!isPlainObject(raw) || typeof raw.type !== 'string') return null;
-  if (Object.hasOwn(flatMessages, raw.type)) return matches(raw, flatMessages[raw.type]) ? raw : null;
+  if (Object.hasOwn(flatMessages, raw.type)) return matches(raw, flatMessages[raw.type], size ?? MAX_KARTS) ? raw : null;
   switch (raw.type) {
     case 'chars': return validateChars(raw);
     case 'room-screen': return validateRoomScreen(raw);
@@ -218,8 +219,8 @@ export function validateEvent(raw) {
     case 'ready': return validateReady(raw);
     case 'cancel': return validateCancel(raw);
     case 'go': return validateGo(raw);
-    case 'finish': return validateFinish(raw);
-    case 'results': return validateResults(raw);
+    case 'finish': return validateFinish(raw, size ?? MAX_KARTS);
+    case 'results': return validateResults(raw, size);
     default: return null;
   }
 }
@@ -234,13 +235,13 @@ export function encodeEvent(event) {
   return bytes;
 }
 
-export function decodeEvent(bytes) {
+export function decodeEvent(bytes, size) {
   if (!(bytes instanceof Uint8Array)) return null;
   if (bytes.byteLength < 2 || bytes.byteLength > MAX_EVENT_BYTES) return null;
   if (bytes[0] !== KIND_EVENT) return null;
   try {
     const text = decoder.decode(bytes.subarray(1));
-    return validateEvent(JSON.parse(text));
+    return validateEvent(JSON.parse(text), size);
   } catch {
     return null;
   }

@@ -22,11 +22,11 @@ const clampToSide = P.onTrack;
 const overlapsTrap = (item, k) => overlaps(item, k, 2.4, 2.3, 3.2);
 const overlapsBonus = (item, k) => overlaps(item, k, 2.7, 2.7, 3.4); // Deliberately a little easier to pick up.
 
-export const powersForPlace = (place) => TYPES.filter((kind) => powerWeight(kind, place) > 0);
-export function draw(place) {
-  const types = powersForPlace(place);
-  let number = Math.random() * types.reduce((sum, kind) => sum + powerWeight(kind, place), 0);
-  return types.find((kind) => (number -= powerWeight(kind, place)) < 0);
+export const powersForPlace = (place, size) => TYPES.filter((kind) => powerWeight(kind, place, size) > 0);
+export function draw(place, size) {
+  const types = powersForPlace(place, size);
+  let number = Math.random() * types.reduce((sum, kind) => sum + powerWeight(kind, place, size), 0);
+  return types.find((kind) => (number -= powerWeight(kind, place, size)) < 0);
 }
 
 export function createPowers(karts, raceActive, giveTurbo, notify) {
@@ -118,7 +118,7 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
     }
     time = number = 0;
   }
-  const prepareReset = () => boxSystem.prepareReset();
+  const prepareReset = () => boxSystem.prepareReset(karts().length);
   const isBoxAvailable = (c) => c.hiddenUntil <= time;
 
   function grant(k, kind) {
@@ -221,7 +221,7 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
     checkBarrierHits(traps, activeKarts, overlapsTrap, boxSystem.flipKart, 'trap');
     for (const k of activeKarts) {
       if (k.power === 'goldenTurbo' && k.goldenTurboUntil && k.goldenTurboUntil <= time) k.power = '';
-      if (k.drawUntil && k.drawUntil <= time) grant(k, draw(k.place));
+      if (k.drawUntil && k.drawUntil <= time) grant(k, draw(k.place, karts().length));
       if (k.driver === 'local') {
         if (k.powerPressed) use(k, k.aim);
       } else if (k.driver === 'bot' && (k.useDeadline <= time || defend(k))) {

@@ -1,4 +1,6 @@
 import { RACE_FIELDS, KART_FIELDS } from '../race/snapshot.js';
+import { KART_COUNTS } from '../race/grid.js';
+import { boxCount } from '../powers/box-layout.js';
 import { TYPES } from '../powers/types.js';
 
 const SNAPSHOT = 3; // The first byte, different from the session's ping and pong and from the kinds in motion-codec.js.
@@ -17,9 +19,11 @@ export const ITEMS = {
 };
 
 const LIMITS = {
-  kart: [0, 5], id: [0, 5], finish: [0, 6], place: [1, 6], lap: [1, 9],
+  lap: [1, 9],
   seq: [0, 255], uses: [0, 3], jump: [0, 2], bounces: [0, 10],
 };
+// These depend on the race: the maximum is added to its number of karts.
+const KART_LIMITS = { kart: [0, -1], id: [0, -1], finish: [0, 0], place: [1, 0] };
 // One reserved finite value represents both unbounded deadlines.
 const NO_DEADLINE = Math.fround(3.4028234663852886e38);
 const POWER_FIELDS = { time: 'clock', number: 'short', lastMissileAgainstHuman: 'lastMissile' };
@@ -96,7 +100,7 @@ function absolute(value, base, noDeadline) {
 export function writeFields(io, fields, data, base) {
   for (const [field, format] of Object.entries(fields)) {
     const kind = format.replace(/\?$/, ''), v = data[field];
-    if (Object.hasOwn(LIMITS, kind)) {
+    if (Object.hasOwn(LIMITS, kind) || Object.hasOwn(KART_LIMITS, kind)) {
       io.byte(v ?? 255);
       continue;
     }
@@ -130,8 +134,8 @@ export function writeFields(io, fields, data, base) {
           checked |= 1 << id;
           if (dodgeResult) dodged |= 1 << id;
         }
-        io.byte(checked);
-        io.byte(dodged);
+        io.short(checked);
+        io.short(dodged);
         break;
       }
     }
@@ -155,11 +159,11 @@ function readNumber(io, optional = false) {
 }
 
 function readField(io, kind, base, optional) {
-  if (Object.hasOwn(LIMITS, kind)) {
-    const n = io.byte(), [minimum, maximum] = LIMITS[kind];
+  if (Object.hasOwn(LIMITS, kind) || Object.hasOwn(KART_LIMITS, kind)) {
+    const n = io.byte();
+    const [minimum, maximum] = LIMITS[kind] ?? KART_LIMITS[kind];
     if (optional && n === 255) return undefined;
-    require(n >= minimum && n <= maximum);
-    if (kind === 'id') base.references.add(n);
+    require(n >= minimum && n <= (LIMITS[kind] ? maximum : base.size + maximum));
     return n;
   }
   switch (kind) {
@@ -167,8 +171,7 @@ function readField(io, kind, base, optional) {
     case 'power': return slot(POWERS, io.byte());
     case 'target': {
       const n = io.byte() - 1;
-      require(n <= LIMITS.id[1]);
-      if (n !== -1) base.references.add(n);
+      require(n < base.size);
       return n;
     }
     case 'sign': {
@@ -193,24 +196,23 @@ function readField(io, kind, base, optional) {
     case 'standings': {
       const n = io.byte();
       if (n === 255) return null;
-      require(n <= 6);
+      require(n === base.size);
       const ids = Array.from({ length: n }, () => readField(io, 'id', base));
       require(new Set(ids).size === n);
       return ids;
     }
     case 'collisions': {
       const n = io.byte();
-      require(n <= 6);
+      require(n <= base.size);
       const pairs = Array.from({ length: n }, () => [readField(io, 'id', base), absolute(readNumber(io), base.race)]);
       require(new Set(pairs.map(([id]) => id)).size === n);
       return pairs;
     }
     case 'dodges': {
-      const checked = io.byte(), dodged = io.byte(), dodges = {};
-      require(checked < 64 && (dodged & ~checked) === 0);
-      for (let id = 0; id < 6; id++) {
+      const checked = io.short(), dodged = io.short(), dodges = {};
+      require(checked < (1 << base.size) && (dodged & ~checked) === 0);
+      for (let id = 0; id < base.size; id++) {
         if (!(checked & (1 << id))) continue;
-        base.references.add(id);
         dodges[id] = !!(dodged & (1 << id));
       }
       return dodges;
@@ -240,9 +242,9 @@ export function validateKart(k) {
 export function writeState(snapshot) {
   const io = writer(), base = { race: snapshot.race.clock, powers: snapshot.powers.time };
   io.byte(SNAPSHOT);
+  io.byte(snapshot.karts.length);
   writeFields(io, RACE_FIELDS, snapshot.race, base);
   writeFields(io, POWER_FIELDS, snapshot.powers, base);
-  io.byte(snapshot.karts.length);
   for (const k of snapshot.karts) writeFields(io, KART_FIELDS, k, base);
   for (const [name, fields] of Object.entries(ITEMS)) {
     const list = snapshot.powers[name];
@@ -252,15 +254,15 @@ export function writeState(snapshot) {
   return io.result();
 }
 
-export function readState(bytes) {
+export function readState(bytes, size) {
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes[0] !== SNAPSHOT) return null;
-  const io = reader(bytes), base = { references: new Set() };
+  const io = reader(bytes), base = { size };
   io.byte();
   try {
+    const total = io.byte();
+    require(KART_COUNTS.includes(total) && total === size);
     const race = readFields(io, RACE_FIELDS, base, 'race');
     const powers = readFields(io, POWER_FIELDS, base, 'powers');
-    const total = io.byte();
-    require(total <= 6);
     const karts = Array.from({ length: total }, () => readFields(io, KART_FIELDS, base));
     const ids = new Set(karts.map((k) => k.id));
     require(ids.size === total);
@@ -268,7 +270,9 @@ export function readState(bytes) {
 
     const numbers = new Set();
     for (const [name, fields] of Object.entries(ITEMS)) {
-      powers[name] = Array.from({ length: io.short() }, () => {
+      const length = io.short();
+      if (name === 'boxes') require(length === boxCount(size));
+      powers[name] = Array.from({ length }, () => {
         const item = readFields(io, fields, base);
         if (item.n !== undefined) {
           require(item.n > 0 && item.n <= powers.number && !numbers.has(item.n));
@@ -278,7 +282,6 @@ export function readState(bytes) {
         return item;
       });
     }
-    for (const id of base.references) require(ids.has(id));
     return io.finishedReading() ? { race, karts, powers } : null;
   } catch (error) {
     if (error instanceof RangeError) return null;

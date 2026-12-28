@@ -1,6 +1,15 @@
-// The starting grid: six karts, rivals ahead so the people get to overtake them.
+// The starting grid: rivals ahead so the people get to overtake them.
 
-export const RACERS = 6;
+export const KART_COUNTS = [6, 10];
+export const [DEFAULT_KARTS, MAX_KARTS] = KART_COUNTS;
+
+export function kartCount(choice, people) {
+  return people > DEFAULT_KARTS ? MAX_KARTS : choice;
+}
+
+export function startPosition(id, roadHalfWidth) {
+  return { s: -6 - id * 4, d: ((id % 3) - 1) * roadHalfWidth * 0.52 };
+}
 
 // Shuffles a copy so the original list keeps its order.
 export function shuffle(list, random = Math.random) {
@@ -14,9 +23,9 @@ export function shuffle(list, random = Math.random) {
 
 // People are objects with a character index, in grid order. Rivals are drawn from the characters nobody picked.
 // Each entry's id is its place on the grid.
-export function buildGrid(people, characters, random = Math.random) {
+export function buildGrid(people, characters, size, random = Math.random) {
   const taken = people.map((p) => p.character), free = [];
   for (let c = 0; c < characters; c++) if (!taken.includes(c)) free.push(c);
-  const rivals = shuffle(free, random).slice(0, RACERS - people.length).map((character) => ({ character, bot: true }));
+  const rivals = shuffle(free, random).slice(0, size - people.length).map((character) => ({ character, bot: true }));
   return [...rivals, ...people].map((entry, id) => ({ ...entry, id }));
 }

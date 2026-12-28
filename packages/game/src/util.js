@@ -1,3 +1,5 @@
+import { DEFAULT_KARTS, KART_COUNTS } from './race/grid.js';
+
 export const $ = (id) => document.getElementById(id);
 export const TURBO_SPEED = 53, ROCKET_SPEED = 64, STEERING_RATE = 2.3;
 // Each character has top speed and acceleration ratings from 1 to 5.
@@ -12,6 +14,13 @@ export const setLaps = (n) => { LAPS = n; };
 export function changeLaps() {
   LAPS = LAP_OPTIONS[(LAP_OPTIONS.indexOf(LAPS) + 1) % LAP_OPTIONS.length];
   localStorage.setItem('laps', LAPS);
+}
+const savedKarts = Number(localStorage.getItem('karts'));
+export let KARTS = KART_COUNTS.includes(savedKarts) ? savedKarts : DEFAULT_KARTS;
+export const setKarts = (n) => { KARTS = n; };
+export function changeKarts() {
+  KARTS = KART_COUNTS[(KART_COUNTS.indexOf(KARTS) + 1) % KART_COUNTS.length];
+  localStorage.setItem('karts', KARTS);
 }
 // Switch between one player and two-player split screen from the main menu.
 export let PLAYERS = 1;

@@ -1,3 +1,4 @@
+import { DEFAULT_KARTS } from '../race/grid.js';
 import { rankingKey } from '../net/room-screen.js';
 import { createPing, updatePing } from './ping.js';
 import { createPortrait, hasPortrait } from './portrait.js';
@@ -16,6 +17,8 @@ export function renderPlayerList(list, players, ranking, pingOf) {
 function fill(list, players, ranking) {
   const pings = [];
   const ordered = ranking ? [...players].sort((a, b) => a.place - b.place) : players;
+  list.classList.toggle('full-grid', players.length > DEFAULT_KARTS);
+  if (ranking) list.style.setProperty('--ranking-rows', Math.ceil(players.length / 2));
   list.replaceChildren(...ordered.map((player) => {
     const { hero, place, self, local, ready } = player;
     const li = document.createElement('li'), name = document.createElement('span');

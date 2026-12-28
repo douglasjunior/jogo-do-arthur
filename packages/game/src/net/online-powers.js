@@ -98,7 +98,7 @@ export function guestPowers({ race, karts, powers, now, localNow, slots, send, c
       powers.boxes.forEach((box, i) => { box.hiddenUntil = latest.boxes[i]; });
     },
     state(bytes) {
-      const packet = decodePowers(bytes);
+      const packet = decodePowers(bytes, karts.length);
       if (packet?.race === race) return accept(packet);
     },
     effect(event) {

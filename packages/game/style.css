@@ -226,6 +226,9 @@ body.tilt #touch #b-reverse-launch { position: static; width: clamp(76px, 13vmin
 #results-list li::before { content: attr(data-place) "º"; display: grid; place-items: center; height: 40px; border-radius: 12px; font-weight: 900; background: #fff; }
 #results-list li[data-place="1"]::before { background: #ffd23f; } #results-list li[data-place="2"]::before { background: #cfd6e4; } #results-list li[data-place="3"]::before { background: #e59a5c; }
 #results-list { --portrait: 38px; }
+#results-list.two-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--result-rows), auto); grid-auto-flow: column; }
+#results-list.two-columns li { grid-template-columns: 2em var(--portrait) minmax(0, 1fr) auto; gap: 6px; }
+#results:has(.two-columns) { width: min(980px, 94vw); }
 #results-list b { font-weight: 900; font-variant-numeric: tabular-nums; }
 #results-list .self { background: #7138bb; color: #fff; } #results-list .self::before { color: var(--ink); }
 @keyframes arrive { from { transform: translateX(60px); opacity: 0; } }
@@ -242,8 +245,8 @@ body.in-results :is(#touch, #huds, #countdown, #top #b-pause) { display: none; }
 .player { display: contents; }
 .label { display: none; }
 .second { display: none; }
-body:not(.in-menu) #top #b-laps, body.duo #top #b-touch { display: none; }
-#top #b-laps { opacity: 1; white-space: nowrap; }
+body:not(.in-menu) #top :is(#b-laps, #b-karts), body.duo #top #b-touch { display: none; }
+#top :is(#b-laps, #b-karts) { opacity: 1; white-space: nowrap; }
 /* On the main menu, each player has half the screen below their own kart. */
 .duo #menu { left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr; justify-items: center; gap: 16px 0; text-align: center; }
 .duo :is(#menu h1, #stage) { display: none; }
@@ -335,7 +338,7 @@ body:not(.in-menu) #top #b-laps, body.duo #top #b-touch { display: none; }
 #modes small { font-size: .6em; font-weight: 700; opacity: .75; }
 .choosing-mode #menu { visibility: hidden; }
 /* The laps belong to the choice of the track. */
-body.in-menu:not(.choosing-track) #top #b-laps, .choosing-mode #top #b-touch, .duo.in-menu.choosing-mode::after { display: none; }
+body.in-menu:not(.choosing-track) #top :is(#b-laps, #b-karts), .choosing-mode #top #b-touch, .duo.in-menu.choosing-mode::after { display: none; }
 
 /* Online room. */
 #online { overflow-y: auto; touch-action: pan-y; }
@@ -344,13 +347,13 @@ body.in-menu:not(.choosing-track) #top #b-laps, .choosing-mode #top #b-touch, .d
 #b-online-create { width: 100%; }
 #online-join { display: flex; align-items: center; gap: 14px; } #online-join button { padding: 8px 14px; }
 #online-code-input { flex: 1; width: 0; min-width: 0; padding: 8px 4px; text-transform: uppercase; }
+@media (min-width: 600px) { #online-room { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
 #online-room .slot:first-child { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 10px; } #online-room .slot h3 { margin-bottom: 0; }
 #online-code { font-size: 46px; font-weight: 900; line-height: 1; letter-spacing: .1em; margin-right: -.1em; }
 #b-online-share, #online-link { width: 100%; }
 #online-link { font-size: 16px; -webkit-touch-callout: default; }
-/* Six places, so everyone sees at a glance who is in and how many still fit. */
-#online-players { --portrait: 56px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 4px; margin: 12px 0 0; padding: 0; list-style: none; }
-#online-players li { display: grid; justify-items: center; gap: 2px; } #online-players small { min-height: 18px; font-size: 14px; font-weight: 700; line-height: 18px; }
+#online-players { --portrait: clamp(24px, 6vw, 48px); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 4px; margin: 12px 0 0; padding: 0; list-style: none; }
+#online-players li { display: grid; justify-items: center; gap: 2px; } #online-players small { max-width: 100%; overflow-wrap: anywhere; min-height: 18px; font-size: 14px; font-weight: 700; line-height: 18px; }
 #online-players .self .portrait { border-color: var(--ink); box-shadow: 0 0 0 4px var(--sun); }
 #online-players .away .portrait { opacity: .45; } #online-players .empty .portrait { border-style: dashed; background: none; opacity: .35; }
 #online.typing-code { inset: 6px 0 auto; padding: 10px 14px 16px; flex-flow: row wrap; justify-content: center; }
@@ -369,10 +372,10 @@ body:not(.in-menu) #top #b-players, :is(.choosing-mode, .choosing-track, .choosi
 @media (max-width: 460px) { #top .icon { min-width: 46px; padding: 8px 7px; } #b-players svg { display: none; } }
 @media (max-height: 460px) {
   #online-code { font-size: 36px; }
-  #online-players { --portrait: 40px; margin-top: 8px; gap: 4px; } #online-players small { min-height: 14px; font-size: 12px; line-height: 14px; }
+  #online-players { --portrait: clamp(24px, 6vw, 40px); margin-top: 8px; gap: 4px; } #online-players small { max-width: 100%; overflow-wrap: anywhere; min-height: 14px; font-size: 12px; line-height: 14px; }
 }
 
-#top #b-laps:disabled { align-self: center; min-height: 0; padding: 4px 8px; border-radius: 8px; font-size: 15px; box-shadow: none; transform: none; cursor: default; }
+#top :is(#b-laps, #b-karts):disabled { align-self: center; min-height: 0; padding: 4px 8px; border-radius: 8px; font-size: 15px; box-shadow: none; transform: none; cursor: default; }
 /* A face, or its plain color until the picture is ready. */
 .portrait { display: inline-block; flex: none; box-sizing: border-box; width: var(--portrait); height: var(--portrait); border: 2px solid var(--ink); border-radius: 50%; background: #cfc9da center / cover; vertical-align: middle; }
 
@@ -400,6 +403,7 @@ body:not(.in-menu) #top #b-players, :is(.choosing-mode, .choosing-track, .choosi
 .in-room #results-list li { font-size: clamp(14px, 4vw, 22px); }
 @media (max-height: 460px) {
   .player-list { --portrait: 22px; } .player-list .ping span { display: none; }
+  #room-heroes.full-grid { --portrait: 20px; font-size: 11px; }
   .duo #room-heroes { --portrait: 20px; top: calc(62px + env(safe-area-inset-top)); font-size: 11px; transform: none; }
   /* The top is already full of buttons and numbers, so the list goes to the bottom right, above the pedals if they are there. */
   #live-ranking { top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
@@ -407,6 +411,7 @@ body:not(.in-menu) #top #b-players, :is(.choosing-mode, .choosing-track, .choosi
   /* Half a screen, or one with pedals, only has room for faces. */
   :is(.duo, .with-touch:not(.arrived)) #live-ranking { --portrait: 22px; display: grid; grid-template-columns: auto auto; padding: 2px; font-size: 12px; }
   :is(.duo, .with-touch:not(.arrived)) #live-ranking span { font-size: 0; }
+  .duo #live-ranking.full-grid { --portrait: 20px; grid-auto-flow: column; grid-template-rows: repeat(var(--ranking-rows), auto); }
   .in-room #results-list li { font-size: 17px; }
 }
 @media (orientation: portrait) {
@@ -425,5 +430,5 @@ body:not(.in-menu) #top #b-players, :is(.choosing-mode, .choosing-track, .choosi
   .in-room #top button { padding-inline: 6px; }
   .in-room #top .icon { min-width: 38px; }
   .in-room #b-help svg { width: 34px; }
-  #top #b-laps:disabled { padding-inline: 5px; }
+  #top :is(#b-laps, #b-karts):disabled { padding-inline: 5px; }
 }

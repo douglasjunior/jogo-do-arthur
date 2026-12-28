@@ -26,6 +26,8 @@ Uns correm mais na reta, outros arrancam mais rápido.
 
 ## As pistas
 
+Escolha 6 ou 10 karts na tela das pistas.
+
 Cada uma tem a sua música. Na grama o kart fica lento, mas com o turbo dá para cortar caminho.
 
 ![Escolha de pista](docs/screenshots/track-selection.jpg)
@@ -80,7 +82,7 @@ Pegue as caixas na pista para ganhar um poder. Quem está atrás ganha os mais f
 
 ## Jogar online
 
-Até 6 pessoas, cada uma no seu aparelho ou em dupla.
+Até 10 pessoas, cada uma no seu aparelho ou em dupla.
 
 1. Toque em **Jogar com amigos**, **Online** e **Criar sala**.
 2. Mande o link para os amigos.
