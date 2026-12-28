@@ -1,12 +1,21 @@
 import { defineConfig } from '@rsbuild/core';
 
+// Devices share a room only when they run the same version, so each publish gets its own number.
+const version = Number(process.env.GAME_VERSION) || 1;
+// The room server reads this file of the published site to know which version is the current one.
+const versionFile = {
+  name: 'version-file',
+  setup(api) {
+    api.processAssets({ stage: 'additional' }, ({ compilation, sources }) => compilation.emitAsset('version.json', new sources.RawSource(JSON.stringify({ version }))));
+  },
+};
 
 export default defineConfig({
+  plugins: [versionFile],
   source: {
     entry: { index: './src/main.js' },
     define: {
-      // Devices share a room only when they run the same version, so each publish gets its own number.
-      'import.meta.env.GAME_VERSION': JSON.stringify(Number(process.env.GAME_VERSION) || 1),
+      'import.meta.env.GAME_VERSION': JSON.stringify(version),
       // Without the id, the game has no analytics.
       'import.meta.env.FIREBASE_MEASUREMENT_ID': JSON.stringify(process.env.FIREBASE_MEASUREMENT_ID || ''),
     },

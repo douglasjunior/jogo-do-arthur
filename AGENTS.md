@@ -52,7 +52,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `style.css` | The look of every screen. All buttons share one recipe, at the top of the file: choose a size (plain, `large`, `card`) and a `--face` from the palette, and never give a button its own shadow, border or color. Windows share one recipe too: a `panel window` with a `header`, the content and one row of `buttons`. The way back is always the `back icon` arrow, in the left corner of the header or of the screen |
 | `src/ui/menu.js` | The hero menu. With one player on the device, the kart fills the empty `#stage` element between the arrows, and `frameOnStage` in `src/race/camera.js` aims the camera at it, so the layout in `style.css` alone decides where the hero appears and how large. In a room, the list of players takes the right side |
 | `src/ui/tracks.js` | The track screen. Its cards keep their size and scroll sideways, with no scroll bar, to keep the chosen one in the middle |
-| `src/ui/opening.js` | The opening. The wheel of the logo arrives and leaves the letters behind, a circle opens the menu and the logo flies to its place there. It plays each time the game opens, except when a reload returns to a room, and any touch, key or button skips it. Its sounds play only where the browser allows sound before the first touch |
+| `src/ui/opening.js` | The opening. The wheel of the logo arrives and leaves the letters behind, a circle opens the menu and the logo flies to its place there. It plays each time the game opens, except when a reload returns to a room, and it takes two presses to skip it: the first one lets the sound out, where the browser was holding it, and shows how to skip |
 | `src/ui/entry.js` | The first window, which asks whether to play alone, as a duo or online |
 | `src/ui/top-bar.js` | The single button that opens the sound, screen, help and pause buttons during a race |
 | `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames |
@@ -118,7 +118,7 @@ The first window (`src/ui/entry.js`) asks whether to play alone, as a duo or onl
 - A guest freezes after 1.5 s without the host. The host freezes after 1.5 s without any of the other online racing devices, unless alone. The race clock, physics and engines stop behind “Tentando reconectar…”. Sleep does not count as silence, but a host that slept for 1.5 s stops and asks the guests where they are before going on, and states older than 1 s are ignored. Guests send `host.missing` with the current epoch after 4 s and every 2 s thereafter. After 30 s without recovery or election, or on losing the room, the device returns to the menu.
 - `race-packet.js` wraps all race traffic with the race number, election epoch and recovery round. The host sends a reliable full backup every second and at crossings, including control numbers and double-precision finish times. Guests feed backup samples through the motion and power predictors. The successor keeps their newer state and restores the rivals' decisions and finish book.
 - `race-recovery.js` coordinates the stop and restart. The returning or newly elected host waits up to 3 s for the online participants to acknowledge, then sends the full state and a restart time 1 s ahead. It moves the green light by the stopped interval and repeats `resume` until acknowledged. Late devices catch up from current state. After results, the room screen carries the standings.
-- Devices on different versions of the game do not race together. Each publish gives `GAME_VERSION` (`src/version.js`) a new number, and the room uses the newest one that entered it. A device on another version counts as away (`updating`). One that is behind reloads itself on the hero menu, after the race and the podium, and keeps its seat (`game-update.js`). Someone who arrives with an older version reloads first.
+- Devices on different versions of the game do not race together. Each publish gives `GAME_VERSION` (`src/version.js`) a new number, and the room uses the newest one that entered it. A device on another version counts as away (`updating`). One that is behind reloads itself on the hero menu, after the race and the podium, and keeps its seat (`game-update.js`). Someone who arrives with an older version reloads first, and so does someone who tries to create a room with a version older than the one on the site, which each build writes in `version.json`.
 - The name of each built script and style has a hash of its content, so a reload never mixes files that the browser kept from the previous version.
 - On local addresses, home network included, rooms open on the local server that `pnpm dev` starts.
 - The specs simulate a bad network with `test/bad-network.js`. The `game` object in the browser console exists only in development.
@@ -196,8 +196,8 @@ A restarted server loads the rooms with every device away and gives them the usu
 |---|---|
 | `src/main.ts`, `src/app.module.ts`, `src/app.controller.ts` | Bootstrap (default port `3200`) and `GET /health` |
 | `src/modules/rooms/models/` | Domain types (`room.model.ts`) and zod message schemas (`room-message.model.ts`) |
-| `src/modules/rooms/ports/` | Transport (`IRoomTransportPort`, `IRoomSocket`), saved rooms (`IRoomStorePort`) and the handshakes for the dashboard (`IHandshakeReporterPort`) |
-| `src/modules/rooms/adapters/` | `ws` transport on `/rooms` with origin check, heartbeat, and rate limits, the SQLite store, and the HTTP sender of handshakes |
+| `src/modules/rooms/ports/` | Transport (`IRoomTransportPort`, `IRoomSocket`), saved rooms (`IRoomStorePort`), the version of the published game (`IPublishedGamePort`) and the handshakes for the dashboard (`IHandshakeReporterPort`) |
+| `src/modules/rooms/adapters/` | `ws` transport on `/rooms` with origin check, heartbeat, and rate limits, the SQLite store, the HTTP sender of handshakes, and the reader of the published version |
 | `src/modules/rooms/services/` | In-memory room registry, host election, and STUN/TURN `IceServersService` |
 | `src/modules/rooms/use-cases/` | One use case per room action (`create`, `join`, `rejoin`, `leave`, `disconnect`, `relay-signal`, `report-peers`, `report-host-missing`, `handover-host`, `request-turn`) |
 | `src/modules/rooms/handlers/` | `RoomConnectionHandler` validating frames and dispatching to use cases |
@@ -211,7 +211,7 @@ A private dashboard, in the repository `webrtc-dashboard`, counts the WebRTC con
 
 - **Client -> server**: `room.create` (required `karts` of 6 or 10), `room.join`, `room.rejoin`, `room.leave`, `page.closing`, `signal.send` (`offer`, `answer`, `candidate`), `peers.report`, `host.missing`, `host.handover`, `turn.request`.
 - **Server -> client**: `room.joined` (with STUN-only `iceServers`), `room.state` (includes the fixed `karts` and is broadcast on every change), `signal.received`, `turn.credentials`, `error` (`room-full`, `room-not-found`, `version-mismatch`, `rejoin-refused`, `too-many-attempts`, `server-full`, `turn-unavailable`, `peer-unavailable`).
-- **Rules**: seats capped at the room’s kart count (1 or 2 seats per device), up to 9 peers per report, 6-letter consonant codes (`BCDFGHJKLMNPQRSTVWXZ`), `version` equal to or above the room's to enter, 2-minute seat hold on drop (30 seconds when the page closes), constant-time token verification, monotonic host `epoch`, and 1008 closure on 10 s idle before join, invalid payloads, pre-join room messages, or double joins.
+- **Rules**: seats capped at the room’s kart count (1 or 2 seats per device), up to 9 peers per report, 6-letter consonant codes (`BCDFGHJKLMNPQRSTVWXZ`), `version` equal to or above the published game's to create a room (any version while the site has not answered) and to the room's to enter, 2-minute seat hold on drop (30 seconds when the page closes), constant-time token verification, monotonic host `epoch`, and 1008 closure on 10 s idle before join, invalid payloads, pre-join room messages, or double joins.
 
 ### Environment variables
 
@@ -225,6 +225,7 @@ A private dashboard, in the repository `webrtc-dashboard`, counts the WebRTC con
 | `TURN_URLS` | *(empty)* | Comma-separated TURN relay URLs |
 | `TURN_SECRET` | *(empty)* | Shared coturn `use-auth-secret` key for HMAC-SHA1 credentials |
 | `TURN_TTL_SECONDS` | `7200` | Lifetime of issued TURN credentials in seconds |
+| `GAME_VERSION_URL` | `https://karthurgame.com/version.json` (nothing outside `NODE_ENV=production`) | File with the version of the published game, read once a minute |
 | `DASHBOARD_ENABLED` | *(empty)* | `true` sends the handshakes to the dashboard. Any other value sends nothing |
 | `DASHBOARD_URL` | *(empty)* | Address of the dashboard's event port, such as `http://webrtc-dashboard:3301` |
 

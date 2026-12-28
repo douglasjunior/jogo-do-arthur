@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 
 import { HttpHandshakeReporterAdapter } from './adapters/http-handshake-reporter.adapter.js';
+import { HttpPublishedGameAdapter } from './adapters/http-published-game.adapter.js';
 import { SqliteRoomStoreAdapter } from './adapters/sqlite-room-store.adapter.js';
 import { WsRoomTransportAdapter } from './adapters/ws-room-transport.adapter.js';
 import { RoomConnectionHandler } from './handlers/room-connection.handler.js';
 import { IHandshakeReporterPort } from './ports/handshake-reporter.port.js';
+import { IPublishedGamePort } from './ports/published-game.port.js';
 import { IRoomStorePort } from './ports/room-store.port.js';
 import { IRoomTransportPort } from './ports/room-transport.port.js';
 import { HostElectionService } from './services/host-election.service.js';
@@ -27,6 +29,7 @@ import { RequestTurnUseCase } from './use-cases/request-turn.use-case.js';
     { provide: IRoomTransportPort, useClass: WsRoomTransportAdapter },
     { provide: IRoomStorePort, useClass: SqliteRoomStoreAdapter },
     { provide: IHandshakeReporterPort, useClass: HttpHandshakeReporterAdapter },
+    { provide: IPublishedGamePort, useClass: HttpPublishedGameAdapter },
     IceServersService,
     HostElectionService,
     RoomRegistryService,

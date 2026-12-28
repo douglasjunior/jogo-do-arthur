@@ -341,6 +341,14 @@ function reloadGame() {
   if (plan === 'reload') location.reload();
   return plan !== 'give-up';
 }
+// The server refused this version. A new one takes a moment to reach every copy of the site, so this waits for the next reload.
+function updateToEnter(entering) {
+  if (session !== entering) return;
+  const updating = reloadGame();
+  showWaiting(updating ? 'Atualizando o jogo…' : '');
+  if (updating) setTimeout(() => updateToEnter(entering), 1000);
+  else leaveRoom(ERRORS['version-mismatch']);
+}
 function followVersion(devices) {
   if (race.state !== 'menu' || pending || invitation) return;
   if (outdated()) {
@@ -583,7 +591,7 @@ async function enter(action, code) {
     if (session !== entering) return;
     if (error.message === 'version-mismatch') {
       setRoomAddress(code);
-      if (reloadGame()) return showWaiting('Atualizando o jogo…');
+      return updateToEnter(entering);
     }
     if (inviteCode) $('online-code-input').value = inviteCode;
     leaveRoom(ERRORS[error?.code ?? error?.message] ?? 'Não deu para conectar. Tente de novo.');

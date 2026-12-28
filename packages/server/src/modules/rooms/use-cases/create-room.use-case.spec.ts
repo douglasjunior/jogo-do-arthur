@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { HostElectionService } from '../services/host-election.service.js';
 import { IceServersService } from '../services/ice-servers.service.js';
 import { RoomRegistryService } from '../services/room-registry.service.js';
+import { FakePublishedGame } from '../testing/fake-published-game.js';
 import { FakeRoomStore } from '../testing/fake-room-store.js';
 import { FakeRoomSocket } from '../testing/fake-room-transport.js';
 
@@ -12,10 +13,12 @@ import { CreateRoomUseCase } from './create-room.use-case.js';
 describe('CreateRoomUseCase', () => {
   let registry: RoomRegistryService;
   let useCase: CreateRoomUseCase;
+  let publishedGame: FakePublishedGame;
 
   beforeEach(() => {
     registry = new RoomRegistryService(new HostElectionService(), new FakeRoomStore());
-    useCase = new CreateRoomUseCase(registry, new IceServersService());
+    publishedGame = new FakePublishedGame();
+    useCase = new CreateRoomUseCase(registry, new IceServersService(), publishedGame);
   });
 
   afterEach(() => {
@@ -35,6 +38,20 @@ describe('CreateRoomUseCase', () => {
       epoch: 1,
       devices: [{ seats: 2, online: true }],
     });
+  });
+
+  it('should refuse a game older than the published one', () => {
+    publishedGame.current = 53;
+    const socket = new FakeRoomSocket();
+
+    expect(useCase.execute(socket, { type: 'room.create', karts: 6, version: 52, seats: 1 })).toBe(false);
+    expect(socket.sent).toEqual([{ type: 'error', code: 'version-mismatch' }]);
+  });
+
+  it.each([53, 54])('should accept version %i when the site has 53', (version) => {
+    publishedGame.current = 53;
+
+    expect(useCase.execute(new FakeRoomSocket(), { type: 'room.create', karts: 6, version, seats: 1 })).toBe(true);
   });
 
   it('should return server-full when 500 rooms are open', () => {
