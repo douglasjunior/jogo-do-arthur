@@ -1,6 +1,8 @@
 // Kart and box order are fixed by the grid and track. Only movable items need identities.
 import { JUMPS, KART_FIELDS } from '../race/snapshot.js';
 import { ITEMS, reader, writer, readFields, writeFields, validateKart } from './messages.js';
+import { KART_COUNTS } from '../race/grid.js';
+import { boxCount } from '../powers/box-layout.js';
 import { DURATIONS } from '../powers/status.js';
 
 export const KIND_POWERS = 19;
@@ -12,8 +14,8 @@ for (const key of ['power', 'drawUntil', 'useDeadline', 'uses', 'goldenTurboUnti
 for (const key of Object.keys(DURATIONS)) STATUS[key] = 'powerTimestamp';
 const BOX = { hiddenUntil: 'powerTimestamp' };
 const LISTS = {
-  missiles: { max: 96, timer: 'life', fields: { ...ITEMS.missiles, life: 'powerTimestamp' } },
-  boomerangs: { max: 96, fields: ITEMS.boomerangs },
+  missiles: { perKart: 16, timer: 'life', fields: { ...ITEMS.missiles, life: 'powerTimestamp' } },
+  boomerangs: { perKart: 16, fields: ITEMS.boomerangs },
   webs: { max: 12, timer: 'airborne', fields: { ...ITEMS.webs, airborne: 'powerTimestamp' } },
   traps: { max: 8, timer: 'airborne', fields: { ...ITEMS.traps, airborne: 'powerTimestamp' } },
 };
@@ -22,6 +24,7 @@ export function encodePowers({ race, time, powers, karts, sequences }) {
   const io = writer(), base = { powers: powers.time };
   io.byte(KIND_POWERS);
   io.short(race);
+  io.byte(karts.length);
   writeFields(io, HEADER, { time, powersTime: powers.time }, base);
   writeFields(io, PRIVATE, powers, base);
   for (const k of karts) {
@@ -111,8 +114,8 @@ export function backupPowers({ powers, karts }, time) {
       check(Math.abs(s) < 105000 && Math.abs(d) <= 200 && hiddenUntil >= 0 && hiddenUntil <= powers.time + 5.001);
       return hiddenUntil;
     });
-    for (const [name, { max }] of Object.entries(LISTS)) {
-      check(powers[name].length <= max);
+    for (const [name, { max, perKart }] of Object.entries(LISTS)) {
+      check(powers[name].length <= (max ?? perKart * karts.length));
       items[name] = powers[name].map((item) => checkItem(item, base, name, seen));
     }
     return { time, powersTime: powers.time, karts: statuses, boxes, items,
@@ -122,26 +125,29 @@ export function backupPowers({ powers, karts }, time) {
   }
 }
 
-export function decodePowers(bytes) {
+export function decodePowers(bytes, expectedSize) {
   if (!(bytes instanceof Uint8Array) || bytes[0] !== KIND_POWERS) return null;
-  const io = reader(bytes), base = { references: new Set() };
+  const io = reader(bytes), base = {};
   try {
     io.byte();
-    const race = io.short(), { time, powersTime } = readFields(io, HEADER, base);
+    const race = io.short(), size = io.byte();
+    check(KART_COUNTS.includes(size) && (expectedSize === undefined || expectedSize === size));
+    base.size = size;
+    const { time, powersTime } = readFields(io, HEADER, base);
     check(race && time >= 0 && time <= Number.MAX_SAFE_INTEGER && powersTime >= 0 && powersTime <= 36_000);
     base.powers = powersTime;
     const { number, lastMissileAgainstHuman } = readFields(io, PRIVATE, base);
     check(lastMissileAgainstHuman <= powersTime);
-    const karts = Array.from({ length: 6 }, () => readStatus(io, base));
-    const boxes = Array.from({ length: 24 }, () => {
+    const karts = Array.from({ length: size }, () => readStatus(io, base));
+    const boxes = Array.from({ length: boxCount(size) }, () => {
       const { hiddenUntil } = readFields(io, BOX, base);
       check(hiddenUntil >= 0 && hiddenUntil <= powersTime + 5.001);
       return hiddenUntil;
     });
     const items = {}, seen = new Set();
-    for (const [name, { max }] of Object.entries(LISTS)) {
+    for (const [name, { max, perKart }] of Object.entries(LISTS)) {
       const length = io.byte();
-      check(length <= max);
+      check(length <= (max ?? perKart * size));
       items[name] = Array.from({ length }, () => readItem(io, base, name, seen));
     }
     return io.finishedReading() ? { race, time, powersTime, karts, boxes, items, number: Math.max(number, ...seen), lastMissileAgainstHuman } : null;

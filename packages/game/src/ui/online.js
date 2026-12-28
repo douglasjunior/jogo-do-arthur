@@ -1,12 +1,12 @@
 // The room window connects devices when a player creates or joins a room.
-import { $, LAPS, PLAYERS, ROCKET_SPEED, STEERING_RATE, TURBO_SPEED, setLaps, topSpeed } from '../util.js';
+import { $, KARTS, LAPS, PLAYERS, ROCKET_SPEED, STEERING_RATE, TURBO_SPEED, changeKarts, setKarts, setLaps, topSpeed } from '../util.js';
 import { CHARACTERS } from '../heroes.js';
 import * as P from '../world/track.js';
 import { TRACKS } from '../world/tracks.js';
 import { showTrack } from '../world/scene.js';
 import { race } from '../race/state.js';
 import { startRace, finishOnline, openRacePodium, pause } from '../race/race.js';
-import { buildGrid } from '../race/grid.js';
+import { DEFAULT_KARTS, MAX_KARTS, buildGrid, kartCount } from '../race/grid.js';
 import { GAME_VERSION } from '../version.js';
 import { createSession } from '../net/session.js';
 import { buildRoomLink, readRoomCode } from '../net/room-link.js';
@@ -32,7 +32,6 @@ import { preloadWorld } from './preload.js';
 const LOADING_FRAME_BUDGET = 9, PORTRAIT_FRAME_BUDGET = 3, REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_SILENCE_MS = 5000; // Milliseconds.
 const ENTRY_BUTTONS = ['b-online-create', 'b-online-join', 'b-online-invite'];
 const BRAVE_NOTICE_KEY = 'online-brave-notice';
-const ROOM_SEATS = 6;
 const ERRORS = {
   'room-full': 'A sala está cheia.',
   'room-not-found': 'Não achei essa sala. Confira o código.',
@@ -45,9 +44,9 @@ const ERRORS = {
 let session = null, seats = 1, refreshedAt = 0;
 let inviteCode = null, braveNoticeSeen = false, copyTimer = null;
 let pending = null; // The race waiting for this device to build the track.
-let ownChoices = null; // This device's track and laps, back after a race with the host's.
+let ownChoices = null; // This device's track, laps and kart count, back after a race with the host's.
 let lastNumber = 0;
-let invitation = null; // The host's track and laps while waiting for devices to connect.
+let invitation = null; // The host's choices while waiting for devices to connect.
 let previousStart = null, activeRace = null; // The start message and original host shared by all participants.
 let roomScreen = null, heardScreenAt = null, sentScreen = null, sentScreenAt = -Infinity;
 let updatedAt = null;
@@ -160,10 +159,10 @@ function showRoom() {
     const note = device.self ? 'você' : device.updating ? 'atualizando' : !device.online ? 'caiu' : device.state !== 'connected' ? 'entrando' : '';
     return Array.from({ length: device.seats }, (_, seat) => createPlace(CHARACTERS[chosen[seat]], note, device));
   });
-  while (places.length < ROOM_SEATS) places.push(createPlace());
+  while (places.length < MAX_KARTS) places.push(createPlace());
   $('online-players').replaceChildren(...places);
 }
-// One of the six places of the room: a face with a short note or the ping below, or an empty circle.
+// One of the places of the room: a face with a short note or the ping below, or an empty circle.
 function createPlace(hero, note = '', device = null) {
   const place = document.createElement('li'), caption = document.createElement('small');
   place.className = device?.self ? 'self' : note ? 'away' : '';
@@ -218,6 +217,16 @@ async function shareRoomLink() {
 const ownCharacters = () => race.chosen.slice(0, seats);
 export const roomGuest = () => race.inRoom && !session?.isHost;
 
+const roomSize = () => session?.state?.devices.reduce((sum, { seats }) => sum + seats, 0) ?? 0;
+
+function showKartChoice(current) {
+  const button = $('b-karts'), guest = roomGuest(), people = roomSize();
+  const count = guest ? current?.karts : kartCount(KARTS, people);
+  button.disabled = guest || people > DEFAULT_KARTS;
+  const label = count ? `${count} karts` : 'Karts…';
+  if (button.textContent !== label) button.textContent = label;
+}
+
 function updateRoomControls() {
   const guest = roomGuest(), laps = $('b-laps');
   document.body.classList.toggle('room-guest', guest);
@@ -229,6 +238,7 @@ function updateRoomControls() {
   $('b-podium').hidden = $('b-menu2').hidden = $('b-retry-race').hidden = guest;
   $('b-podium-leave').hidden = !guest;
   const current = roomScreen?.epoch === session?.state?.epoch ? roomScreen : null;
+  showKartChoice(current);
   const count = guest ? current?.laps : LAPS;
   const label = count ? `${count} voltas` : 'Voltas…';
   if (laps.textContent !== label) laps.textContent = label;
@@ -292,11 +302,13 @@ export function shareRoomScreen(now) {
   const results = race.online?.results;
   const screen = results ? (race.state === 'podium' ? 'podium' : 'results')
     : activeRace ? 'race' : tracksOpen() || invitation ? 'tracks' : 'menu';
-  const epoch = session.state.epoch, laps = activeRace?.start.laps ?? LAPS, track = screen === 'tracks' ? selectedTrack() : undefined;
+  const epoch = session.state.epoch, laps = activeRace?.start.laps ?? invitation?.laps ?? LAPS;
+  const track = invitation ? TRACKS[invitation.track].id : screen === 'tracks' ? selectedTrack() : undefined;
+  const karts = activeRace?.start.grid.length ?? kartCount(invitation?.karts ?? KARTS, roomSize());
   const previous = sentScreen;
-  const changed = previous?.epoch !== epoch || previous.screen !== screen || previous.laps !== laps || previous.track !== track || previous.start !== activeRace?.start;
+  const changed = previous?.epoch !== epoch || previous.screen !== screen || previous.laps !== laps || previous.karts !== karts || previous.track !== track || previous.start !== activeRace?.start;
   if (changed) {
-    sentScreen = { type: 'room-screen', epoch, revision: (previous?.revision ?? 0) + 1, screen, laps, track, ...activeRace };
+    sentScreen = { type: 'room-screen', epoch, revision: (previous?.revision ?? 0) + 1, screen, laps, karts, track, ...activeRace };
     if (results) sentScreen.results = { type: 'results', race: activeRace.start.race, standings: results };
   } else if (now - sentScreenAt < REPEAT_INTERVAL) return;
   sentScreenAt = now;
@@ -342,6 +354,7 @@ function endRace() {
   showWaiting('');
   if (!ownChoices) return;
   setLaps(ownChoices.laps);
+  setKarts(ownChoices.karts);
   if (P.current !== ownChoices.track) showTrack(ownChoices.track);
   ownChoices = null;
 }
@@ -352,19 +365,19 @@ export function startOnlineRace() {
   if (!session?.isHost || invitation || pending) return;
   // The replay from the podium would leave out whoever already has the new version.
   if (outdated()) return returnToMenu();
-  invitation = { at: performance.now(), track: P.current, laps: LAPS };
+  invitation = { at: performance.now(), track: P.current, laps: LAPS, karts: ownChoices?.karts ?? KARTS };
   showWaiting('Esperando todo mundo…');
 }
 
 function invite(devices) {
   if (performance.now() - invitation.at < INVITE_TIMEOUT && devices.some((device) => device.online && !canJoin(device))) return;
-  const { track, laps } = invitation;
+  const { track, laps, karts } = invitation;
   const players = roomPlayers(devices);
   const people = resolveCharacters(devices.filter(canJoin)
     .map(({ id, self }) => ({ id, chars: self ? ownCharacters() : characters.get(id) })), CHARACTERS.length);
   const grid = buildGrid(people.map((entry) => ({
     ...entry, number: players.find(({ device, seat }) => device === entry.device && seat === entry.seat).number,
-  })), CHARACTERS.length);
+  })), CHARACTERS.length, kartCount(karts, people.length));
   prepare({ type: 'start', race: (lastNumber % 65535) + 1, track: TRACKS[track].id, laps, grid }, session.deviceId);
 }
 
@@ -419,9 +432,10 @@ function buildPending() {
   const { start, online } = pending, until = performance.now() + LOADING_FRAME_BUDGET;
   if (!preloadWorld(pending.track, until)) return;
   if (!start.grid.every(({ bot, character }) => bot || buildPortrait(CHARACTERS[character], until))) return;
-  ownChoices = { track: P.current, laps: LAPS };
+  ownChoices = { track: P.current, laps: LAPS, karts: KARTS };
   if (P.current !== pending.track) showTrack(pending.track);
   setLaps(start.laps);
+  setKarts(start.grid.length);
   raceDevices = start.grid.map(({ device }) => device);
   pending = null;
   race.online = online;
@@ -627,6 +641,12 @@ export function initOnline(back) {
     if (e.key === 'Enter' && !$('b-online-join').disabled) join();
     else if (e.key === 'Escape') closeOnline();
   });
+  $('b-karts').onclick = () => {
+    if ($('b-karts').disabled) return;
+    changeKarts();
+    showKartChoice();
+  };
+  showKartChoice();
   $('b-online-ok').onclick = closeOnline;
   $('b-online-close').onclick = () => {
     if (!typingCode()) return closeOnline();

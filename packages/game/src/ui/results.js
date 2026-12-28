@@ -1,5 +1,6 @@
 // The results list shows each driver's place and time before showing the trophy.
 import { $, LAPS, PLAYERS } from '../util.js';
+import { DEFAULT_KARTS } from '../race/grid.js';
 import { createPortrait } from './portrait.js';
 import * as P from '../world/track.js';
 
@@ -26,7 +27,10 @@ export function finishTimes(finishOrder, elapsed) {
 // Order contains the karts from first to last. Time now is seconds since green.
 export function openResults(finishOrder, elapsed) {
   const times = finishTimes(finishOrder, elapsed);
-  $('results-list').replaceChildren(...finishOrder.map((k, i) => {
+  const list = $('results-list');
+  list.classList.toggle('two-columns', finishOrder.length > DEFAULT_KARTS);
+  list.style.setProperty('--result-rows', Math.ceil(finishOrder.length / 2));
+  list.replaceChildren(...finishOrder.map((k, i) => {
     const li = document.createElement('li'), name = document.createElement('span'), time = document.createElement('b');
     li.className = k.local ? 'self' : '';
     li.style.setProperty('--order', i);

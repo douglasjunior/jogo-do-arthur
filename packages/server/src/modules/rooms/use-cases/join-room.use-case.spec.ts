@@ -43,8 +43,7 @@ describe('JoinRoomUseCase', () => {
 
   it('should reject older versions and full rooms', () => {
     const { room } = registry.createRoom(2, 2, new FakeRoomSocket());
-    registry.addDevice(room, 2, 2, new FakeRoomSocket());
-    registry.addDevice(room, 2, 1, new FakeRoomSocket());
+    for (let i = 0; i < 7; i += 1) registry.addDevice(room, 2, 1, new FakeRoomSocket());
 
     const wrongVersion = new FakeRoomSocket();
     expect(useCase.execute(wrongVersion, { type: 'room.join', version: 1, code: room.code, seats: 1 })).toBe(false);

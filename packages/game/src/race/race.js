@@ -5,7 +5,7 @@ import * as P from '../world/track.js';
 import { createKart } from '../kart/kart.js';
 import * as C from '../controls.js';
 import * as S from '../sound/sound.js';
-import { $, PLAYERS } from '../util.js';
+import { $, KARTS, PLAYERS } from '../util.js';
 import { scene } from '../world/scene.js';
 import { release, clearPowerParticles } from '../world/particles.js';
 import { createNameTag, nameTagLayer, removeNameTag } from '../ui/name-tag.js';
@@ -13,7 +13,7 @@ import { createMinimap } from '../ui/map.js';
 import { openPodium, closePodium } from '../ui/podium.js';
 import { openResults, closeResults, resultsOpen } from '../ui/results.js';
 import { race } from './state.js';
-import { buildGrid } from './grid.js';
+import { buildGrid, startPosition } from './grid.js';
 import { moveKart } from './steering.js';
 import { handleCollisions } from './collisions.js';
 import { assignRivalSkills } from './rivals.js';
@@ -30,7 +30,7 @@ export function newKart(hero, id, { human, local, driver }) {
   const m = createKart(hero);
   scene.add(m.group);
   // The driver marks who controls the kart: 'local', 'bot', or 'remote'.
-  return { hero, m, id, human, local, driver, s: -6 - id * 4, d: ((id % 3) - 1) * P.ROAD_HALF_WIDTH * 0.52, a: 0, steering: 0, v: 0, h: 0, turbo: 0, dizzy: 0, place: id + 1, finished: 0, time: 0, lap: 1, phase: id * 1.7,
+  return { hero, m, id, human, local, driver, ...startPosition(id, P.ROAD_HALF_WIDTH), a: 0, steering: 0, v: 0, h: 0, turbo: 0, dizzy: 0, place: id + 1, finished: 0, time: 0, lap: 1, phase: id * 1.7,
     power: '', drawUntil: 0, useDeadline: Infinity, uses: 0, goldenTurboUntil: 0, stuck: 0, tumble: 0, protectedUntil: 0,
     giant: 0, squashed: 0, recoveryTimer: 0, comet: 0, rocket: 0, shield: 0, celebration: 0, knockback: 0, collisions: new Map() };
 }
@@ -46,9 +46,9 @@ export function reset() {
 }
 
 // This device's players against rivals drawn from the characters nobody picked.
-const localGrid = () => buildGrid(race.chosen.slice(0, PLAYERS).map((character, seat) => ({ character, seat, driver: 'local' })), CHARACTERS.length);
+const localGrid = () => buildGrid(race.chosen.slice(0, PLAYERS).map((character, seat) => ({ character, seat, driver: 'local' })), CHARACTERS.length, KARTS);
 
-// The grid lists the six karts by id. The driver of each is as in newKart, and people have a seat on their device.
+// The grid lists the karts by id. The driver of each is as in newKart, and people have a seat on their device.
 export function startRace(grid) {
   if (race.hasUpdate && !race.inRoom) return location.reload();
   S.startSound();

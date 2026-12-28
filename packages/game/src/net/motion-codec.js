@@ -1,17 +1,17 @@
 // Compact binary packets for kart motion on the unreliable 'state' channel.
 // Kind bytes start at 16 because 1 and 2 are the session's ping/pong and 3 is the full state in messages.js.
 
+import { DEFAULT_KARTS, KART_COUNTS } from '../race/grid.js';
+
 export const KIND_CLIENT = 16;
 export const KIND_HOST = 17;
 
-const HEADER_BYTES = 12;
+const HEADER_BYTES = 13;
 const CLIENT_KART_BYTES = 24;
 const HOST_KART_BYTES = 25;
 const MAX_RACE = 65535;
-const MAX_ID = 5;
 const MAX_CONTROL = 255;
 const MAX_LAP = 9;
-const MAX_FINISHED = 6;
 const FLAG_TURBO = 1;
 const FLAG_GUIDED = 2; // A bot steers toward a line instead of turning freely.
 const S_MIN = -100_000; // A player can drive the wrong way around the track.
@@ -37,17 +37,18 @@ function assertValid(condition, message) {
   if (!condition) throw new RangeError(message);
 }
 
-function writeHeader(view, kind, race, time, count) {
+function writeHeader(view, kind, race, time, count, size) {
   assertValid(isIntInRange(race, 1, MAX_RACE), 'Race number out of range.');
   assertValid(typeof time === 'number' && Number.isFinite(time) && time >= 0, 'Sample time out of range.');
   view.setUint8(0, kind);
   view.setUint16(1, race, true);
   view.setFloat64(3, time, true);
   view.setUint8(11, count);
+  view.setUint8(12, size);
 }
 
-function writeCommonKart(view, offset, kart) {
-  assertValid(isIntInRange(kart.id, 0, MAX_ID), 'Kart id out of range.');
+function writeCommonKart(view, offset, kart, size) {
+  assertValid(isIntInRange(kart.id, 0, size - 1), 'Kart id out of range.');
   assertValid(isIntInRange(kart.control, 0, MAX_CONTROL), 'Control number out of range.');
   assertValid(typeof kart.turbo === 'boolean' && typeof kart.guided === 'boolean', 'Flags must be boolean.');
   assertValid(isFiniteInRange(kart.s, S_MIN, S_MAX), 'Track progress s out of range.');
@@ -68,14 +69,16 @@ function writeCommonKart(view, offset, kart) {
   view.setUint16(offset + 21, Math.round(kart.h * HEIGHT_SCALE), true);
 }
 
-function encode(kind, maxKarts, stride, packet) {
+function encode(kind, stride, packet, size) {
   assertValid(packet && Array.isArray(packet.karts), 'Packet must include a karts list.');
   const { race, time, karts } = packet;
-  assertValid(karts.length >= 1 && karts.length <= maxKarts, 'Kart count out of range.');
+  const isClient = kind === KIND_CLIENT;
+  size = isClient ? size : karts.length;
+  assertValid(KART_COUNTS.includes(size) && (!isClient || (karts.length >= 1 && karts.length <= 2)), 'Kart count out of range.');
 
   const bytes = new Uint8Array(HEADER_BYTES + karts.length * stride);
   const view = new DataView(bytes.buffer);
-  writeHeader(view, kind, race, time, karts.length);
+  writeHeader(view, kind, race, time, karts.length, size);
 
   const seen = new Set();
   for (let i = 0; i < karts.length; i++) {
@@ -83,27 +86,27 @@ function encode(kind, maxKarts, stride, packet) {
     assertValid(kart && typeof kart === 'object', 'Kart entry must be an object.');
     assertValid(!seen.has(kart.id), 'Duplicate kart id.');
     const offset = HEADER_BYTES + i * stride;
-    writeCommonKart(view, offset, kart);
+    writeCommonKart(view, offset, kart, size);
     seen.add(kart.id);
     assertValid(isIntInRange(kart.lap, 1, MAX_LAP), 'Lap out of range.');
     view.setUint8(offset + CLIENT_KART_BYTES - 1, kart.lap);
     if (kind === KIND_HOST) {
-      assertValid(isIntInRange(kart.finished, 0, MAX_FINISHED), 'Finished place out of range.');
+      assertValid(isIntInRange(kart.finished, 0, size), 'Finished place out of range.');
       view.setUint8(offset + CLIENT_KART_BYTES, kart.finished);
     }
   }
   return bytes;
 }
 
-export function encodeClientMotion(packet) {
-  return encode(KIND_CLIENT, 2, CLIENT_KART_BYTES, packet);
+export function encodeClientMotion(packet, size = DEFAULT_KARTS) {
+  return encode(KIND_CLIENT, CLIENT_KART_BYTES, packet, size);
 }
 
 export function encodeHostMotion(packet) {
-  return encode(KIND_HOST, 6, HOST_KART_BYTES, packet);
+  return encode(KIND_HOST, HOST_KART_BYTES, packet);
 }
 
-export function decodeMotion(bytes) {
+export function decodeMotion(bytes, expectedSize) {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength < HEADER_BYTES) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const kindByte = view.getUint8(0);
@@ -114,11 +117,12 @@ export function decodeMotion(bytes) {
   const race = view.getUint16(1, true);
   const time = view.getFloat64(3, true);
   const count = view.getUint8(11);
-  const maxKarts = isClient ? 2 : 6;
+  const size = view.getUint8(12);
   const stride = isClient ? CLIENT_KART_BYTES : HOST_KART_BYTES;
 
   if (race < 1 || !Number.isFinite(time) || time < 0) return null;
-  if (count < 1 || count > maxKarts) return null;
+  if (!KART_COUNTS.includes(size) || (expectedSize !== undefined && size !== expectedSize)) return null;
+  if (isClient ? count < 1 || count > 2 : count !== size) return null;
   if (bytes.byteLength !== HEADER_BYTES + count * stride) return null;
 
   const seen = new Set();
@@ -135,7 +139,7 @@ export function decodeMotion(bytes) {
     const rawSteering = view.getInt16(offset + 19, true);
     const rawHeight = view.getUint16(offset + 21, true);
 
-    if (id > MAX_ID || seen.has(id)) return null;
+    if (id >= size || seen.has(id)) return null;
     if ((flags & ~(FLAG_TURBO | FLAG_GUIDED)) !== 0) return null;
     if (!isFiniteInRange(s, -RECEIVED_S_LIMIT, RECEIVED_S_LIMIT)) return null;
     if (!isFiniteInRange(d, -D_LIMIT, D_LIMIT)) return null;
@@ -162,7 +166,7 @@ export function decodeMotion(bytes) {
     if (kart.lap < 1 || kart.lap > MAX_LAP) return null;
     if (isHost) {
       const finished = view.getUint8(offset + CLIENT_KART_BYTES);
-      if (finished > MAX_FINISHED) return null;
+      if (finished > size) return null;
       kart.finished = finished;
     }
     karts.push(kart);

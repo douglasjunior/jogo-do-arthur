@@ -5,7 +5,7 @@ export const FREEZE_MS = 1500;
 const REPORT_MS = 4000, TIMEOUT_MS = 30000;
 const ACK_WINDOW_MS = 3000, RESUME_DELAY_MS = 1000;
 
-export function createRecovery({ number, me, host, epoch, others, localNow, now, send, reportMissing, handover,
+export function createRecovery({ number, size, me, host, epoch, others, localNow, now, send, reportMissing, handover,
   remaining, onFreeze, changeHost, acknowledge, acceptAck, save, restore, schedule, lose }) {
   let round = 0, online = others, last = localNow(), heard = last, reported = -Infinity;
   let frozen = false, stopped, resumeAt = null, waitingSince = null, announced = -Infinity;
@@ -68,7 +68,7 @@ export function createRecovery({ number, me, host, epoch, others, localNow, now,
       write(host, 'ack', acknowledge());
     }
     if (kind !== 'resume') return;
-    const state = unpackState(body, now());
+    const state = unpackState(body, now(), size);
     if (!state) return;
     if (incoming > accepted || (frozen && resumeAt === null && state.at > resumedAt)) {
       round = accepted = incoming;
@@ -97,7 +97,7 @@ export function createRecovery({ number, me, host, epoch, others, localNow, now,
       if (packet.kind === 'data') return !frozen && packet.round === round ? packet : null;
       if (channel !== 'events' || !attached) return;
       if (packet.kind === 'checkpoint') {
-        if (!isHost() && !frozen && packet.round === round) return unpackState(packet.body, now());
+        if (!isHost() && !frozen && packet.round === round) return unpackState(packet.body, now(), size);
       } else if (isHost()) hostMessage(from, packet);
       else guestMessage(packet);
     },

@@ -35,7 +35,7 @@ function makeResults() {
 }
 
 function roomScreen(screen) {
-  const base = { type: 'room-screen', epoch: 2, revision: 4, laps: 3, screen };
+  const base = { type: 'room-screen', epoch: 2, revision: 4, laps: 3, karts: 6, screen };
   if (screen === 'menu') return base;
   if (screen === 'tracks') return { ...base, track: 'candy' };
   const active = { ...base, raceHost: 'dev-1', start: makeStart() };
@@ -150,7 +150,7 @@ describe('race-events', () => {
     expect(badStart((s) => { s.grid[5].seat = 0; })).toBeNull();
     expect(badStart((s) => { s.grid[0].number = 1; })).toBeNull();
     expect(badStart((s) => { delete s.grid[4].number; })).toBeNull();
-    expect(badStart((s) => { s.grid[4].number = 7; })).toBeNull();
+    expect(badStart((s) => { s.grid[4].number = 11; })).toBeNull();
     expect(badStart((s) => { s.grid[5].number = 1; })).toBeNull();
     // Explicit bot: false on human is allowed and normalized out
     const withBotFalse = makeStart();
@@ -168,7 +168,7 @@ describe('race-events', () => {
     // finish
     expect(validateEvent({ type: 'cancel', race: 0 })).toBeNull();
     expect(validateEvent({ type: 'finish', race: 0, id: 0, time: 10, control: 0 })).toBeNull();
-    expect(validateEvent({ type: 'finish', race: 1, id: 6, time: 10, control: 0 })).toBeNull();
+    expect(validateEvent({ type: 'finish', race: 1, id: 6, time: 10, control: 0 }, 6)).toBeNull();
     expect(validateEvent({ type: 'finish', race: 1, id: 0, time: -1, control: 0 })).toBeNull();
     expect(validateEvent({ type: 'finish', race: 1, id: 0, time: 10, control: 256 })).toBeNull();
 
@@ -234,10 +234,27 @@ describe('power events', () => {
     for (const event of [null, { kind: '__proto__' }, { kind: 'lost', who: -1 }, { kind: 'lost', who: 6 },
       { ...missile, who: -2 }, { ...missile, barrier: -1 }, { ...missile, who: 2, s: NaN },
       { ...missile, who: 2, d: Infinity }, { ...missile, who: 2, n: 0 }, { ...boomerang, collided: 1 },
-      { ...missile, air: true, other: 3, boomerangOwner: 1 }]) expect(validateEvent(power(event))).toBeNull();
+      { ...missile, air: true, other: 3, boomerangOwner: 1 }]) expect(validateEvent(power(event), 6)).toBeNull();
     const use = { type: 'use', race: 1, id: 0, control: 0, seq: 1, aim: -1 };
     for (const patch of [{ race: 0 }, { id: 6 }, { control: -1 }, { aim: 0.5 }, { seq: 0 }, { seq: 256 }])
-      expect(validateEvent({ ...use, ...patch })).toBeNull();
-    expect(validateEvent({ type: 'pick', race: 1, id: 4, control: 0, box: 24 })).toBeNull();
+      expect(validateEvent({ ...use, ...patch }, 6)).toBeNull();
+    expect(validateEvent({ type: 'pick', race: 1, id: 4, control: 0, box: 24 }, 6)).toBeNull();
   });
+});
+
+it('validates ten-kart screens, standings and race events against their own grid', () => {
+  const screen = roomScreen('results');
+  screen.karts = 10;
+  expect(validateEvent(screen)).toBeNull();
+  for (let id = 6; id < 10; id++) screen.start.grid.push({ id, character: id, bot: true });
+  expect(validateEvent(screen)).toBeNull();
+  for (let id = 6; id < 10; id++) screen.results.standings.push({ id, finished: 0, time: 0 });
+  expect(decodeEvent(encodeEvent(screen))).toEqual(screen);
+  expect(decodeEvent(encodeEvent(screen.results), 6)).toBeNull();
+  const pick = { type: 'pick', race: 1, id: 9, control: 0, box: 39 };
+  expect(decodeEvent(encodeEvent(pick), 10)).toEqual(pick);
+  expect(decodeEvent(encodeEvent(pick), 6)).toBeNull();
+  const effect = { type: 'power', race: 1, event: { kind: 'lost', who: 9 } };
+  expect(decodeEvent(encodeEvent(effect), 10)).toEqual(effect);
+  expect(decodeEvent(encodeEvent(effect), 6)).toBeNull();
 });

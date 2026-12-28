@@ -26,35 +26,39 @@ export function unwrapRace(bytes, race, epoch) {
 }
 
 // Finish times keep double precision because they break ties in the finish book.
-const META = 16 + 6 * 9;
+const HEADER_BYTES = 17;
 export function packState(snapshot, controls, at, remaining) {
-  const state = writeState(snapshot), bytes = new Uint8Array(META + state.length);
+  const size = snapshot.karts.length;
+  const timeOffset = HEADER_BYTES + size, stateOffset = timeOffset + 8 * size;
+  const state = writeState(snapshot), bytes = new Uint8Array(stateOffset + state.length);
   const view = new DataView(bytes.buffer);
   view.setFloat64(0, at, true);
   view.setFloat64(8, remaining, true);
-  bytes.set(controls, 16);
-  for (const k of snapshot.karts) view.setFloat64(22 + 8 * k.id, k.time, true);
-  bytes.set(state, META);
+  bytes[16] = size;
+  bytes.set(controls, HEADER_BYTES);
+  for (const k of snapshot.karts) view.setFloat64(timeOffset + 8 * k.id, k.time, true);
+  bytes.set(state, stateOffset);
   return bytes;
 }
 
 // A device that slept wakes up to a queue of old states. It waits for a current one instead of going back in the race.
 const MAX_AGE_MS = 1000;
 
-export function unpackState(bytes, now) {
-  if (bytes.length <= META || bytes.length > 16384) return null;
+export function unpackState(bytes, now, size) {
+  const timeOffset = HEADER_BYTES + size, stateOffset = timeOffset + 8 * size;
+  if (bytes.length <= stateOffset || bytes.length > 16384 || bytes[16] !== size) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const at = view.getFloat64(0, true), remaining = view.getFloat64(8, true);
   if (!(at >= 0 && at >= now - MAX_AGE_MS && at <= now + 1500 && remaining >= -36_000_000 && remaining <= 4200)) return null;
-  const snapshot = readState(bytes.subarray(META));
+  const snapshot = readState(bytes.subarray(stateOffset), size);
   if (!snapshot) return null;
   const { race, karts, powers } = snapshot;
   if (!['countdown', 'racing'].includes(race.state) || race.standings || race.clock < 0 || race.clock > 36060 ||
       race.countdown < -2 || race.countdown > 4 || race.greenLightAt < 0 ||
-      powers.time < 0 || powers.time > 36060 || powers.boxes.length !== 24 || karts.length !== 6) return null;
+      powers.time < 0 || powers.time > 36060) return null;
   const places = new Set();
   for (const [id, k] of karts.entries()) {
-    k.time = view.getFloat64(22 + 8 * id, true);
+    k.time = view.getFloat64(timeOffset + 8 * id, true);
     if (k.id !== id || !(k.time >= 0 && k.time <= 36000) || Math.abs(k.s) > 99000 || Math.abs(k.d) > 200 ||
         Math.abs(k.a) > 3.16 || Math.abs(k.steering) > 1 || k.v < -50 || k.v > 150 || k.h < 0 || k.h > 100 ||
         Math.abs(k.knockback) > 500 || Math.abs(k.phase) > 100 || Math.abs(k.nextMistakeAt) > 200 ||
@@ -64,5 +68,5 @@ export function unpackState(bytes, now) {
   }
   const sample = backupPowers(snapshot, at);
   if (!sample) return null;
-  return { snapshot, sample, controls: bytes.slice(16, 22), at, remaining };
+  return { snapshot, sample, controls: bytes.slice(HEADER_BYTES, timeOffset), at, remaining };
 }

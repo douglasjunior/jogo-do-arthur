@@ -123,6 +123,15 @@ describe('AppModule', () => {
     const duo2Joined = await duo2.next() as Extract<ServerMessage, { type: 'room.joined' }>;
     await Promise.all([duo2.next(), duo1.next(), host.next()]);
 
+    const roomClients = [host, duo1, duo2];
+    for (let i = 0; i < 2; i += 1) {
+      const duo = await connect();
+      duo.send({ type: 'room.join', version: 2, code: hostJoined.code, seats: 2 });
+      expect(await duo.next()).toMatchObject({ type: 'room.joined' });
+      roomClients.push(duo);
+      await Promise.all(roomClients.map(client => client.next()));
+    }
+
     const extra = await connect();
     extra.send({ type: 'room.join', version: 2, code: hostJoined.code, seats: 1 });
     expect(await extra.next()).toEqual({ type: 'error', code: 'room-full' });
@@ -161,6 +170,49 @@ describe('AppModule', () => {
     expect(hostStateAfter.ownerId).toBe(hostJoined.deviceId);
     expect(duo1StateAfter.hostId).toBe(duo2Joined.deviceId);
     expect(duo2StateAfter.hostId).toBe(duo2Joined.deviceId);
+  });
+
+  it('should relay a joining device’s signaling burst and accept reports for all nine peers', async () => {
+    const host = await connect();
+    host.send({ type: 'room.create', version: 2, seats: 1 });
+    const hostJoined = await host.next() as Extract<ServerMessage, { type: 'room.joined' }>;
+    await host.next();
+    const present = [{ client: host, id: hostJoined.deviceId }];
+
+    for (let i = 0; i < 8; i += 1) {
+      const client = await connect();
+      client.send({ type: 'room.join', version: 2, code: hostJoined.code, seats: 1 });
+      const joined = await client.next() as Extract<ServerMessage, { type: 'room.joined' }>;
+      present.push({ client, id: joined.deviceId });
+      await Promise.all(present.map(peer => peer.client.next()));
+    }
+
+    const last = await connect();
+    last.send({ type: 'room.join', version: 2, code: hostJoined.code, seats: 1 });
+    const joined = await last.next() as Extract<ServerMessage, { type: 'room.joined' }>;
+    const state = await last.next() as Extract<ServerMessage, { type: 'room.state' }>;
+    expect(state.devices).toHaveLength(10);
+    await Promise.all(present.map(peer => peer.client.next()));
+
+    const offer = { kind: 'offer', sdp: 'v=0' };
+    const answer = { kind: 'answer', sdp: 'v=0' };
+    const candidates = Array.from({ length: 24 }, (_, i) => ({ kind: 'candidate', candidate: `candidate:${i}`, mid: '0' }));
+    for (const { id } of present) {
+      for (const signal of [offer, ...candidates]) last.send({ type: 'signal.send', to: id, page: 1, signal });
+    }
+    last.send({ type: 'peers.report', peers: present.map(({ id }) => ({ deviceId: id, pingMs: 12, relayed: false })) });
+
+    for (const { client } of present) {
+      for (const signal of [offer, ...candidates]) {
+        expect(await client.next()).toEqual({ type: 'signal.received', from: joined.deviceId, signal });
+      }
+      client.send({ type: 'signal.send', to: joined.deviceId, page: 1, signal: answer });
+    }
+    for (const { id } of present) {
+      expect(await last.next()).toEqual({ type: 'signal.received', from: id, signal: answer });
+    }
+    last.send({ type: 'signal.send', to: hostJoined.deviceId, page: 1, signal: candidates[0] });
+    expect(await host.next()).toEqual({ type: 'signal.received', from: joined.deviceId, signal: candidates[0] });
   });
 
   it('should preserve persisted rooms across graceful shutdown without electing or removing devices', async () => {
