@@ -3,10 +3,11 @@ import * as candy from './tracks/candy.js';
 import * as blocks from './tracks/blocks.js';
 import * as northPole from './tracks/north-pole.js';
 import * as stars from './tracks/stars.js';
+import * as motherboard from './tracks/motherboard.js';
 import * as arrival from './arrival.js';
 import { expandSteps, freq } from './tracks/instruments.js';
 
-const TRACK_MUSIC = { clouds, candy, blocks, northPole, stars }; // Each track's theme uses its ID as the key.
+const TRACK_MUSIC = { clouds, candy, blocks, northPole, stars, motherboard }; // Each track's theme uses its ID as the key.
 
 // Original music played note by note. The menu theme uses bass, guitar, melody, and light percussion.
 // The race themes live in the tracks folder.

@@ -7,6 +7,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 - **Everything is original.** The game takes inspiration from other games and uses its own artwork, characters, music, and sounds.
 - **Only add what was requested.** Ask before adding obstacles, items, or rules, or replacing an idea that seems like a poor fit.
 - Choose 6 or 10 karts on the track screen when playing offline, or when creating an online room. The game draws the rivals and varies their driving on its own, with no difficulty setting.
+- Karts start in two staggered columns, as in Formula 1, and every track has the starting slots painted on the asphalt. `createRoad` paints them from `startPosition`.
 - A character has a name, an appearance, and a kart. Heroes have speed and acceleration ratings from 1 to 5 that add up to 8.
 - The game should run well on iPad, phones, and computers, with touch, keyboard, mouse, or controller, in solo and two-player split screen.
 - Touch players can steer with an on-screen analog stick or tilt the device like a steering wheel. Phones play only in landscape, menus included, and tilt steering needs landscape on tablets too. In portrait, the game pauses and asks the player to rotate the device.
@@ -155,6 +156,7 @@ Track definitions live in `src/world/tracks.js`. Layout calculations live in `sr
 - Where the road crosses over itself, the height difference must leave room for the tunnel. At the North Pole, each loop rises or falls by one level.
 - Surfaces that nearly overlap flicker as the camera moves. Give them enough separation.
 - Use generators (`yield`) to build the world in chunks without freezing the screen. Keep each chunk to a few milliseconds.
+- Circuito Gamer runs on a motherboard. One material (`computerMaterial` in `motherboard-kit.js`) draws every part, and each piece picks its finish: plastic, metal, lamp or the rainbow that crosses the whole computer.
 
 ## Music
 

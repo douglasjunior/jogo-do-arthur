@@ -1,6 +1,6 @@
 <h1 align="center"><img src="packages/game/public/brand/logo.svg" alt="Karthur" width="640"></h1>
 
-Um jogo de kart em 3D que eu fiz junto com o meu filho, o Arthur. Todas as ideias vieram dele, e três das pistas ele mesmo desenhou no papel. Eu só ajudei no balanceamento dos karts e dos poderes e nos detalhes técnicos, como jogar em dupla e online. Fizemos tudo com inteligência artificial.
+Um jogo de kart em 3D que eu fiz junto com o meu filho, o Arthur. Todas as ideias vieram dele, e quatro das pistas ele mesmo desenhou no papel. Eu só ajudei no balanceamento dos karts e dos poderes e nos detalhes técnicos, como jogar em dupla e online. Fizemos tudo com inteligência artificial.
 
 É inspirado em Mario Kart, mas com personagens, pistas, músicas e sons próprios.
 
@@ -59,6 +59,12 @@ Desenhada pelo Arthur, com aurora, luzes de Natal e túneis de gelo.
 Desenhada pelo Arthur, no meio de uma batalha no espaço.
 
 ![Corrida nas Estrelas](docs/screenshots/star-race.jpg)
+
+### Circuito Gamer
+
+Desenhada pelo Arthur, dentro de um computador gamer cheio de luzes.
+
+![Circuito Gamer](docs/screenshots/gamer-circuit.jpg)
 
 ## Os poderes
 

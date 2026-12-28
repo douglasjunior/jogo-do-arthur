@@ -1,4 +1,4 @@
-import { HEART, ARTHUR, NORTH_POLE, NORTH_POLE_CROSSINGS, STARS } from './layouts.js';
+import { HEART, ARTHUR, NORTH_POLE, NORTH_POLE_CROSSINGS, STARS, MOTHERBOARD } from './layouts.js';
 
 // The usual lap, so races take about the same time. A track whose drawing needs more room sets its own length.
 export const LAP = 1550; // Meters.
@@ -59,5 +59,12 @@ export const TRACKS = [
     shape: STARS,
     height: (u) => 1.6 * wave(u, 3) + 0.9 * wave(u, 5),
     start: 0,
+  },
+  {
+    id: 'motherboard', name: 'Circuito Gamer', theme: 'motherboard', // Arthur drew this star, and the road runs inside a computer.
+    length: 1750, // The arms of the star need the room to turn around at their tips.
+    grass: { base: 2.5, outside: 20, shortcut: 22, wave: 12 },
+    shape: MOTHERBOARD,
+    height: (u) => 1.2 * wave(u, 4) + 0.6 * wave(u, 7),
   },
 ];

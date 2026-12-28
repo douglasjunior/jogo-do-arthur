@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { N } from './track.js';
 import { CURB_WIDTH } from './tracks.js';
 import { CUBE, lambert } from './workshop.js';
+import { MAX_KARTS, startPosition } from '../race/grid.js';
+
+// A painted starting slot: a line across the kart's nose and a short one along each side, open at the back.
+const SLOT = { front: 3, wide: 4.6, side: 2.4, thick: 0.28 };
 
 // The road is made of long strips. The theme supplies colors as functions of the track segment.
 export function* createRoad(group, T, colors) {
@@ -58,6 +62,19 @@ export function* createRoad(group, T, colors) {
   stripe(-0.22, 0.03, 0.22, 0.03, (i) => (i % 8 < 4 && i >= 5 ? colors.risk : null));
   const house = M / 5;
   for (let x = 0; x < 10; x++) stripe(x * house - M, 0.05, (x + 1) * house - M, 0.05, (i) => (i < 4 ? (((i >> 1) + x) % 2 ? a : b) : null));
+  // Every place of the largest grid is painted, since the road is built once for all kart counts.
+  const f = { p: new THREE.Vector3(), t: new THREE.Vector3(), r: new THREE.Vector3() };
+  const paint = (s0, s1, d0, d1) => {
+    [[s0, d0], [s0, d1], [s1, d1], [s1, d0]].forEach(([s, d], n) => { T.frame(s, f); q[n].copy(f.p).addScaledVector(f.r, d).y += 0.05; });
+    cr.setHex(a);
+    for (const n of [0, 1, 2, 0, 2, 3]) { v.push(q[n].x, q[n].y, q[n].z); c.push(cr.r, cr.g, cr.b); }
+  };
+  for (let id = 0; id < MAX_KARTS; id++) {
+    const { s, d } = startPosition(id, M), front = s + SLOT.front, left = d - SLOT.wide / 2, right = d + SLOT.wide / 2;
+    paint(front - SLOT.thick, front, left, right);
+    paint(front - SLOT.side, front - SLOT.thick, left, left + SLOT.thick);
+    paint(front - SLOT.side, front - SLOT.thick, right - SLOT.thick, right);
+  }
   close();
 }
 

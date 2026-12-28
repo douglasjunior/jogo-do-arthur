@@ -3,8 +3,9 @@
 export const KART_COUNTS = [6, 10];
 export const [DEFAULT_KARTS, MAX_KARTS] = KART_COUNTS;
 
+// Two staggered columns, as in Formula 1: each kart starts a little behind the one before it, on the other side.
 export function startPosition(id, roadHalfWidth) {
-  return { s: -6 - id * 4, d: ((id % 3) - 1) * roadHalfWidth * 0.52 };
+  return { s: -6 - id * 4, d: (id % 2 ? 1 : -1) * roadHalfWidth * 0.35 };
 }
 
 // Shuffles a copy so the original list keeps its order.
