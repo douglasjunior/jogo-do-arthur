@@ -4,8 +4,12 @@ import { defineConfig } from '@rsbuild/core';
 export default defineConfig({
   source: {
     entry: { index: './src/main.js' },
-    // Devices share a room only when they run the same version, so each publish gets its own number.
-    define: { 'import.meta.env.GAME_VERSION': JSON.stringify(Number(process.env.GAME_VERSION) || 1) },
+    define: {
+      // Devices share a room only when they run the same version, so each publish gets its own number.
+      'import.meta.env.GAME_VERSION': JSON.stringify(Number(process.env.GAME_VERSION) || 1),
+      // Without the id, the game has no analytics.
+      'import.meta.env.FIREBASE_MEASUREMENT_ID': JSON.stringify(process.env.FIREBASE_MEASUREMENT_ID || ''),
+    },
   },
   html: {
     template: './index.html',

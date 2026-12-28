@@ -121,7 +121,7 @@ The first window (`src/ui/entry.js`) asks whether to play alone, as a duo or onl
 
 `src/analytics.js` counts visits and race starts in Google Analytics, through the Firebase project `karthur-80225`. The number of people online is in the Firebase console, under Analytics, in the real-time view. It counts devices, so a duo is one.
 
-- Only `karthurgame.com` counts. Local addresses send nothing.
+- Only the published site counts. The publish workflow passes the repository variable `FIREBASE_MEASUREMENT_ID` (GitHub → Settings → Secrets and variables → Actions → Variables) to the build. Without it, as in development and local builds, the game has no analytics.
 - Children play this game: keep ad features off, and never send names, characters, or room codes. The page address goes without its `?sala=CODE`.
 - The game must work the same when a blocker stops the Google tag.
 

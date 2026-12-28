@@ -1,8 +1,7 @@
 // Counts how many people are playing, in Google Analytics through the Firebase project of the game.
 // It uses the Google tag, which the Firebase SDK also loads, because the SDK would only add more files to download.
-const MEASUREMENT_ID = 'G-Y9XFBS6KEH'; // Public: every page that uses it shows it.
-const PUBLISHED_HOST = 'karthurgame.com';
-const enabled = location.hostname === PUBLISHED_HOST; // Development must not count as players.
+// Only the publish workflow sets the id, so development and local builds never count as players.
+const MEASUREMENT_ID = import.meta.env.FIREBASE_MEASUREMENT_ID;
 
 function gtag() {
   // The Google tag only understands the arguments object, not an array.
@@ -10,7 +9,7 @@ function gtag() {
 }
 
 export function initAnalytics() {
-  if (!enabled) return;
+  if (!MEASUREMENT_ID) return;
   window.dataLayer = window.dataLayer || [];
   // Children play this game, so nothing is collected for ads.
   gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
@@ -31,5 +30,5 @@ export function initAnalytics() {
 
 // Analytics takes someone as online only while events arrive, and a player may race for a long time on the same page.
 export function countRace() {
-  if (enabled) gtag('event', 'race_start');
+  if (MEASUREMENT_ID) gtag('event', 'race_start');
 }
