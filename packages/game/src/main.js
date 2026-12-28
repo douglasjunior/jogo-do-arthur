@@ -1,3 +1,4 @@
+import '../style.css';
 import * as C from './controls.js';
 import * as S from './sound/sound.js';
 import { $, LAPS, changeLaps, PLAYERS, setPlayers } from './util.js';
@@ -259,14 +260,12 @@ goToMenu();
 resizeViewports();
 requestAnimationFrame(gameLoop);
 // Reload when the game changes, but wait until the race is over.
-// Only the local server, recognized by its port, sends updates. The published game has no update stream.
-let loadedVersion = null;
-if (location.port) new EventSource('/updates').onmessage = (e) => {
-  loadedVersion ??= e.data;
-  if (e.data === loadedVersion) return;
+// Only the development server sends updates. New styles apply on their own, and new code stops at 'abort'.
+import.meta.webpackHot?.addStatusHandler((status) => {
+  if (status !== 'abort') return;
   race.hasUpdate = true;
   if (race.state === 'menu' && !race.inRoom) location.reload();
-};
+});
 // Console testing hooks.
 const { grant, use, missiles, boomerangs, webs, traps, boxes } = race.powers;
 globalThis.game = { get state() { return race.state; }, get karts() { return race.karts; }, get showcase() { return race.showcases[0]; }, step, draw,

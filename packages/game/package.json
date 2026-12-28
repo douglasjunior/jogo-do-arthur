@@ -2,13 +2,18 @@
   "name": "@jogo-do-arthur/game",
   "version": "0.0.1",
   "private": true,
-  "description": "The game: plain JavaScript modules served as they are, with no build step.",
+  "description": "The browser game: plain JavaScript modules bundled with Rsbuild.",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "node dev-server.mjs"
+    "dev": "rsbuild dev",
+    "build": "rsbuild build",
+    "preview": "rsbuild preview"
   },
   "dependencies": {
     "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@rsbuild/core": "^2.3.10"
   }
 }
