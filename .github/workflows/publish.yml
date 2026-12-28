@@ -16,11 +16,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - run: corepack enable
@@ -38,5 +35,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: packages/game/dist
+
+  # A separate job gives GitHub time to list the uploaded artifact, and can run again without uploading a second one
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
