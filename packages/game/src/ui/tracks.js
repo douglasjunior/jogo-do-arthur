@@ -15,8 +15,14 @@ export const tracksOpen = () => !$('tracks').hidden;
 export const watchingTracks = () => ownTrack !== null;
 export const selectedTrack = () => TRACKS[selected].id;
 
+// Brings the chosen card to the middle of the row, as far as the row can scroll.
+function scrollToSelected(behavior) {
+  const list = $('track-list'), card = cards[selected];
+  list.scrollTo({ left: card.offsetLeft + (card.offsetWidth - list.clientWidth) / 2, behavior });
+}
 function mark() {
   cards.forEach((c, i) => c.setAttribute('aria-pressed', i === selected));
+  scrollToSelected('smooth');
   if (!watchingTracks()) localStorage.setItem('track', TRACKS[selected].id);
   wantsToRace = null;
   showLoading();
@@ -47,6 +53,7 @@ export function initTrackPicker(runRace) {
     $('track-list').append(b);
     return b;
   });
+  new ResizeObserver(() => scrollToSelected('instant')).observe($('track-list')); // Also runs when the screen opens.
 }
 export function openTracks() {
   $('tracks-title').textContent = watchingTracks() ? 'Escolhendo a pista…' : 'Escolha a pista';

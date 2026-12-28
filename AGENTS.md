@@ -48,6 +48,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/ui/` | Menu, track selection, duo setup, podium, and help |
 | `style.css` | The look of every screen. All buttons share one recipe, at the top of the file: choose a size (plain, `large`, `card`) and a `--face` from the palette, and never give a button its own shadow, border or color. Windows share one recipe too: a `panel window` with a `header`, the content and one row of `buttons`. The way back is always the `back icon` arrow, in the left corner of the header or of the screen |
 | `src/ui/menu.js` | The hero menu. With one player on the device, the kart fills the empty `#stage` element between the arrows, and `frameOnStage` in `src/race/camera.js` aims the camera at it, so the layout in `style.css` alone decides where the hero appears and how large. In a room, the list of players takes the right side |
+| `src/ui/tracks.js` | The track screen. Its cards keep their size and scroll sideways, with no scroll bar, to keep the chosen one in the middle |
 | `src/ui/entry.js` | The first window, which asks whether to play alone, as a duo or online |
 | `src/ui/top-bar.js` | The single button that opens the sound, screen, help and pause buttons during a race |
 | `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames |
