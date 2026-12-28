@@ -26,9 +26,7 @@ Uns correm mais na reta, outros arrancam mais rápido.
 
 ## As pistas
 
-Escolha 6 ou 10 karts na tela das pistas.
-
-Cada uma tem a sua música. Na grama o kart fica lento, mas com o turbo dá para cortar caminho.
+Cada uma tem a sua música. Na grama o kart fica lento, mas com o turbo dá para cortar caminho. Antes de correr, escolha se a corrida terá 6 ou 10 karts.
 
 ![Escolha de pista](docs/screenshots/track-selection.jpg)
 
