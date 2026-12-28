@@ -97,7 +97,7 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
     const m = missileSystem.homing(k) ?? comingFromBehind(k, boomerangs), distance = m ? P.signedTrackDistance(k.s, m.s) : Infinity;
     const exit = launchPoint(k, direction);
     const c = k.power === 'web' ? webSystem.dropWeb(k, exit) : boxSystem.dropTrap(k, exit);
-    if (direction > 0) ctx.notify({ kind: 'launched', withPower: k.power, owner: k.id });
+    ctx.notify({ kind: 'launched', withPower: k.power, owner: k.id });
     // If a missile or boomerang is already right behind the kart, spawn the barrier on it.
     if (direction < 0 && distance > 0 && distance < 7) Object.assign(c, { s: m.s, d: m.d });
   }
@@ -156,6 +156,7 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
       if (k.power === 'giant') k.giantStartScale = giantProgress(k);
       k[k.power] = TRANSFORMATION_DURATION;
       k.dizzy = k.stuck = k.squashed = k.recoveryTimer = 0;
+      ctx.notify({ kind: 'activated', who: k.id, withPower: k.power });
     } else if (k.power === 'rocket') {
       rocketSystem.launch(k, time);
     } else if (k.power === 'missile') {

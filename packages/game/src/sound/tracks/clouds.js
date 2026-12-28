@@ -1,88 +1,54 @@
-import { createInstruments, expandSteps } from './instruments.js';
+import { arpeggio, bass, beat, comp, compose, harmony, hit, section, tune } from '../band/score.js';
+import { kickoff } from './kickoff.js';
 
-// The cloud track has a bouncy classic video game feel.
-// Jumping bass, offbeat chords, and a syncopated melody in G major. 16 steps per bar.
-const G = [31, 59, 62, 67], E7 = [28, 56, 62, 64], Am = [33, 57, 60, 64], D7 = [26, 57, 60, 66], Em = [28, 55, 59, 64];
-const C = [36, 55, 60, 64], Cm = [36, 55, 60, 63], A7 = [33, 55, 61, 64], B7 = [35, 57, 63, 66], SCARE = [37, 55, 58, 64], G_D = [26, 59, 62, 67];
+// Turbo in the Clouds: a sunny jazz-funk ride with slap bass, electric piano, a saxophone and a flute. G major.
+const VERSE = 'Gmaj7 | Em9 | Cmaj7 | D7sus4 D7 | Gmaj7 | B7 Em7 | Am7 D7 | G6';
+const BREEZE = `D5:3 B4:3 D5:2 G5:4 -:2 F#5:2 | E5:3 D5:3 B4:2 D5:6 -:2 | E5:3 C5:3 E5:2 G5:4 -:2 A5:2 | G5:3 E5:3 C5:2 D5:4 F#5:4
+  | D5:3 B4:3 D5:2 B5:4 -:2 A5:2 | F#5:3 D#5:3 B4:2 G5:4 -:2 B5:2 | C6:3 B5:3 A5:2 F#5:4 D5:2 E5:2 | G5:8 -:4 D5:2 G5:2`;
+const CLIMB = 'Em7 | A7 | Am7 | D7sus4 D7';
+const RISING = 'E5:2 G5:2 B5:4 A5:2 G5:2 E5:4 | C#5:2 E5:2 G5:4 A5:8 | C5:2 E5:2 A5:4 G5:2 E5:2 C5:4 | D5:4 G5:4 F#5:4 A5:4';
+const CHORUS = 'Cmaj7 | D | Bm7 | Em7 | Am7 | D7 | G | G7';
+const SKY = `B5:6 C6:2 B5:4 G5:4 | A5:6 B5:2 A5:4 F#5:4 | D5:2 F#5:2 A5:4 B5:4 A5:4 | G5:12 -:4
+  | C5:2 E5:2 G5:4 A5:4 G5:4 | F#5:3 G5:3 A5:2 C6:4 A5:4 | B5:6 G5:2 D6:8 | -:4 D6:2 B5:2 F5:2 G5:2 B5:4`;
+const CASTLE = 'Ebmaj7 | F6 | Gmaj7 | Gmaj7 | Ebmaj7 | F6 | Am7 | D7sus4 D7'; // Borrowed chords, as if floating above the clouds.
+const DRIFT = `G5:4 Bb5:4 D6:6 C6:2 | A5:4 C6:4 F5:8 | B5:3 A5:3 F#5:2 D5:8 | -:4 D5:2 F#5:2 A5:4 B5:4
+  | Bb5:4 G5:4 D5:6 Eb5:2 | F5:4 A5:4 C6:8 | C6:3 B5:3 A5:2 E5:4 G5:4 | A5:4 G5:4 F#5:4 D5:4`;
+const LOOPS = `D5:1 E5:1 G5:2 B5:2 A5:1 G5:1 E5:2 G5:2 D5:4 | B4:1 D5:1 E5:2 G5:2 F#5:1 E5:1 D5:2 B4:2 E5:4 | G5:2 E5:1 C5:1 E5:2 G5:2 B5:2 A5:2 G5:4 | A5:2 G5:1 E5:1 G5:2 A5:2 C6:2 A5:2 F#5:4
+  | D6:3 B5:3 G5:2 A5:2 B5:2 D5:4 | D#5:2 F#5:2 A5:2 B5:2 G5:2 B5:2 E6:4 | E6:2 C6:1 A5:1 C6:2 B5:2 A5:2 F#5:2 D5:2 E5:2 | G5:2 A5:2 B5:2 D6:2 G6:4 -:4`;
 
-// Each bar gives [chords, melody]. Use one chord or two half-bar chords. Melody pairs are [note, duration], with 0 for a rest.
-const THEME = [
-  [[G], [[74, 2], [0, 1], [71, 1], [74, 2], [76, 2], [0, 2], [79, 2], [78, 2], [76, 2]]],
-  [[E7], [[74, 2], [0, 1], [71, 1], [68, 2], [71, 2], [76, 4], [0, 4]]],
-  [[Am], [[72, 2], [0, 1], [69, 1], [72, 2], [74, 2], [0, 2], [76, 2], [75, 2], [76, 2]]],
-  [[D7], [[78, 2], [76, 2], [74, 2], [72, 2], [69, 4], [0, 2], [73, 2]]],
-  [[G], [[74, 2], [0, 1], [71, 1], [74, 2], [76, 2], [0, 2], [79, 2], [81, 2], [79, 2]]],
-  [[Em], [[83, 3], [81, 1], [79, 2], [76, 2], [79, 4], [0, 4]]],
+const DRIVE = beat({ kick: 'X..x..x.X..x..x.', snare: '....X..o.o..X..o', hat: 'x.oxx.oxx.oxx.ox', tambourine: '..x...x...x...x.' });
+const FUNK = [
+  bass('slapBass', 'R__R.8.R__5.7.8. | R__R.8.R__5.8.n.'),
+  comp('electricPiano', 'x..x....x_..x... | ..x..x..x_....x.', { vol: 0.75 }),
+  DRIVE,
 ];
-const LAP = [
-  [[Am, D7], [[72, 2], [76, 2], [0, 1], [81, 1], [79, 2], [78, 2], [74, 2], [0, 1], [72, 1], [69, 2]]],
-  [[G], [[67, 2], [0, 2], [71, 2], [74, 2], [79, 2], [0, 2], [79, 2], [0, 2]]],
+const FLYING = [
+  bass('slapBass', 'R.8.R.8.R.8.5.n.'),
+  comp('electricPiano', 'x..x..x...x..x..', { vol: 0.7 }),
+  comp('strings', 'x_______________', { at: 62, vol: 0.55, length: 0.98 }),
+  comp('brass', '..............x. | X..x............', { at: 60, vol: 0.7, length: 0.7 }),
+  beat({ kick: 'X...X...X...X.x.', snare: '....X.......X..o', hat: 'x.x.x.x.x.x.x.x.', openHat: '..x...x...x...x.', tambourine: 'o.x.o.x.o.x.o.x.' }),
+  hit('crash', 0),
 ];
-const OUTRO = [
-  [[Am, D7], [[81, 2], [0, 1], [79, 1], [76, 2], [72, 2], [78, 2], [0, 1], [81, 1], [84, 2], [81, 2]]],
-  [[G], [[79, 2], [0, 2], [74, 2], [76, 2], [79, 2], [0, 6]]],
-];
-const BRIDGE = [
-  [[C], [[76, 3], [79, 3], [76, 2], [84, 4], [83, 2], [79, 2]]],
-  [[Cm], [[75, 3], [79, 3], [75, 2], [84, 4], [82, 2], [79, 2]]],
-  [[G], [[83, 2], [0, 1], [79, 1], [74, 2], [79, 2], [83, 4], [0, 4]]],
-  [[E7], [[80, 2], [0, 1], [76, 1], [71, 2], [76, 2], [80, 4], [0, 4]]],
-  [[A7], [[81, 1], [81, 1], [0, 2], [79, 2], [76, 2], [73, 2], [76, 2], [79, 4]]],
-  [[A7], [[81, 1], [81, 1], [0, 2], [79, 2], [76, 2], [73, 2], [0, 2], [76, 2], [0, 2]]],
-  [[D7], [[74, 2], [76, 2], [78, 2], [81, 2], [84, 4], [81, 4]]],
-  [[D7], [[78, 2], [0, 2], [78, 1], [78, 1], [0, 2], [78, 2], [76, 2], [74, 2], [73, 2]]],
-];
-const ADVENTURE = [
-  [[Em], [[76, 2], [76, 2], [0, 2], [79, 2], [0, 2], [76, 2], [74, 2], [76, 2]]],
-  [[B7], [[75, 2], [75, 2], [0, 2], [78, 2], [0, 2], [75, 2], [71, 4]]],
-  [[Em], [[76, 2], [76, 2], [0, 2], [79, 2], [0, 2], [83, 2], [81, 2], [79, 2]]],
-  [[A7], [[81, 6], [79, 2], [76, 2], [73, 2], [0, 4]]],
-  [[C], [[72, 2], [76, 2], [79, 2], [84, 2], [0, 2], [83, 2], [81, 2], [79, 2]]],
-  [[SCARE], [[73, 2], [76, 2], [79, 2], [82, 2], [0, 2], [81, 2], [79, 2], [76, 2]]],
-  [[G_D], [[74, 2], [79, 2], [83, 2], [86, 2], [0, 2], [83, 2], [79, 4]]],
-  [[D7], [[78, 1], [78, 1], [0, 2], [78, 2], [0, 2], [74, 2], [76, 2], [78, 2], [0, 2]]],
-];
-const MUSIC = [...THEME, ...LAP, ...THEME, ...OUTRO, ...BRIDGE, ...THEME, ...OUTRO, ...ADVENTURE];
-const NOTES = expandSteps(MUSIC.map(([, m]) => m));
-const SWAY = 0.3; // Delay on the offbeats gives the rhythm its bounce.
+const fill = (bar) => [beat({ snare: '..........oxxxXX' }, { from: bar }), hit('tom', bar, 8, { key: 'D3' }), hit('tom', bar, 9, { key: 'D3' })];
+const verse = (...more) => section(VERSE, FUNK, more);
+const chorus = (...more) => section(CHORUS, FLYING, tune('saxophone', SKY), fill(7), more);
+const climb = section(CLIMB, bass('slapBass', 'R_..R_..R_..R.n.'), comp('strings', 'x_______________', { at: 62, vol: 0.6 }), comp('electricPiano', 'x...x...x...x...', { vol: 0.7 }),
+  tune('flute', RISING), tune('trumpet', RISING, { vol: 0.6, from: 2 }), beat({ kick: 'X...X...X...X...', snare: '............x.x. | ............x.x. | ....x...x.x.x.x. | x.x.x.x.xxxxXXXX', hat: 'x.x.x.x.x.x.x.x.' }), hit('riser', 3, 3));
 
-const VOLUME = 0.67; // Matches the other tracks' volume on a tablet speaker.
-
-export const STEP = 0.108; // Seconds at normal tempo.
-export const BAR_LENGTH = 16;
-export function create(ctx, exit) {
-  const { note, kick, collision, sweet, bass } = createInstruments(ctx, exit, VOLUME);
-
-  // The final lap is faster, a whole tone higher, and adds more shaker.
-  return function playStep(start, dur, n, tempo) {
-    const step = n % NOTES.length, p = step % 16, barLength = step >> 4, [chords] = MUSIC[barLength];
-    const [low, ...notes] = chords[chords.length > 1 && p >= 8 ? 1 : 0], runner = tempo > 1.05, pitch = runner ? 2 : 0;
-    const t = start + (p % 4 === 2 ? dur * SWAY : p % 4 === 3 ? dur * SWAY * 0.5 : 0);
-
-    // The bass jumps between the root, fifth, and octave.
-    const hop = { 0: 0, 4: 7, 6: 12, 8: 0, 12: 7, 14: 12 }[p];
-    if (hop !== undefined) {
-      // The diminished surprise chord needs a lowered fifth.
-      const jump = chords[0] === SCARE && hop === 7 ? 6 : hop;
-      note('triangle', low + jump + (low < 30 ? 12 : 0) + pitch, t, dur * (p % 4 ? 0.9 : 1.5), 0.26, bass);
-    }
-    // Short chords on the offbeats.
-    if (p % 4 === 2) notes.forEach((k) => note('triangle', k + pitch, t, dur * 0.8, 0.05, bass));
-
-    if (p === 0 || p === 8 || (p === 10 && barLength % 2)) kick(t, 0.3);
-    if (p === 4 || p === 12) collision(t, 'bandpass', 1900, 0.09, 0.17);
-    if (barLength % 8 === 7 && p > 12) collision(t, 'bandpass', 1900, 0.06, 0.1); // A short fill.
-    if (p % 4 === 2) collision(t, 'highpass', 6500, 0.045, 0.07);
-    else if (runner && p % 2) collision(t, 'highpass', 6500, 0.025, 0.035);
-
-    const m = NOTES[step];
-    if (!m?.key) return;
-    const duration = dur * (m.duration > 2 ? m.duration - 0.5 : m.duration * 0.72);
-    note('narrow', m.key + pitch, t, duration, 0.15, sweet);
-    // The second voice plays the chord tone just below the melody.
-    const below = notes.flatMap((k) => [k, k + 12, k + 24]).filter((k) => k <= m.key - 3).sort((a, b) => b - a)[0];
-    if (below) note('narrow', below + pitch, t, duration, 0.055, sweet);
-    // A little bell doubles the melody in the second half.
-    if (barLength >= 16 && barLength < 32) note('sine', m.key + 12 + pitch, t, duration * 0.6, 0.04, sweet);
-  };
-}
+export default compose({
+  step: 0.113, swing: 0.16, key: 'G4', volume: 0.19, loopFrom: 1,
+  finalLap: [beat({ shaker: 'xoxoxoxoxoxoxoxo', clap: '....x.......x...' }, { vol: 0.8 })],
+  form: [
+    section('Cmaj7 | Bm7 | Am7 | D7sus4 D7', comp('electricPiano', 'x_____x_x_______'), arpeggio('nylonGuitar', '0.1.2.3.4.3.2.1.', { vol: 0.8 }), bass('slapBass', 'R_____..8_..5_n_'), beat({ hat: 'x.x.x.x.x.x.x.x.', rim: '....x.......x...' }), fill(3)),
+    kickoff('Gmaj7 | D7', 'D5:2 G5:2 A5:2 B5:6 D6:4 | C6:3 A5:3 F#5:2 D6:8', 'saxophone', DRIVE),
+    verse(tune('saxophone', BREEZE), hit('crash', 0)),
+    verse(tune('flute', BREEZE, { up: 12, vol: 0.85 }), harmony('trumpet', BREEZE, { vol: 0.55 }), arpeggio('nylonGuitar', '0.2.1.3.2.4.3.1.', { vol: 0.55 }), fill(7)),
+    climb, { ...chorus(), chorus: true },
+    verse(tune('electricPiano', BREEZE, { up: 12 }), harmony('vibraphone', BREEZE, { up: 12, vol: 0.6 }), hit('crash', 0)),
+    climb, chorus(harmony('brass', SKY, { vol: 0.6 })),
+    section(CASTLE, tune('flute', DRIFT), tune('strings', DRIFT, { vol: 0.7, up: -12 }), comp('pad', 'x_______________', { vol: 0.8 }), arpeggio('vibraphone', '0.2.4.3.1.3.5.4.', { vol: 0.5 }), bass('slapBass', 'R__R.8.R__5.8.n.'), DRIVE, beat({ ride: 'x...x...x...x...' }), fill(7)),
+    verse(tune('steelGuitar', LOOPS, { vol: 1.5 }), comp('organ', 'x_______x_______', { vol: 0.5 }), hit('crash', 0), fill(7)),
+    chorus(harmony('brass', SKY, { vol: 0.6 }), tune('flute', SKY, { up: 12, vol: 0.5 })),
+  ],
+});

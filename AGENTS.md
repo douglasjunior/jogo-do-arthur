@@ -7,6 +7,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 - **Everything is original.** The game takes inspiration from other games and uses its own artwork, characters, music, and sounds.
 - **Only add what was requested.** Ask before adding obstacles, items, or rules, or replacing an idea that seems like a poor fit.
 - Choose 6 or 10 karts on the track screen when playing offline, or when creating an online room. The game draws the rivals and varies their driving on its own, with no difficulty setting.
+- Karts start in two staggered columns, as in Formula 1, and every track has the starting slots painted on the asphalt. `createRoad` paints them from `startPosition`.
 - A character has a name, an appearance, and a kart. Heroes have speed and acceleration ratings from 1 to 5 that add up to 8.
 - The game should run well on iPad, phones, and computers, with touch, keyboard, mouse, or controller, in solo and two-player split screen.
 - Touch players can steer with an on-screen analog stick or tilt the device like a steering wheel. Phones play only in landscape, menus included, and tilt steering needs landscape on tablets too. In portrait, the game pauses and asks the player to rotate the device.
@@ -42,11 +43,14 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/powers/` | Power rules, draws, and track items |
 | `src/powers/effects/` | Meshes, sparks, sounds, icons, and power warnings |
 | `src/sound/` | Engine sounds, effects, and music |
+| `src/sound/band/`, `src/sound/tracks/`, `src/sound/themes.js` | The instruments, the player and the songs (see [Music](#music)) |
+| `src/sound/releases.js` | The sounds of letting go of a web or trap box and of turning into a giant or a comet |
 | `src/sound/ground.js` | The curb and the grass under the tires |
 | `src/sound/nearby.js`, `src/sound/rival-engines.js`, `src/sound/distance.js` | Sounds that powers make while they last, the engines of the other karts, and how loud each is from where the players are |
 | `src/ui/` | Menu, track selection, duo setup, podium, and help |
 | `style.css` | The look of every screen. All buttons share one recipe, at the top of the file: choose a size (plain, `large`, `card`) and a `--face` from the palette, and never give a button its own shadow, border or color. Windows share one recipe too: a `panel window` with a `header`, the content and one row of `buttons`. The way back is always the `back icon` arrow, in the left corner of the header or of the screen |
 | `src/ui/menu.js` | The hero menu. With one player on the device, the kart fills the empty `#stage` element between the arrows, and `frameOnStage` in `src/race/camera.js` aims the camera at it, so the layout in `style.css` alone decides where the hero appears and how large. In a room, the list of players takes the right side |
+| `src/ui/tracks.js` | The track screen. Its cards keep their size and scroll sideways, with no scroll bar, to keep the chosen one in the middle |
 | `src/ui/entry.js` | The first window, which asks whether to play alone, as a duo or online |
 | `src/ui/top-bar.js` | The single button that opens the sound, screen, help and pause buttons during a race |
 | `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames |
@@ -134,11 +138,11 @@ On a guest, `race.powers` follows the latest host sample until reset. It predict
 | Event | When it fires |
 |---|---|
 | `picked` | A kart picks up a bonus box |
-| `launched`, `targeted` | A projectile launches, a barrier is thrown forward, or a missile acquires its target |
+| `launched`, `targeted` | A projectile launches, a barrier is dropped or thrown, or a missile acquires its target |
 | `bounced`, `burst` | A boomerang bounces or a projectile bursts |
 | `landed`, `recovered` | A barrier lands or its owner picks it back up |
 | `hit`, `blocked` | A web, fake box, or rocket hits a kart, or a shield blocks a hit |
-| `activated`, `ended` | Turbo, shield, or rocket activates, or a flight or squash ends |
+| `activated`, `ended` | Turbo, shield, giant, comet, or rocket activates, or a flight or squash ends |
 | `lost` | A hit takes away the stored power before the HUD clears its icon |
 
 When a rule uses a new kart or item field, include it in the snapshot schema and the byte format. The snapshot exports `RACE_FIELDS` and `KART_FIELDS`.
@@ -155,14 +159,18 @@ Track definitions live in `src/world/tracks.js`. Layout calculations live in `sr
 - Where the road crosses over itself, the height difference must leave room for the tunnel. At the North Pole, each loop rises or falls by one level.
 - Surfaces that nearly overlap flicker as the camera moves. Give them enough separation.
 - Use generators (`yield`) to build the world in chunks without freezing the screen. Keep each chunk to a few milliseconds.
+- Circuito Gamer runs on a motherboard. One material (`computerMaterial` in `motherboard-kit.js`) draws every part, and each piece picks its finish: plastic, metal, lamp or the rainbow that crosses the whole computer.
 
 ## Music
 
-- Each track has its own music module in `src/sound/tracks/`, named after the track ID in kebab-case. It exports `STEP`, `BAR_LENGTH`, and `create`.
-- The music plays in track selection and starts from the beginning at the start of a race.
-- `src/sound/arrival.js` plays from when everyone on the device has finished until the podium, whatever their places. It opens with a drum roll under the sound of crossing the line, which ends on the note that leads into its first chord.
-- On the final lap, the music speeds up by 18% and goes up a whole tone. It should still sound good that way.
-- Keep the tracks at the same loudness so the effects remain audible. Adjust `VOLUME` by comparing frequencies above 350 Hz. Tablet and phone speakers reproduce little bass, so music with more treble sounds much louder.
+- `src/sound/band/` is the band. `instruments.js` draws every instrument by code as short samples, `score.js` turns written music into notes, and `band.js` plays them through one shared reverb. All samples are drawn in the menu, one per frame, so that the music starts with the green light.
+- Each track has its own song in `src/sound/tracks/`, named after the track ID in kebab-case. The menu, comet, podium, arrival and short fanfares are in `src/sound/themes.js`.
+- **Race music is fast from the first note.** A song may open calmly, but only the track selection plays that opening (`loopFrom` marks where it ends). From there on, no section goes without drums, not even the softer ones. Keep the tempo of a new song close to the others.
+- Every race starts with `kickoff.js`: the same call, 5 1 2 3 of the key, played by the trumpet and an instrument of that world. The menu, last lap and arrival share the call too.
+- A song lasts about two minutes and has verses, a chorus, a bridge and at least one solo.
+- On the last lap, a fanfare in the key of the song leads into the section marked `chorus`, and the music speeds up by 18%, goes up a whole tone and gains the parts in `finalLap`.
+- `arrival` plays from when everyone on the device has finished until the podium, whatever their places. The sound of crossing the line ends on the chord that leads into it.
+- Keep the songs at the same loudness so the effects remain audible. Adjust `volume` by comparing frequencies above 350 Hz. Tablet and phone speakers reproduce little bass, so music with more treble sounds much louder.
 
 ## Adding a track
 

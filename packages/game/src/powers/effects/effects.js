@@ -104,7 +104,7 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
   function launch(e) {
     const own = local(e.owner) || (e.withPower === 'missile' && local(e.target));
     if (own && e.withPower === 'missile') audibleMissiles.add(e.n);
-    hear({ missile: 'launchMissile', boomerang: 'boomerang' }[e.withPower] ?? 'throwItem', kart(e.owner), own);
+    hear({ missile: 'launchMissile', boomerang: 'boomerang', web: 'dropWeb', trap: 'dropTrap' }[e.withPower], kart(e.owner), own);
   }
 
   function barrierPosition(e) {

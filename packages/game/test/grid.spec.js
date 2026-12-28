@@ -46,6 +46,16 @@ describe('grid', () => {
   });
 });
 
+it('lines the karts up in two staggered columns', () => {
+  const spots = Array.from({ length: MAX_KARTS }, (_, kart) => startPosition(kart, 19));
+
+  expect(new Set(spots.map(({ d }) => d)).size).toBe(2);
+  for (const [i, spot] of spots.slice(1).entries()) {
+    expect(spot.s).toBeLessThan(spots[i].s);
+    expect(spot.d).toBe(-spots[i].d);
+  }
+});
+
 it('keeps the ten starting positions behind the painted line and clear on every track', async () => {
   globalThis.localStorage = { getItem: () => null };
   const [P, { TRACKS }] = await Promise.all([import('../src/world/track.js'), import('../src/world/tracks.js')]);

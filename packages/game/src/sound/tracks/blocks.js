@@ -1,69 +1,44 @@
-import { createInstruments, expandSteps, PIANO, WOOD } from './instruments.js';
+import { arpeggio, bass, beat, comp, compose, harmony, hit, section, tune } from '../band/score.js';
+import { kickoff } from './kickoff.js';
 
-// Arthur's track uses calm, echoing piano and a light beat for racing through the block world.
-// F major, 16 steps per bar.
-const F = [29, 57, 60, 64], C_E = [28, 55, 60, 62], Dm = [26, 57, 60, 65], Bb = [34, 58, 62, 65], C = [36, 55, 60, 64];
-const Am = [33, 57, 60, 64], Gm = [31, 58, 62, 65];
+// Arthur's Track: a mine cart rushing through the block world. Marimba and kalimba tap like pickaxes over strummed guitar and a galloping beat. F major.
+const VERSE = 'F | C | Dm | Bb | F | C | Bb | C7';
+const DIGGING = `C5:2 F5:2 A5:2 F5:2 G5:2 A5:2 C6:4 | E5:2 G5:2 C6:2 G5:2 A5:2 G5:2 E5:4 | D5:2 F5:2 A5:2 F5:2 G5:2 A5:2 D6:4 | Bb5:3 A5:3 F5:2 D5:4 F5:4
+  | C5:2 F5:2 A5:2 F5:2 G5:2 A5:2 C6:4 | E6:3 D6:3 C6:2 G5:4 C6:4 | D6:2 C6:2 Bb5:2 A5:2 F5:4 Bb5:4 | G5:3 A5:3 Bb5:2 C6:4 E5:4`;
+const CLIMBING = `A5:3 C6:3 F6:2 E6:2 C6:2 A5:4 | G5:3 C6:3 E6:2 D6:2 C6:2 G5:4 | F5:3 A5:3 D6:2 C6:2 A5:2 F5:4 | D6:4 C6:2 Bb5:2 F5:4 D5:4
+  | A5:3 C6:3 F6:2 G6:2 F6:2 C6:4 | E6:3 G6:3 E6:2 D6:2 C6:2 G5:4 | D6:2 F6:2 D6:2 Bb5:2 C6:2 D6:2 F6:4 | E6:4 C6:4 G5:4 Bb5:4`;
+const HORIZON = 'Bb | C | Am | Dm | Bb | C | F | F7';
+const SUNSET = `D6:6 C6:2 D6:4 F6:4 | E6:6 D6:2 C6:4 G5:4 | C6:4 E6:4 A5:4 C6:4 | D6:10 -:2 A5:2 D6:2
+  | D6:6 C6:2 D6:4 F6:4 | G6:6 F6:2 E6:4 C6:4 | A6:8 F6:4 C6:4 | Eb6:4 C6:4 A5:4 C6:4`;
+const MINE = 'Dm | Bb | F | C | Dm | Bb | Gm7 | C7';
+const RAILS = `D5:1 F5:1 A5:1 D6:1 A5:1 F5:1 A5:2 D6:2 F6:2 E6:2 D6:2 | D5:1 F5:1 Bb5:1 D6:1 Bb5:1 F5:1 Bb5:2 D6:2 F6:2 D6:4 | C5:1 F5:1 A5:1 C6:1 A5:1 F5:1 A5:2 C6:2 F6:2 A6:4 | E5:1 G5:1 C6:1 E6:1 C6:1 G5:1 C6:2 E6:2 G6:2 E6:4
+  | D5:1 F5:1 A5:1 D6:1 A5:1 F5:1 A5:2 D6:2 F6:2 A6:4 | D5:1 F5:1 Bb5:1 D6:1 Bb5:1 F5:1 Bb5:2 F6:2 D6:2 Bb5:4 | G5:1 Bb5:1 D6:1 G6:1 D6:1 Bb5:1 D6:2 F6:2 D6:2 Bb5:4 | C6:2 D6:2 E6:2 G6:2 Bb6:4 G6:4`;
 
-// Each bar gives [chord, melody]. Melody pairs are [note, duration], with 0 for a rest.
-const MUSIC = [
-  // Starts with plenty of space between notes.
-  [F, [[0, 2], [69, 2], [72, 4], [76, 4], [72, 4]]],
-  [C_E, [[67, 6], [0, 2], [72, 2], [74, 6]]],
-  [Dm, [[0, 2], [69, 2], [74, 4], [77, 4], [76, 4]]],
-  [Bb, [[74, 8], [0, 2], [72, 2], [70, 4]]],
-  [F, [[0, 2], [69, 2], [72, 4], [76, 4], [79, 4]]],
-  [C_E, [[79, 6], [0, 2], [76, 2], [72, 6]]],
-  [Bb, [[0, 2], [74, 2], [77, 4], [74, 4], [72, 4]]],
-  [C, [[67, 6], [69, 2], [72, 8]]],
-  // The tune descends from high notes.
-  [F, [[81, 4], [79, 2], [76, 2], [72, 4], [0, 4]]],
-  [C_E, [[79, 4], [76, 2], [74, 2], [72, 4], [67, 4]]],
-  [Dm, [[77, 4], [76, 2], [74, 2], [69, 4], [0, 4]]],
-  [Bb, [[74, 2], [77, 2], [81, 4], [79, 4], [77, 4]]],
-  [F, [[76, 6], [72, 2], [69, 4], [72, 4]]],
-  [C_E, [[74, 6], [72, 2], [67, 8]]],
-  [Bb, [[70, 2], [74, 2], [77, 4], [81, 4], [79, 4]]],
-  [C, [[76, 4], [74, 4], [72, 8]]],
-  // A more mysterious section, like being inside a cave.
-  [Dm, [[0, 2], [74, 2], [77, 2], [81, 2], [84, 4], [81, 4]]],
-  [Am, [[84, 4], [81, 4], [76, 8]]],
-  [Bb, [[0, 2], [74, 2], [77, 2], [82, 2], [81, 4], [77, 4]]],
-  [F, [[81, 6], [79, 2], [76, 8]]],
-  [Gm, [[0, 2], [74, 2], [79, 2], [82, 2], [81, 4], [79, 4]]],
-  [Dm, [[77, 6], [76, 2], [74, 8]]],
-  [Bb, [[74, 4], [77, 4], [82, 4], [81, 4]]],
-  [C, [[79, 6], [76, 2], [72, 4], [0, 4]]],
+const GALLOP = beat({ kick: 'X...X...X...X.x.', snare: '....X..o....X..o', hat: 'x.xxx.xxx.xxx.xx', tambourine: '..x...x...x...x.' });
+const STRUM = comp('steelGuitar', 'X..xX.x.X..xX.xx', { vol: 1, length: 0.7 });
+const RIDE = [GALLOP, STRUM, bass('bass', 'R.RRR.R.R.RR5.n.'), arpeggio('kalimba', '0.2.4.2.3.1.4.2.', { at: 65, vol: 0.3 })];
+const OPEN = [
+  beat({ kick: 'X...X...X...X.x.', snare: '....X.......X..o', openHat: '..x...x...x...x.', hat: 'x.x.x.x.x.x.x.x.', tambourine: 'x.x.x.x.x.x.x.x.' }),
+  STRUM, bass('bass', 'R.R.8.R.R.R.8.n.'), comp('strings', 'x_______________', { at: 60, vol: 0.8, length: 1 }), hit('crash', 0), hit('crash', 4),
 ];
-const NOTES = expandSteps(MUSIC.map(([, m]) => m));
-const RIPPLE = { 2: 0, 4: 1, 6: 2, 10: 1, 12: 2, 14: 1 }; // Maps a step to the chord tone played by the piano.
-const VOLUME = 0.46; // Matches the other tracks' volume on a tablet speaker.
+const fill = (bar) => [beat({ snare: '....x.x.xxxxXXXX' }, { from: bar }), hit('tom', bar, 0, { key: 'A2' }), hit('tom', bar, 3, { key: 'E3' })];
+const ride = (...more) => section(VERSE, RIDE, more);
+const horizon = (...more) => section(HORIZON, OPEN, tune('trumpet', SUNSET), tune('flute', SUNSET, { vol: 0.9 }), fill(7), more);
 
-export const STEP = 0.128; // Seconds at normal tempo.
-export const BAR_LENGTH = 16;
-export function create(ctx, exit) {
-  const { note, touch, kick, collision, sweet, bass, echo } = createInstruments(ctx, exit, VOLUME);
-  // The final lap is faster, a whole tone higher, and has a tighter beat.
-  return function playStep(t, dur, n, tempo) {
-    const step = n % NOTES.length, p = step % 16, barLength = step >> 4, [low, ...notes] = MUSIC[barLength][0];
-    const runner = tempo > 1.05, pitch = runner ? 2 : 0, cave = barLength >= 16;
-    if (p === 0) {
-      touch(PIANO, low + 12 + pitch, t, dur * 15, 0.26, bass);
-      notes.forEach((k) => note('sine', k + pitch, t, dur * 14, 0.035, bass)); // A pad underneath the other parts.
-    }
-    if (p === 8 || p === 11) touch(PIANO, low + (p === 8 ? 12 : 19) + pitch, t, dur * 5, 0.17, bass);
-    if (p in RIPPLE) touch(PIANO, notes[RIPPLE[p]] + pitch, t, dur * 6, 0.06, echo);
-
-    if (p % 8 === 0 || p === 14) kick(t, p ? 0.17 : 0.26);
-    if (p % 8 === 4) collision(t, 'bandpass', 1500, 0.07, 0.09);
-    if (runner ? p % 2 === 0 : p % 4 === 2) collision(t, 'highpass', 6500, 0.035, 0.035);
-    // Small wooden taps sound like blocks being placed.
-    if (p === 3 || p === 6 || (p === 13 && barLength % 2)) touch(WOOD, 72 + (p === 6 ? 5 : 0) + pitch, t, 0.06, 0.08);
-
-    const m = NOTES[step];
-    if (!m?.key) return;
-    touch(PIANO, m.key + pitch, t, Math.max(0.5, dur * m.duration * 1.5), 0.24, echo);
-    if (cave) touch(PIANO, m.key - 12 + pitch, t, dur * m.duration * 1.4, 0.08, echo);
-    else if (barLength >= 8) note('triangle', m.key + pitch, t, dur * m.duration * 0.9, 0.035, sweet);
-  };
-}
+export default compose({
+  step: 0.104, key: 'F4', volume: 0.195, loopFrom: 1,
+  finalLap: [beat({ shaker: 'xoxoxoxoxoxoxoxo', clap: '....x.......x...' }, { vol: 0.8 })],
+  form: [
+    // Before the race, dawn over the blocks.
+    section('Fmaj9 | Dm9 | Bbmaj9 | C7sus4', comp('pad', 'x_______________', { length: 1 }), arpeggio('kalimba', '0...2...4...3...', { vol: 0.8 }), tune('piano', 'A5:6 C6:2 G5:8 | F5:6 A5:2 E5:8 | D5:6 F5:2 C6:8 | Bb5:8 G5:8'), fill(3)),
+    kickoff('F | C7', 'C5:2 F5:2 G5:2 A5:6 C6:4 | Bb5:3 G5:3 E5:2 C6:8', 'marimba', GALLOP),
+    ride(tune('marimba', DIGGING, { vol: 1.2 }), hit('crash', 0)),
+    ride(tune('marimba', DIGGING), tune('flute', DIGGING, { vol: 0.7 }), harmony('kalimba', DIGGING, { vol: 0.6 }), fill(7)),
+    { ...horizon(), chorus: true },
+    ride(tune('steelGuitar', CLIMBING, { vol: 1.5 }), harmony('marimba', CLIMBING, { vol: 0.7 }), hit('crash', 0), fill(7)),
+    horizon(harmony('brass', SUNSET, { vol: 0.7 })),
+    section(MINE, GALLOP, bass('bass', 'R.RRR.R.R.RR5.n.'), tune('kalimba', RAILS, { vol: 1.2 }), tune('marimba', RAILS, { vol: 0.8 }), comp('choir', 'x_______________', { at: 57, vol: 0.6, length: 1 }), comp('shortStrings', 'x..x..x.x..x..x.', { at: 57, vol: 0.7 }), beat({ rim: 'x..x..x...x.x...', tom: 'x.....x.........' }, { key: 45, vol: 0.7 }), hit('crash', 0), hit('riser', 7, 0), fill(7)),
+    ride(tune('flute', CLIMBING, { vol: 1.1 }), tune('marimba', CLIMBING, { vol: 0.7 }), comp('brass', 'X.....x.X.......', { at: 55, vol: 0.55, length: 0.7 }), hit('crash', 0), fill(7)),
+    horizon(harmony('brass', SUNSET, { vol: 0.7 }), comp('choir', 'x_______________', { at: 60, vol: 0.6 }), arpeggio('kalimba', '0.2.4.2.3.1.4.2.', { at: 77, vol: 0.5 })),
+  ],
+});

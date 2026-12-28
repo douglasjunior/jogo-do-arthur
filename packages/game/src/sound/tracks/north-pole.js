@@ -1,62 +1,43 @@
-import { createInstruments, expandSteps, BELL, PIANO } from './instruments.js';
+import { arpeggio, bass, beat, comp, compose, harmony, hit, section, tune } from '../band/score.js';
+import { kickoff } from './kickoff.js';
 
-// The North Pole theme sounds like Christmas, with steady sleigh bells, small bells in the melody, and large bells behind them.
-// D major, 16 steps per bar.
-const D = [38, 57, 62, 66], Bm = [35, 59, 62, 66], G = [31, 59, 62, 67], A7 = [33, 55, 61, 64], Em = [28, 59, 64, 67];
-const Fs7 = [30, 58, 61, 64], E7 = [28, 56, 62, 64], Gm = [31, 58, 62, 67];
+// North Pole Night: a sleigh ride that starts as a music box and grows into an orchestra under the aurora. D major.
+const VERSE = 'D | Bm7 | G | A | D | F#7 Bm | Em7 A7 | D';
+const SNOW = `F#5:3 A5:3 D6:2 C#6:4 A5:4 | B5:3 A5:3 F#5:2 D5:8 | G5:3 B5:3 D6:2 B5:4 G5:4 | A5:4 C#6:4 E6:8
+  | F#6:3 E6:3 D6:2 A5:4 F#5:4 | A#5:4 C#6:4 D6:4 B5:4 | G5:2 B5:2 E6:4 C#6:4 A5:4 | D6:8 -:8`;
+const FLAKES = `D6:2 A5:2 F#5:2 A5:2 D6:2 E6:2 F#6:4 | D6:2 B5:2 F#5:2 B5:2 A5:2 F#5:2 D5:4 | B5:2 G5:2 D5:2 G5:2 B5:2 D6:2 G6:4 | E6:2 C#6:2 A5:2 C#6:2 E6:4 -:4
+  | F#6:2 D6:2 A5:2 D6:2 F#6:2 E6:2 D6:4 | C#6:2 A#5:2 F#5:2 A#5:2 B5:2 D6:2 F#6:4 | E6:2 B5:2 G5:2 B5:2 C#6:2 E6:2 A5:4 | D6:4 A5:4 D6:4 -:4`;
+const CHORUS = 'G | A | F#m7 | Bm | G | A | D | D7';
+const SLEIGH = `B5:6 D6:2 G6:6 F#6:2 | E6:6 C#6:2 A5:8 | A5:4 C#6:4 F#6:4 E6:4 | D6:12 C#6:4
+  | B5:6 D6:2 G6:6 A6:2 | A6:4 E6:4 C#6:4 E6:4 | D6:12 A5:4 | C6:8 A5:4 F#5:4`;
+const AURORA = 'Bb | C | D | D | Bb | C | Em7 | A7sus4 A7';
+const LIGHTS = 'D6:12 F6:4 | E6:12 G6:4 | F#6:16 | -:8 A5:4 D6:4 | F6:12 D6:4 | G6:8 E6:8 | G6:4 F#6:4 E6:8 | D6:8 C#6:8';
 
-// Each bar gives [chords, melody]. Use one chord or two half-bar chords. Melody pairs are [note, duration], with 0 for a rest.
-const SLEIGH = [
-  [[D], [[78, 2], [74, 2], [78, 2], [79, 2], [81, 4], [74, 4]]],
-  [[Bm], [[83, 2], [81, 2], [78, 2], [74, 2], [78, 8]]],
-  [[G], [[79, 2], [74, 2], [79, 2], [81, 2], [83, 4], [79, 4]]],
-  [[A7], [[81, 2], [79, 2], [76, 2], [73, 2], [76, 6], [0, 2]]],
-  [[D], [[78, 2], [74, 2], [78, 2], [79, 2], [81, 4], [86, 4]]],
-  [[Fs7, Bm], [[85, 2], [82, 2], [78, 2], [82, 2], [83, 4], [78, 4]]],
-  [[Em, A7], [[79, 2], [83, 2], [88, 2], [86, 2], [85, 2], [81, 2], [79, 2], [76, 2]]],
-  [[D], [[74, 4], [81, 2], [78, 2], [74, 4], [0, 4]]],
+const BELLS = beat({ sleighBells: 'X.x.x.x.X.x.x.x.' });
+const GLIDE = beat({ kick: 'X...X...X...X.x.', snare: '....X.......X..o', hat: 'x.x.x.x.x.x.x.x.' });
+const TROT = [BELLS, bass('bass', 'R_.R5_..R_.R5_n_'), comp('plucked', '..x...x...x...x.', { vol: 0.8 }), GLIDE];
+const RIDE = [
+  BELLS, bass('bass', 'R_R_8_R_R_R_5_n_'), comp('shortStrings', 'x.xxx.xxx.xxx.xx', { at: 57, vol: 0.55 }), comp('brass', 'x_____x_x_______', { at: 53, vol: 0.55 }),
+  beat({ kick: 'X...x...X...x.x.', snare: '....X.......X..o', hat: 'x.x.x.x.x.x.x.x.', tambourine: '..x...x...x...x.' }), hit('crash', 0), hit('timpani', 0, 0, { key: 'G2' }), hit('timpani', 1, 0, { key: 'A2' }), hit('timpani', 6, 0, { key: 'D3' }),
 ];
-const NORTHERN_LIGHTS = [
-  [[G], [[83, 6], [81, 2], [79, 4], [74, 4]]],
-  [[D], [[81, 6], [79, 2], [78, 8]]],
-  [[E7], [[80, 4], [83, 4], [86, 4], [83, 4]]],
-  [[A7], [[81, 2], [0, 2], [81, 2], [0, 2], [81, 1], [83, 1], [85, 2], [81, 4]]],
-  [[G], [[83, 6], [86, 2], [83, 4], [79, 4]]],
-  [[Gm], [[82, 6], [86, 2], [82, 4], [79, 4]]],
-  [[D], [[81, 4], [78, 4], [86, 4], [78, 4]]],
-  [[A7], [[79, 2], [76, 2], [73, 2], [76, 2], [79, 2], [81, 2], [83, 2], [85, 2]]],
-];
-const MUSIC = [...SLEIGH, ...SLEIGH, ...NORTHERN_LIGHTS, ...SLEIGH];
-const NOTES = expandSteps(MUSIC.map(([, m]) => m));
-const VOLUME = 0.48; // Matches the other tracks' volume on a tablet speaker.
+const fill = (bar) => [beat({ snare: '........xoxxXXXX' }, { from: bar }), hit('timpani', bar, 8, { key: 'A2' }), hit('timpani', bar, 12, { key: 'A2' })];
+const chorus = (...more) => section(CHORUS, RIDE, tune('strings', SLEIGH, { vol: 1.2, length: 1 }), tune('trumpet', SLEIGH, { vol: 0.75 }), harmony('strings', SLEIGH, { vol: 0.7 }), fill(7), more);
+const tower = [hit('bell', 0, 0, { key: 'D4' }), hit('bell', 4, 0, { key: 'D4' })];
 
-export const STEP = 0.112; // Seconds at normal tempo.
-export const BAR_LENGTH = 16;
-export function create(ctx, exit) {
-  const { note, touch, kick, collision, sweet, bass, echo } = createInstruments(ctx, exit, VOLUME);
-  // Several sleigh bells ring almost together.
-  const jingleBells = (t, vol) => { for (const [delay, f] of [[0, 7200], [0.012, 9000]]) collision(t + delay, 'bandpass', f, 0.07, vol); };
-  // The final lap is faster, a whole tone higher, and doubles the sleigh bells.
-  return function playStep(t, dur, n, tempo) {
-    const step = n % NOTES.length, p = step % 16, barLength = step >> 4, part = barLength >> 3, [chords] = MUSIC[barLength];
-    const [low, ...notes] = chords[chords.length > 1 && p >= 8 ? 1 : 0], runner = tempo > 1.05, pitch = runner ? 2 : 0;
-
-    if (p % 2 === 0) jingleBells(t, p % 4 ? 0.1 : 0.2);
-    else if (runner) jingleBells(t, 0.07);
-    if (p % 4 === 0) note('triangle', low + (p % 8 ? 7 : 0) + (low < 32 ? 12 : 0) + pitch, t, dur * 2.2, 0.27, bass);
-    if (p % 4 === 2) notes.forEach((k) => touch(PIANO, k + pitch, t, dur * 2.4, 0.055, bass));
-    if (p % 8 === 0) kick(t, 0.26);
-    if (p % 8 === 4) collision(t, 'bandpass', 2100, 0.08, 0.12);
-    // A large tower bell opens each phrase.
-    if (p === 0 && barLength % 4 === 0) touch(BELL, 62 + pitch, t, 2, 0.12, echo);
-
-    const m = NOTES[step];
-    if (!m?.key) return;
-    touch(BELL, m.key + pitch, t, Math.max(0.5, dur * m.duration * 1.6), 0.19, echo);
-    if (part === 2) note('sine', m.key - 12 + pitch, t, dur * m.duration * 0.95, 0.11); // A choir sits below the aurora section.
-    else note('triangle', m.key - 12 + pitch, t, dur * m.duration * 0.7, 0.07, sweet);
-    // On the repeat, a second voice plays the chord tone just below the melody.
-    const below = part && notes.flatMap((k) => [k, k + 12]).filter((k) => k <= m.key - 3).sort((a, b) => b - a)[0];
-    if (below) touch(BELL, below + pitch, t, dur * m.duration * 1.2, 0.07, echo);
-  };
-}
+export default compose({
+  step: 0.111, key: 'D4', volume: 0.248, loopFrom: 1,
+  finalLap: [beat({ sleighBells: '.x.x.x.x.x.x.x.x', clap: '....x.......x...' }, { vol: 0.75 })],
+  form: [
+    section('D | G | D | A7sus4 A7', arpeggio('musicBox', '0.1.2.3.4.3.2.1.', { at: 74 }), BELLS, tower, comp('strings', 'x_______________', { from: 2, vol: 0.6 }), fill(3)),
+    kickoff('D | A7', 'A5:2 D6:2 E6:2 F#6:6 A6:4 | G6:3 E6:3 C#6:2 A5:8', 'glockenspiel', [BELLS, GLIDE]),
+    section(VERSE, TROT, tune('musicBox', SNOW), tune('flute', SNOW, { vol: 0.45 }), tower),
+    section(VERSE, TROT, tune('clarinet', SNOW), tune('glockenspiel', FLAKES, { up: 12, vol: 0.4 }), comp('strings', 'x_______________', { vol: 0.5 }), fill(7)),
+    { ...chorus(), chorus: true },
+    section(VERSE, TROT, tune('piano', FLAKES), harmony('piano', FLAKES, { vol: 0.5, up: -12 }), tower, hit('crash', 0)),
+    // The aurora: the sleigh leaves the ground at full speed and the choir opens up.
+    section(AURORA, comp('choir', 'x_______________', { at: 57, length: 1 }), comp('pad', 'x_______________', { vol: 0.6, length: 1 }), tune('strings', LIGHTS, { length: 1 }), arpeggio('musicBox', '0.2.4.3.5.4.2.1.', { at: 74, vol: 0.55 }), bass('bass', 'R_R_8_R_R_R_5_n_'), comp('shortStrings', 'x.xxx.xxx.xxx.xx', { at: 57, vol: 0.5 }), BELLS, GLIDE, tower, hit('riser', 7, 2), fill(7)),
+    section(CHORUS, RIDE, tune('trumpet', SLEIGH), comp('choir', 'x_______________', { at: 60, vol: 0.7 }), tune('glockenspiel', SLEIGH, { up: 12, vol: 0.4 }), fill(7)),
+    section(VERSE, TROT, tune('nylonGuitar', SNOW, { vol: 1.2 }), arpeggio('musicBox', '0.2.1.3.2.4.3.1.', { at: 74, vol: 0.45 }), comp('strings', 'x_______________', { vol: 0.5 }), hit('crash', 0), fill(7)),
+    chorus(comp('choir', 'x_______________', { at: 60, vol: 0.7 }), tune('glockenspiel', SLEIGH, { up: 12, vol: 0.4 })),
+  ],
+});

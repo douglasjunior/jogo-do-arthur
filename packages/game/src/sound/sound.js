@@ -3,12 +3,13 @@ import { createMusic } from './music.js';
 import { createEngine } from './engine.js';
 import { createSaber } from './saber.js';
 import { createTurbo } from './turbo.js';
+import { createReleases } from './releases.js';
 import { createNearbySounds } from './nearby.js';
 import { createRivalEngines } from './rival-engines.js';
 import { createGroundSounds } from './ground.js';
 import { distanceToPlayers, loudness } from './distance.js';
 
-let ctx, exit, output, saber, turbo, nearby, rivalEngines, ground, music, musicBus;
+let ctx, exit, output, saber, turbo, releases, nearby, rivalEngines, ground, music;
 const engines = []; // One per player.
 export let on = true;
 
@@ -20,11 +21,10 @@ function buildSound() {
   exit.gain.value = on ? 0.5 : 0;
   exit.connect(ctx.destination);
   output = exit;
-  musicBus = ctx.createGain();
-  musicBus.connect(exit);
-  music = createMusic(ctx, musicBus);
+  music = createMusic(ctx, exit);
   saber = createSaber(ctx, () => output);
   turbo = createTurbo(ctx, () => output);
+  releases = createReleases(ctx, () => output);
   nearby = createNearbySounds(ctx, exit);
   rivalEngines = createRivalEngines(ctx, exit);
   ground = createGroundSounds(ctx, exit);
@@ -106,7 +106,10 @@ export const sounds = {
   losePower: () => [660, 494, 330].forEach((f, i) => note(f, 0.16, { until: f * 0.8, at: ctx?.currentTime + 0.12 + i * 0.11, kind: 'triangle', vol: 0.26 })),
   boomerang: () => [0, 0.09, 0.18].forEach((at) => note(420, 0.1, { until: 760, at: ctx?.currentTime + at, kind: 'triangle', vol: 0.2 })),
   bounce: () => note(980, 0.09, { until: 520, kind: 'triangle', vol: 0.22 }),
-  throwItem: () => note(260, 0.32, { until: 880, kind: 'sine', vol: 0.22 }),
+  dropWeb: () => releases?.web(),
+  dropTrap: () => releases?.trap(),
+  giant: () => releases?.giant(),
+  comet: () => releases?.comet(),
   shield: () => saber?.enable(),
   shieldBroke: () => saber?.bump(),
   explosion: () => note(135, 0.32, { until: 32, kind: 'sawtooth', vol: 0.19 }),
@@ -119,25 +122,11 @@ export const sounds = {
   missileWarning: () => note(920, 0.08, { kind: 'sine', vol: 0.24 }),
   count: () => note(392, 0.25, { vol: 0.2 }),
   go: () => note(784, 0.6, { vol: 0.2 }),
-  lap: () => [523, 659, 880].forEach((f, i) => note(f, 0.2, { at: ctx?.currentTime + i * 0.1 })),
-  // Duck the music for the last-lap cue, then bring it back at a faster tempo.
-  lastLap: () => {
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    musicBus.gain.cancelScheduledValues(t);
-    musicBus.gain.setTargetAtTime(0.08, t, 0.05);
-    musicBus.gain.setTargetAtTime(1, t + 1.5, 0.12);
-    [[392, 0], [392, 0.14], [392, 0.28], [523, 0.42], [494, 0.7], [523, 0.84], [659, 0.98]].forEach(([f, at], i) => {
-      const dur = i === 6 ? 0.75 : i === 3 ? 0.3 : 0.16;
-      note(f, dur, { at: t + at, kind: 'triangle', vol: 0.4 });
-      note(f / 2, dur, { at: t + at, vol: 0.07 });
-    });
-  },
-  sadFinish: () => [440, 392, 349, 294].forEach((f, i) => note(f, 0.45, { at: ctx?.currentTime + i * 0.22, kind: 'triangle', vol: 0.3 })),
-  trophy: () => [[392, 0, 0.16], [523, 0.16, 0.16], [659, 0.32, 0.16], [784, 0.48, 0.45], [659, 0.96, 0.18], [784, 1.16, 1.3]].forEach(([f, at, dur]) => {
-    for (const [times, vol] of [[1, 0.36], [0.5, 0.2], [0.75, 0.14]]) note(f * times, dur, { at: ctx?.currentTime + at, kind: 'triangle', vol });
-  }),
-  finished: () => [440, 554, 659, 554, 740, 880].forEach((f, i) => note(f, 0.35, { at: ctx?.currentTime + i * 0.15, vol: 0.2 })),
+  lap: () => music?.playJingle('lap'),
+  lastLap: () => music?.playJingle('lastLap'),
+  finished: () => music?.playJingle('finished'),
+  sadFinish: () => music?.playJingle('sadFinish'),
+  trophy: () => music?.playJingle('trophy'),
 };
 // Plays a sound from a place on the track, quieter the farther it is from the players.
 const EARSHOT = 60; // Meters.
@@ -165,6 +154,7 @@ export function updateNearbySounds(distances, karts) {
 // Stop the music if there is no theme.
 export function playMusic(theme, tempo = 1) {
   if (!ctx || ctx.state !== 'running') return;
+  music.prepare(theme);
   if (theme) music.play(ctx.currentTime + 0.15, tempo, theme);
   else music.stopPlaying();
 }

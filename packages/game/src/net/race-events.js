@@ -183,7 +183,7 @@ const effects = {
   hit: [{ who: id, owner: id, withPower: barrier, ...position }, { who: id, owner: id, withPower: 'rocket' }],
   blocked: [{ who: id, ...position, h: 1.6 }],
   activated: [
-    { who: id, withPower: (v) => v === 'turbo' || v === 'shield' },
+    { who: id, withPower: (v) => ['turbo', 'shield', 'giant', 'comet'].includes(v) },
     { who: id, withPower: 'rocket', ...position, h: 1.4 },
   ],
   ended: [{ who: id, withPower: 'rocket', ...position, h: 1.4 }, { who: id, owner: id, withPower: 'squashed' }],
