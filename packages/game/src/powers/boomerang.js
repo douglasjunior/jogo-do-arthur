@@ -4,6 +4,7 @@ import { immune, knockDown, HOP } from './transformations.js';
 
 const VELOCITY = 64, DURATION = 12, BOUNCES = 10;
 const OWNER_GRACE_PERIOD = 1.2; // Seconds before a boomerang can disappear on contact with its owner.
+const SCRAPE = Math.sin(Math.PI / 18); // Hitting the wall at less than 10 degrees is a scrape, not a bounce.
 const edgeLip = (b) => P.limitAt(b.s, b.d) - 0.6;
 
 export function createBoomerangSystem(ctx) {
@@ -17,6 +18,12 @@ export function createBoomerangSystem(ctx) {
     ctx.notify({ kind: 'launched', withPower: 'boomerang', owner: k.id });
   }
 
+  // Where the wall points, relative to the track. It is not parallel to the road, because the grass changes width.
+  function wallAngle(b, side) {
+    const widening = (P.limitAt(b.s + 1, b.d) - P.limitAt(b.s - 1, b.d)) / 2;
+    return Math.atan2(side * widening, Math.max(0.4, 1 - ctx.q.k * b.d));
+  }
+
   // The angle a is relative to the track. Subtract curvature to keep it flying straight.
   function fly(b, dt, predict = false) {
     P.frame(b.s, ctx.q);
@@ -25,9 +32,12 @@ export function createBoomerangSystem(ctx) {
     b.s += advance;
     b.a -= ctx.q.k * advance;
     if (Math.abs(b.d) < edgeLip(b)) return;
-    b.d = Math.sign(b.d) * edgeLip(b);
-    if (Math.sin(b.a) * b.d <= 0) return;
-    b.a = -b.a;
+    const side = Math.sign(b.d), wall = wallAngle(b, side), impact = Math.sin(b.a - wall) * side;
+    b.d = side * edgeLip(b);
+    if (impact <= 0) return;
+    b.a = 2 * wall - b.a;
+    // Outside a curve, a boomerang can slide along the wall in many tiny hits. They would use up its bounces.
+    if (impact < SCRAPE) return;
     b.bounces++;
     if (!predict) ctx.notify({ kind: 'bounced', s: b.s, d: b.d, h: 1.5 });
   }
