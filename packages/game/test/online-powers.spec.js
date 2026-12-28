@@ -417,21 +417,11 @@ it('expires old items without deciding a collision or playing a burst', () => {
   expect(guest.events).toEqual([]);
 });
 
-it.each([6, 10])('builds matching bonus boxes and validates power packets for %i karts', (size) => {
+it.each([6, 10])('keeps the same bonus boxes and validates power packets for %i karts', (size) => {
   const { host, guest, packet } = room(size);
   const boxes = host.powers.boxes;
   expect(boxes).toEqual(guest.powers.boxes);
-  expect(boxes).toHaveLength(4 * size);
-  for (let i = 0; i < boxes.length; i += size) {
-    const front = boxes.slice(i, i + 6);
-    const back = boxes.slice(i + 6, i + size);
-    const middle = (left, right) => (front[left].d + front[right].d) / 2;
-    for (const [j, box] of back.entries()) {
-      const gap = [0, 1, 3, 4][j];
-      expect(box.s).toBeCloseTo(front[0].s - 9);
-      expect(box.d).toBeCloseTo(middle(gap, gap + 1));
-    }
-  }
+  expect(boxes).toHaveLength(24);
   const bytes = encodePowers(packet());
   expect(decodePowers(bytes, size).karts).toHaveLength(size);
   expect(decodePowers(bytes, size === 6 ? 10 : 6)).toBeNull();

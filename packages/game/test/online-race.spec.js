@@ -893,7 +893,7 @@ it('recovers a ten-device race from a full backup after the host changes', () =>
   expect(restored.controls).toEqual(controls);
   expect(restored.snapshot.karts[9].time).toBe(finishTime);
   expect(restored.sample.items.traps[0].dodges).toEqual({ 9: true });
-  expect(restored.sample.boxes).toHaveLength(40);
+  expect(restored.sample.boxes).toHaveLength(24);
   for (const name of names.slice(1)) devices[name].online.receive('host', 'events', wrapRace(7, 1, 0, 'checkpoint', backup));
   offline.add('host');
   elect(names[1], 2);

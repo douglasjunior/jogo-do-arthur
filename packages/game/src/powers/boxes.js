@@ -1,20 +1,14 @@
-import { BOX_ROWS } from './box-layout.js';
-import { DEFAULT_KARTS } from '../race/grid.js';
 import * as P from '../world/track.js';
 import { knockDown, HOP } from './transformations.js';
 
 export function createBoxSystem(ctx) {
   const boxes = [], traps = [];
 
-  function prepareReset(size) {
-    const add = (s, side) => boxes.push({ s, d: side * P.ROAD_HALF_WIDTH * 0.31, hiddenUntil: 0 });
-    for (const fraction of BOX_ROWS) {
-      const s = fraction * P.LENGTH;
-      for (let i = 0; i < DEFAULT_KARTS; i++) add(s, i - (DEFAULT_KARTS - 1) / 2);
-      if (size > DEFAULT_KARTS) {
-        for (const side of [-2, -1, 1, 2]) add(s - 9, side);
-      }
-    }
+  // Four rows of six appear at the same lap positions on every track.
+  function prepareReset() {
+    for (const fraction of [0.115, 0.34, 0.58, 0.765])
+      for (const side of [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5])
+        boxes.push({ s: fraction * P.LENGTH, d: side * P.ROAD_HALF_WIDTH * 0.31, hiddenUntil: 0 });
   }
 
   function pick(k, c, time) {

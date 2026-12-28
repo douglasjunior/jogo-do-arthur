@@ -2,7 +2,6 @@
 import { JUMPS, KART_FIELDS } from '../race/snapshot.js';
 import { ITEMS, reader, writer, readFields, writeFields, validateKart } from './messages.js';
 import { KART_COUNTS } from '../race/grid.js';
-import { boxCount } from '../powers/box-layout.js';
 import { DURATIONS } from '../powers/status.js';
 
 export const KIND_POWERS = 19;
@@ -139,7 +138,7 @@ export function decodePowers(bytes, expectedSize) {
     const { number, lastMissileAgainstHuman } = readFields(io, PRIVATE, base);
     check(lastMissileAgainstHuman <= powersTime);
     const karts = Array.from({ length: size }, () => readStatus(io, base));
-    const boxes = Array.from({ length: boxCount(size) }, () => {
+    const boxes = Array.from({ length: 24 }, () => {
       const { hiddenUntil } = readFields(io, BOX, base);
       check(hiddenUntil >= 0 && hiddenUntil <= powersTime + 5.001);
       return hiddenUntil;

@@ -4,7 +4,6 @@
 import { CHARACTERS } from '../heroes.js';
 import { TRACKS } from '../world/tracks.js';
 import { KART_COUNTS, MAX_KARTS } from '../race/grid.js';
-import { boxCount } from '../powers/box-layout.js';
 
 export const KIND_EVENT = 18;
 
@@ -204,7 +203,7 @@ function validEffect(event, size) {
 const request = { race: (v) => isIntInRange(v, 1, MAX_RACE), id, control: (v) => isIntInRange(v, 0, 255) };
 const flatMessages = {
   use: { type: 'use', ...request, aim: (v) => isIntInRange(v, -1, 1), seq: (v) => isIntInRange(v, 1, 255) },
-  pick: { type: 'pick', ...request, box: (v, size) => isIntInRange(v, 0, boxCount(size) - 1) },
+  pick: { type: 'pick', ...request, box: (v) => isIntInRange(v, 0, 23) },
   penalty: { type: 'penalty', race: request.race, id },
   power: { type: 'power', race: request.race, event: validEffect },
 };

@@ -1,6 +1,5 @@
 import { RACE_FIELDS, KART_FIELDS } from '../race/snapshot.js';
 import { KART_COUNTS } from '../race/grid.js';
-import { boxCount } from '../powers/box-layout.js';
 import { TYPES } from '../powers/types.js';
 
 const SNAPSHOT = 3; // The first byte, different from the session's ping and pong and from the kinds in motion-codec.js.
@@ -270,9 +269,7 @@ export function readState(bytes, size) {
 
     const numbers = new Set();
     for (const [name, fields] of Object.entries(ITEMS)) {
-      const length = io.short();
-      if (name === 'boxes') require(length === boxCount(size));
-      powers[name] = Array.from({ length }, () => {
+      powers[name] = Array.from({ length: io.short() }, () => {
         const item = readFields(io, fields, base);
         if (item.n !== undefined) {
           require(item.n > 0 && item.n <= powers.number && !numbers.has(item.n));

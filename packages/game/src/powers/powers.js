@@ -118,7 +118,7 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
     }
     time = number = 0;
   }
-  const prepareReset = () => boxSystem.prepareReset(karts().length);
+  const prepareReset = () => boxSystem.prepareReset();
   const isBoxAvailable = (c) => c.hiddenUntil <= time;
 
   function grant(k, kind) {

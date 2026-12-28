@@ -251,7 +251,7 @@ it('validates ten-kart screens, standings and race events against their own grid
   for (let id = 6; id < 10; id++) screen.results.standings.push({ id, finished: 0, time: 0 });
   expect(decodeEvent(encodeEvent(screen))).toEqual(screen);
   expect(decodeEvent(encodeEvent(screen.results), 6)).toBeNull();
-  const pick = { type: 'pick', race: 1, id: 9, control: 0, box: 39 };
+  const pick = { type: 'pick', race: 1, id: 9, control: 0, box: 23 };
   expect(decodeEvent(encodeEvent(pick), 10)).toEqual(pick);
   expect(decodeEvent(encodeEvent(pick), 6)).toBeNull();
   const effect = { type: 'power', race: 1, event: { kind: 'lost', who: 9 } };
