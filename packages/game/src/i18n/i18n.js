@@ -19,7 +19,6 @@ export function onLanguageChange(callback) {
 
 export function fillPage() {
   document.documentElement.lang = language;
-  document.querySelector('#b-language use').setAttribute('href', `#flag-${language}`);
   for (const el of document.querySelectorAll('[data-t]')) {
     const values = el.dataset.values ? JSON.parse(el.dataset.values) : undefined;
     const message = t(el.dataset.t, values);
@@ -37,8 +36,8 @@ export function fillPage() {
   }
 }
 
-export function changeLanguage() {
-  language = LANGUAGES[(LANGUAGES.indexOf(language) + 1) % LANGUAGES.length];
+export function changeLanguage(next) {
+  language = next;
   translator = createTranslator(language);
   try { localStorage.setItem('language', language); } catch { /* The choice still applies to this page. */ }
   fillPage();

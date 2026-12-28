@@ -212,10 +212,12 @@ body.tilt #touch #b-reverse-launch { position: static; width: clamp(76px, 13vmin
 #start-lights.green i:nth-child(3) { background: #35e06b; box-shadow: 0 0 6vmin #35e06b, inset 0 -1vmin 2vmin #0b8f39; }
 
 /* Sound and fullscreen buttons use icons alone. */
-body:not(.in-menu) #top #b-language,
-:is(.choosing-track, .choosing-duo, .choosing-online) #top #b-language,
-body:has(#help:not([hidden])) #top #b-language { display: none; }
-#top #b-language svg { width: 28px; height: auto; border: 1px solid #2b245680; border-radius: 4px; stroke: none; }
+body:not(.in-menu) #top #language,
+:is(.choosing-track, .choosing-duo, .choosing-online) #top #language,
+body:has(#help:not([hidden])) #top #language { display: none; }
+#language { position: relative; }
+#languages { position: absolute; top: calc(100% + 14px); left: 0; display: grid; gap: 14px; }
+#language svg { width: 28px; height: auto; border: 1px solid #2b245680; border-radius: 4px; stroke: none; }
 #top .icon { display: grid; place-items: center; min-width: 56px; }
 .icon svg { width: 30px; height: 30px; fill: none; stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
 .icon .filled, symbol .filled { fill: currentColor; stroke: none; }

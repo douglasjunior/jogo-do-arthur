@@ -11,7 +11,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 - A character has a name, an appearance, and a kart. Heroes have speed and acceleration ratings from 1 to 5 that add up to 8.
 - The game should run well on iPad, phones, and computers, with touch, keyboard, mouse, or controller, in solo and two-player split screen.
 - Touch players can steer with an on-screen analog stick or tilt the device like a steering wheel. Phones play only in landscape, menus included, and tilt steering needs landscape on tablets too. In portrait, the game pauses and asks the player to rotate the device.
-- The game supports Brazilian Portuguese, US English, and Spanish from Spain. The flag on the home screen cycles through the languages and saves the choice on the device. Before a choice, the game uses the first supported browser language or falls back to English. Keep all three versions short and easy for a child to understand.
+- The game supports Brazilian Portuguese, US English, and Spanish from Spain. The flag on the home screen opens the three flags (`src/ui/language.js`), which close by themselves after 5 seconds, and the choice is saved on the device. Before a choice, the game uses the first supported browser language or falls back to English. Keep all three versions short and easy for a child to understand.
 
 ## Code
 

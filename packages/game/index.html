@@ -56,7 +56,14 @@
 </div>
 
 <div id="top">
-  <button id="b-language" class="icon" data-t-label="languageButton"><svg viewBox="0 0 36 24" aria-hidden="true"><use/></svg></button>
+  <div id="language">
+    <button id="b-language" class="icon" aria-expanded="false" aria-controls="languages" data-t-label="languageButton"><svg viewBox="0 0 36 24" aria-hidden="true"><use/></svg></button>
+    <div id="languages" hidden>
+      <button class="icon" lang="pt" aria-label="Português"><svg viewBox="0 0 36 24" aria-hidden="true"><use href="#flag-pt"/></svg></button>
+      <button class="icon" lang="en" aria-label="English"><svg viewBox="0 0 36 24" aria-hidden="true"><use href="#flag-en"/></svg></button>
+      <button class="icon" lang="es" aria-label="Español"><svg viewBox="0 0 36 24" aria-hidden="true"><use href="#flag-es"/></svg></button>
+    </div>
+  </div>
   <button id="b-laps"></button>
   <button id="b-karts" data-t-title="top.changeKarts"></button>
   <button id="b-players" class="icon"><svg aria-hidden="true"><use/></svg><span></span></button>

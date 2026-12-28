@@ -1,4 +1,4 @@
-import { changeLanguage, fillPage, onLanguageChange, t } from './i18n/i18n.js';
+import { fillPage, onLanguageChange, t } from './i18n/i18n.js';
 import '../style.css';
 import * as C from './controls.js';
 import * as S from './sound/sound.js';
@@ -25,6 +25,7 @@ import { onUserGesture, keepScreenAwake } from './ui/keep-awake.js';
 import { initFullscreen } from './ui/fullscreen.js';
 import { initTouchToggle, showTouch } from './ui/touch.js';
 import { initTopBar } from './ui/top-bar.js';
+import { initLanguagePicker } from './ui/language.js';
 import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
 import { cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveOnlineFocus, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, startOnlineRace, updateOnline } from './ui/online.js';
@@ -157,7 +158,7 @@ function gameLoop(frameTime) {
 
 // ---------- Buttons ----------
 $('b-sound').onclick = () => { S.startSound(); $('b-sound').setAttribute('aria-pressed', S.toggleSound()); };
-$('b-language').onclick = changeLanguage;
+initLanguagePicker();
 const showLaps = () => { $('b-laps').textContent = t('top.laps', { count: LAPS }); };
 $('b-laps').onclick = () => { if (!roomGuest()) { changeLaps(); showLaps(); } };
 showLaps();
