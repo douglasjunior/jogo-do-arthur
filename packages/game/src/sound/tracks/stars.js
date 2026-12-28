@@ -1,127 +1,49 @@
-import { createInstruments, expandSteps, freq } from './instruments.js';
+import { arpeggio, bass, beat, comp, compose, harmony, hit, section, tune } from '../band/score.js';
+import { kickoff } from './kickoff.js';
 
-// The star race has a bouncy synth bass, twinkling arpeggios, and a whistling spaceship lead.
-// A major, 16 steps per bar. The middle section borrows F and G major so the sky seems to open up.
-const A = [33, 57, 61, 64], Fsm = [30, 57, 61, 66], D = [38, 57, 62, 66], E = [40, 56, 59, 64], Csm = [37, 56, 61, 64];
-const F = [41, 57, 60, 65], G = [31, 55, 59, 62], Esus = [40, 57, 59, 64], E7 = [40, 56, 62, 64];
+// Star Race: a space battle for orchestra and rock band. Brass gives the orders, guitars give the thrust. E minor.
+const VERSE = 'Em | Em | C | D | Em | G | Am | B7';
+const SQUAD = `E5:3 G5:3 B5:4 A5:2 G5:4 | F#5:3 G5:3 E5:10 | G5:3 C6:3 E6:4 D6:2 C6:4 | D6:3 C6:3 A5:6 F#5:4
+  | E5:3 G5:3 B5:4 C6:2 B5:4 | D6:6 B5:2 G5:8 | A5:3 C6:3 E6:4 D6:2 C6:4 | B5:8 D#6:4 F#6:4`;
+const CHORUS = 'C | D | Bm7 | Em | C | D | G | B7';
+const ORBIT = `E6:6 D6:2 E6:4 G6:4 | F#6:6 E6:2 D6:8 | D6:4 F#6:4 B5:4 A5:4 | B5:12 -:4
+  | E6:6 D6:2 E6:4 G6:4 | A6:6 G6:2 F#6:4 D6:4 | G6:12 F#6:4 | D#6:8 B5:8`;
+const SILENCE = 'Am | F | C | G | Am | F | D | B7sus4 B7'; // A dive past a planet.
+const DRIFTING = 'A5:12 C6:4 | A5:8 F5:8 | G5:12 E5:4 | D5:16 | C6:12 E6:4 | F6:8 C6:8 | D6:8 F#6:4 A6:4 | E6:8 D#6:8';
+const DOGFIGHT = `E5:2 G5:2 A5:2 B5:4 A5:1 G5:1 E5:4 | B5:2 D6:2 E6:6 D6:2 B5:4 | C6:2 E6:2 G6:4 E6:2 D6:2 C6:4 | D6:3 E6:3 F#6:4 A6:2 F#6:4
+  | G6:2 F#6:2 E6:2 B5:2 G5:2 B5:2 E6:4 | D6:1 E6:1 D6:2 B5:4 G5:2 B5:2 D6:4 | E6:4 C6:2 A5:2 C6:2 E6:2 A6:4 | F#6:4 D#6:4 B5:4 D#6:4`;
 
-// Each bar gives [chords, melody]. Use one chord or two half-bar chords. Melody pairs are [note, duration], with 0 for a rest.
-const LAUNCH = [
-  [[A], [[76, 3], [73, 3], [76, 2], [81, 4], [0, 2], [78, 2]]],
-  [[Fsm], [[81, 2], [78, 2], [73, 4], [0, 2], [76, 2], [78, 4]]],
-  [[D], [[78, 3], [74, 3], [78, 2], [81, 6], [83, 2]]],
-  [[E], [[83, 4], [80, 4], [0, 2], [78, 2], [80, 2], [83, 2]]],
-  [[A], [[76, 3], [73, 3], [76, 2], [81, 4], [0, 2], [83, 2]]],
-  [[Csm], [[85, 4], [80, 4], [76, 4], [0, 2], [80, 2]]],
+const ENGINES = beat({ kick: 'X...X.x.X.x.X...', snare: '....X.......X...', hat: 'x.x.x.x.x.x.x.x.' });
+// The amplifier already plays root, fifth and octave, so the guitar needs one key per chord.
+const riff = (rhythm, vol = 1) => bass('powerChord', rhythm, { up: 12, vol });
+const THRUST = [
+  bass('bass', 'R.RRR.RRR.RRR.nn'), riff('R_..R.R_..R.R_R_', 0.75),
+  comp('shortStrings', 'x.xxx.xxx.xxx.xx', { at: 57, vol: 0.6 }),
+  ENGINES,
 ];
-const LANDING = [
-  [[D, E], [[81, 3], [78, 3], [81, 2], [83, 3], [80, 3], [83, 2]]],
-  [[A], [[81, 8], [0, 8]]],
+const COMBAT = [
+  bass('bass', 'R.R.R.R.R.R.R.n.'), riff('R___..R_R___..R_', 0.9), comp('strings', 'x_______________', { at: 59, vol: 0.7, length: 1 }), comp('brass', 'X..x..x.........', { at: 55, vol: 0.6, length: 0.7 }),
+  beat({ kick: 'X...X...X...X.x.', snare: '....X.......X...', openHat: 'x...x...x...x...', hat: '..x...x...x...x.' }), hit('crash', 0), hit('crash', 4),
+  hit('timpani', 0, 0, { key: 'C3' }), hit('timpani', 1, 0, { key: 'D3' }), hit('timpani', 3, 0, { key: 'E3' }), hit('timpani', 4, 0, { key: 'C3' }), hit('timpani', 6, 0, { key: 'G2' }),
 ];
-const LIFT_OFF = [
-  [[D, E], [[81, 3], [86, 3], [85, 2], [83, 3], [80, 3], [83, 2]]],
-  [[A], [[81, 6], [0, 2], [76, 2], [79, 2], [81, 4]]],
-];
-const NEBULA = [
-  [[F], [[84, 6], [81, 2], [77, 8]]],
-  [[G], [[83, 6], [79, 2], [74, 8]]],
-  [[A], [[76, 2], [81, 2], [85, 4], [81, 2], [83, 2], [85, 4]]],
-  [[A], [[88, 8], [0, 4], [76, 4]]],
-  [[F], [[77, 2], [81, 2], [84, 4], [81, 2], [84, 2], [89, 4]]],
-  [[G], [[86, 6], [83, 2], [79, 4], [83, 4]]],
-  [[Esus, E], [[81, 8], [80, 8]]],
-  [[E7], [[71, 2], [74, 2], [76, 2], [80, 2], [83, 2], [86, 2], [88, 4]]], // The countdown climbs back to the start.
-];
-const MUSIC = [...LAUNCH, ...LANDING, ...LAUNCH, ...LIFT_OFF, ...NEBULA, ...LAUNCH, ...LANDING];
-const NOTES = expandSteps(MUSIC.map(([, m]) => m));
-// The bass hops between root, fifth, and octave. Maps a step to [semitones above the root, length in steps].
-const HOP = { 0: [0, 2], 3: [12, 1], 6: [7, 2], 8: [0, 1.5], 10: [12, 1], 12: [0, 1.5], 14: [7, 1.5] };
-const TWINKLE = [0, 2, 1, 3, 2, 4, 3, 5]; // Chord tones in the order the stars light up, spanning two octaves.
-const VOLUME = 0.33; // Matches the other tracks' volume on a tablet speaker.
+const fill = (bar) => [beat({ snare: '....x.x.xxxxXXXX' }, { from: bar }), hit('tom', bar, 0, { key: 'D3' }), hit('tom', bar, 2, { key: 'A2' }), hit('tom', bar, 6, { key: 'E2' })];
+const verse = (...more) => section(VERSE, THRUST, more);
+const chorus = (...more) => section(CHORUS, COMBAT, tune('trumpet', ORBIT), tune('strings', ORBIT, { vol: 0.9, length: 1 }), fill(7), more);
 
-export const STEP = 0.104; // Seconds at normal tempo.
-export const BAR_LENGTH = 16;
-export function create(ctx, exit) {
-  const { note, touch, kick, collision, sweet, bass, echo } = createInstruments(ctx, exit, VOLUME);
-
-  // A voice that slides between pitches, with an optional wobble like a flying saucer.
-  function glide(kind, from, to, slide, t, duration, vol, output, wobble) {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = kind;
-    o.frequency.setValueAtTime(freq(from), t);
-    o.frequency.exponentialRampToValueAtTime(freq(to), t + slide);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.01);
-    g.gain.setTargetAtTime(vol * 0.65, t + 0.01, 0.08);
-    g.gain.setTargetAtTime(0, t + duration, 0.02);
-    o.connect(g).connect(output);
-    o.start(t);
-    o.stop(t + duration + 0.14);
-    if (!wobble) return;
-    const lfo = ctx.createOscillator(), depth = ctx.createGain();
-    lfo.frequency.value = 6;
-    depth.gain.setValueAtTime(0, t);
-    depth.gain.linearRampToValueAtTime(freq(to) * 0.012, t + 0.3); // The wobble grows as the note is held.
-    lfo.connect(depth).connect(o.frequency);
-    lfo.start(t);
-    lfo.stop(t + duration + 0.14);
-  }
-  // The synth bass closes its filter quickly, which gives each note a rubbery bounce.
-  function bounce(key, t, duration) {
-    const o = ctx.createOscillator(), cut = ctx.createBiquadFilter(), g = ctx.createGain();
-    o.type = 'sawtooth';
-    o.frequency.value = freq(key);
-    cut.type = 'lowpass';
-    cut.Q.value = 6;
-    cut.frequency.setValueAtTime(1400, t);
-    cut.frequency.exponentialRampToValueAtTime(260, t + 0.14);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.17, t + 0.008);
-    g.gain.setTargetAtTime(0.09, t + 0.008, 0.06);
-    g.gain.setTargetAtTime(0, t + duration, 0.02);
-    o.connect(cut).connect(g).connect(bass);
-    o.start(t);
-    o.stop(t + duration + 0.14);
-  }
-
-  // The final lap is faster, a whole tone higher, and adds hi-hats and kicks.
-  return function playStep(t, dur, n, tempo) {
-    const step = n % NOTES.length, p = step % 16, barLength = step >> 4, [chords] = MUSIC[barLength];
-    const [low, ...notes] = chords[chords.length > 1 && p >= 8 ? 1 : 0], runner = tempo > 1.05, pitch = runner ? 2 : 0;
-    const nebula = barLength >= 16 && barLength < 24;
-
-    if (p in HOP) bounce(low + HOP[p][0] + pitch, t, dur * HOP[p][1] * 0.8);
-    if (p % 2 === 0) {
-      const star = TWINKLE[(p / 2) % 8];
-      note('sine', notes[star % 3] + (star < 3 ? 24 : 36) + pitch, t, dur * 0.7, nebula ? 0.045 : 0.032, echo);
-    }
-    // The middle section floats on a soft chord, and the others push forward with short stabs.
-    if (nebula) {
-      if (p === 0) notes.forEach((k) => note('triangle', k + pitch, t, dur * 15, 0.038, bass));
-    } else if (p === 4 || p === 12) notes.forEach((k) => note('triangle', k + 12 + pitch, t, dur * 1.1, 0.045));
-
-    if (p === 0 || p === 8 || (p === 11 && barLength % 2)) kick(t, 0.28);
-    if (p === 4 || p === 12) {
-      collision(t, 'bandpass', 2400, 0.08, 0.12);
-      if (runner) kick(t, 0.18);
-    }
-    if (p % 4 === 2) collision(t, 'highpass', 7000, 0.04, 0.06);
-    else if (runner && p % 2) collision(t, 'highpass', 7000, 0.022, 0.035);
-    // A shooting star crosses the sky at the end of each section.
-    if (barLength % 8 === 7 && p === 8) glide('sine', 81 + pitch, 105 + pitch, dur * 7, t, dur * 7, 0.03, echo);
-
-    const m = NOTES[step];
-    if (!m?.key) return;
-    const key = m.key + pitch, duration = dur * (m.duration > 2 ? m.duration - 0.5 : m.duration * 0.8), held = m.duration >= 4;
-    if (nebula) {
-      glide('triangle', key - 2, key, 0.07, t, duration, 0.19, echo, held);
-      glide('sine', key - 14, key - 12, 0.07, t, duration, 0.07, sweet);
-      return;
-    }
-    // Each note scoops up from just below, like a tiny thruster.
-    glide('square', key - 1, key, 0.035, t, duration, 0.07, sweet, held);
-    glide('triangle', key - 1, key, 0.035, t, duration, 0.14, echo, held);
-    // Stardust doubles the tune an octave above in the second and last sections.
-    if ((barLength >= 8 && barLength < 16) || barLength >= 24) note('sine', key + 12, t, duration * 0.6, 0.03, echo);
-  };
-}
+export default compose({
+  step: 0.103, key: 'E4', volume: 0.215, loopFrom: 1,
+  finalLap: [beat({ tambourine: 'x.x.x.x.x.x.x.x.', kick: '..x...x...x...x.' }, { vol: 0.7 })],
+  form: [
+    section('Em | C | Am | B7', comp('shortStrings', 'x.xxx.xxx.xxx.xx', { at: 52, vol: 0.8 }), beat({ timpani: 'X.....x.x.......' }, { key: 40 }), tune('brass', 'E5:12 B5:4 | C6:12 G5:4 | A5:8 C6:8 | B5:16', { up: -12, from: 0 }), hit('riser', 3, 1), fill(3)),
+    kickoff('Em | B7', 'B5:2 E6:2 F#6:2 G6:6 B5:4 | A5:3 F#5:3 D#5:2 B5:8', 'rockGuitar', ENGINES),
+    verse(tune('brass', SQUAD, { vol: 1.1 }), hit('crash', 0)),
+    verse(tune('trumpet', SQUAD), harmony('brass', SQUAD, { vol: 0.8 }), comp('choir', 'x_______________', { vol: 0.5, from: 4 }), fill(7)),
+    { ...chorus(), chorus: true },
+    verse(tune('rockGuitar', DOGFIGHT), hit('crash', 0), fill(7)),
+    chorus(harmony('trumpet', ORBIT, { vol: 0.6 })),
+    section(SILENCE, comp('choir', 'x_______________', { at: 57, length: 1 }), comp('pad', 'x_______________', { vol: 0.7, length: 1 }), arpeggio('vibraphone', '0...2...4...3...', { at: 69, vol: 0.6 }), tune('flute', DRIFTING, { to: 4 }), tune('strings', DRIFTING, { from: 4, length: 1 }), bass('bass', 'R.RRR.RRR.RRR.nn'), comp('shortStrings', 'x.xxx.xxx.xxx.xx', { at: 57, vol: 0.55 }),
+      ENGINES, beat({ timpani: 'x...........x.x.' }, { key: 45 }), fill(7), hit('riser', 7, 1)),
+    verse(tune('brass', SQUAD, { vol: 1.1 }), tune('rockGuitar', SQUAD, { up: 12, vol: 0.5 }), hit('crash', 0), fill(7)),
+    chorus(harmony('trumpet', ORBIT, { vol: 0.6 }), comp('choir', 'x_______________', { at: 60, vol: 0.7 }), tune('rockGuitar', ORBIT, { vol: 0.5 })),
+  ],
+});

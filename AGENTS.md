@@ -43,6 +43,8 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/powers/` | Power rules, draws, and track items |
 | `src/powers/effects/` | Meshes, sparks, sounds, icons, and power warnings |
 | `src/sound/` | Engine sounds, effects, and music |
+| `src/sound/band/`, `src/sound/tracks/`, `src/sound/themes.js` | The instruments, the player and the songs (see [Music](#music)) |
+| `src/sound/releases.js` | The sounds of letting go of a web or trap box and of turning into a giant or a comet |
 | `src/sound/ground.js` | The curb and the grass under the tires |
 | `src/sound/nearby.js`, `src/sound/rival-engines.js`, `src/sound/distance.js` | Sounds that powers make while they last, the engines of the other karts, and how loud each is from where the players are |
 | `src/ui/` | Menu, track selection, duo setup, podium, and help |
@@ -136,11 +138,11 @@ On a guest, `race.powers` follows the latest host sample until reset. It predict
 | Event | When it fires |
 |---|---|
 | `picked` | A kart picks up a bonus box |
-| `launched`, `targeted` | A projectile launches, a barrier is thrown forward, or a missile acquires its target |
+| `launched`, `targeted` | A projectile launches, a barrier is dropped or thrown, or a missile acquires its target |
 | `bounced`, `burst` | A boomerang bounces or a projectile bursts |
 | `landed`, `recovered` | A barrier lands or its owner picks it back up |
 | `hit`, `blocked` | A web, fake box, or rocket hits a kart, or a shield blocks a hit |
-| `activated`, `ended` | Turbo, shield, or rocket activates, or a flight or squash ends |
+| `activated`, `ended` | Turbo, shield, giant, comet, or rocket activates, or a flight or squash ends |
 | `lost` | A hit takes away the stored power before the HUD clears its icon |
 
 When a rule uses a new kart or item field, include it in the snapshot schema and the byte format. The snapshot exports `RACE_FIELDS` and `KART_FIELDS`.
@@ -161,11 +163,14 @@ Track definitions live in `src/world/tracks.js`. Layout calculations live in `sr
 
 ## Music
 
-- Each track has its own music module in `src/sound/tracks/`, named after the track ID in kebab-case. It exports `STEP`, `BAR_LENGTH`, and `create`.
-- The music plays in track selection and starts from the beginning at the start of a race.
-- `src/sound/arrival.js` plays from when everyone on the device has finished until the podium, whatever their places. It opens with a drum roll under the sound of crossing the line, which ends on the note that leads into its first chord.
-- On the final lap, the music speeds up by 18% and goes up a whole tone. It should still sound good that way.
-- Keep the tracks at the same loudness so the effects remain audible. Adjust `VOLUME` by comparing frequencies above 350 Hz. Tablet and phone speakers reproduce little bass, so music with more treble sounds much louder.
+- `src/sound/band/` is the band. `instruments.js` draws every instrument by code as short samples, `score.js` turns written music into notes, and `band.js` plays them through one shared reverb. All samples are drawn in the menu, one per frame, so that the music starts with the green light.
+- Each track has its own song in `src/sound/tracks/`, named after the track ID in kebab-case. The menu, comet, podium, arrival and short fanfares are in `src/sound/themes.js`.
+- **Race music is fast from the first note.** A song may open calmly, but only the track selection plays that opening (`loopFrom` marks where it ends). From there on, no section goes without drums, not even the softer ones. Keep the tempo of a new song close to the others.
+- Every race starts with `kickoff.js`: the same call, 5 1 2 3 of the key, played by the trumpet and an instrument of that world. The menu, last lap and arrival share the call too.
+- A song lasts about two minutes and has verses, a chorus, a bridge and at least one solo.
+- On the last lap, a fanfare in the key of the song leads into the section marked `chorus`, and the music speeds up by 18%, goes up a whole tone and gains the parts in `finalLap`.
+- `arrival` plays from when everyone on the device has finished until the podium, whatever their places. The sound of crossing the line ends on the chord that leads into it.
+- Keep the songs at the same loudness so the effects remain audible. Adjust `volume` by comparing frequencies above 350 Hz. Tablet and phone speakers reproduce little bass, so music with more treble sounds much louder.
 
 ## Adding a track
 

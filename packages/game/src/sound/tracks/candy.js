@@ -1,67 +1,50 @@
-import { createInstruments, expandSteps, BELL, PIZZICATO } from './instruments.js';
+import { arpeggio, bass, beat, comp, compose, harmony, hit, section, tune } from '../band/score.js';
+import { kickoff } from './kickoff.js';
 
-// The candy track uses a music-box waltz, plucked strings, and popping candy.
-// C major, 12 steps per bar. Two groups of six steps count one, two, three, each with its own chord.
-const C = [36, 60, 64, 67], C7 = [36, 58, 64, 67], A7 = [33, 61, 64, 67], Dm = [38, 62, 65, 69], G7 = [31, 59, 62, 65];
-const E7 = [28, 59, 62, 68], Am = [33, 60, 64, 69], F = [29, 60, 65, 69], Fm = [29, 60, 65, 68], D7 = [38, 60, 66, 69];
+// Candy Heart: a toy shop jig with a clarinet, a whistle, marimba and a carousel organ. C major, 12 steps per bar, in groups of three.
+const VERSE = 'C | A7 | Dm7 | G7 | C | E7 Am | Dm7 G7 | C';
+const SKIP = `G5:2 E5:2 G5:2 C6:4 B5:2 | A5:2 C#6:2 E6:2 G5:4 E5:2 | F5:2 A5:2 D6:2 C6:4 A5:2 | B5:2 D6:2 F5:2 G5:4 -:2
+  | G5:2 E5:2 G5:2 C6:4 D6:2 | E6:2 D6:2 B5:2 C6:4 A5:2 | D6:2 C6:2 A5:2 G5:2 B5:2 D6:2 | C6:6 -:2 G5:2 A5:2`;
+const REPLY = `E6:4 D6:2 C6:2 G5:2 E5:2 | C#6:4 A5:2 E5:2 G5:2 A5:2 | D6:4 C6:2 A5:2 F5:2 D5:2 | G5:2 A5:2 B5:2 D6:4 -:2
+  | E6:4 D6:2 C6:2 G5:2 E5:2 | G#5:2 B5:2 E6:2 C6:4 A5:2 | F5:2 A5:2 C6:2 B5:2 G5:2 B5:2 | C6:2 -:2 G5:2 C5:2 -:4`;
+const CHORUS = 'F | G | Em7 | Am | F | G | C | C7';
+const SUGAR = `A5:4 C6:2 F6:4 E6:2 | D6:4 B5:2 G5:6 | B5:4 E6:2 D6:4 B5:2 | C6:4 A5:2 E5:6
+  | A5:4 C6:2 F6:4 G6:2 | F6:4 D6:2 B5:4 D6:2 | E6:6 C6:4 G5:2 | C6:2 Bb5:2 G5:2 E5:6`;
+const CAROUSEL = 'Am | E7 | Am | D7 | F | Fm | C Am | G7';
+const TURNING = `E5:4 A5:2 C6:6 | B5:4 G#5:2 E5:6 | A5:4 C6:2 E6:6 | D6:4 C6:2 F#5:6
+  | A5:4 C6:2 A5:6 | G#5:4 C6:2 F6:6 | E6:4 D6:2 C6:4 A5:2 | B5:4 D6:2 G5:6`;
+const POPS = `C5:1 E5:1 G5:1 C6:1 G5:1 E5:1 G5:2 C6:2 E6:2 | C#5:1 E5:1 G5:1 A5:1 G5:1 E5:1 A5:2 C#6:2 E6:2 | D5:1 F5:1 A5:1 D6:1 A5:1 F5:1 C6:2 A5:2 F5:2 | B4:1 D5:1 F5:1 G5:1 F5:1 D5:1 B5:2 G5:2 D5:2
+  | C5:1 E5:1 G5:1 C6:1 G5:1 E5:1 E6:2 D6:2 C6:2 | B5:2 G#5:2 E5:2 A5:2 C6:2 E6:2 | F6:2 D6:2 A5:2 B5:2 D6:2 G5:2 | C6:4 G5:2 C6:4 -:2`;
 
-// Each bar gives [chords, melody]. Melody pairs are [note, duration], with 0 for a rest.
-const WHEEL = [
-  [[C, C], [[79, 2], [76, 2], [79, 2], [84, 4], [83, 2]]],
-  [[A7, A7], [[81, 2], [76, 2], [79, 2], [76, 4], [73, 2]]],
-  [[Dm, Dm], [[77, 2], [74, 2], [77, 2], [81, 4], [79, 2]]],
-  [[G7, G7], [[77, 2], [76, 2], [74, 2], [71, 4], [0, 2]]],
-  [[C, C], [[79, 2], [76, 2], [79, 2], [84, 4], [86, 2]]],
-  [[E7, Am], [[88, 2], [86, 2], [83, 2], [84, 4], [81, 2]]],
-  [[Dm, G7], [[77, 2], [81, 2], [86, 2], [83, 2], [79, 2], [74, 2]]],
-  [[C, C], [[84, 2], [0, 2], [79, 2], [72, 2], [0, 4]]],
+const SKIPPING = beat({ kick: 'X..x..X..x..', snare: '...X.....X.o', hat: 'x.xx.xx.xx.x', shaker: 'x.oxoox.oxoo' });
+const OOMPAH = [
+  bass('bass', 'R_....5_....'), comp('plucked', '..x.x...x.x.', { vol: 0.75 }),
+  SKIPPING,
 ];
-const CAROUSEL = [
-  [[F, F], [[81, 3], [82, 1], [81, 2], [77, 4], [72, 2]]],
-  [[C, C], [[79, 3], [81, 1], [79, 2], [76, 4], [72, 2]]],
-  [[G7, G7], [[74, 2], [75, 2], [76, 2], [77, 2], [79, 2], [80, 2]]],
-  [[C, C7], [[79, 4], [76, 2], [82, 4], [0, 2]]],
-  [[F, Fm], [[81, 2], [84, 2], [81, 2], [80, 2], [84, 2], [80, 2]]],
-  [[C, A7], [[79, 2], [84, 2], [88, 2], [85, 4], [81, 2]]],
-  [[D7, G7], [[86, 2], [84, 2], [78, 2], [83, 2], [81, 2], [77, 2]]],
-  [[C, C], [[76, 2], [79, 2], [84, 2], [84, 2], [0, 4]]],
+const PARTY = [
+  bass('bass', 'R_..R.5_..n.'), comp('nylonGuitar', 'x.x.x.x.x.x.', { vol: 0.65 }), comp('strings', 'x___________', { at: 62, vol: 0.5 }), arpeggio('marimba', '0.1.2.3.2.1.', { at: 67, vol: 0.55 }),
+  beat({ kick: 'X...x.X...x.', snare: '...X.....X.o', hat: 'x.xx.xx.xx.x', tambourine: 'x..x..x..x..' }), hit('crash', 0),
 ];
-const MUSIC = [...WHEEL, ...WHEEL, ...CAROUSEL, ...WHEEL];
-const NOTES = expandSteps(MUSIC.map(([, m]) => m));
-const VOLUME = 0.4; // Matches the other tracks' volume on a tablet speaker.
+const fill = (bar) => [beat({ snare: '......xoxxXX' }, { from: bar }), hit('tom', bar, 6, { key: 'G3' }), hit('tom', bar, 8, { key: 'D3' })];
+const sparkle = [hit('glockenspiel', 3, 6, { key: 'G6' }), hit('glockenspiel', 3, 8, { key: 'B6' }), hit('glockenspiel', 3, 10, { key: 'D7' }), hit('glockenspiel', 7, 6, { key: 'E6' }), hit('glockenspiel', 7, 8, { key: 'G6' }), hit('glockenspiel', 7, 10, { key: 'C7' })];
+const chorus = (...more) => section(CHORUS, PARTY, tune('whistle', SUGAR), harmony('clarinet', SUGAR, { vol: 0.7 }), fill(7), more);
 
-export const STEP = 0.1; // Seconds at normal tempo.
-export const BAR_LENGTH = 12;
-export function create(ctx, exit) {
-  const { note, touch, kick, collision, sweet, bass, echo } = createInstruments(ctx, exit, VOLUME);
-  // The final lap is faster, a whole tone higher, and adds more shaker.
-  return function playStep(t, dur, n, tempo) {
-    const step = n % NOTES.length, p = step % 12, barLength = Math.floor(step / 12), part = barLength >> 3;
-    const [low, ...notes] = MUSIC[barLength][0][p < 6 ? 0 : 1], runner = tempo > 1.05, pitch = runner ? 2 : 0, time = p % 6;
-
-    // The bass plays on beat one and plucked chords answer on beats two and three.
-    if (time === 0) {
-      touch(PIZZICATO, low + (p ? 7 : 0) + (low < 32 ? 12 : 0) + pitch, t, 0.34, 0.34, bass);
-      kick(t, p ? 0.14 : 0.22);
-    }
-    if (time === 2 || time === 4) {
-      notes.forEach((k) => touch(PIZZICATO, k + pitch, t, 0.16, 0.075, sweet));
-      collision(t, 'highpass', 6000, 0.04, 0.05);
-    }
-    if (runner && p % 2) collision(t, 'highpass', 7000, 0.025, 0.03);
-    // Candy pops at the end of phrases.
-    if (barLength % 4 === 3 && p >= 8 && p % 2 === 0) touch(BELL, 84 + [0, 4, 7][(p - 8) / 2 % 3] + pitch, t, 0.12, 0.08, echo);
-
-    const m = NOTES[step];
-    if (!m?.key) return;
-    if (part === 2) {
-      // The melody switches to a little flute in the carousel section.
-      note('triangle', m.key + pitch, t, dur * m.duration * 0.85, 0.17);
-      note('narrow', m.key - 12 + pitch, t, dur * m.duration * 0.6, 0.035);
-    } else {
-      touch(BELL, m.key + pitch, t, 0.55, 0.2, echo);
-      touch(PIZZICATO, m.key - 12 + pitch, t, 0.2, 0.1);
-      if (part) touch(BELL, m.key + 12 + pitch, t + dur, 0.2, 0.04, echo); // A bright answering phrase on the repeat.
-    }
-  };
-}
+export default compose({
+  step: 0.1, bar: 12, key: 'C4', volume: 0.236, loopFrom: 1,
+  finalLap: [beat({ sleighBells: 'x..x..x..x..', clap: '...x.....x..' }, { vol: 0.75 })],
+  form: [
+    section('C | F G7 | C | G7', arpeggio('musicBox', '0.1.2.3.2.1.', { at: 72 }), comp('plucked', 'x.....x.....', { from: 2 }), bass('bass', 'R_....5_....', { from: 2 }), fill(3)),
+    kickoff('C | G7', 'G5:1 C6:1 D6:1 E6:5 G6:4 | F6:2 D6:2 B5:2 G5:6', 'whistle', SKIPPING, { bar: 12 }),
+    section(VERSE, OOMPAH, tune('clarinet', SKIP), sparkle),
+    section(VERSE, OOMPAH, tune('musicBox', REPLY), tune('plucked', REPLY, { up: -12, vol: 0.6 }), comp('strings', 'x_____x_____', { vol: 0.4 }), fill(7)),
+    { ...chorus(), chorus: true },
+    section(VERSE, OOMPAH, tune('clarinet', SKIP), harmony('trumpet', SKIP, { vol: 0.5 }), sparkle, hit('crash', 0)),
+    section(CAROUSEL, tune('organ', TURNING, { vol: 1.2 }), harmony('organ', TURNING, { vol: 0.8 }), tune('flute', TURNING, { up: 12, vol: 0.5, from: 4 }), bass('bass', 'R_____5_____'), comp('organ', '..x.x...x.x.', { vol: 0.5 }), SKIPPING, beat({ tambourine: '..x.x...x.x.' }), fill(7)),
+    chorus(tune('glockenspiel', SUGAR, { up: 12, vol: 0.5 })),
+    section(VERSE, OOMPAH, tune('marimba', POPS, { vol: 1.2 }), comp('brass', '........x.x.|............', { vol: 0.5, length: 0.6 }), hit('crash', 0), fill(7)),
+    chorus(harmony('trumpet', SUGAR, { vol: 0.5 })),
+    section(CAROUSEL, tune('musicBox', TURNING), arpeggio('plucked', '0.1.2.3.2.1.', { at: 64, vol: 0.7 }), comp('choir', 'x___________', { vol: 0.6, length: 1 }), bass('bass', 'R_..R.5_..n.'), SKIPPING, hit('riser', 6, 6), fill(7)),
+    section(VERSE, OOMPAH, tune('whistle', REPLY, { vol: 0.9 }), tune('clarinet', SKIP, { vol: 0.55, up: -12 }), arpeggio('musicBox', '0..2..1..3..', { at: 72, vol: 0.5 }), fill(7)),
+    chorus(tune('brass', SUGAR, { up: -12, vol: 0.7 }), tune('glockenspiel', SUGAR, { up: 12, vol: 0.45 })),
+  ],
+});
