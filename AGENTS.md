@@ -29,6 +29,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/heroes.js` | Heroes and bots, including names, ratings, and colors |
 | `src/analytics.js` | How many people are playing, sent to the Firebase project `karthur-80225` (see [Analytics](#analytics)) |
 | `src/controls.js`, `src/tilt.js` | Keyboard, mouse, controller, touch, and tilt sensor |
+| `src/rumble.js` | Vibration, with every strength in one table: what happens to the kart (hits, bumps, the wall, powers) and, softer, what lasts (curb, skid, grass, air, turbo). The curb is stronger than the grass. The controller in use vibrates, or the device itself when there is none. Safari never vibrates the device, and a shared screen does not vibrate because both players would feel it |
 | `src/kart/` | Parts, paintwork, and drivers. `kart.js` puts a kart together |
 | `src/kart/kits.js`, `src/kart/wheels.js` | What makes each hero's kart different: bumper, sides, exhausts and back, and the wheel styles. A hero picks them with `kit` and `wheels` in `heroes.js` |
 | `src/world/` | Track layouts, roads, scenery, and particles |

@@ -13,6 +13,7 @@ import { createEffects } from './powers/effects/effects.js';
 import { race } from './race/state.js';
 import { giveTurbo } from './race/steering.js';
 import { driftOf } from './race/drift.js';
+import { updateRumble } from './rumble.js';
 import { startRace, pause, isPaused, step, showPodium } from './race/race.js';
 import { resizeViewports, draw } from './race/camera.js';
 import { goToMenu, changeHero, showPlayersButton, showShowcase, markReady, updateReadyPlayers, updateShowcase } from './ui/menu.js';
@@ -142,6 +143,7 @@ function gameLoop(frameTime) {
     active: !frozen && (available || race.state === 'racing'), high: PLAYERS === 1 ? 1 : 0.7,
   })));
   updateNearbySounds();
+  if (!frozen && ['racing', 'finished'].includes(race.state)) updateRumble(race.locals.filter((k) => !k.finished));
   S.updateAudio();
   keepScreenAwake(!['menu', 'paused', 'podium'].includes(race.state), C.lastInput.at);
   if (openingPhase() === 'leaving') S.playMusic('menu', 1, true);

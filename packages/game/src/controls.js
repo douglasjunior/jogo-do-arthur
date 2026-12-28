@@ -228,6 +228,9 @@ const KEYS = {
   power: ['KeyE', 'Space', 'Enter', 'ShiftRight', 'Slash', 'ControlRight'], forward: ['KeyR', 'KeyL'], backward: ['KeyF', 'Period'],
 };
 
+// The controller that a player is using, if any.
+export const controllerOf = (slot) => connectedControllers().find((g) => g.index === (duo.owners ? duo.owners[slot] : solo.controller));
+
 // Solo accepts keyboard, mouse, touch, and the controller that started the race. Each duo player uses their assigned device.
 export function input(slot) {
   const owner = duo.owners?.[slot], r = { side: 0, throttle: false, brake: false, power: false, aim: 0 };
@@ -248,8 +251,8 @@ export function input(slot) {
     r.power ||= newTouches.has('power');
     r.aim ||= newTouches.has('forward') - newTouches.has('backward');
   }
-  for (const g of connectedControllers()) {
-    if (g.index !== (duo.owners ? owner : solo.controller)) continue;
+  const g = controllerOf(slot);
+  if (g) {
     const b = (i) => g.buttons[i]?.pressed, n = newPresses.get(g.index) ?? [], x = g.axes[0] ?? 0;
     if (Math.abs(x) > 0.18) r.side += x;
     r.side += (b(15) ? 1 : 0) - (b(14) ? 1 : 0);
