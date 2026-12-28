@@ -1,4 +1,4 @@
-// Short, discreet sounds for the moment a kart lets go of a web or a trap box, or turns into a giant or a comet.
+// Short sounds for releasing, deploying, and transforming powers.
 import { createHiss } from './hiss.js';
 
 // `exit` returns where the sound goes, which depends on how far away the kart is.
@@ -42,6 +42,10 @@ export function createReleases(ctx, exit) {
         tone('triangle', 330, 170, 0.3 * level, { at, dur: 0.13 });
         air(1500, 700, 0.28 * level, { at, dur: 0.05, attack: 0.003 });
       }
+    },
+    deployOrbit() {
+      air(600, 3200, 0.75, { dur: 0.26, attack: 0.035 });
+      [510, 690, 930].forEach((f, i) => tone('triangle', f, f * 1.12, 0.16, { at: i * 0.055, dur: 0.12 }));
     },
     // The kart swells in three deep steps.
     giant() {

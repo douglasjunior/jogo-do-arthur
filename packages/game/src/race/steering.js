@@ -1,7 +1,7 @@
 import * as P from '../world/track.js';
 import * as C from '../controls.js';
 import * as S from '../sound/sound.js';
-import { LAPS, topSpeed, launchForce, TURBO_SPEED, ROCKET_SPEED, STEERING_RATE, limit, smooth } from '../util.js';
+import { LAPS, poweredTopSpeed, launchForce, ROCKET_SPEED, STEERING_RATE, limit, smooth } from '../util.js';
 import { race } from './state.js';
 import { rivalInput } from './rivals.js';
 import { stepTumble } from '../powers/transformations.js';
@@ -45,9 +45,7 @@ function steer(k, dt) {
   if (k.driver === 'bot') cmd.side *= 1 - 0.85 * Math.min(1, Math.abs(k.knockback) / 5);
   if (k.finished) cmd.rhythm = 0.6;
   const throttle = k.accelerating = !cmd.brake && cmd.throttle;
-  let max = k.turbo > 0 ? TURBO_SPEED : topSpeed(k.hero) * (cmd.rhythm ?? 1);
-  if (k.comet > 0) max *= 1.2;
-  else if (k.giant > 0) max *= 1.15;
+  let max = poweredTopSpeed(k, k.turbo > 0, cmd.rhythm);
   // Grass slows the kart. Turbo, comet, and giant powers carry it across grass at full speed for shortcuts.
   if (Math.abs(k.d) > P.ROAD_HALF_WIDTH + 1.2 && !(k.turbo > 0 || k.comet > 0 || k.giant > 0)) max *= 0.5;
   if (k.dizzy > 0) max = 9;

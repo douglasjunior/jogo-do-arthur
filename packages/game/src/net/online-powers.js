@@ -1,5 +1,6 @@
 import { encodeEvent } from './race-events.js';
 import { decodePowers, encodePowers } from './power-codec.js';
+import { isOrbitPower } from '../powers/types.js';
 import { heldPower } from '../powers/status.js';
 import { isNewer } from './control.js';
 
@@ -69,7 +70,8 @@ export function guestPowers({ race, karts, powers, now, localNow, slots, send, c
       if (!k.local || k.finished) continue;
       const id = k.id;
       if (waiting.has(id) && !pending(id, latest?.karts[id].seq) && latest) heldPower(k, latest.karts[id]);
-      if (k.driver === 'local' && k.powerPressed && k.power && !k.drawUntil && !k.tumble && !k.rocket && !waiting.has(id)) {
+      const orbitBlocked = k.squashed > 0 && isOrbitPower(k.power);
+      if (k.driver === 'local' && !orbitBlocked && k.powerPressed && k.power && !k.drawUntil && !k.tumble && !k.rocket && !waiting.has(id)) {
         const seq = sequences[id] = sequences[id] % 255 + 1;
         waiting.set(id, { seq, control: slots[id].control, until: localNow() + USE_TIMEOUT_MS });
         if (['turbo', 'turbo3', 'goldenTurbo'].includes(k.power) && follower.boost(k)) predictedBoosts[id]++;

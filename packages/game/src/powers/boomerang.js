@@ -34,10 +34,15 @@ export function createBoomerangSystem(ctx) {
 
   const expired = (b, time) => time - b.spawned > DURATION || b.bounces > BOUNCES;
 
-  function move(dt, activeKarts, time, canHit, barriers) {
+  function move(dt, activeKarts, time, canHit, barriers, intercept) {
     for (let i = boomerangs.length - 1; i >= 0; i--) {
       const b = boomerangs[i], age = time - b.spawned;
       fly(b, dt);
+      if (intercept(b)) {
+        ctx.notify({ kind: 'burst', withPower: 'boomerang', n: b.n, owner: b.owner, collided: true, s: b.s, d: b.d, h: 1.5 });
+        boomerangs.splice(i, 1);
+        continue;
+      }
       const hitKart = activeKarts.find((k) => (k.id === b.owner ? age > OWNER_GRACE_PERIOD : canHit(k)) && !k.tumble && ctx.overlaps(b, k, 2.5, 2.1, 1.7));
       const barrier = !hitKart && barriers.targetInPath(b);
       // Contact with the owner removes the boomerang without knocking them down.

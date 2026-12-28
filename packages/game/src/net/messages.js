@@ -1,6 +1,6 @@
 import { RACE_FIELDS, KART_FIELDS } from '../race/snapshot.js';
 import { KART_COUNTS } from '../race/grid.js';
-import { TYPES } from '../powers/types.js';
+import { TYPES, MULTI_USE, isOrbitPower } from '../powers/types.js';
 
 const SNAPSHOT = 3; // The first byte, different from the session's ping and pong and from the kinds in motion-codec.js.
 const STATES = ['menu', 'countdown', 'racing', 'paused', 'finished', 'podium'];
@@ -230,7 +230,10 @@ export function readFields(io, fields, base, clock) {
   return data;
 }
 
-export function validateKart(k) {
+export function validateKart(k, powersTime) {
+  require(Object.hasOwn(MULTI_USE, k.power) ? k.uses > 0 : k.uses === 0);
+  const start = k.orbitStartedAt;
+  require(start === undefined || (isOrbitPower(k.power) && start >= 0 && start <= powersTime));
   require(!(k.tumble > 0) || (k.jump !== 0 && k.tumbleStartHeight !== undefined));
   require(!(k.distracted > 0) || k.mistakeSide !== undefined);
   require(!(k.shield > 0) || k.shieldStartedAt !== undefined);
@@ -265,7 +268,7 @@ export function readState(bytes, size) {
     const karts = Array.from({ length: total }, () => readFields(io, KART_FIELDS, base));
     const ids = new Set(karts.map((k) => k.id));
     require(ids.size === total);
-    karts.forEach(validateKart);
+    for (const k of karts) validateKart(k, powers.time);
 
     const numbers = new Set();
     for (const [name, fields] of Object.entries(ITEMS)) {

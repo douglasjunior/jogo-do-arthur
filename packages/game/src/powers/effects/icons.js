@@ -1,9 +1,15 @@
-import { NAMES } from '../types.js';
+import { NAMES, MULTI_USE } from '../types.js';
 
 const svg = (drawing) => `<svg viewBox="0 0 48 48" aria-hidden="true">${drawing}</svg>`;
 const stack = (color) => `<path fill="#f7f3f6" d="M19 7h10v5H19z"/><rect x="14" y="11" width="20" height="30" rx="5" fill="${color}"/><path fill="#fff3a8" d="M25 14l-7 12h6l-2 10 8-13h-6z"/><path d="M18 16v4" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>`;
-const stacks = (uses) => svg(Array.from({ length: uses }, (_, i) =>
-  `<g transform="translate(${16 * i - 8} 8) scale(.67)">${stack('#2ab598')}</g>`).join(''));
+// Where each copy goes, by how many are left. Turbos are narrow and stand in a row. The others need the width.
+const ROWS = { 1: [[24, 24]], 2: [[16, 24], [32, 24]], 3: [[8, 24], [24, 24], [40, 24]] };
+const TRIANGLES = { 1: [[24, 24]], 2: [[12, 24], [36, 24]], 3: [[24, 12], [12, 35], [36, 35]] };
+const copies = (base, uses) => {
+  const [places, scale] = base === 'turbo' ? [ROWS, 0.67] : [TRIANGLES, 0.54];
+  const drawing = ICONS[base].replace(/^<svg[^>]*>|<\/svg>$/g, '');
+  return svg(places[uses].map(([x, y]) => `<g transform="translate(${x - 24 * scale} ${y - 24 * scale}) scale(${scale})">${drawing}</g>`).join(''));
+};
 const goldRing = '<circle cx="24" cy="24" r="21" fill="none" stroke="#99704d" stroke-width="3"/><circle class="golden-charge" cx="24" cy="24" r="21" pathLength="1" transform="rotate(-90 24 24)" fill="none" stroke="#ffdb54" stroke-width="3" stroke-dasharray="1" />';
 
 export const ICONS = {
@@ -20,11 +26,11 @@ export const ICONS = {
 };
 
 export function showIcon(el, kind, uses = 3, charge = 1, button = false) {
-  const drawing = kind === 'turbo3' ? kind + uses : kind;
+  const base = MULTI_USE[kind], drawing = base ? kind + uses : kind;
   if (el.dataset.kind !== drawing) {
     el.dataset.kind = drawing;
-    el.innerHTML = kind === 'turbo3' ? stacks(uses) : ICONS[kind] ?? '';
-    const name = kind === 'turbo3' ? `Turbo triplo, ${uses} ${uses === 1 ? 'uso' : 'usos'}` : NAMES[kind];
+    el.innerHTML = base ? copies(base, uses) : ICONS[kind] ?? '';
+    const name = base ? `${NAMES[kind]}, ${uses} ${uses === 1 ? 'uso' : 'usos'}` : NAMES[kind];
     el.setAttribute('aria-label', button ? (name ? `Usar ${name}` : 'Usar poder') : (name ?? 'Sem poder'));
   }
   if (kind === 'goldenTurbo') el.querySelector('.golden-charge').setAttribute('stroke-dashoffset', 1 - charge);

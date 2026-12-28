@@ -55,6 +55,8 @@ export function createNearbySounds(ctx, exit) {
   const voices = {
     boomerang: voiceFrom(boomerang, { range: 110, high: 0.65 }),
     missile: voiceFrom(missile, { range: 110, high: 0.65 }),
+    boomerang3: voiceFrom(boomerang, { range: 45, high: 0.1 }),
+    missile3: voiceFrom(missile, { range: 45, high: 0.1 }),
     shield: voiceFrom(shield, { range: 45, high: 0.12 }),
     comet: voiceFrom(comet, { range: 70, high: 0.6 }),
   };

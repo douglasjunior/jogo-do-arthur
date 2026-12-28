@@ -13,11 +13,16 @@ export function recoveryScale(k) {
 export const CELEBRATION_DURATION = 1.6; // Seconds of celebration after hitting someone.
 export const immune = (k) => k.giant > 0 || k.comet > 0 || k.rocket > 0;
 
+export function clearHeldPower(k) {
+  k.power = '';
+  k.uses = k.goldenTurboUntil = 0;
+  delete k.orbitStartedAt;
+}
+
 // Karts lose their held power if launched into the air or squashed.
 function losePower(k, ctx) {
   if (!k.power) return;
-  k.power = '';
-  k.uses = k.goldenTurboUntil = 0;
+  clearHeldPower(k);
   ctx.notify({ kind: 'lost', who: k.id });
 }
 
@@ -55,6 +60,7 @@ export function createTransformations(ctx) {
     slowForSquash(k);
     losePower(k, ctx);
     k.squashedBy = owner.id;
+    ctx.hit(owner.id, k);
   }
 
   function beforeMove(karts, dt, time) {

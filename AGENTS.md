@@ -29,7 +29,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/heroes.js` | Heroes and bots, including names, ratings, and colors |
 | `src/analytics.js` | How many people are playing, sent to the Firebase project `karthur-80225` (see [Analytics](#analytics)) |
 | `src/controls.js`, `src/tilt.js` | Keyboard, mouse, controller, touch, and tilt sensor |
-| `src/rumble.js` | Vibration, with every strength in one table: what happens to the kart (hits, bumps, the wall, powers) and, softer, what lasts (curb, skid, grass, air, turbo). The curb is stronger than the grass. The controller in use vibrates, or the device itself when there is none. Safari never vibrates the device, and a shared screen does not vibrate because both players would feel it |
+| `src/rumble.js` | Vibration, with every strength in one table: what happens to the kart (hits, bumps, the wall, powers, and strikes) and, softer, what lasts (curb, skid, grass, air, turbo, and the comet heartbeat). The curb is stronger than the grass. The controller in use vibrates, or the device itself when there is none. Safari never vibrates the device, and a shared screen does not vibrate because both players would feel it |
 | `src/kart/` | Parts, paintwork, and drivers. `kart.js` puts a kart together |
 | `src/kart/kits.js`, `src/kart/wheels.js` | What makes each hero's kart different: bumper, sides, exhausts and back, and the wheel styles. A hero picks them with `kit` and `wheels` in `heroes.js` |
 | `src/world/` | Track layouts, roads, scenery, and particles |
@@ -41,13 +41,13 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/race/grid.js` | Kart counts, start positions and the draw of the rivals |
 | `src/race/snapshot.js` | Capturing and restoring race state |
 | `src/net/` | Room WebSocket client (`room.js`), WebRTC links (`link.js`, `path.js`), clock sync (`clock.js`), session (`session.js`), full-state encoding (`messages.js`), and the online race (see [Online race](#online-race)) |
-| `test/` | Rstest unit specs for `src/net/` and `src/race/grid.js` (not published to GitHub Pages) |
+| `test/` | Rstest unit specs for networking, power rules, and the race grid (not published to GitHub Pages) |
 | `src/powers/` | Power rules, draws, and track items |
 | `src/powers/effects/` | Meshes, sparks, sounds, icons, and power warnings |
 | `src/sound/` | Engine sounds, effects, and music |
 | `src/sound/band/`, `src/sound/tracks/`, `src/sound/themes.js` | The instruments, the player and the songs (see [Music](#music)) |
 | `src/sound/opening.js` | The sounds of the logo arriving when the game opens |
-| `src/sound/releases.js` | The sounds of letting go of a web or trap box and of turning into a giant or a comet |
+| `src/sound/releases.js` | The sounds of dropping a web or trap box, deploying an orbit, and turning into a giant or a comet |
 | `src/sound/ground.js` | The curb and the grass under the tires, and the squeal when they slip |
 | `src/sound/nearby.js`, `src/sound/rival-engines.js`, `src/sound/distance.js` | Sounds that powers make while they last, the engines of the other karts, and how loud each is from where the players are |
 | `src/ui/` | Menu, track selection, duo setup, podium, and help |
@@ -106,7 +106,7 @@ The first window (`src/ui/entry.js`) asks whether to play alone, as a duo or onl
 - People are told apart by their character's face and name, in the hero list, the live ranking, and the tag above each person's kart. The room window shows two rows of places, with three columns for six karts and five for ten. Each place shows a face and a note or the ping. The ping (`src/ui/ping.js`) also shows in the hero list and the live ranking, beside everyone who is on another device. It is the round trip between that device and this one. Everyone in a room has a different character: the arrows skip the ones already taken, and when two devices arrive with the same one, the later device moves to a free one and says so. In duo, "Jogador 1" and "Jogador 2" are the two players of this device.
 - **Each device simulates the karts played on it.** The host also simulates the rivals and decides the green light, the finishing order, and the end. The race host follows the room server's elected device and epoch. The original host in the room screen identifies the start so an election never reloads the track.
 - Devices send their karts 30 times per second, and the host sends all karts 20 times per second (`motion-codec.js`, `state` channel). Rare messages use the `events` channel (`race-events.js`). Everything is validated on arrival, because one broken device must not stop the race for the others.
-- The race host runs all 11 powers, including draws, item collisions and hits between two remote karts. Only karts it drives as bots use powers automatically. A paused guest's bot just drives.
+- The race host runs all 13 powers, including draws, item collisions and hits between two remote karts. Only karts it drives as bots use powers automatically. A paused guest's bot just drives.
 - The host sends power state (inner kind 19, `power-codec.js`) on `state` at 10 Hz and on the next share after a rule event. Reliable `power` events carry the same notifications used by the local effects. The race ignores power messages after results or cancellation.
 - Each device detects its own box contacts. A guest shows the pickup immediately and sends `pick`. The host checks ownership, control, availability and distance (35 m along the track and 12 m sideways to allow for delay). Without confirmation the box reappears after one second.
 - A guest sends `use` with the kart's control number, aim and a sequence from 1 to 255. It keeps its held power and waits for the host to echo the sequence or for two seconds to pass. Only turbos start locally on the press. The guest plays predicted effects once.
@@ -137,17 +137,21 @@ The first window (`src/ui/entry.js`) asks whether to play alone, as a duo or onl
 
 `race.powers` holds the items and decides what happens. `race.effects` builds the scene from that state. **Every power has a sound that nearby players hear, whoever uses it.** Players hear in full what happens to them and what they throw, and `hear` in `effects.js` plays the rest by distance. Powers that last keep sounding through `updateNearbySounds` in `main.js`. Everything a rival does is heard by distance too: its engine, tires, skids, launch boost, bonus boxes, and hits against other rivals. The rules call `ctx.notify` for one-off events. At each step, the effects update meshes and trails from the state. Events carry only numbers, strings, and booleans. Karts use their `id`, items use an `n` unique within the race, and positions use `s`, `d`, and `h`.
 
-On a guest, `race.powers` follows the latest host sample until reset. It predicts projectile and barrier motion with the same functions as the host. Items keep their identity by `n`, and a burst prevents a delayed sample from reviving an item. Box positions are fixed, so only their hidden deadlines travel. Power weights interpolate from the first kart to the last across the six reference places. The guest derives powers time from the host clock, the step's remaining lag and the sample's clock offset. Timers use deadlines in powers time, including the end of a jump. The local driver applies the movement penalty once per hit. Tumble height and spin follow the jump on every device.
+On a guest, `race.powers` follows the latest host sample until reset. It predicts projectile and barrier motion with the same functions as the host. Items keep their identity by `n`, and a burst prevents a delayed sample from reviving an item. Box positions are fixed, so only their hidden deadlines travel. Every power has weights for six reference places. The draw interpolates those weights across the grid. The guest derives powers time from the host clock, the step's remaining lag and the sample's clock offset. Timers use deadlines in powers time, including the end of a jump. The local driver applies the movement penalty once per hit. Tumble height and spin follow the jump on every device.
 
 | Event | When it fires |
 |---|---|
 | `picked` | A kart picks up a bonus box |
 | `launched`, `targeted` | A projectile launches, a barrier is dropped or thrown, or a missile acquires its target |
-| `bounced`, `burst` | A boomerang bounces or a projectile bursts |
+| `bounced`, `burst` | A boomerang bounces, a projectile bursts, or an orbit spends an item |
 | `landed`, `recovered` | A barrier lands or its owner picks it back up |
-| `hit`, `blocked` | A web, fake box, or rocket hits a kart, or a shield blocks a hit |
-| `activated`, `ended` | Turbo, shield, giant, comet, or rocket activates, or a flight or squash ends |
+| `hit`, `blocked` | A web, fake box, rocket, or comet hits a kart, or a shield blocks a hit |
+| `activated`, `ended` | Turbo, shield, giant, comet, or rocket activates, a triple power deploys its orbit, or a flight or squash ends |
 | `lost` | A hit takes away the stored power before the HUD clears its icon |
+
+A comet raises top speed by 30% and a giant by 15%. With turbo, speed is capped at the rocket's top speed. A comet holds its position and knocks down other karts, including giants. A shield absorbs the hit, and rockets and comets are immune.
+
+Triple boomerangs and missiles deploy on the first press. Further presses launch one item at a time. The orbit spends items on kart contacts and to intercept enemy projectiles and barriers. Contacts between karts are decided together. Finishing, tumbling, or being squashed ends the orbit. Its angle follows the powers clock from the held power's `orbitStartedAt` timestamp.
 
 When a rule uses a new kart or item field, include it in the snapshot schema and the byte format. The snapshot exports `RACE_FIELDS` and `KART_FIELDS`.
 

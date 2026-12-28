@@ -12,8 +12,7 @@ const WIDTH = 2.6, LENGTH = 3.6; // Space occupied by two karts side by side and
 const COLLISION_COOLDOWN = 0.3; // Time in seconds before the same pair can collide again.
 const middle = new THREE.Vector3();
 
-// Giants and rockets keep their position. A comet only holds its ground against a giant.
-const holdsPosition = (k, other) => k.giant > 0 || k.rocket > 0 || (k.comet > 0 && other.giant > 0);
+const holdsPosition = (k) => k.giant > 0 || k.rocket > 0 || k.comet > 0;
 // A shield absorbs most of the shove and pushes the other kart farther.
 function knockbackFactor(k, other) {
   const mine = k.shield > 0, its = other.shield > 0;
@@ -31,13 +30,13 @@ const collisionImpulse = (otherIntent, myIntent) => Math.max(3, 6 + 11 * otherIn
 
 function bump(a, b, side, behind, forward) {
   const va = intent(a, -side), vb = intent(b, side);
-  if (!holdsPosition(a, b)) a.knockback = side * (holdsPosition(b, a) ? 15 : collisionImpulse(vb, va) * knockbackFactor(a, b));
-  if (!holdsPosition(b, a)) b.knockback = -side * (holdsPosition(a, b) ? 15 : collisionImpulse(va, vb) * knockbackFactor(b, a));
+  if (!holdsPosition(a)) a.knockback = side * (holdsPosition(b) ? 15 : collisionImpulse(vb, va) * knockbackFactor(a, b));
+  if (!holdsPosition(b)) b.knockback = -side * (holdsPosition(a) ? 15 : collisionImpulse(va, vb) * knockbackFactor(b, a));
   // A rear-end hit boosts the leading kart and slows the trailing one.
   if (behind && behind.v > forward.v) {
     const difference = behind.v - forward.v;
-    if (!holdsPosition(forward, behind)) forward.v += difference * 0.6 * knockbackFactor(forward, behind);
-    if (!holdsPosition(behind, forward)) behind.v -= difference * 0.6 * knockbackFactor(behind, forward);
+    if (!holdsPosition(forward)) forward.v += difference * 0.6 * knockbackFactor(forward, behind);
+    if (!holdsPosition(behind)) behind.v -= difference * 0.6 * knockbackFactor(behind, forward);
   }
   clash(a, b, Math.max(va, vb));
 }
@@ -53,7 +52,7 @@ function clash(a, b, force) {
 
 // Separate both karts. If one cannot move, move the other by the full amount.
 function separate(a, b, side, overlap, dt) {
-  const step = overlap * smooth(14, dt), fa = holdsPosition(a, b), fb = holdsPosition(b, a);
+  const step = overlap * smooth(14, dt), fa = holdsPosition(a), fb = holdsPosition(b);
   if (fa && fb) return;
   const partA = fb ? 1 : knockbackFactor(a, b) / (knockbackFactor(a, b) + knockbackFactor(b, a)), partB = fa ? 1 : 1 - partA;
   const beforeA = a.d, beforeB = b.d;
@@ -80,7 +79,7 @@ export function handleCollisions(dt) {
       powers.squash(b, a);
       powers.runOver(a, b);
       powers.runOver(b, a);
-      if (a.tumble || b.tumble) continue;
+      if (a.tumble || b.tumble || (holdsPosition(a) && holdsPosition(b))) continue;
       const side = Math.sign(dd) || 1, noseToTail = longitudinalOverlap < lateralOverlap;
       const touched = !(clock - a.collisions.get(b) < COLLISION_COOLDOWN);
       if (touched) a.collisions.set(b, clock);
@@ -99,6 +98,7 @@ export function handleCollisions(dt) {
 
 // A shove makes the kart slide sideways and decays over time.
 export function skid(k, dt) {
+  if (k.comet > 0) k.knockback = 0;
   if (!k.knockback) return;
   k.d += k.knockback * dt;
   k.knockback *= Math.exp(-4 * dt);

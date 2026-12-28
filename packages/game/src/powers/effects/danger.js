@@ -11,11 +11,13 @@ const RAMMING_POWERS = ['rocket', 'giant', 'comet'];
 function findThreat(k, karts, missiles, boomerang) {
   let worst = null;
   const consider = (kind, distance, d) => { if (!worst || distance < worst.distance) worst = { kind, distance, d }; };
-  if (k.finished || immune(k) || k.tumble > 0) return null;
-  for (const m of missiles) if (m.target === k.id && m.heading > 0) consider('missile', Math.abs(P.signedTrackDistance(k.s, m.s)), m.d);
-  if (boomerang && P.signedTrackDistance(k.s, boomerang.s) < RANGE) consider('boomerang', P.signedTrackDistance(k.s, boomerang.s), boomerang.d);
+  if (k.finished || k.comet > 0 || k.rocket > 0 || k.tumble > 0) return null;
+  if (!immune(k)) {
+    for (const m of missiles) if (m.target === k.id && m.heading > 0) consider('missile', Math.abs(P.signedTrackDistance(k.s, m.s)), m.d);
+    if (boomerang && P.signedTrackDistance(k.s, boomerang.s) < RANGE) consider('boomerang', P.signedTrackDistance(k.s, boomerang.s), boomerang.d);
+  }
   for (const r of karts) {
-    const kind = r !== k && !r.finished && RAMMING_POWERS.find((t) => r[t] > 0), behind = P.signedTrackDistance(k.s, r.s);
+    const kind = r !== k && !r.finished && RAMMING_POWERS.find((t) => r[t] > 0 && (!(k.giant > 0) || t === 'comet')), behind = P.signedTrackDistance(k.s, r.s);
     if (kind && behind > -1 && behind < RANGE && r.v > k.v - 3) consider(kind, behind, r.d);
   }
   return worst;

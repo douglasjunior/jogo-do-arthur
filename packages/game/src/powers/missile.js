@@ -82,10 +82,15 @@ export function createMissileSystem(ctx) {
     if (aim) m.d += (aim.d - m.d) * (1 - Math.exp((m.heading < 0 ? -20 : -8) * dt));
   }
 
-  function move(dt, activeKarts, time, canHit, barriers) {
+  function move(dt, activeKarts, time, canHit, barriers, intercept) {
     for (let i = missiles.length - 1; i >= 0; i--) {
       const m = missiles[i];
       fly(m, dt, activeKarts, canHit);
+      if (intercept(m)) {
+        ctx.notify({ kind: 'burst', withPower: 'missile', n: m.n, owner: m.owner, who: -1, s: m.s, d: m.d, h: 1 });
+        missiles.splice(i, 1);
+        continue;
+      }
       const hitKart = activeKarts.find((k) => k.id !== m.owner && canHit(k) && !k.tumble && ctx.overlaps(m, k, 2.3, 1.65, 1.5));
       const barrier = !hitKart && barriers.targetInPath(m);
       if (hitKart || barrier || m.life <= 0) {

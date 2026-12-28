@@ -118,6 +118,7 @@ export const sounds = {
   dropTrap: () => releases?.trap(),
   giant: () => releases?.giant(),
   comet: () => releases?.comet(),
+  deployOrbit: () => releases?.deployOrbit(),
   shield: () => saber?.enable(),
   shieldBroke: () => saber?.bump(),
   explosion: () => note(135, 0.32, { until: 32, kind: 'sawtooth', vol: 0.19 }),

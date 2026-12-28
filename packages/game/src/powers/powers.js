@@ -1,13 +1,16 @@
 import { createFollower } from './follower.js';
 import * as P from '../world/track.js';
-import { TYPES, DEFAULT_AIM, powerWeight } from './types.js';
-import { TRANSFORMATION_DURATION, CELEBRATION_DURATION, giantProgress, giantScale, immune, knockDown, BIG_JUMP, createTransformations } from './transformations.js';
+import { TYPES, DEFAULT_AIM, MULTI_USE, hasOrbit, isOrbitPower, orbitInterrupted, powerWeight } from './types.js';
+import { TRANSFORMATION_DURATION, CELEBRATION_DURATION, giantProgress, giantScale, immune, knockDown, HOP, BIG_JUMP, clearHeldPower, createTransformations } from './transformations.js';
 import { createBoxSystem } from './boxes.js';
 import { createWebSystem } from './web.js';
 import { createMissileSystem } from './missile.js';
 import { createBoomerangSystem, comingFromBehind } from './boomerang.js';
 import { createRocketSystem } from './rocket.js';
+import { createOrbits } from './orbits.js';
 import { createShieldSystem } from './shield.js';
+
+const nextOrbitLaunch = (time) => time + 1.2 + Math.random() * 1.8;
 
 export const GOLDEN_TURBO_DURATION = 7;
 export const THROW_FLIGHT_TIME = 0.9;
@@ -43,6 +46,7 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
   const transformationSystem = createTransformations(ctx);
   const rocketSystem = createRocketSystem(ctx);
   const shieldSystem = createShieldSystem(ctx);
+  const orbits = createOrbits(ctx);
   const { boxes, traps } = boxSystem;
   const { webs } = webSystem;
   const { missiles } = missileSystem;
@@ -56,12 +60,15 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
     if (!owner.finished && owner.giant > 0 && !immune(k) && vulnerable(k) && ctx.block(k)) return;
     transformationSystem.squash(owner, k, vulnerable);
   }
-  // The rocket knocks karts in its path into the air.
   function runOver(owner, k) {
-    if (follower) return;
-    if (owner.finished || !(owner.rocket > 0) || immune(k) || k.tumble || !vulnerable(k) || ctx.block(k)) return;
-    knockDown(k, time, BIG_JUMP, ctx);
-    ctx.notify({ kind: 'hit', who: k.id, owner: owner.id, withPower: 'rocket' });
+    if (follower || owner.finished || owner.tumble) return;
+    const withPower = owner.rocket > 0 ? 'rocket' : owner.comet > 0 ? 'comet' : '';
+    if (!withPower || k.comet > 0 || k.rocket > 0 || k.tumble ||
+      (withPower === 'rocket' && k.giant > 0) || !vulnerable(k) || ctx.block(k)) return;
+    if (withPower === 'comet') k.giant = 0;
+    knockDown(k, time, withPower === 'comet' ? HOP : BIG_JUMP, ctx);
+    ctx.hit(owner.id, k);
+    ctx.notify({ kind: 'hit', who: k.id, owner: owner.id, withPower });
   }
   // Webs and trap boxes stop missiles and boomerangs that pass through them.
   const barriers = {
@@ -115,6 +122,7 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
     for (const k of karts()) {
       k.giant = k.comet = k.squashed = k.recoveryTimer = k.rocket = k.shield = 0;
       delete k.rocketStartedAt;
+      if (isOrbitPower(k.power)) clearHeldPower(k);
     }
     time = number = 0;
   }
@@ -125,7 +133,8 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
     if (follower) return false;
     if (!karts().includes(k) || k.finished || !TYPES.includes(kind)) return false;
     k.power = kind;
-    k.uses = kind === 'turbo3' ? 3 : 0;
+    k.uses = Object.hasOwn(MULTI_USE, kind) ? 3 : 0;
+    delete k.orbitStartedAt;
     k.goldenTurboUntil = 0;
     k.drawUntil = 0;
     k.useDeadline = time + 0.8 + (1 - k.skill) * 3 + Math.random() * 1.5; // Skilled rivals use the power promptly.
@@ -151,21 +160,34 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
   function use(k, aim = 0) {
     if (follower) return false;
     if (!raceActive() || !karts().includes(k) || k.finished || !k.power || k.drawUntil || k.tumble > 0 || k.rocket > 0) return false;
+    const orbit = isOrbitPower(k.power);
+    if (orbit && k.squashed > 0) return false;
     const direction = aim || DEFAULT_AIM[k.power];
+    if (orbit && !hasOrbit(k)) {
+      k.orbitStartedAt = time;
+      k.useDeadline = nextOrbitLaunch(time);
+      ctx.notify({ kind: 'activated', who: k.id, withPower: k.power });
+      return true;
+    }
+    const kind = orbit ? MULTI_USE[k.power] : k.power;
     if (k.power === 'giant' || k.power === 'comet') {
       if (k.power === 'giant') k.giantStartScale = giantProgress(k);
+      else k.knockback = 0;
       k[k.power] = TRANSFORMATION_DURATION;
       k.dizzy = k.stuck = k.squashed = k.recoveryTimer = 0;
       ctx.notify({ kind: 'activated', who: k.id, withPower: k.power });
     } else if (k.power === 'rocket') {
       rocketSystem.launch(k, time);
-    } else if (k.power === 'missile') {
+    } else if (kind === 'missile') {
       const target = missileSystem.findTarget(k, karts(), direction);
-      if (!missileSystem.canLaunch(k, target, time)) return false;
+      if (!missileSystem.canLaunch(k, target, time)) {
+        if (orbit && k.driver === 'bot') k.useDeadline = nextOrbitLaunch(time);
+        return false;
+      }
       missileSystem.launch(k, target, direction, time);
     } else if (k.power === 'web' || k.power === 'trap') {
       dropBarrier(k, direction);
-    } else if (k.power === 'boomerang') {
+    } else if (kind === 'boomerang') {
       boomerangSystem.launch(k, direction, time);
     } else if (k.power === 'shield') {
       shieldSystem.enable(k, time);
@@ -181,7 +203,11 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
         return true;
       }
     }
-    k.power = '';
+    if (orbit && --k.uses > 0) {
+      k.useDeadline = nextOrbitLaunch(time);
+      return true;
+    }
+    clearHeldPower(k);
     return true;
   }
   function dodge(k, target) {
@@ -198,6 +224,10 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
   function checkBarrierHits(list, activeKarts, overlapsBarrier, applyHit, withPower) {
     for (let i = list.length - 1; i >= 0; i--) {
       const c = list[i], age = time - c.spawned;
+      if (age < BARRIER_LIFETIME && c.h < 2 && orbits.intercept(c, activeKarts)) {
+        list.splice(i, 1);
+        continue;
+      }
       const hitKart = age < BARRIER_LIFETIME && c.h < 2 && activeKarts.find((k) => (k.id === c.owner ? age >= 1.5 : canHit(k)) && overlapsBarrier(c, k));
       // A kart collects its own barrier when crossing it, without taking a hit.
       if (hitKart?.id === c.owner) emitBarrierEvent('recovered', c, withPower);
@@ -210,13 +240,19 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
   }
 
   function step(dt, inMotion) {
-    if (follower) { time = follower.step(dt); return; }
+    if (follower) time = follower.step(dt);
+    for (const k of karts()) {
+      if (k.orbitStartedAt !== undefined && orbitInterrupted(k)) clearHeldPower(k);
+    }
+    if (follower) return;
     time += dt;
     if (!inMotion) return;
     const activeKarts = karts().filter((k) => !k.finished);
     updateThrownBarriers(dt);
-    missileSystem.move(dt, activeKarts, time, canHit, barriers);
-    boomerangSystem.move(dt, activeKarts, time, canHit, barriers);
+    orbits.hitKarts(activeKarts, vulnerable, time);
+    const intercept = (item) => orbits.intercept(item, activeKarts);
+    missileSystem.move(dt, activeKarts, time, canHit, barriers, intercept);
+    boomerangSystem.move(dt, activeKarts, time, canHit, barriers, intercept);
     missileSystem.projectileCollision();
     checkBarrierHits(webs, activeKarts, (c, k) => overlaps(c, k, 2, 2.15, 0.6), webSystem.ensnare, 'web');
     checkBarrierHits(traps, activeKarts, overlapsTrap, boxSystem.flipKart, 'trap');
@@ -226,7 +262,7 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
       if (k.driver === 'local') {
         if (k.powerPressed) use(k, k.aim);
       } else if (k.driver === 'bot' && (k.useDeadline <= time || defend(k))) {
-        use(k, k.power === 'boomerang' ? boomerangSystem.rivalAim(k, activeKarts) : 0);
+        use(k, (k.power === 'boomerang' || (k.power === 'boomerang3' && hasOrbit(k))) ? boomerangSystem.rivalAim(k, activeKarts) : 0);
       }
       if (k.driver === 'remote') continue;
       for (const c of boxes)

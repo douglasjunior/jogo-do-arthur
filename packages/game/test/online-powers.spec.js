@@ -2,6 +2,8 @@ import { beforeAll, describe, expect, it } from '@rstest/core';
 import { createOnlineRace, START_DELAY_MS } from '../src/net/online-race.js';
 import { KIND_POWERS, decodePowers, encodePowers } from '../src/net/power-codec.js';
 import { decodeEvent, encodeEvent } from '../src/net/race-events.js';
+import { readState, writeState } from '../src/net/messages.js';
+import { takeSnapshot } from '../src/race/snapshot.js';
 import { decodeMotion } from '../src/net/motion-codec.js';
 import { BIG_JUMP, recoveryScale } from '../src/powers/transformations.js';
 import { TYPES, powerWeight } from '../src/powers/types.js';
@@ -77,12 +79,15 @@ describe('power packets', () => {
     for (const bad of [null, new Uint8Array([19]), bytes.slice(1), bytes.slice(0, -1), new Uint8Array([...bytes, 0])])
       expect(decodePowers(bad)).toBeNull();
     const invalid = () => expect(decodePowers(encodePowers(packet()))).toBeNull();
-    for (const patch of [{ shield: 1 }, { squashed: 1 }, { tumble: 1, jump: BIG_JUMP }, { giant: 12 },
+    for (const patch of [{ power: 'boomerang3' }, { power: 'missile3', uses: 2, orbitStartedAt: 1 },
+      { power: 'boomerang3', uses: 2, orbitStartedAt: -1 }, { power: 'turbo3', uses: 2, orbitStartedAt: 0 },
+      { power: 'missile', uses: 1 }, { shield: 1 }, { squashed: 1 }, { tumble: 1, jump: BIG_JUMP }, { giant: 12 },
       { protectedUntil: Infinity }, { power: 'turbo3' }, { rocket: 3, rocketStartedAt: 5 }]) {
       const saved = { ...host.kart };
       Object.assign(host.kart, patch);
       invalid();
       Object.assign(host.kart, saved);
+      delete host.kart.orbitStartedAt;
     }
     const m = { n: 1, owner: 2, target: -1, heading: 1, s: 2, d: 1, life: 10 };
     host.powers.missiles.push(m, m);
@@ -166,7 +171,7 @@ describe('power packets', () => {
 });
 
 describe('guest inputs', () => {
-  it('runs all eleven powers on the host and predicts only boosts before the echo', () => {
+  it('runs all thirteen powers on the host and predicts only boosts before the echo', () => {
     for (const kind of TYPES) {
       const { host, guest, share, advance } = room();
       host.powers.grant(host.kart, kind);
@@ -184,6 +189,7 @@ describe('guest inputs', () => {
       share(0.01);
       expect(guest.kart.power).toBe(host.kart.power);
       expect(guest.kart.uses).toBe(host.kart.uses);
+      expect(guest.kart.orbitStartedAt).toBe(host.kart.orbitStartedAt);
       expect(guest.events).toEqual(host.events);
       if (kind === 'rocket') {
         guest.online.share(0.1);
@@ -429,16 +435,65 @@ it.each([6, 10])('keeps the same bonus boxes and validates power packets for %i 
 
 it('preserves the six places’ weights and interpolates from first to last with ten karts', () => {
   const weights = {
-    turbo3: [0, 2, 3, 10, 13, 16],
-    goldenTurbo: [0, 1, 1, 4, 6, 8],
-    rocket: [0, 0, 0, 8, 17, 30],
-    comet: [0, 0, 0, 4, 9, 16],
-    shield: [28, 25, 22, 10, 8, 6],
+    missile: [10, 24, 20, 14, 8, 4],
+    missile3: [0, 0, 4, 9, 9, 5],
+    boomerang: [22, 20, 16, 10, 6, 3],
+    boomerang3: [0, 5, 10, 9, 5, 2],
+    web: [30, 20, 16, 10, 6, 3],
+    trap: [28, 18, 13, 8, 4, 2],
+    turbo: [8, 18, 22, 20, 14, 8],
+    turbo3: [0, 3, 8, 14, 18, 18],
+    goldenTurbo: [0, 0, 2, 6, 10, 14],
+    giant: [0, 3, 7, 10, 9, 6],
+    comet: [0, 0, 1, 5, 12, 18],
+    rocket: [0, 0, 0, 4, 14, 28],
+    shield: [28, 22, 14, 8, 4, 2],
   };
+  expect(Object.keys(weights)).toEqual(TYPES);
   for (const [kind, odds] of Object.entries(weights)) {
     expect(odds.map((_, i) => powerWeight(kind, i + 1, 6))).toEqual(odds);
     expect(powerWeight(kind, 1, 10)).toBe(odds[0]);
     expect(powerWeight(kind, 10, 10)).toBe(odds.at(-1));
     expect(powerWeight(kind, 5, 10)).toBeCloseTo(odds[2] + (odds[3] - odds[2]) * 2 / 9);
   }
+});
+
+it.each(['missile3', 'boomerang3'])('copies the %s launch timestamp in packets and full backups', (kind) => {
+  const { host, packet } = room();
+  host.powers.step(2.25, false);
+  host.powers.grant(host.kart, kind);
+  host.powers.use(host.kart);
+  host.powers.use(host.kart, -1);
+  host.powers.step(1, false);
+  const state = takeSnapshot(raceWorld(host.karts, host.powers));
+  const held = { power: kind, uses: 2, orbitStartedAt: 2.25 };
+  expect(decodePowers(encodePowers(packet())).karts[1]).toMatchObject(held);
+  expect(readState(writeState(state), 6).karts[1]).toMatchObject(held);
+  state.karts[1].power = 'turbo3';
+  expect(readState(writeState(state), 6)).toBeNull();
+});
+
+it('echoes an orbit deployment, reverse launch and loss to the guest', () => {
+  const { host, guest, share } = room();
+  host.powers.step(2.25, false);
+  host.powers.grant(host.kart, 'missile3');
+  share();
+  Object.assign(guest.kart, { powerPressed: true, aim: -1 });
+  guest.step(0.01);
+  expect(guest.kart.orbitStartedAt).toBeUndefined();
+  guest.deliver(host);
+  share();
+  expect(guest.kart.orbitStartedAt).toBeCloseTo(2.25);
+  expect(guest.kart.uses).toBe(3);
+  guest.step(0.01);
+  guest.deliver(host);
+  share();
+  expect(guest.kart.uses).toBe(2);
+  expect(guest.powers.missiles[0].heading).toBe(-1);
+  host.karts[0].comet = 5;
+  host.powers.runOver(host.karts[0], host.kart);
+  share();
+  expect(guest.kart).toMatchObject({ power: '', uses: 0, tumble: 1 });
+  expect(guest.kart.orbitStartedAt).toBeUndefined();
+  expect(guest.events).toEqual(host.events);
 });

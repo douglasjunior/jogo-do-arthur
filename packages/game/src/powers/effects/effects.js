@@ -10,6 +10,8 @@ import { createBoomerang, moveBoomerang } from './boomerang.js';
 import { createCometGlow } from './transformations.js';
 import { createRockets } from './rocket.js';
 import { createBubbles } from './shield.js';
+import { isOrbitPower } from '../types.js';
+import { createOrbitEffects } from './orbits.js';
 import { createHud } from './hud.js';
 
 export function createEffects(scene, karts, powers, release, button, reverseLaunchButton) {
@@ -36,7 +38,7 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
   const hear = (name, where, own) => (own ? sounds[name]() : playFrom(karts().filter((k) => k.local), where, name));
   const ctx = { group, addMesh, trackToWorld, place, release, point, hear };
   const boxes = createBoxes(ctx), strands = createWebStrands(ctx), sparkles = createCometGlow(ctx);
-  const rockets = createRockets(ctx), bubbles = createBubbles(ctx);
+  const rockets = createRockets(ctx), bubbles = createBubbles(ctx), orbits = createOrbitEffects(ctx);
   const hud = createHud(ctx, button, reverseLaunchButton, karts);
   const items = new Map(), audibleMissiles = new Set(), losses = new Set(), flightFins = new Map();
   const trails = new Map();
@@ -169,7 +171,7 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
           release(barrierPosition(e), 0xfffcf4, 10, 8);
         } else {
           hear('trap', k, k?.local || local(e.owner));
-          boxes.sparks(e.withPower === 'rocket' ? k.m.group.position : barrierPosition(e));
+          boxes.sparks(e.withPower === 'rocket' || e.withPower === 'comet' ? k.m.group.position : barrierPosition(e));
         }
         break;
       case 'blocked':
@@ -181,7 +183,8 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
           sparkles.restoreComet(k);
           rockets.burst(e);
           hear('rocket', k);
-        } else hear(e.withPower, k);
+        } else if (isOrbitPower(e.withPower)) hear('deployOrbit', k, k.local);
+        else hear(e.withPower, k);
         break;
       case 'ended':
         if (e.withPower === 'rocket') flightFins.set(e.who, e);
@@ -222,6 +225,7 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
       rockets.removeEffect(k);
       bubbles.removeEffect(k);
       strands.removeEffect(k);
+      orbits.remove(k);
       hud.removeEffect(k);
       k.m.group.visible = true;
       k.m.group.scale.setScalar(1);
@@ -234,6 +238,7 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
       const remaining = k.protectedUntil - time;
       k.m.group.visible = !(k.rocket > 0) && (k.finished || remaining <= 0 || remaining > 2 || remaining % 0.28 > 0.035);
       strands.updateWebStrands(k);
+      orbits.update(k, time, dt);
       if (dt > 0 && losses.has(k.id)) hud.showLostPower(k);
       hud.updateHud(k, racers, state, dt);
     }
@@ -246,6 +251,7 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
     rockets.reset(raceOver);
     bubbles.reset();
     strands.reset();
+    orbits.reset();
     for (const k of new Set([...activeVisuals, ...karts()])) {
       k.m.group.visible = true;
       k.m.group.scale.setScalar(1);

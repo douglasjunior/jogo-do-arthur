@@ -4,6 +4,12 @@ export const $ = (id) => document.getElementById(id);
 export const TURBO_SPEED = 53, ROCKET_SPEED = 64, STEERING_RATE = 2.3;
 // Each character has top speed and acceleration ratings from 1 to 5.
 export const topSpeed = (hero) => 37 + 0.6 * (hero.speed - 1);
+export function poweredTopSpeed(k, turbo, rhythm = 1) {
+  if (k.rocket > 0) return ROCKET_SPEED;
+  const factor = k.comet > 0 ? 1.3 : k.giant > 0 ? 1.15 : 1;
+  const speed = turbo ? TURBO_SPEED : topSpeed(k.hero) * rhythm;
+  return Math.min(ROCKET_SPEED, speed * factor);
+}
 export const launchForce = (hero) => 0.41 + 0.085 * (hero.acceleration - 1);
 // Lap count changes on the main menu and is saved on the device.
 const LAP_OPTIONS = [3, 6, 9];

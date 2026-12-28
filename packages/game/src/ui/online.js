@@ -1,5 +1,5 @@
 // The room window connects devices when a player creates or joins a room.
-import { $, KARTS, LAPS, PLAYERS, ROCKET_SPEED, STEERING_RATE, TURBO_SPEED, changeKarts, setLaps, topSpeed } from '../util.js';
+import { $, KARTS, LAPS, PLAYERS, STEERING_RATE, changeKarts, setLaps, poweredTopSpeed } from '../util.js';
 import { CHARACTERS } from '../heroes.js';
 import * as P from '../world/track.js';
 import { TRACKS } from '../world/tracks.js';
@@ -59,10 +59,7 @@ const track = {
   steeringRate: STEERING_RATE,
   get length() { return P.LENGTH; },
   get finishLine() { return LAPS * P.LENGTH; },
-  topSpeed(k, turbo) {
-    if (k.rocket > 0) return ROCKET_SPEED;
-    return (turbo ? TURBO_SPEED : topSpeed(k.hero)) * (k.comet > 0 ? 1.2 : k.giant > 0 ? 1.15 : 1);
-  },
+  topSpeed: poweredTopSpeed,
 };
 
 // A phone on its side has little room left above its keyboard, so typing the code there uses a thin bar at the top.

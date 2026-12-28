@@ -1,4 +1,4 @@
-import { TRANSFORMATION_DURATION, CELEBRATION_DURATION, RECOVERY, slowForSquash, stopForTumble, stepTumble } from './transformations.js';
+import { TRANSFORMATION_DURATION, CELEBRATION_DURATION, RECOVERY, clearHeldPower, slowForSquash, stopForTumble, stepTumble } from './transformations.js';
 import { SHIELD_DURATION } from './shield.js';
 import { ROCKET_DURATION } from './rocket.js';
 
@@ -8,8 +8,9 @@ export const DURATIONS = {
 };
 
 export function heldPower(k, status) {
-  const { power, uses, drawUntil, goldenTurboUntil } = status;
-  Object.assign(k, { power, uses, drawUntil, goldenTurboUntil });
+  const { power, uses, drawUntil, goldenTurboUntil, orbitStartedAt } = status;
+  Object.assign(k, { power, uses, drawUntil, goldenTurboUntil, orbitStartedAt });
+  if (k.finished && orbitStartedAt !== undefined) clearHeldPower(k);
 }
 
 // The same hit appears in many samples. Allow for rounding of the remaining fraction of a second.

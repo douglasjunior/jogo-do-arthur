@@ -76,12 +76,14 @@ Pegue as caixas na pista para ganhar um poder. Quem está atrás ganha os mais f
 | <img src="docs/powers/triple-turbo.svg" alt="" width="48"> | **Turbo triplo** | Três turbos para usar quando quiser. |
 | <img src="docs/powers/golden-turbo.svg" alt="" width="48"> | **Turbo dourado** | Turbo sem parar por 7 segundos. |
 | <img src="docs/powers/missile.svg" alt="" width="48"> | **Míssil** | Persegue um kart e joga ele para o alto. |
+| <img src="docs/powers/triple-missile.svg" alt="" width="48"> | **Míssil triplo** | Ative para pôr três ao redor do kart. Eles protegem e derrubam. Aperte de novo para lançar um por vez. |
 | <img src="docs/powers/boomerang.svg" alt="" width="48"> | **Bumerangue** | Bate nas bordas da pista e derruba quem estiver no caminho. |
+| <img src="docs/powers/triple-boomerang.svg" alt="" width="48"> | **Bumerangue triplo** | Ative para pôr três ao redor do kart. Eles protegem e derrubam. Aperte de novo para lançar um por vez. |
 | <img src="docs/powers/web.svg" alt="" width="48"> | **Teia** | Prende quem passar por cima. |
 | <img src="docs/powers/trap.svg" alt="" width="48"> | **Caixa falsa** | Parece um bônus, mas faz o kart capotar. |
 | <img src="docs/powers/shield.svg" alt="" width="48"> | **Escudo** | Protege de uma batida. |
 | <img src="docs/powers/giant.svg" alt="" width="48"> | **Gigante** | O kart cresce e amassa os outros. |
-| <img src="docs/powers/comet.svg" alt="" width="48"> | **Cometa** | Mais velocidade, e nenhum poder atinge você. |
+| <img src="docs/powers/comet.svg" alt="" width="48"> | **Cometa** | Corre 30% mais rápido, fica invencível e derruba até gigantes. |
 | <img src="docs/powers/rocket.svg" alt="" width="48"> | **Foguete** | Vira um foguete que corre sozinho e derruba quem estiver na frente. |
 
 ## Jogar online

@@ -1,0 +1,180 @@
+import { beforeAll, describe, expect, it } from '@rstest/core';
+import { showIcon } from '../src/powers/effects/icons.js';
+import { BIG_JUMP, CELEBRATION_DURATION, HOP } from '../src/powers/transformations.js';
+import { initialPowers, loadPowerRules } from './power-fixture.js';
+
+let createPowers;
+beforeAll(async () => { createPowers = await loadPowerRules(); });
+
+function setup() {
+  const events = [];
+  const karts = [0, 1].map((id) => ({
+    ...initialPowers(), id, skill: 1, human: true, driver: 'local', place: id + 1,
+    s: id * 10, d: 0, h: 0, v: 30, a: 0, finished: 0,
+  }));
+  const [owner, rival] = karts;
+  const powers = createPowers(() => karts, () => true, () => true, (e) => events.push(e));
+  const activate = (kart, kind, aim) => {
+    expect(powers.grant(kart, kind)).toBe(true);
+    expect(powers.use(kart, aim)).toBe(true);
+  };
+  return { powers, karts, owner, rival, events, activate };
+}
+
+describe('comet contact', () => {
+  it.each([false, true])('should tumble a kart with giant active = %s and take its held power', (giant) => {
+    const { powers, owner, rival, events, activate } = setup();
+    if (giant) activate(rival, 'giant');
+    powers.grant(rival, 'shield');
+    activate(owner, 'comet');
+    powers.runOver(owner, rival);
+    expect(rival).toMatchObject({ tumble: 1, jump: HOP, giant: 0, power: '' });
+    expect(owner.celebration).toBe(CELEBRATION_DURATION);
+    expect(events.slice(-2)).toEqual([
+      { kind: 'lost', who: rival.id },
+      { kind: 'hit', withPower: 'comet', who: rival.id, owner: owner.id },
+    ]);
+  });
+
+  it('should consume a shield and leave comets and rockets alone', () => {
+    const { powers, owner, rival, events, activate } = setup();
+    activate(owner, 'comet');
+    activate(rival, 'shield');
+    powers.runOver(owner, rival);
+    expect(rival.shield).toBe(0);
+    expect(rival.tumble).toBe(0);
+    expect(events.at(-1).kind).toBe('blocked');
+    powers.step(2, false);
+    activate(rival, 'comet');
+    powers.runOver(owner, rival);
+    activate(rival, 'rocket');
+    powers.runOver(owner, rival);
+    expect(rival.tumble).toBe(0);
+    expect(owner.celebration).toBe(0);
+  });
+});
+
+describe('orbit', () => {
+  it.each(['boomerang', 'missile'])('should deploy three and launch each %s separately', (base) => {
+    const { powers, owner, events, activate } = setup();
+    activate(owner, base + '3', -1);
+    expect(owner).toMatchObject({ uses: 3, orbitStartedAt: 0 });
+    expect(events).toEqual([{ kind: 'activated', who: owner.id, withPower: base + '3' }]);
+    const items = powers[base + 's'];
+    expect(items).toHaveLength(0);
+    for (let remaining = 2; remaining >= 0; remaining--) {
+      expect(powers.use(owner, -1)).toBe(true);
+      expect(owner.uses).toBe(remaining);
+      expect(items).toHaveLength(3 - remaining);
+      expect(items.at(-1).s).toBeLessThan(owner.s);
+      expect(events.at(-1)).toMatchObject({ kind: 'launched', withPower: base });
+    }
+    expect(owner.power).toBe('');
+    expect(owner.orbitStartedAt).toBeUndefined();
+  });
+
+  it.each([false, true])('should apply mutual orbit hits with the grid reversed = %s', (reverse) => {
+    const { powers, karts, owner, rival, events, activate } = setup();
+    rival.s = owner.s + 4;
+    activate(owner, 'boomerang3');
+    activate(rival, 'missile3');
+    if (reverse) karts.reverse();
+    powers.step(0.01, true);
+    expect(owner.jump).toBe(BIG_JUMP);
+    expect(rival.jump).toBe(HOP);
+    for (const k of karts) {
+      expect(k.power).toBe('');
+      expect(k.orbitStartedAt).toBeUndefined();
+    }
+    const bursts = events.filter(({ kind }) => kind === 'burst');
+    expect(bursts.map(({ n, owner }) => [n, owner])).toEqual([[1, 0], [2, 1]]);
+  });
+
+  it('should spend a missile against a shield and knock down the kart on another contact', () => {
+    const { powers, owner, rival, events, activate } = setup();
+    rival.s = owner.s + 4;
+    activate(owner, 'missile3');
+    activate(rival, 'shield');
+    powers.step(0.01, true);
+    expect(owner.uses).toBe(2);
+    expect(rival.shield).toBe(0);
+    expect(rival.tumble).toBe(0);
+    expect(events.at(-1).kind).toBe('blocked');
+    powers.step(1.21, true);
+    expect(owner.uses).toBe(1);
+    expect(owner.celebration).toBeGreaterThan(0);
+    expect(rival.jump).toBe(BIG_JUMP);
+  });
+
+  it.each(['missile', 'boomerang', 'web', 'trap'])('should intercept an enemy %s before it hits the owner', (kind) => {
+    const { powers, owner, rival, events, activate } = setup();
+    activate(owner, 'boomerang3');
+    activate(rival, kind, -1);
+    const items = powers[kind + 's'];
+    const obstacle = items[0];
+    const obstacleNumber = obstacle.n;
+    obstacle.s = owner.s + 1;
+    powers.step(0.01, true);
+    expect(items).toHaveLength(0);
+    expect(owner).toMatchObject({ uses: 2, tumble: 0, stuck: 0 });
+    expect(events).toContainEqual({
+      kind: 'burst', n: obstacleNumber + 1, withPower: 'boomerang', owner: owner.id, collided: true, s: owner.s, d: owner.d, h: 1.5,
+    });
+  });
+
+  it('should ignore immune karts and end if the orbit owner is squashed or finishes', () => {
+    const { powers, owner, rival, activate } = setup();
+    rival.s = owner.s + 4;
+    activate(owner, 'boomerang3');
+    activate(rival, 'giant');
+    powers.step(0.01, true);
+    expect(owner.uses).toBe(3);
+    expect(rival.tumble).toBe(0);
+    powers.squash(rival, owner);
+    expect(owner.orbitStartedAt).toBeUndefined();
+    expect(owner.power).toBe('');
+    owner.squashed = 0;
+    activate(owner, 'missile3');
+    owner.finished = 1;
+    powers.step(0.01, true);
+    expect(owner.orbitStartedAt).toBeUndefined();
+    expect(owner.uses).toBe(0);
+  });
+
+  it('should keep the orbit when caught in a web outside the reach of an interception', () => {
+    const { powers, owner, rival, activate } = setup();
+    activate(rival, 'web');
+    Object.assign(powers.webs[0], { s: owner.s, d: owner.d });
+    powers.step(0.01, true);
+    expect(owner.stuck).toBeGreaterThan(0);
+    activate(owner, 'boomerang3');
+    powers.step(0.01, true);
+    expect(owner.uses).toBe(3);
+    expect(owner.orbitStartedAt).toBeDefined();
+  });
+
+  it('should delay a rival missile launch refused by the cooldown', () => {
+    const { powers, owner, rival, activate } = setup();
+    Object.assign(owner, { human: false, driver: 'bot' });
+    activate(owner, 'missile');
+    activate(owner, 'missile3');
+    expect(powers.missiles).toHaveLength(1);
+    owner.useDeadline = powers.time;
+    powers.step(0.01, true);
+    expect(owner.uses).toBe(3);
+    expect(owner.useDeadline - powers.time).toBeGreaterThanOrEqual(1.2);
+    expect(powers.missiles).toHaveLength(1);
+    expect(rival.tumble).toBe(0);
+  });
+});
+
+it.each([['boomerang3', 'Bumerangue triplo'], ['missile3', 'Míssil triplo']])('should draw the remaining %s uses and label them', (kind, name) => {
+  const attributes = {};
+  const icon = { dataset: {}, setAttribute(key, value) { attributes[key] = value; } };
+  showIcon(icon, kind, 2);
+  expect(icon.innerHTML.match(/<g /g)).toHaveLength(2);
+  expect(attributes['aria-label']).toBe(name + ', 2 usos');
+  showIcon(icon, kind, 1);
+  expect(icon.innerHTML.match(/<g /g)).toHaveLength(1);
+  expect(attributes['aria-label']).toBe(name + ', 1 uso');
+});

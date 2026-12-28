@@ -1,6 +1,7 @@
 // Encoding and strict validation of reliable race messages on the 'events' channel.
 // Prefixed with KIND_EVENT (>= 16) so session.js routes it as a game message.
 
+import { isOrbitPower } from '../powers/types.js';
 import { CHARACTERS } from '../heroes.js';
 import { TRACKS } from '../world/tracks.js';
 import { KART_COUNTS, MAX_KARTS } from '../race/grid.js';
@@ -180,10 +181,10 @@ const effects = {
   ],
   landed: [{ withPower: barrier, ...position, h: 0 }],
   recovered: [{ withPower: barrier, ...position, h: 0 }],
-  hit: [{ who: id, owner: id, withPower: barrier, ...position }, { who: id, owner: id, withPower: 'rocket' }],
+  hit: [{ who: id, owner: id, withPower: barrier, ...position }, { who: id, owner: id, withPower: (v) => v === 'rocket' || v === 'comet' }],
   blocked: [{ who: id, ...position, h: 1.6 }],
   activated: [
-    { who: id, withPower: (v) => ['turbo', 'shield', 'giant', 'comet'].includes(v) },
+    { who: id, withPower: (v) => ['turbo', 'shield', 'giant', 'comet'].includes(v) || isOrbitPower(v) },
     { who: id, withPower: 'rocket', ...position, h: 1.4 },
   ],
   ended: [{ who: id, withPower: 'rocket', ...position, h: 1.4 }, { who: id, owner: id, withPower: 'squashed' }],

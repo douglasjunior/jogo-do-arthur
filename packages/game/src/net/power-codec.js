@@ -9,7 +9,7 @@ const HEADER = { time: 'clock', powersTime: 'clock' };
 const PRIVATE = { number: 'short', lastMissileAgainstHuman: 'lastMissile' };
 const STATUS = { seq: 'seq' };
 for (const key of ['power', 'drawUntil', 'useDeadline', 'uses', 'goldenTurboUntil', 'protectedUntil', 'jump', 'tumbleStartHeight',
-  'giantStartScale', 'squashedBy', 'rocketStartedAt', 'shieldStartedAt']) STATUS[key] = KART_FIELDS[key];
+  'giantStartScale', 'squashedBy', 'rocketStartedAt', 'shieldStartedAt', 'orbitStartedAt']) STATUS[key] = KART_FIELDS[key];
 for (const key of Object.keys(DURATIONS)) STATUS[key] = 'powerTimestamp';
 const BOX = { hiddenUntil: 'powerTimestamp' };
 const LISTS = {
@@ -55,7 +55,7 @@ function readStatus(io, base) {
 }
 
 function checkStatus(k, base) {
-  validateKart(k);
+  validateKart(k, base.powers);
   k.jump = JUMPS[k.jump];
   for (const [key, duration] of Object.entries(DURATIONS)) {
     const maximum = key === 'tumble' ? k.jump?.duration : duration;
@@ -64,7 +64,6 @@ function checkStatus(k, base) {
   check(k.drawUntil >= 0 && k.drawUntil <= base.powers + 0.801);
   check(k.goldenTurboUntil >= 0 && k.goldenTurboUntil <= base.powers + 7.001);
   check(k.protectedUntil >= 0 && k.protectedUntil <= base.powers + 3.801);
-  check(k.power === 'turbo3' ? k.uses > 0 : k.uses === 0);
   check(!k.power || !k.drawUntil);
   check(k.tumbleStartHeight === undefined || (k.tumbleStartHeight >= 0 && k.tumbleStartHeight <= 100));
   check(k.giantStartScale === undefined || (k.giantStartScale >= 0 && k.giantStartScale <= 1));
