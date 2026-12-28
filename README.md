@@ -1,127 +1,129 @@
 <h1 align="center"><img src="packages/game/public/brand/logo.svg" alt="Karthur" width="640"></h1>
 
-Um jogo de kart em 3D que eu fiz junto com o meu filho, o Arthur. Todas as ideias vieram dele, e quatro das pistas ele mesmo desenhou no papel. Eu só ajudei no balanceamento dos karts e dos poderes e nos detalhes técnicos, como jogar em dupla e online. Fizemos tudo com inteligência artificial.
+<p align="center"><b>English</b> · <a href="README.pt.md">Português</a> · <a href="README.es.md">Español</a></p>
 
-É inspirado em Mario Kart, mas com personagens, pistas, músicas e sons próprios.
+A 3D kart game I made together with my son, Arthur. All the ideas came from him, and he drew four of the tracks on paper himself. I only helped balance the karts and powers and handled the technical details, such as two-player and online play. We made all of it with artificial intelligence.
 
-### [▶ Jogar agora](https://karthurgame.com/)
+It is inspired by Mario Kart, but has its own characters, tracks, music, and sounds.
 
-Roda direto no navegador, sem instalar nada: computador, iPad, iPhone, tablet ou celular Android.
+### [▶ Play now](https://karthurgame.com/)
 
-Disponível em português, inglês e espanhol.
+It runs right in the browser, with nothing to install, on a computer, iPad, iPhone, or Android tablet or phone.
 
-![Escolha de personagem](docs/screenshots/character-selection.jpg)
+Available in English, Portuguese, and Spanish.
 
-## Os personagens
+![Character selection](docs/screenshots/character-selection.jpg)
 
-Uns correm mais na reta, outros arrancam mais rápido.
+## The characters
 
-| Macaco Noturno | Aventureiro | Dinoboy | Velocicar | Kartidátilo |
+Some are faster on the straights, others accelerate more quickly.
+
+| Night Monkey | Adventurer | Dinoboy | Velocicar | Kartodactyl |
 |:---:|:---:|:---:|:---:|:---:|
-| ![Macaco Noturno](docs/screenshots/hero-night-monkey.jpg) | ![Aventureiro](docs/screenshots/hero-adventurer.jpg) | ![Dinoboy](docs/screenshots/hero-dinoboy.jpg) | ![Velocicar](docs/screenshots/hero-velocicar.jpg) | ![Kartidátilo](docs/screenshots/hero-kartidactyl.jpg) |
-| Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ |
+| ![Night Monkey](docs/screenshots/hero-night-monkey.jpg) | ![Adventurer](docs/screenshots/hero-adventurer.jpg) | ![Dinoboy](docs/screenshots/hero-dinoboy.jpg) | ![Velocicar](docs/screenshots/hero-velocicar.jpg) | ![Kartodactyl](docs/screenshots/hero-kartidactyl.jpg) |
+| Top speed<br>🟩🟩🟩⬜⬜<br>Acceleration<br>🟧🟧🟧🟧🟧 | Top speed<br>🟩🟩🟩🟩🟩<br>Acceleration<br>🟧🟧🟧⬜⬜ | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ | Top speed<br>🟩🟩🟩🟩🟩<br>Acceleration<br>🟧🟧🟧⬜⬜ | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ |
 
-| Spinokart | Papai Noel | Nutella | Arthur | Chester | Astrocar |
+| Spinokart | Santa Claus | Nutella | Arthur | Chester | Astrocar |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| ![Spinokart](docs/screenshots/hero-spinokart.jpg) | ![Papai Noel](docs/screenshots/hero-santa.jpg) | ![Nutella](docs/screenshots/hero-nutella.jpg) | ![Arthur](docs/screenshots/hero-arthur.jpg) | ![Chester](docs/screenshots/hero-chester.jpg) | ![Astrocar](docs/screenshots/hero-astrocar.jpg) |
-| Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ |
+| ![Spinokart](docs/screenshots/hero-spinokart.jpg) | ![Santa Claus](docs/screenshots/hero-santa.jpg) | ![Nutella](docs/screenshots/hero-nutella.jpg) | ![Arthur](docs/screenshots/hero-arthur.jpg) | ![Chester](docs/screenshots/hero-chester.jpg) | ![Astrocar](docs/screenshots/hero-astrocar.jpg) |
+| Top speed<br>🟩🟩🟩⬜⬜<br>Acceleration<br>🟧🟧🟧🟧🟧 | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ | Top speed<br>🟩🟩🟩⬜⬜<br>Acceleration<br>🟧🟧🟧🟧🟧 | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ | Top speed<br>🟩🟩🟩🟩🟩<br>Acceleration<br>🟧🟧🟧⬜⬜ | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ |
 
-## As pistas
+## The tracks
 
-Cada uma tem a sua música. Na grama o kart fica lento, mas com o turbo dá para cortar caminho. Antes de correr, escolha se a corrida terá 6 ou 10 karts.
+Each one has its own music. Grass slows the kart down, but with a turbo you can take a shortcut. Before racing, choose between 6 and 10 karts.
 
-![Escolha de pista](docs/screenshots/track-selection.jpg)
+![Track selection](docs/screenshots/track-selection.jpg)
 
-### Turbo nas Nuvens
+### Turbo in the Clouds
 
-Um oito com ponte, entre ilhas de nuvem, balões, um arco-íris e um castelo flutuante.
+A figure eight with a bridge, among cloud islands, balloons, a rainbow, and a floating castle.
 
-![Turbo nas Nuvens](docs/screenshots/cloud-turbo.jpg)
+![Turbo in the Clouds](docs/screenshots/cloud-turbo.jpg)
 
-### Coração de Doces
+### Candy Heart
 
-Um coração no mundo dos doces.
+A heart in a world of candy.
 
-![Coração de Doces](docs/screenshots/candy-heart.jpg)
+![Candy Heart](docs/screenshots/candy-heart.jpg)
 
-### Pista do Arthur
+### Arthur’s Track
 
-Desenhada pelo Arthur, em um mundo de bloquinhos.
+Drawn by Arthur, in a world of little blocks.
 
-![Pista do Arthur](docs/screenshots/arthurs-track.jpg)
+![Arthur’s Track](docs/screenshots/arthurs-track.jpg)
 
-### Noite no Polo Norte
+### North Pole Night
 
-Desenhada pelo Arthur, com aurora, luzes de Natal e túneis de gelo.
+Drawn by Arthur, with northern lights, Christmas lights, and ice tunnels.
 
-![Noite no Polo Norte](docs/screenshots/north-pole-night.jpg)
+![North Pole Night](docs/screenshots/north-pole-night.jpg)
 
-### Corrida nas Estrelas
+### Race in the Stars
 
-Desenhada pelo Arthur, no meio de uma batalha no espaço.
+Drawn by Arthur, in the middle of a space battle.
 
-![Corrida nas Estrelas](docs/screenshots/star-race.jpg)
+![Race in the Stars](docs/screenshots/star-race.jpg)
 
-### Circuito Gamer
+### Gamer Circuit
 
-Desenhada pelo Arthur, dentro de um computador gamer cheio de luzes.
+Drawn by Arthur, inside a gaming computer full of lights.
 
-![Circuito Gamer](docs/screenshots/gamer-circuit.jpg)
+![Gamer Circuit](docs/screenshots/gamer-circuit.jpg)
 
-## Os poderes
+## The powers
 
-Pegue as caixas na pista para ganhar um poder. Quem está atrás ganha os mais fortes.
+Pick up the boxes on the track to get a power. Players further behind get the strongest ones.
 
-| | Poder | O que faz |
+| | Power | What it does |
 |:---:|---|---|
-| <img src="docs/powers/turbo.svg" alt="" width="48"> | **Turbo** | Dá um impulso. |
-| <img src="docs/powers/triple-turbo.svg" alt="" width="48"> | **Turbo triplo** | Três turbos para usar quando quiser. |
-| <img src="docs/powers/golden-turbo.svg" alt="" width="48"> | **Turbo dourado** | Turbo sem parar por 7 segundos. |
-| <img src="docs/powers/missile.svg" alt="" width="48"> | **Míssil** | Persegue um kart e joga ele para o alto. |
-| <img src="docs/powers/triple-missile.svg" alt="" width="48"> | **Míssil triplo** | Ative para pôr três ao redor do kart. Eles protegem e derrubam. Aperte de novo para lançar um por vez. |
-| <img src="docs/powers/boomerang.svg" alt="" width="48"> | **Bumerangue** | Bate nas bordas da pista e derruba quem estiver no caminho. |
-| <img src="docs/powers/triple-boomerang.svg" alt="" width="48"> | **Bumerangue triplo** | Ative para pôr três ao redor do kart. Eles protegem e derrubam. Aperte de novo para lançar um por vez. |
-| <img src="docs/powers/web.svg" alt="" width="48"> | **Teia** | Prende quem passar por cima. |
-| <img src="docs/powers/trap.svg" alt="" width="48"> | **Caixa falsa** | Parece um bônus, mas faz o kart capotar. |
-| <img src="docs/powers/shield.svg" alt="" width="48"> | **Escudo** | Protege de uma batida. |
-| <img src="docs/powers/giant.svg" alt="" width="48"> | **Gigante** | O kart cresce e amassa os outros. |
-| <img src="docs/powers/comet.svg" alt="" width="48"> | **Cometa** | Corre 30% mais rápido, fica invencível e derruba até gigantes. |
-| <img src="docs/powers/rocket.svg" alt="" width="48"> | **Foguete** | Vira um foguete que corre sozinho e derruba quem estiver na frente. |
+| <img src="docs/powers/turbo.svg" alt="" width="48"> | **Turbo** | Gives you a boost. |
+| <img src="docs/powers/triple-turbo.svg" alt="" width="48"> | **Triple Turbo** | Three turbos to use whenever you like. |
+| <img src="docs/powers/golden-turbo.svg" alt="" width="48"> | **Golden Turbo** | Nonstop turbo for 7 seconds. |
+| <img src="docs/powers/missile.svg" alt="" width="48"> | **Missile** | Chases a kart and throws it into the air. |
+| <img src="docs/powers/triple-missile.svg" alt="" width="48"> | **Triple Missile** | Activate it to put three around your kart. They protect you and knock others down. Press again to launch one at a time. |
+| <img src="docs/powers/boomerang.svg" alt="" width="48"> | **Boomerang** | Bounces off the edges of the track and knocks down anyone in the way. |
+| <img src="docs/powers/triple-boomerang.svg" alt="" width="48"> | **Triple Boomerang** | Activate it to put three around your kart. They protect you and knock others down. Press again to launch one at a time. |
+| <img src="docs/powers/web.svg" alt="" width="48"> | **Web** | Traps anyone who drives over it. |
+| <img src="docs/powers/trap.svg" alt="" width="48"> | **Fake Box** | Looks like a bonus, but makes the kart tumble. |
+| <img src="docs/powers/shield.svg" alt="" width="48"> | **Shield** | Protects you from one hit. |
+| <img src="docs/powers/giant.svg" alt="" width="48"> | **Giant** | The kart grows and squashes the others. |
+| <img src="docs/powers/comet.svg" alt="" width="48"> | **Comet** | Goes 30% faster, becomes invincible, and knocks down even giants. |
+| <img src="docs/powers/rocket.svg" alt="" width="48"> | **Rocket** | Turns into a rocket that drives itself and knocks down anyone ahead. |
 
-## Jogar online
+## Playing online
 
-Até 10 pessoas, cada uma no seu aparelho ou em dupla.
+Up to 10 people, each on their own device or two sharing one.
 
-1. Toque em **Jogar com amigos**, **Online** e **Criar sala**.
-2. Mande o link para os amigos.
-3. Quando todos tocarem em **Pronto!**, quem criou a sala escolhe a pista.
+1. Tap **Play with friends**, **Online**, and **Create room**.
+2. Send the link to your friends.
+3. When everyone has tapped **Ready!**, the person who created the room chooses the track.
 
-## Jogar em dupla
+## Two players
 
-Toque em **Jogar com amigos** e em **Em dupla**. A tela se divide em duas.
+Tap **Play with friends** and then **Duo**. The screen splits in two.
 
-![Dois jogadores com a tela dividida](docs/screenshots/split-screen.jpg)
+![Two players on a split screen](docs/screenshots/split-screen.jpg)
 
-| Onde | Como jogar em dupla |
+| Where | How to play together |
 |---|---|
-| Computador | Um teclado e um controle, ou dois controles |
-| iPad, iPhone, tablet ou celular Android | Dois controles Bluetooth |
+| Computer | One keyboard and one controller, or two controllers |
+| iPad, iPhone, Android tablet or phone | Two Bluetooth controllers |
 
-## Os controles
+## The controls
 
-| | Teclado | Controle |
+| | Keyboard | Controller |
 |---|---|---|
-| Virar | ← → ou A D | Alavanca ou direcional |
-| Acelerar | ↑ ou W | A ou gatilho direito |
-| Frear e dar ré | ↓ ou S | B ou gatilho esquerdo |
-| Usar o poder | Espaço | X ou Y |
-| Lançar para a frente ou para trás | R ou F | Direcional para cima ou para baixo |
+| Steer | ← → or A D | Stick or D-pad |
+| Accelerate | ↑ or W | A or right trigger |
+| Brake and reverse | ↓ or S | B or left trigger |
+| Use the power | Space | X or Y |
+| Throw forward or backward | R or F | D-pad up or down |
 
-No celular e no tablet, dá para dirigir com a bolinha na tela ou virando o aparelho, como um volante. O botão com a mão, no alto da tela, troca entre os dois. No Brave do Android, libere antes os sensores de movimento nas configurações do site.
+On a phone or tablet, steer with the on-screen stick or by turning the device like a steering wheel. The button with the hand, at the top of the screen, switches between the two. In Brave for Android, first allow motion sensors in the site settings.
 
-## Rodar no seu computador
+## Running it on your computer
 
-Precisa do [Node.js](https://nodejs.org) 24. Não tem build, só a instalação das dependências:
+You need [Node.js](https://nodejs.org) 24. There is no build step, only the dependencies to install:
 
 ```bash
 corepack enable
@@ -129,10 +131,10 @@ pnpm install
 pnpm dev:game
 ```
 
-Depois, abra http://localhost:8080. O terminal também mostra o endereço para abrir em outros aparelhos da mesma rede.
+Then open http://localhost:8080. The terminal also shows the address for other devices on the same network.
 
-Feito com JavaScript puro e [Three.js](https://threejs.org). Os cenários, os karts, as músicas e os sons são todos criados por código.
+Made with plain JavaScript and [Three.js](https://threejs.org). The scenery, karts, music, and sounds are all created by code.
 
-## Licença
+## License
 
-[MIT](LICENSE). O Three.js, instalado pelo npm, também é MIT e tem a [licença dele](https://github.com/mrdoob/three.js/blob/dev/LICENSE), publicada junto com o jogo.
+[MIT](LICENSE). Three.js, installed from npm, is also MIT and has [its own license](https://github.com/mrdoob/three.js/blob/dev/LICENSE), published along with the game.

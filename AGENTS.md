@@ -17,7 +17,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 
 - **Quality comes before compatibility with older versions.** Rewrite what needs rewriting instead of patching around it. Breaking changes are fine, saved data and online messages included.
 - The game uses plain JavaScript modules, bundled by Rsbuild (`packages/game/rsbuild.config.js`) for both development and publishing. Its only runtime dependency is Three.js. Prefer the tools of the `agent-remote-control` project when a new one is needed.
-- Use English throughout the repository. Player-facing text and accessibility labels live in the three dictionaries in `src/i18n/`. The README, page sharing metadata, and web app manifest stay in Brazilian Portuguese. Write commit messages in English using Conventional Commits.
+- Use English throughout the repository. Player-facing text and accessibility labels live in the three dictionaries in `src/i18n/`. Only the README is translated: `README.md` is in English, with `README.pt.md` and `README.es.md` beside it, and a change to one goes into all three. Every other Markdown file is only in English. The page sharing metadata and the web app manifest stay in Brazilian Portuguese. Write commit messages in English using Conventional Commits.
 - Comments explain why and describe the code as it works today. Keep change history out of comments.
 - Code generates the models, paintwork, music, and sounds. The game loads no external image or audio files. The only image files are the logo and the app icons in `public/brand/`, also drawn by code, and the cover shown when the page is shared.
 - The pnpm monorepo has two packages: `packages/game` (the browser game) and `packages/server` (the online room server). The game paths below are relative to `packages/game`.
@@ -193,7 +193,7 @@ Give the hero a stable English camelCase `id` in `src/heroes.js`. Add its name u
 2. Add the track to `TRACKS` with its own `grass` settings and give its ID a name under `tracks.names` in all three dictionaries in `src/i18n/`.
 3. Create its theme in `src/world/themes/` and its music in `src/sound/tracks/`.
 4. Set the loading-screen colors and the `--world` color behind the map on its card in `style.css`.
-5. Add the screenshot and description to the README.
+5. Add the screenshot and description to the three READMEs.
 
 ## Room server (`packages/server`)
 
@@ -265,6 +265,6 @@ A push to `main` that changes something in the server image runs `.github/workfl
 - Tilt sensors require a secure address, either HTTPS or localhost. To test from an iPad on the home network, use the published page.
 - Run a full race on every changed track. Check that the console is clear and that the karts stay within the track limits.
 - Check desktop, portrait phone, and landscape phone layouts. Check split screen if the camera changed.
-- Update the README and this guide when anything documented here changes.
+- Update the three READMEs and this guide when anything documented here changes.
 
 Every push to `main` publishes the game to GitHub Pages, at https://karthurgame.com. The domain is set in the Pages settings of the repository, and `ALLOWED_ORIGINS` of the room server must include it. The `privado/` folder holds backups and references and stays out of the repository.
