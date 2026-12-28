@@ -15,7 +15,7 @@ const REPORTS_TO_KNOW_PATH = 2;
 
 @Injectable()
 export class ReportPeersUseCase {
-  /** How many reports in a row of each device listed each connection. */
+  /** How many reports in a row of each device listed each connection, kept at the last one once it was announced. */
   private readonly reportsInARow = new WeakMap<RoomDevice, Map<string, number>>();
 
   constructor(
@@ -43,27 +43,34 @@ export class ReportPeersUseCase {
     this.reportHandshakes(room, device);
   }
 
+  /**
+   * Announces each connection once per device. A device decides what it reports, so one that lists and drops a peer
+   * over and over must not turn each message into an event.
+   */
   private reportHandshakes(room: Room, device: RoomDevice): void {
     const previous = this.reportsInARow.get(device);
     const current = new Map<string, number>();
     for (const peer of room.devices) {
       const link = device.peers.get(peer.id);
+      const connection = this.connectionOf(device, peer);
+      const reports = previous?.get(connection) ?? 0;
+      if (reports === REPORTS_TO_KNOW_PATH) {
+        current.set(connection, reports);
+        continue;
+      }
       if (!link) {
         continue;
       }
-      const id = this.handshakeId(device, peer);
-      const reports = (previous?.get(id) ?? 0) + 1;
-      current.set(id, reports);
-      if (reports === REPORTS_TO_KNOW_PATH) {
-        this.handshakes.report({ id, relayed: link.relayed });
+      current.set(connection, reports + 1);
+      if (reports + 1 === REPORTS_TO_KNOW_PATH) {
+        this.handshakes.report({ id: createHash('sha256').update(connection).digest('hex'), relayed: link.relayed });
       }
     }
     this.reportsInARow.set(device, current);
   }
 
-  /** Both sides of a pair, and a link that drops and comes back, give the same id. Reloading a page gives another. */
-  private handshakeId(...pair: [RoomDevice, RoomDevice]): string {
-    const sides = pair.map(({ id, page }) => `${id}:${page}`).sort();
-    return createHash('sha256').update(sides.join('|')).digest('hex');
+  /** The same from both sides of a pair and after a drop. Reloading a page makes it another connection. */
+  private connectionOf(...pair: [RoomDevice, RoomDevice]): string {
+    return pair.map(({ id, page }) => `${id}:${page}`).sort().join('|');
   }
 }
