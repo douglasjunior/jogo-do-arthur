@@ -7,6 +7,7 @@ import { screen, scene } from './world/scene.js';
 import { current } from './world/track.js';
 import { TRACKS } from './world/tracks.js';
 import { distanceToPlayers } from './sound/distance.js';
+import { countFrame } from './ui/fps.js';
 import { groundUnder } from './sound/ground.js';
 import { release } from './world/particles.js';
 import { createPowers } from './powers/powers.js';
@@ -141,7 +142,7 @@ function gameLoop(frameTime) {
   if (race.inRoom) shareRoomScreen(frameTime);
   // A paused scene stays still, so rendering it occasionally saves battery.
   const hidden = openingPhase() === 'arriving';
-  if (!frozen && !hidden && (race.state !== 'paused' || frameTime - lastDrawAt > PAUSED_RENDER_INTERVAL)) { draw(dt); lastDrawAt = frameTime; }
+  if (!frozen && !hidden && (race.state !== 'paused' || frameTime - lastDrawAt > PAUSED_RENDER_INTERVAL)) { draw(dt); lastDrawAt = frameTime; countFrame(frameTime); }
   updateOpening(dt, race.showcases.every((kart) => !kart.loading), !$('tilt').hidden || !$('no-sensor').hidden);
   // During the countdown the player can hear and rev the engine while stationary.
   const available = race.state === 'countdown';

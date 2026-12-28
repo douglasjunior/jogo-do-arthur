@@ -448,3 +448,6 @@ body:not(.in-menu) #top #b-players, :is(.choosing-mode, .choosing-track, .choosi
   .in-room #b-help svg { width: 34px; }
   #top :is(#b-laps, #b-karts):disabled { padding-inline: 5px; }
 }
+
+/* The frame counter that ?fps shows. */
+#fps { position: fixed; z-index: 100; bottom: env(safe-area-inset-bottom, 0); left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 10px 10px 0 0; background: #1c1a33cc; color: #fff; font: 700 15px/1.4 ui-monospace, monospace; white-space: nowrap; pointer-events: none; }
