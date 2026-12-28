@@ -176,12 +176,16 @@ A restarted server loads the rooms with every device away and gives them the usu
 |---|---|
 | `src/main.ts`, `src/app.module.ts`, `src/app.controller.ts` | Bootstrap (default port `3200`) and `GET /health` |
 | `src/modules/rooms/models/` | Domain types (`room.model.ts`) and zod message schemas (`room-message.model.ts`) |
-| `src/modules/rooms/ports/` | Transport port (`IRoomTransportPort`, `IRoomSocket`) |
-| `src/modules/rooms/adapters/` | `ws` transport on `/rooms` with origin check, heartbeat, and rate limits |
+| `src/modules/rooms/ports/` | Transport (`IRoomTransportPort`, `IRoomSocket`), saved rooms (`IRoomStorePort`) and the handshakes for the dashboard (`IHandshakeReporterPort`) |
+| `src/modules/rooms/adapters/` | `ws` transport on `/rooms` with origin check, heartbeat, and rate limits, the SQLite store, and the HTTP sender of handshakes |
 | `src/modules/rooms/services/` | In-memory room registry, host election, and STUN/TURN `IceServersService` |
 | `src/modules/rooms/use-cases/` | One use case per room action (`create`, `join`, `rejoin`, `leave`, `disconnect`, `relay-signal`, `report-peers`, `report-host-missing`, `handover-host`, `request-turn`) |
 | `src/modules/rooms/handlers/` | `RoomConnectionHandler` validating frames and dispatching to use cases |
 | `src/modules/rooms/testing/` | `FakeRoomSocket` and `FakeRoomTransport` fakes for unit tests |
+
+### Handshakes for the dashboard
+
+A private dashboard, in the repository `webrtc-dashboard`, counts the WebRTC connections that opened. When a device lists a peer in two `peers.report` in a row, the server sends `POST <DASHBOARD_URL>/events` with the path (`direct` or `relay`), the time and an id. The id is a hash of the two devices and their `page`, so both sides, a resend and a short drop count once, and a reloaded page counts again. The event carries no room, device or address. Sending never holds a room: what the dashboard does not take waits in memory (up to 500 events, one attempt every 30 s).
 
 ### Protocol summary (`WS /rooms`, JSON, max 64 KiB)
 
@@ -201,6 +205,8 @@ A restarted server loads the rooms with every device away and gives them the usu
 | `TURN_URLS` | *(empty)* | Comma-separated TURN relay URLs |
 | `TURN_SECRET` | *(empty)* | Shared coturn `use-auth-secret` key for HMAC-SHA1 credentials |
 | `TURN_TTL_SECONDS` | `7200` | Lifetime of issued TURN credentials in seconds |
+| `DASHBOARD_ENABLED` | *(empty)* | `true` sends the handshakes to the dashboard. Any other value sends nothing |
+| `DASHBOARD_URL` | *(empty)* | Address of the dashboard's event port, such as `http://webrtc-dashboard:3301` |
 
 ### Commands
 
