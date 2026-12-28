@@ -47,7 +47,7 @@ export const copyKart = cacheModel((h) => {
   addMesh(body, box(1.5, 0.08, 1.7), 0x2c3048, 0, 0.86, -0.15);
   addMesh(body, box(1.2, 1.0, 0.24), 0x3c4260, 0, 1.38, -0.95);
   if (h.antennas) for (const x of [-0.55, 0.55]) addMesh(body, box(0.4, 0.4, 0.8), 0x37415c, x, 0.75, -1.95);
-  if (!h.sleigh) addMesh(body, box(0.2, 0.16, 0.5), 0x3c4260, 0.95, 0.6, -1.9); // Holds the flagpole.
+  addMesh(body, box(0.2, 0.16, 0.7), 0x3c4260, 0.95, 0.6, -1.8); // Holds the flagpole.
 
   if (h.decal) {
     const photo = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1.06).scale(h.decalSize ?? 1, h.decalSize ?? 1, 1), new THREE.MeshLambertMaterial({ map: (DECALS[h.decal] ?? heroPortrait)(h), transparent: true }));
@@ -112,7 +112,7 @@ export const copyKart = cacheModel((h) => {
     g.add(axis);
     wheels.push(wheel);
     if (z > 0) forward.push(axis);
-    if (h.sleigh) continue; // The sleigh flies, but keeps wheel attachment points for webs to stick to.
+    if (h.sleigh) continue; // Skis take the place of the wheels, but webs still need the attachment points.
     addWheel(wheel, h, r);
   }
 
@@ -167,12 +167,11 @@ export const copyKart = cacheModel((h) => {
 });
 
 export function createKart(h) {
-  const m = copyKart(h), fabric = createFlag(h.sleigh ? m.body : m.group, flagColor(h), h.sleigh ? [0.9, 1.36, -1.7] : undefined);
+  const m = copyKart(h), fabric = createFlag(m.group, flagColor(h));
   let time = 0;
-  // Animate the flag and any wings. The sleigh gently bobs up and down.
+  // Animate the flag and any wings.
   const flag = (dt, speed, bend, breeze) => {
     time += dt;
-    if (h.sleigh) m.body.position.y = 0.16 + Math.sin(time * 2.6) * 0.06;
     fabric(dt, speed, bend, breeze);
     if (m.wings.length) flapWings(m.wings, time);
   };

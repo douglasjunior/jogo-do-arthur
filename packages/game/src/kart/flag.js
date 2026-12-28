@@ -6,10 +6,10 @@ export const flagColor = ({ colors }) => colors.flag ?? colors.headlight ?? 0xff
 
 // A toy-kart flag with a long pole and a colorful pennant behind the kart.
 // Returns the function that animates the flag each frame.
-export function createFlag(g, flagTint, foot = [0.95, 0.6, -2.12]) {
+export function createFlag(g, flagTint) {
   const ELEVATION = 4.3, ELONGATED = 1.9, STARTS = 1.05, COLUMNS = 12;
   const pole = new THREE.Group();
-  pole.position.set(...foot);
+  pole.position.set(0.95, 0.6, -2.12);
   g.add(pole);
   addMesh(pole, box(0.26, 0.3, 0.26), 0x3c4260, 0, 0, 0);
   addMesh(pole, cylinder, 0xf4f6ff, 0, ELEVATION / 2, 0).scale.set(ELEVATION, 0.035, 0.035);

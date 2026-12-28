@@ -9,6 +9,7 @@ const REAR_SPIRAL = [[-2.26, 1.84], [-2.42, 1.88], [-2.45, 2.04], [-2.31, 2.13]]
 const FRONT_SPIRAL = [[1.9, 1.88], [2.03, 1.77], [1.98, 1.63], [1.85, 1.65]];
 // The bottom curves like a boat hull from front to back.
 const BACKDROP = [[1.86, 1.05], [1.72, 0.7], [1.35, 0.47], [0.7, 0.4], [-0.9, 0.4], [-1.5, 0.5], [-1.88, 0.82], [-2.02, 1.3]];
+const SKI = [[-2.1, 0.07], [-1, 0.07], [0.6, 0.07], [1.4, 0.07], [1.95, 0.24], [2.25, 0.62], [2.16, 0.98], [1.92, 0.96]];
 const line = (x, points) => new THREE.CatmullRomCurve3(points.map(([z, y]) => new THREE.Vector3(x, y, z)));
 const toShapePoints = (points) => points.map((q) => new THREE.Vector2(...q));
 
@@ -58,10 +59,10 @@ export function buildSleigh(body, h) {
     addMesh(body, tube(line(x * 1.08, [...[...REAR_SPIRAL].reverse(), ...BORDER, ...FRONT_SPIRAL]), () => 0.075, 0, 1, 44, 8), c.gold, 0, 0, 0);
     addMesh(body, tube(line(x * 1.13, BACKDROP), () => 0.045, 0, 1, 24, 6), c.gold, 0, 0, 0);
     garland(body, c, [[x * 1.17, 1.42, -1.62], [x * 1.17, 1.13, -0.6], [x * 1.17, 1.1, 0.45], [x * 1.17, 1.32, 1.4]], 0.26, outside);
-    // Each ski hugs the hull on three supports.
-    addMesh(body, tube(line(x * 1.12, [[-2, 0.3], [-1, 0.22], [0.6, 0.22], [1.6, 0.27], [2.1, 0.5], [2.22, 0.88], [1.99, 1.03], [1.84, 0.86], [1.98, 0.74]]), () => 0.07, 0, 1, 36, 8), c.gold, 0, 0, 0);
-    oval(body, c.gold, x * 1.12, 0.3, -2, 0.08, 0.08, 0.08);
-    for (const z of [-1.1, 0, 1.1]) limb(body, h, c.gold, [x * 1.1, 0.44, z], [x * 1.12, 0.27, z], 0.055);
+    // Each wide ski runs on the ground where the wheels of the other karts do, held by three supports.
+    addMesh(body, tube(line(0, SKI), () => 0.07, 0, 1, 40, 10), c.gold, x * 1.34, 0, 0).scale.x = 2.6;
+    for (const [z, y] of [SKI[0], SKI.at(-1)]) oval(body, c.gold, x * 1.34, y, z, 0.18, 0.07, 0.07);
+    for (const z of [-1.1, 0, 1.1]) limb(body, h, c.gold, [x * 1.08, 0.56, z], [x * 1.34, 0.1, z], 0.08);
   }
   // Fur along the top of the backrest and a garland in front.
   for (let i = -3; i <= 3; i++) oval(body, c.fur, i * 0.26, 1.88, -1.15, 0.19, 0.14, 0.23);
