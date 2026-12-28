@@ -1,4 +1,5 @@
 // Track selection follows character selection. A flyover of the chosen track plays behind the menu.
+import { onLanguageChange, t } from '../i18n/i18n.js';
 import { $ } from '../util.js';
 import { TRACKS } from '../world/tracks.js';
 import { current, trackLayout } from '../world/track.js';
@@ -47,7 +48,7 @@ export function initTrackPicker(runRace) {
     const b = document.createElement('button'), name = document.createElement('span');
     b.className = `track card ${p.id}`;
     drawTrackOutline(b, trackLayout(i));
-    name.textContent = p.name;
+    name.textContent = t(`tracks.names.${p.id}`);
     b.append(name);
     b.onclick = () => { if (i === selected) runRace(); else { selected = i; mark(); } };
     $('track-list').append(b);
@@ -55,8 +56,16 @@ export function initTrackPicker(runRace) {
   });
   new ResizeObserver(() => scrollToSelected('instant')).observe($('track-list')); // Also runs when the screen opens.
 }
+function showTracksTitle() {
+  $('tracks-title').textContent = watchingTracks() ? t('tracks.watching') : t('tracks.choose');
+}
+onLanguageChange(() => {
+  cards.forEach((card, i) => { card.querySelector('span').textContent = t(`tracks.names.${TRACKS[i].id}`); });
+  showTracksTitle();
+});
+
 export function openTracks() {
-  $('tracks-title').textContent = watchingTracks() ? 'Escolhendo a pista…' : 'Escolha a pista';
+  showTracksTitle();
   $('b-track-confirm').hidden = watchingTracks();
   for (const card of cards) card.disabled = watchingTracks();
   selected = current;

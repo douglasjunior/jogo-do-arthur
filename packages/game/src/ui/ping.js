@@ -1,3 +1,4 @@
+import { language, number } from '../i18n/i18n.js';
 // How long a message takes to reach another person and come back, as signal bars and milliseconds.
 const GOOD = 80, FAIR = 160; // Up to here the other karts still follow their drivers closely.
 
@@ -12,10 +13,12 @@ export function createPing() {
 
 // The ping changes every second, so only its own text is touched. It is null while there is no connection.
 export function updatePing(el, ping) {
-  const text = ping === null ? '–' : String(Math.max(1, Math.round(ping)));
-  if (el.dataset.ping === text) return;
-  el.dataset.ping = text;
-  el.dataset.level = ping === null ? 'none' : ping <= GOOD ? 'good' : ping <= FAIR ? 'fair' : 'poor';
-  el.children[1].textContent = text;
+  const rounded = ping === null ? null : Math.max(1, Math.round(ping));
+  const level = ping === null ? 'none' : ping <= GOOD ? 'good' : ping <= FAIR ? 'fair' : 'poor';
+  const key = `${language}:${rounded}:${level}`;
+  if (el.dataset.ping === key) return;
+  el.dataset.ping = key;
+  el.dataset.level = level;
+  el.children[1].textContent = rounded === null ? '–' : number(rounded, { useGrouping: false });
   el.lastChild.hidden = ping === null;
 }

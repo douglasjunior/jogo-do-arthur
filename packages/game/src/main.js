@@ -1,3 +1,4 @@
+import { changeLanguage, fillPage, onLanguageChange, t } from './i18n/i18n.js';
 import '../style.css';
 import * as C from './controls.js';
 import * as S from './sound/sound.js';
@@ -32,6 +33,7 @@ import { initOpening, openingCovers, openingPhase, pressOpening, updateOpening }
 import { podiumTheme, canLeavePodium } from './ui/podium.js';
 import { initAnalytics } from './analytics.js';
 
+fillPage();
 const powerButton = document.querySelector('[data-action="power"]');
 race.effects = createEffects(scene, () => race.karts, () => race.powers,
   (p, color, n, force, life) => release(p, color, n, force, life, true), powerButton, $('b-reverse-launch'));
@@ -56,9 +58,9 @@ function checkControllers() {
   const j = C.playerWithoutController(), k = race.locals[j];
   if (!isPaused() || C.solo.controller !== null) controllerDisconnected = false;
   $('pause-warning').hidden = j < 0 && !controllerDisconnected;
-  if (controllerDisconnected) $('pause-warning').textContent = 'O controle desligou. Ligue de novo e aperte um botão nele.';
+  if (controllerDisconnected) $('pause-warning').textContent = t('pause.controllerLost');
   if (j < 0) return;
-  $('pause-warning').textContent = `O controle do Jogador ${j + 1} desligou. Ligue de novo e aperte um botão nele.`;
+  $('pause-warning').textContent = t('pause.playerControllerLost', { player: j + 1 });
   if (k && !k.finished) pause(true);
 }
 // When a controller is missing, the main menu lets players reconnect or switch to solo.
@@ -155,9 +157,11 @@ function gameLoop(frameTime) {
 
 // ---------- Buttons ----------
 $('b-sound').onclick = () => { S.startSound(); $('b-sound').setAttribute('aria-pressed', S.toggleSound()); };
-const showLaps = () => { $('b-laps').textContent = `${LAPS} voltas`; };
+$('b-language').onclick = changeLanguage;
+const showLaps = () => { $('b-laps').textContent = t('top.laps', { count: LAPS }); };
 $('b-laps').onclick = () => { if (!roomGuest()) { changeLaps(); showLaps(); } };
 showLaps();
+onLanguageChange(checkControllers);
 $('b-pause').onclick = () => pause();
 $('b-resume').onclick = () => pause();
 $('b-play').onclick = () => confirmHero();

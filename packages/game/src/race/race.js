@@ -1,3 +1,4 @@
+import { onLanguageChange, t } from '../i18n/i18n.js';
 import { closeTopBar } from '../ui/top-bar.js';
 import * as THREE from 'three';
 import { CHARACTERS } from '../heroes.js';
@@ -48,6 +49,17 @@ export function reset() {
 // This device's players against rivals drawn from the characters nobody picked.
 const localGrid = () => buildGrid(race.chosen.slice(0, PLAYERS).map((character, seat) => ({ character, seat, driver: 'local' })), CHARACTERS.length, KARTS);
 
+function labelHud(k) {
+  const tag = k.hud.querySelector('.player-tag');
+  if (tag) tag.textContent = t('common.player', { player: k.slot + 1 });
+  k.hud.querySelector('.arrival h2').textContent = t('race.finished');
+}
+
+onLanguageChange(() => {
+  race.locals.forEach(labelHud);
+  $('live-ranking')?.setAttribute('aria-label', t('race.ranking'));
+});
+
 // The grid lists the karts by id. The driver of each is as in newKart, and people have a seat on their device.
 export function startRace(grid) {
   if (race.hasUpdate && !race.inRoom) return location.reload();
@@ -67,9 +79,11 @@ export function startRace(grid) {
     if (PLAYERS > 1 && !race.online) createNameTag(k);
     k.hud = document.createElement('div');
     k.hud.className = 'hud';
-    k.hud.innerHTML = '<div class="place"></div><div class="info">' + (PLAYERS > 1 ? `<span class="player-tag">Jogador ${seat + 1}</span>` : '') + '<span class="lap"></span></div><div class="power" role="img" aria-label="Sem poder"></div><div class="danger" role="img" hidden></div><div class="arrival"><h2>Fim da corrida!</h2><p role="status"></p></div>';
+    k.hud.innerHTML = '<div class="place"></div><div class="info">' + (PLAYERS > 1 ? '<span class="player-tag"></span>' : '') + '<span class="lap"></span></div><div class="power" role="img"></div><div class="danger" role="img" hidden></div><div class="arrival"><h2></h2><p role="status"></p></div>';
     [, , k.powerIcon, k.danger] = k.hud.children;
     k.arrivalPlace = k.hud.querySelector('.arrival p');
+    labelHud(k);
+    k.powerIcon.setAttribute('aria-label', t('race.noPower'));
     $('huds').append(k.hud);
     race.locals.push(k);
   }
@@ -82,7 +96,7 @@ export function startRace(grid) {
     const ranking = document.createElement('ol');
     ranking.className = 'player-list';
     ranking.id = 'live-ranking';
-    ranking.setAttribute('aria-label', 'Posições dos jogadores');
+    ranking.setAttribute('aria-label', t('race.ranking'));
     $('huds').append(ranking);
   }
   // In duo, the players share one minimap in the middle of the screen.

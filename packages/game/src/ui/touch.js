@@ -1,5 +1,6 @@
 // The top button switches touch steering between on-screen arrows and tilting the device like a wheel.
 // On a desktop, the button just shows or hides the touch controls.
+import { onLanguageChange, t } from '../i18n/i18n.js';
 import * as C from '../controls.js';
 import { $, isApple } from '../util.js';
 import { enableSensor, useTilt } from '../tilt.js';
@@ -16,13 +17,13 @@ const ICONS = {
 // Android does not prompt. If a browser such as Brave blocks the sensor by default, players must enable it in settings.
 // Browsers do not always report a block, so use the same instructions when readings never arrive.
 const UNLOCK = {
-  title: navigator.brave ? 'O Brave bloqueou o sensor de virar' : 'O navegador bloqueou o sensor de virar',
-  steps: [`Abra o menu ${navigator.brave ? 'do Brave' : '⋮ do navegador'} e toque em Configurações`, 'Toque em Configurações do site', 'Toque em Sensores de movimento e permita', 'Volte ao jogo e toque em Tentar de novo'],
+  title: navigator.brave ? 'sensor.braveBlocked' : 'sensor.browserBlocked',
+  steps: [navigator.brave ? 'sensor.braveMenu' : 'sensor.browserMenu', 'sensor.siteSettings', 'sensor.allowMotion', 'sensor.backAndRetry'],
 };
 const SENSOR_ERRORS = {
-  insecureContext: { title: 'Aqui não dá para virar o aparelho', steps: ['Abra o jogo pelo endereço da internet, que começa com https'], noRetry: true },
-  denied: isApple ? { title: 'O aparelho não deixou usar o sensor', steps: ['Toque em Tentar de novo e depois em Permitir', 'Se ele não perguntar, feche o navegador e abra o jogo outra vez'] } : UNLOCK,
-  unavailable: isApple ? { title: 'Este aparelho não tem o sensor de virar', steps: [], noRetry: true } : UNLOCK,
+  insecureContext: { title: 'sensor.insecure', steps: ['sensor.openSecure'], noRetry: true },
+  denied: isApple ? { title: 'sensor.denied', steps: ['sensor.retryAndAllow', 'sensor.reopen'] } : UNLOCK,
+  unavailable: isApple ? { title: 'sensor.unavailable', steps: [], noRetry: true } : UNLOCK,
 };
 
 const savedValue = localStorage.getItem('touch');
@@ -45,11 +46,10 @@ function updateOverlays() {
 }
 function showSensorError() {
   const { title, steps, noRetry } = SENSOR_ERRORS[errorReason];
-  $('no-sensor').querySelector('h2').textContent = title;
-  $('no-sensor').querySelector('ol').replaceChildren(...steps.map((p) => Object.assign(document.createElement('li'), { textContent: p })));
+  $('no-sensor').querySelector('h2').textContent = t(title);
+  $('no-sensor').querySelector('ol').replaceChildren(...steps.map((p) => Object.assign(document.createElement('li'), { textContent: t(p) })));
   $('no-sensor').classList.toggle('single-item', steps.length < 2);
   $('b-retry').hidden = !!noRetry;
-  $('screen-hint').hidden = true;
 }
 // Controller and keyboard players can hide the on-screen controls.
 export function showTouch() {
@@ -59,10 +59,18 @@ export function showTouch() {
   const b = $('b-touch');
   b.innerHTML = ICONS[mode] ?? ICONS.touch;
   b.setAttribute('aria-pressed', mode !== 'none');
-  b.setAttribute('aria-label', mode === 'tilt' ? 'Dirigir virando o aparelho' : 'Dirigir com os botões da tela');
+  labelTouchButton();
   lockLandscape();
   updateOverlays();
 }
+function labelTouchButton() {
+  $('b-touch').setAttribute('aria-label', mode === 'tilt' ? t('touch.steerByTilting') : t('touch.steerByTouch'));
+}
+onLanguageChange(() => {
+  labelTouchButton();
+  if (errorReason) showSensorError();
+});
+
 function setTouchMode(nextMode) {
   mode = nextMode;
   errorReason = '';
@@ -76,7 +84,10 @@ async function trySensor() {
   const reason = await enableSensor();
   requesting = false;
   errorReason = tilting() ? reason : '';
-  if (errorReason) showSensorError();
+  if (errorReason) {
+    showSensorError();
+    $('screen-hint').hidden = true;
+  }
   updateOverlays();
 }
 const requestSensor = () => { if (!errorReason && tilting()) trySensor(); };
@@ -86,7 +97,7 @@ export function initTouchToggle(onPortrait) {
   $('b-touch').onclick = () => {
     if (!canTilt) return setTouchMode(mode === 'none' ? 'touch' : 'none');
     setTouchMode(mode === 'touch' ? 'tilt' : 'touch');
-    if (mode === 'tilt') showHint('Segure o aparelho como um volante e vire para os lados.');
+    if (mode === 'tilt') showHint('touch.tiltHint');
   };
   $('b-tilt').onclick = $('b-arrows').onclick = () => setTouchMode('touch');
   // Retry immediately to keep the race. If that fails, reload because the new permission may only apply on a fresh page.

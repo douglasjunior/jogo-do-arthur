@@ -39,7 +39,7 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
   const ctx = { group, addMesh, trackToWorld, place, release, point, hear };
   const boxes = createBoxes(ctx), strands = createWebStrands(ctx), sparkles = createCometGlow(ctx);
   const rockets = createRockets(ctx), bubbles = createBubbles(ctx), orbits = createOrbitEffects(ctx);
-  const hud = createHud(ctx, button, reverseLaunchButton, karts);
+  const hud = createHud(ctx, button, reverseLaunchButton, karts, powers);
   const items = new Map(), audibleMissiles = new Set(), losses = new Set(), flightFins = new Map();
   const trails = new Map();
   let activeVisuals = [], lastEffectTime = 0;

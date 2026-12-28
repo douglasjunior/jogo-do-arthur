@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from '@rstest/core';
+import { t } from '../src/i18n/i18n.js';
 import { showIcon } from '../src/powers/effects/icons.js';
 import { BIG_JUMP, CELEBRATION_DURATION, HOP } from '../src/powers/transformations.js';
 import { initialPowers, loadPowerRules } from './power-fixture.js';
@@ -171,15 +172,16 @@ describe('orbit', () => {
   });
 });
 
-it.each([['boomerang3', 'Bumerangue triplo'], ['missile3', 'Míssil triplo']])('should draw the remaining %s uses and label them', (kind, name) => {
+it.each(['boomerang3', 'missile3'])('should draw the remaining %s uses and label them', (kind) => {
+  const power = t(`powers.${kind}`);
   const attributes = {};
   const icon = { dataset: {}, setAttribute(key, value) { attributes[key] = value; } };
   showIcon(icon, kind, 2);
   expect(icon.innerHTML.match(/<g /g)).toHaveLength(2);
-  expect(attributes['aria-label']).toBe(name + ', 2 usos');
+  expect(attributes['aria-label']).toBe(t('race.powerUses', { power, count: 2 }));
   showIcon(icon, kind, 1);
   expect(icon.innerHTML.match(/<g /g)).toHaveLength(1);
-  expect(attributes['aria-label']).toBe(name + ', 1 uso');
+  expect(attributes['aria-label']).toBe(t('race.powerUses', { power, count: 1 }));
 });
 
 describe('boomerang against the wall', () => {

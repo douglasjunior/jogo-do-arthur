@@ -8,6 +8,8 @@ Um jogo de kart em 3D que eu fiz junto com o meu filho, o Arthur. Todas as ideia
 
 Roda direto no navegador, sem instalar nada: computador, iPad, iPhone, tablet ou celular Android.
 
+Disponível em português, inglês e espanhol.
+
 ![Escolha de personagem](docs/screenshots/character-selection.jpg)
 
 ## Os personagens

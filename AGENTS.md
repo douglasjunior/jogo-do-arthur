@@ -11,13 +11,13 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 - A character has a name, an appearance, and a kart. Heroes have speed and acceleration ratings from 1 to 5 that add up to 8.
 - The game should run well on iPad, phones, and computers, with touch, keyboard, mouse, or controller, in solo and two-player split screen.
 - Touch players can steer with an on-screen analog stick or tilt the device like a steering wheel. Phones play only in landscape, menus included, and tilt steering needs landscape on tablets too. In portrait, the game pauses and asks the player to rotate the device.
-- Keep the game's Brazilian Portuguese text short and easy for a child to understand.
+- The game supports Brazilian Portuguese, US English, and Spanish from Spain. The flag on the home screen cycles through the languages and saves the choice on the device. Before a choice, the game uses the first supported browser language or falls back to English. Keep all three versions short and easy for a child to understand.
 
 ## Code
 
 - **Quality comes before compatibility with older versions.** Rewrite what needs rewriting instead of patching around it. Breaking changes are fine, saved data and online messages included.
 - The game uses plain JavaScript modules, bundled by Rsbuild (`packages/game/rsbuild.config.js`) for both development and publishing. Its only runtime dependency is Three.js. Prefer the tools of the `agent-remote-control` project when a new one is needed.
-- Use English throughout the repository. The README and everything the player reads or hears from a screen reader stay in Brazilian Portuguese. Write commit messages in English using Conventional Commits.
+- Use English throughout the repository. Player-facing text and accessibility labels live in the three dictionaries in `src/i18n/`. The README, page sharing metadata, and web app manifest stay in Brazilian Portuguese. Write commit messages in English using Conventional Commits.
 - Comments explain why and describe the code as it works today. Keep change history out of comments.
 - Code generates the models, paintwork, music, and sounds. The game loads no external image or audio files. The only image files are the logo and the app icons in `public/brand/`, also drawn by code, and the cover shown when the page is shared.
 - The pnpm monorepo has two packages: `packages/game` (the browser game) and `packages/server` (the online room server). The game paths below are relative to `packages/game`.
@@ -26,7 +26,8 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | Path | Contents |
 |---|---|
 | `public/brand/`, `public/manifest.webmanifest` | The logo, which takes the place of the game's name on every screen, and what a device needs to install the game |
-| `src/heroes.js` | Heroes and bots, including names, ratings, and colors |
+| `src/heroes.js` | Heroes and bots, including stable English IDs, ratings, and colors |
+| `src/i18n/` | Portuguese, English, and Spanish dictionaries, locale-aware formatting, and live language changes for HTML and game screens |
 | `src/analytics.js` | How many people are playing, sent to the Firebase project `karthur-80225` (see [Analytics](#analytics)) |
 | `src/controls.js`, `src/tilt.js` | Keyboard, mouse, controller, touch, and tilt sensor |
 | `src/rumble.js` | Vibration, with every strength in one table: what happens to the kart (hits, bumps, the wall, powers, and strikes) and, softer, what lasts (curb, skid, grass, air, turbo, and the comet heartbeat). The curb is stronger than the grass. The controller in use vibrates, or the device itself when there is none. Safari never vibrates the device, and a shared screen does not vibrate because both players would feel it |
@@ -41,7 +42,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/race/grid.js` | Kart counts, start positions and the draw of the rivals |
 | `src/race/snapshot.js` | Capturing and restoring race state |
 | `src/net/` | Room WebSocket client (`room.js`), WebRTC links (`link.js`, `path.js`), clock sync (`clock.js`), session (`session.js`), full-state encoding (`messages.js`), and the online race (see [Online race](#online-race)) |
-| `test/` | Rstest unit specs for networking, power rules, and the race grid (not published to GitHub Pages) |
+| `test/` | Rstest unit specs for localization, networking, power rules, and the race grid (not published to GitHub Pages) |
 | `src/powers/` | Power rules, draws, and track items |
 | `src/powers/effects/` | Meshes, sparks, sounds, icons, and power warnings |
 | `src/sound/` | Engine sounds, effects, and music |
@@ -62,12 +63,12 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 
 ## Visual identity
 
-**Each hero may come from a different universe. What makes them one cast is how they are made.** The Aventureiro is all blocks, the Dinoboy wears a costume, and Arthur and Chester have detailed faces. These differences are wanted, so never flatten them to make everyone alike.
+**Each hero may come from a different universe. What makes them one cast is how they are made.** The Adventurer is all blocks, the Dinoboy wears a costume, and Arthur and Chester have detailed faces. These differences are wanted, so never flatten them to make everyone alike.
 
 What every hero and kart shares:
 
 - **Toy proportions.** The head is about half of a standing hero's height, and the hero sits high enough for the face to show over the wheel.
-- **Chunky parts.** Shapes are thick, with rounded edges (soft-edged cubes for the Aventureiro). Nothing is paper-thin, and every part touches what holds it up.
+- **Chunky parts.** Shapes are thick, with rounded edges (soft-edged cubes for the Adventurer). Nothing is paper-thin, and every part touches what holds it up.
 - **Clean, vivid colors.** Three or four main colors per hero. Skin and clothes stay plain, and patterns go on the kart. The hero stands out from the kart behind them.
 - **The same finish.** Same materials, same light and a similar amount of detail. A detail too small to see from the race camera is left out.
 - **Living eyes.** Eyes have a highlight, and the expression reads from a distance.
@@ -97,13 +98,13 @@ Each kart has an `id` from 0 to one less than the grid size and three roles. Cho
 
 ## Online race
 
-The first window (`src/ui/entry.js`) asks whether to play alone, as a duo or online. It opens by itself on a device's first visit, unless the address has a room code, and from the “Jogar com amigos” button of the hero menu. In a room, that button says “Sala” and opens the room window (`src/ui/online.js`) directly. A device connects only when a player creates or joins a room. A room holds as many players as its chosen kart count, with one or two per device: a device enters with the players it has, so a pair chooses “Em dupla” first. Share the room link to open the window with the code from `?sala=CODE` already filled in. `race.online` holds the race in progress and is null offline, and `race.inRoom` says whether this device is in a room.
+The first window (`src/ui/entry.js`) asks whether to play alone, as a duo or online. It opens by itself on a device's first visit, unless the address has a room code, and from the “Play with friends” button of the hero menu. In a room, that button says “Room” and opens the room window (`src/ui/online.js`) directly. A device connects only when a player creates or joins a room. A room holds as many players as its chosen kart count, with one or two per device: a device enters with the players it has, so a pair chooses “Two players” first. Share the room link to open the window with the code from `?sala=CODE` already filled in. `race.online` holds the race in progress and is null offline, and `race.inRoom` says whether this device is in a room.
 
 - The creator chooses the room’s kart count once. The track screen displays that count locked for everyone. The room host chooses the laps and track, advances from the results to the podium, and decides whether to replay or return to the heroes. Guests watch the host's selection live on the same track screen, without being able to change it, and can go back to change heroes, which takes their confirmation back. The hero menu shows everyone's choices, and each device keeps its saved lap and kart counts. Every online start grid must match the count in `room.state`, including after rejoin, host handover or replay.
 - While a device is in a room, its address holds `?sala=CODE` and the tab keeps its seat (`room-seat.js`), so reloading the page brings the same device back, even in the middle of a race. A closing page sends `page.closing`, and the server holds its seat for 30 seconds. Each reload raises the device's `page` in `room.state`, and the others open a new connection to it. A host that reloads during a race hands it over first; elsewhere it stays the host, in a new epoch.
-- Everyone in the room confirms with “Pronto!”, and the hero list shows a check on each person who did. The track screen opens by itself for everyone once all connected people are ready, and a race cannot start while someone is not. Changing heroes takes the confirmation back. A replay from the podium starts right away.
+- Everyone in the room confirms with “Ready!”, and the hero list shows a check on each person who did. The track screen opens by itself for everyone once all connected people are ready, and a race cannot start while someone is not. Changing heroes takes the confirmation back. A replay from the podium starts right away.
 - The host repeats the current screen with the server's host epoch and a revision. Guests follow it, including after reconnection, and the next host can take over the results or podium. A guest can leave from the podium, and returns to the menu if the results screen loses its host.
-- People are told apart by their character's face and name, in the hero list, the live ranking, and the tag above each person's kart. The room window shows two rows of places, with three columns for six karts and five for ten. Each place shows a face and a note or the ping. The ping (`src/ui/ping.js`) also shows in the hero list and the live ranking, beside everyone who is on another device. It is the round trip between that device and this one. Everyone in a room has a different character: the arrows skip the ones already taken, and when two devices arrive with the same one, the later device moves to a free one and says so. In duo, "Jogador 1" and "Jogador 2" are the two players of this device.
+- People are told apart by their character's face and name, in the hero list, the live ranking, and the tag above each person's kart. The room window shows two rows of places, with three columns for six karts and five for ten. Each place shows a face and a note or the ping. The ping (`src/ui/ping.js`) also shows in the hero list and the live ranking, beside everyone who is on another device. It is the round trip between that device and this one. Everyone in a room has a different character: the arrows skip the ones already taken, and when two devices arrive with the same one, the later device moves to a free one and says so. In duo, "Player 1" and "Player 2" are the two players of this device.
 - **Each device simulates the karts played on it.** The host also simulates the rivals and decides the green light, the finishing order, and the end. The race host follows the room server's elected device and epoch. The original host in the room screen identifies the start so an election never reloads the track.
 - Devices send their karts 30 times per second, and the host sends all karts 20 times per second (`motion-codec.js`, `state` channel). Rare messages use the `events` channel (`race-events.js`). Everything is validated on arrival, because one broken device must not stop the race for the others.
 - The race host runs all 13 powers, including draws, item collisions and hits between two remote karts. Only karts it drives as bots use powers automatically. A paused guest's bot just drives.
@@ -117,7 +118,7 @@ The first window (`src/ui/entry.js`) asks whether to play alone, as a duo or onl
 - A dropped link loses messages, so the news that decides a race (ready, green light, finish, and results) is repeated every second until the other side shows that it arrived.
 - From the pause panel, the host can end the race and take everyone back to the character selection, still in the room. A guest can only leave the room.
 - A player's pause leaves the world running with a bot at the wheel. A host going into the background requests `host.handover` immediately and pauses locally.
-- A guest freezes after 1.5 s without the host. The host freezes after 1.5 s without any of the other online racing devices, unless alone. The race clock, physics and engines stop behind “Tentando reconectar…”. Sleep does not count as silence, but a host that slept for 1.5 s stops and asks the guests where they are before going on, and states older than 1 s are ignored. Guests send `host.missing` with the current epoch after 4 s and every 2 s thereafter. After 30 s without recovery or election, or on losing the room, the device returns to the menu.
+- A guest freezes after 1.5 s without the host. The host freezes after 1.5 s without any of the other online racing devices, unless alone. The race clock, physics and engines stop behind “Trying to reconnect…”. Sleep does not count as silence, but a host that slept for 1.5 s stops and asks the guests where they are before going on, and states older than 1 s are ignored. Guests send `host.missing` with the current epoch after 4 s and every 2 s thereafter. After 30 s without recovery or election, or on losing the room, the device returns to the menu.
 - `race-packet.js` wraps all race traffic with the race number, election epoch and recovery round. The host sends a reliable full backup every second and at crossings, including control numbers and double-precision finish times. Guests feed backup samples through the motion and power predictors. The successor keeps their newer state and restores the rivals' decisions and finish book.
 - `race-recovery.js` coordinates the stop and restart. The returning or newly elected host waits up to 3 s for the online participants to acknowledge, then sends the full state and a restart time 1 s ahead. It moves the green light by the stopped interval and repeats `resume` until acknowledged. Late devices catch up from current state. After results, the room screen carries the standings.
 - Devices on different versions of the game do not race together. Each publish gives `GAME_VERSION` (`src/version.js`) a new number, and the room uses the newest one that entered it. A device on another version counts as away (`updating`). One that is behind reloads itself on the hero menu, after the race and the podium, and keeps its seat (`game-update.js`). Someone who arrives with an older version reloads first, and so does someone who tries to create a room with a version older than the one on the site, which each build writes in `version.json`.
@@ -169,7 +170,7 @@ Track definitions live in `src/world/tracks.js`. Layout calculations live in `sr
 - Where the road crosses over itself, the height difference must leave room for the tunnel. At the North Pole, each loop rises or falls by one level.
 - Surfaces that nearly overlap flicker as the camera moves. Give them enough separation.
 - Use generators (`yield`) to build the world in chunks without freezing the screen. Keep each chunk to a few milliseconds.
-- Circuito Gamer runs on a motherboard. One material (`computerMaterial` in `motherboard-kit.js`) draws every part, and each piece picks its finish: plastic, metal, lamp or the rainbow that crosses the whole computer.
+- Gamer Circuit runs on a motherboard. One material (`computerMaterial` in `motherboard-kit.js`) draws every part, and each piece picks its finish: plastic, metal, lamp or the rainbow that crosses the whole computer.
 
 ## Music
 
@@ -182,10 +183,14 @@ Track definitions live in `src/world/tracks.js`. Layout calculations live in `sr
 - `arrival` plays from when everyone on the device has finished until the podium, whatever their places. The sound of crossing the line ends on the chord that leads into it.
 - Keep the songs at the same loudness so the effects remain audible. Adjust `volume` by comparing frequencies above 350 Hz. Tablet and phone speakers reproduce little bass, so music with more treble sounds much louder.
 
+## Adding a hero
+
+Give the hero a stable English camelCase `id` in `src/heroes.js`. Add its name under that ID in the `heroes` section of each dictionary in `src/i18n/`, even when the name is the same in all three languages. Keep the same roster order for online play.
+
 ## Adding a track
 
 1. Draw the layout as a function or list of points in `src/world/layouts.js`. Check that the road fits without touching itself where it should stay separate. Keep the drawing's shape, and give the lap more `length` if its curves get tighter than a radius of about 25 m.
-2. Add the track to `TRACKS` with its own `grass` settings.
+2. Add the track to `TRACKS` with its own `grass` settings and give its ID a name under `tracks.names` in all three dictionaries in `src/i18n/`.
 3. Create its theme in `src/world/themes/` and its music in `src/sound/tracks/`.
 4. Set the loading-screen colors and the `--world` color behind the map on its card in `style.css`.
 5. Add the screenshot and description to the README.

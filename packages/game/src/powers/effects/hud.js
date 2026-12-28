@@ -1,12 +1,14 @@
+import { onLanguageChange, t } from '../../i18n/i18n.js';
 import { sounds } from '../../sound/sound.js';
 import { DEFAULT_AIM } from '../types.js';
 import { GOLDEN_TURBO_DURATION, powersForPlace } from '../powers.js';
 import { comingFromBehind } from '../boomerang.js';
 import { showIcon } from './icons.js';
-import { updateThreatWarning } from './danger.js';
+import { labelThreat, updateThreatWarning } from './danger.js';
 
-export function createHud(ctx, button, reverseLaunchButton, karts) {
+export function createHud(ctx, button, reverseLaunchButton, karts, powers) {
   const pulses = new Map(), falling = new Set();
+  let touchKart, touchActive, touchTime;
 
   const goldenCharge = (k, time) => k?.goldenTurboUntil ? Math.max(0, (k.goldenTurboUntil - time) / GOLDEN_TURBO_DURATION) : 1;
 
@@ -34,12 +36,14 @@ export function createHud(ctx, button, reverseLaunchButton, karts) {
     const icon = k.powerIcon.cloneNode(true);
     falling.add(icon);
     icon.classList.add('lost');
+    icon.setAttribute('aria-hidden', 'true');
     icon.style.left = `${k.powerIcon.offsetLeft}px`;
     icon.style.top = `${k.powerIcon.offsetTop}px`;
     icon.onanimationend = () => { icon.remove(); falling.delete(icon); };
     k.hud.append(icon);
   }
   function showTouch(k, active, time) {
+    touchKart = k; touchActive = active; touchTime = time;
     const kind = active && k?.driver === 'local' ? displayedPower(k, time) : '';
     button.hidden = !kind;
     showIcon(button, kind, k?.drawUntil ? 3 : k?.uses, goldenCharge(k, time), true);
@@ -49,7 +53,7 @@ export function createHud(ctx, button, reverseLaunchButton, karts) {
     button.classList.toggle('split', !!normal);
     if (!normal) return;
     reverseLaunchButton.dataset.action = normal > 0 ? 'backward' : 'forward';
-    reverseLaunchButton.setAttribute('aria-label', normal > 0 ? 'Lançar para trás' : 'Lançar para frente');
+    reverseLaunchButton.setAttribute('aria-label', normal > 0 ? t('controls.launchBack') : t('controls.launchForward'));
   }
   function reset(raceOver) {
     if (!raceOver) return;
@@ -58,6 +62,16 @@ export function createHud(ctx, button, reverseLaunchButton, karts) {
     falling.clear();
     showTouch();
   }
+
+  onLanguageChange(() => {
+    const { time } = powers();
+    for (const k of karts()) {
+      if (!k.local) continue;
+      showIcon(k.powerIcon, displayedPower(k, time), k.drawUntil ? 3 : k.uses, goldenCharge(k, time));
+      labelThreat(k.danger);
+    }
+    showTouch(touchKart, touchActive, touchTime);
+  });
 
   return { updateHud, showLostPower, showTouch, removeEffect: (k) => pulses.delete(k), reset };
 }

@@ -1,6 +1,7 @@
 // Combines keyboard, mouse, gamepad, touch, and tilt into one input per player.
 //   { side: -1..1, throttle, brake, power, aim }
 // Aim is 1 to launch forward, -1 backward, or 0 for the power's default direction.
+import { t } from './i18n/i18n.js';
 import { tiltSteering } from './tilt.js';
 
 const keys = new Set(), pressedThisFrame = new Set();
@@ -142,8 +143,8 @@ function connectedControllers() {
 }
 export const hasController = () => connectedControllers().length > 0;
 export const devices = () => [
-  ...connectedControllers().map((g, i) => ({ id: g.index, kind: 'controller', name: `Controle ${i + 1}` })),
-  ...(keyboardDetected ? [{ id: 'keyboard', kind: 'keyboard', name: 'Teclado' }] : []),
+  ...connectedControllers().map((g, i) => ({ id: g.index, kind: 'controller', name: t('controls.controller', { controller: i + 1 }) })),
+  ...(keyboardDetected ? [{ id: 'keyboard', kind: 'keyboard', name: t('controls.keyboard') }] : []),
 ];
 // Returns the player without a controller or -1. A button press lets an unassigned controller take over.
 export function playerWithoutController() {

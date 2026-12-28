@@ -1,5 +1,6 @@
 // The fullscreen button gives an alternative on browsers that disallow fullscreen, such as on iPhone.
 // Hide the button only if the game already launched without browser bars from the Home Screen.
+import { onLanguageChange, t } from '../i18n/i18n.js';
 import { $, isApple } from '../util.js';
 
 const doc = document, root = doc.documentElement;
@@ -7,13 +8,17 @@ const request = root.requestFullscreen ?? root.webkitRequestFullscreen;
 const leave = doc.exitFullscreen ?? doc.webkitExitFullscreen;
 const fullscreen = () => !!(doc.fullscreenElement ?? doc.webkitFullscreenElement);
 
-let hideHint = 0;
-const showInstructions = () => showHint(isApple
-  ? 'Para jogar em tela inteira: abra no Safari, toque em Compartilhar e em “Adicionar à Tela de Início”. Depois abra o jogo pelo ícone.'
-  : 'Este navegador não deixou abrir em tela inteira. Tente abrir o jogo no Chrome.');
-export function showHint(text) {
+let hideHint = 0, hintKey, hintValues;
+const showInstructions = () => showHint(isApple ? 'fullscreen.appleHint' : 'fullscreen.browserHint');
+function renderHint() {
+  const values = typeof hintValues === 'function' ? hintValues() : hintValues;
+  $('screen-hint').textContent = t(hintKey, values);
+}
+export function showHint(key, values) {
+  hintKey = key;
+  hintValues = values;
   const d = $('screen-hint');
-  d.textContent = text;
+  renderHint();
   d.hidden = false;
   clearTimeout(hideHint);
   hideHint = setTimeout(() => { d.hidden = true; }, 9000);
@@ -32,8 +37,13 @@ async function toggleFullscreen() {
 function update() {
   const b = $('b-fullscreen');
   b.classList.toggle('fullscreen', fullscreen());
-  b.setAttribute('aria-label', fullscreen() ? 'Sair da tela inteira' : 'Tela inteira');
+  b.setAttribute('aria-label', fullscreen() ? t('fullscreen.exit') : t('fullscreen.enter'));
 }
+onLanguageChange(() => {
+  update();
+  if (!$('screen-hint').hidden) renderHint();
+});
+
 export function initFullscreen() {
   const isStandalone = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
   $('b-fullscreen').hidden = !!isStandalone;

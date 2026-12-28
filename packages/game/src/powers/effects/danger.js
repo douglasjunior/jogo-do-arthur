@@ -1,8 +1,8 @@
 // The warning behind the kart at the bottom of the screen shows what is coming and from which side.
+import { t } from '../../i18n/i18n.js';
 import * as P from '../../world/track.js';
 import { sounds } from '../../sound/sound.js';
 import { ICONS } from './icons.js';
-import { NAMES } from '../types.js';
 import { immune } from '../transformations.js';
 
 const RANGE = 55; // How far away a dangerous rival can trigger a warning.
@@ -23,6 +23,11 @@ function findThreat(k, karts, missiles, boomerang) {
   return worst;
 }
 
+export function labelThreat(el) {
+  if (!el.dataset.kind) return;
+  el.setAttribute('aria-label', t('race.threat', { power: t(`powers.${el.dataset.kind}`) }));
+}
+
 export function updateThreatWarning(k, karts, missiles, boomerang, dt, pulse) {
   const el = k.danger, threat = findThreat(k, karts, missiles, boomerang);
   el.hidden = !threat;
@@ -31,7 +36,7 @@ export function updateThreatWarning(k, karts, missiles, boomerang, dt, pulse) {
   if (el.dataset.kind !== threat.kind) {
     el.dataset.kind = threat.kind;
     el.innerHTML = `<i></i>${ICONS[threat.kind]}`;
-    el.setAttribute('aria-label', `Cuidado: ${NAMES[threat.kind]} vindo atrás`);
+    labelThreat(el);
   }
   // As the threat approaches, the warning gets bigger and pulses faster.
   pulse += dt / (0.16 + (1 - near) * 0.6);

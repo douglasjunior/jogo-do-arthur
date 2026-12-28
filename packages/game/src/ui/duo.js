@@ -1,5 +1,6 @@
 // Duo setup lists the connected controllers and keyboard and lets players assign them.
 // Players can move a device by steering on it, dragging its card, or tapping the card.
+import { language, onLanguageChange, t } from '../i18n/i18n.js';
 import * as C from '../controls.js';
 import { $ } from '../util.js';
 import { ICONS } from './help.js';
@@ -36,7 +37,7 @@ function card({ id, kind, name }) {
   const el = document.createElement('button');
   el.className = 'device';
   el.dataset.id = id;
-  el.setAttribute('aria-label', `${name}: trocar de jogador`);
+  el.setAttribute('aria-label', t('duo.swapDevice', { device: name }));
   el.innerHTML = `<span class="arrow">◀</span><span class="diagram">${ICONS[kind]}<b>${name}</b></span><span class="arrow">▶</span>`;
   el.onpointerdown = (e) => { dragging = { id, el, x: e.clientX, dragOffset: 0 }; el.setPointerCapture(e.pointerId); };
   el.onpointermove = (e) => {
@@ -61,12 +62,12 @@ export function updateDuo() {
   if (!duoOpen() || dragging) return;
   const devices = C.devices();
   refreshAssignments(devices);
-  const viewKey = JSON.stringify([devices, places]);
+  const viewKey = JSON.stringify([language, devices, places]);
   if (viewKey !== lastRendered) {
     lastRendered = viewKey;
     places.forEach((id, j) => {
       const a = devices.find((x) => x.id === id);
-      $(`slot-${j + 1}`).replaceChildren(a ? card(a) : 'Aperte um botão para entrar');
+      $(`slot-${j + 1}`).replaceChildren(a ? card(a) : t('duo.pressToJoin'));
     });
     $('duo-reserve').replaceChildren(...devices.filter((a) => !places.includes(a.id)).map(card));
     $('duo-warning').hidden = duoReady();
@@ -75,6 +76,8 @@ export function updateDuo() {
   for (const el of $('duo').querySelectorAll('.device'))
     el.classList.toggle('moving', performance.now() - (lastMovedAt.get(el.dataset.id) ?? -PULSE) < PULSE);
 }
+
+onLanguageChange(updateDuo);
 
 // The optional callback runs when the setup closes and says whether the players decided or just went back.
 export function openDuo(closed = null) {

@@ -1,9 +1,3 @@
-export const NAMES = {
-  missile: 'Míssil', missile3: 'Míssil triplo', boomerang: 'Bumerangue', boomerang3: 'Bumerangue triplo',
-  web: 'Teia', trap: 'Caixa falsa', turbo: 'Turbo', turbo3: 'Turbo triplo', goldenTurbo: 'Turbo dourado',
-  giant: 'Gigante', comet: 'Cometa', rocket: 'Foguete', shield: 'Escudo',
-};
-
 // Weaker and defensive powers favor the front, while stronger ones help karts catch up.
 const WEIGHTS_BY_PLACE = {
   missile: [10, 24, 20, 14, 8, 4],
@@ -35,4 +29,8 @@ export const hasOrbit = (k) => k.orbitStartedAt !== undefined && !orbitInterrupt
 // Powers that can launch either way and their default directions.
 export const DEFAULT_AIM = { missile: 1, missile3: 1, boomerang: 1, boomerang3: 1, web: -1, trap: -1 };
 
-export const TYPES = Object.keys(NAMES);
+// This order is part of the online byte format.
+export const TYPES = [
+  'missile', 'missile3', 'boomerang', 'boomerang3', 'web', 'trap', 'turbo', 'turbo3', 'goldenTurbo',
+  'giant', 'comet', 'rocket', 'shield',
+];

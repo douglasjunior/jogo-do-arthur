@@ -1,4 +1,5 @@
 // Start lights, countdown, and a launch boost for accelerating just as the light turns green.
+import { number, onLanguageChange, t } from '../i18n/i18n.js';
 import * as C from '../controls.js';
 import * as S from '../sound/sound.js';
 import { $ } from '../util.js';
@@ -14,10 +15,17 @@ const LIGHTS = { 3: 'red', 2: 'red yellow', 1: 'yellow', 0: 'green' };
 
 const boosted = new Set(); // Rivals whose launch boost was already heard.
 
+let displayed = 3;
+function showNumber() {
+  $('number').textContent = displayed ? number(displayed) : t('race.go');
+}
+onLanguageChange(showNumber);
+
 function show(n) {
   $('countdown').hidden = false;
   $('start-lights').className = LIGHTS[n];
-  $('number').textContent = n || 'Já!';
+  displayed = n;
+  showNumber();
 }
 
 export function prepareCountdown() {

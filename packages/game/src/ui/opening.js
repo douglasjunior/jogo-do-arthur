@@ -1,5 +1,6 @@
 // The opening of the game: the wheel of the logo arrives from the left, each letter jumps out as it passes, and then the sky opens
 // like a circle while the logo flies to its place on the screen behind.
+import { onLanguageChange, t } from '../i18n/i18n.js';
 import { $, limit } from '../util.js';
 import * as S from '../sound/sound.js';
 
@@ -161,10 +162,14 @@ function drawCurtain(t, place) {
 }
 
 // The first press may only be what the browser needs to let the sound out, so it takes a second one to go straight to the game.
-const HINTS = { touch: 'Toque de novo para pular', mouse: 'Clique de novo para pular', keyboard: 'Aperte Enter para pular', controller: 'Aperte A para pular' };
+let hintDevice = 'touch';
+const HINT_DEVICES = ['touch', 'mouse', 'keyboard', 'controller'];
+const renderHint = () => { hint.textContent = t(`opening.${hintDevice}`); };
+onLanguageChange(renderHint);
 function press(device) {
   if (phase !== 'arriving' && phase !== 'waiting') return;
-  hint.textContent = HINTS[device] ?? HINTS.touch;
+  hintDevice = HINT_DEVICES.includes(device) ? device : 'touch';
+  renderHint();
   hint.hidden = false;
   if (warned) skip();
   warned = true;

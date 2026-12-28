@@ -1,3 +1,4 @@
+import { onLanguageChange, t } from '../i18n/i18n.js';
 import { HEROES, CHARACTERS } from '../heroes.js';
 import { createKart } from '../kart/kart.js';
 import { $, PLAYERS } from '../util.js';
@@ -23,7 +24,7 @@ function savedHero(j) {
 race.chosen = [savedHero(0), savedHero(1)];
 
 // Rating bars from 1 to 5.
-const bar = (name, note) => `<span>${name}</span><i role="img" aria-label="${note} de 5">${[1, 2, 3, 4, 5].map((n) => `<b class="${n <= note ? 'full' : ''}"></b>`).join('')}</i>`;
+const bar = (name, note) => `<span>${name}</span><i role="img" aria-label="${t('menu.rating', { rating: note })}">${[1, 2, 3, 4, 5].map((n) => `<b class="${n <= note ? 'full' : ''}"></b>`).join('')}</i>`;
 
 // Player two's HTML IDs end in 2, such as prev2 and hero-name2.
 const finished = (j) => (j ? '2' : '');
@@ -41,10 +42,13 @@ export function updateShowcase() {
   onScreen.forEach((n, j) => { if (race.showcases[j].loading && isReady(CHARACTERS[n])) putInShowcase(j); });
 }
 function showHero(j) {
-  const h = CHARACTERS[race.chosen[j]];
   putInShowcase(j);
-  $(`hero-name${finished(j)}`).textContent = h.name;
-  $(`ratings${finished(j)}`).innerHTML = bar('Velocidade final', h.speed) + bar('Arrancada', h.acceleration);
+  showHeroText(j);
+}
+function showHeroText(j) {
+  const h = CHARACTERS[race.chosen[j]];
+  $(`hero-name${finished(j)}`).textContent = t(`heroes.${h.id}`);
+  $(`ratings${finished(j)}`).innerHTML = bar(t('menu.speed'), h.speed) + bar(t('menu.acceleration'), h.acceleration);
 }
 // In duo or in a room, everyone must confirm before the track is chosen.
 let readySet = [false, false];
@@ -53,23 +57,28 @@ export const readyPlayers = () => readySet.slice(0, PLAYERS);
 // Alone, the main button also confirms the player for the room.
 function showMainButton() {
   const b = $('b-play'), yes = race.inRoom && readySet[0];
-  b.textContent = yes ? '✓ Pronto! Esperando…' : 'Pronto!';
+  b.textContent = yes ? t('menu.readyWaiting') : t('menu.ready');
   b.classList.toggle('yes', yes);
 }
 // One button says how this device is playing now and leads to the other ways.
 export function showPlayersButton() {
-  const b = $('b-players'), [icon, text] = race.inRoom ? ['globe', 'Sala'] : PLAYERS === 2 ? ['two', 'Em dupla'] : ['two', 'Jogar com amigos'];
+  const b = $('b-players'), [icon, text] = race.inRoom ? ['globe', t('online.room')] : PLAYERS === 2 ? ['two', t('entry.duo')] : ['two', t('menu.playWithFriends')];
   b.querySelector('use').setAttribute('href', `#icon-${icon}`);
   b.querySelector('span').textContent = text;
   b.classList.toggle('active', race.inRoom || PLAYERS === 2);
 }
 function showReady(j) {
   if (!j) showMainButton();
-  const b = $(`ready${finished(j)}`), key = duo.owners?.[j] === 'keyboard' ? 'Enter' : 'A';
+  const b = $(`ready${finished(j)}`), key = duo.owners?.[j] === 'keyboard' ? t('keys.enter') : 'A';
   b.classList.toggle('yes', readySet[j]);
-  if (needsController(j)) { b.textContent = 'Aperte um botão no controle'; return; }
-  b.innerHTML = readySet[j] ? (readySet[1 - j] && !race.inRoom ? '✓ Pronto!' : '✓ Pronto! Esperando…') : `Pronto? <kbd>${key}</kbd>`;
+  if (needsController(j)) { b.textContent = t('menu.pressController'); return; }
+  b.innerHTML = readySet[j] ? (readySet[1 - j] && !race.inRoom ? t('menu.readyCheck') : t('menu.readyWaiting')) : `${t('menu.readyPrompt')} <kbd>${key}</kbd>`;
 }
+onLanguageChange(() => {
+  for (let j = 0; j < PLAYERS; j++) showHeroText(j);
+  [0, 1].forEach(showReady);
+  showPlayersButton();
+});
 function changeReady(j, yes) {
   readySet[j] = yes;
   [0, 1].forEach(showReady);

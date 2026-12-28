@@ -1,4 +1,5 @@
 // Each camera sees name tags above the other people’s karts.
+import { onLanguageChange, t } from '../i18n/i18n.js';
 import * as THREE from 'three';
 import { scene } from '../world/scene.js';
 import { PLAYERS } from '../util.js';
@@ -10,7 +11,7 @@ const LAYER = 5; // Each camera only sees the other player's layer.
 const DISTANT = 130; // Hide the name tag beyond this distance.
 const ELEVATION = 4.3;
 
-function drawTag(partColor, number) {
+function drawTag(partColor, player) {
   const screen = document.createElement('canvas');
   screen.width = 320; screen.height = 80;
   const x = screen.getContext('2d');
@@ -20,10 +21,10 @@ function drawTag(partColor, number) {
   x.fillStyle = '#ffffff';
   x.font = '800 42px ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif';
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText(`Jogador ${number}`, 160, 35);
-  const t = new THREE.CanvasTexture(screen);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  x.fillText(t('common.player', { player }), 160, 35, 280);
+  const texture = new THREE.CanvasTexture(screen);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 // Online, the face and the name tell who each person is.
 const HERO_TAG = { width: 512, height: 112 };
@@ -32,36 +33,49 @@ function drawHeroTag(hero) {
   screen.width = width; screen.height = height;
   const x = screen.getContext('2d'), face = 88, middle = 48;
   x.font = '800 46px ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif';
-  const long = Math.min(width - 4, face + x.measureText(hero.name).width + 40), left = (width - long) / 2;
+  const name = t(`heroes.${hero.id}`);
+  const long = Math.min(width - 4, face + x.measureText(name).width + 40), left = (width - long) / 2;
   x.fillStyle = '#fffaf0'; x.strokeStyle = '#2b2456'; x.lineWidth = 6;
   x.beginPath(); x.moveTo(width / 2 - 14, 90); x.lineTo(width / 2, 108); x.lineTo(width / 2 + 14, 90); x.stroke(); x.fill();
   x.beginPath(); x.roundRect(left + 3, 5, long - 6, 86, 43); x.stroke(); x.fill();
   x.beginPath(); x.moveTo(width / 2 - 14, 88); x.lineTo(width / 2 + 14, 88); x.lineTo(width / 2, 104); x.fill();
   x.fillStyle = '#2b2456'; x.textBaseline = 'middle';
-  x.fillText(hero.name, left + face + 14, middle + 2, long - face - 30);
+  x.fillText(name, left + face + 14, middle + 2, long - face - 30);
   x.beginPath(); x.arc(left + face / 2 + 4, middle, face / 2 - 5, 0, Math.PI * 2); x.stroke(); x.clip();
   x.drawImage(portraitPicture(hero), left + 4, middle - face / 2, face, face);
-  const t = new THREE.CanvasTexture(screen);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  const texture = new THREE.CanvasTexture(screen);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
-const drawings = COLORS.map((color, slot) => drawTag(color, slot + 1));
+const taggedKarts = new Set();
+const drawNameTag = (k) => k.number === undefined ? drawTag(COLORS[k.slot], k.slot + 1) : drawHeroTag(k.hero);
+
+onLanguageChange(() => {
+  for (const k of taggedKarts) {
+    const material = k.nameTag.material;
+    material.map.dispose();
+    material.map = drawNameTag(k);
+  }
+});
 
 export const nameTagLayer = (k) => LAYER + (k.number === undefined ? k.slot : k.id);
 
 export function createNameTag(k) {
-  const e = new THREE.Sprite(new THREE.SpriteMaterial({ map: k.number === undefined ? drawings[k.slot] : drawHeroTag(k.hero), transparent: true, depthWrite: false, fog: false }));
+  const e = new THREE.Sprite(new THREE.SpriteMaterial({ map: drawNameTag(k), transparent: true, depthWrite: false, fog: false }));
   e.center.set(0.5, 0);
   e.layers.set(nameTagLayer(k));
   if (k.number === undefined) k.camera.layers.enable(LAYER + 1 - k.slot);
   k.nameTag = e;
+  taggedKarts.add(k);
   scene.add(e);
 }
 export function removeNameTag(k) {
   if (!k.nameTag) return;
   scene.remove(k.nameTag);
-  if (k.number !== undefined) k.nameTag.material.map.dispose();
+  taggedKarts.delete(k);
+  k.nameTag.material.map.dispose();
   k.nameTag.material.dispose();
+  k.nameTag = null;
 }
 
 // Before rendering for this viewer, scale the tag with distance so it stays readable.

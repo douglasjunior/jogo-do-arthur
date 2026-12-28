@@ -1,4 +1,5 @@
 // The trophy comes first, then the podium shows the top three.
+import { onLanguageChange, ordinal, t } from '../i18n/i18n.js';
 import * as THREE from 'three';
 import { $, smooth } from '../util.js';
 import { render, scene, illuminate } from '../world/scene.js';
@@ -11,7 +12,7 @@ import { sounds } from '../sound/sound.js';
 
 const TROPHY_DURATION = 3.4; // Seconds to show the trophy by itself.
 const STEPS = { 1: { x: 0, a: 2.3 }, 2: { x: -3, a: 1.55 }, 3: { x: 3, a: 1 } };
-const METAL = { 1: 'ouro', 2: 'prata', 3: 'bronze' };
+const TROPHY_NAMES = { 1: 'results.gold', 2: 'results.silver', 3: 'results.bronze' };
 const CELEBRATION = [0xff6b81, 0xffd23f, 0x4cc3ff, 0x58c322, 0xc58bff];
 const TROPHY_START_HEIGHT = new THREE.Vector3(0, 12, 0);
 
@@ -71,7 +72,7 @@ stage.add(confetti);
 
 const roster = new THREE.Group();
 stage.add(roster);
-let duoResultsText = ''; // In duo, show each player's finishing position.
+let localPlaces = [];
 let podiumFinishers = [], time = 0, playerPlace = 0, phase = '';
 
 const onTop = ({ place }) => STEPS[place].a + 0.1;
@@ -79,7 +80,7 @@ const onTop = ({ place }) => STEPS[place].a + 0.1;
 // Order contains all karts from first to last. Places contains the players' finishing positions.
 export function openPodium(finishOrder, places) {
   const place = Math.min(...places);
-  duoResultsText = places.length > 1 ? places.map((n, j) => `Jogador ${j + 1}: ${n}º lugar`).join('  •  ') : '';
+  localPlaces = places;
   roster.clear();
   time = 0;
   playerPlace = place;
@@ -115,12 +116,27 @@ export const canLeavePodium = () => !$('finish-buttons').hidden;
 
 function setPodiumPhase(nextPhase) {
   phase = nextPhase;
-  const won = playerPlace <= 3;
   $('finish-buttons').hidden = true;
-  $('finish-title').textContent = nextPhase === 'trophy' ? `Troféu de ${METAL[playerPlace]}!` : playerPlace === 1 ? 'Vitória!' : `${playerPlace}º lugar${won ? '!' : ''}`;
-  $('finish-text').textContent = nextPhase === 'trophy' ? '' : duoResultsText ? duoResultsText : playerPlace === 1 ? 'Você foi o mais rápido da pista!' : won ? 'Mandou bem, subiu no pódio!' : 'Não foi dessa vez. Bora tentar de novo?';
+  showPodiumText();
   if (nextPhase === 'trophy') sounds.trophy();
 }
+
+function showPodiumText() {
+  if (!phase) return;
+  const title = $('finish-title'), text = $('finish-text');
+  if (phase === 'trophy') {
+    title.textContent = t(TROPHY_NAMES[playerPlace]);
+    text.textContent = '';
+    return;
+  }
+  const won = playerPlace <= 3;
+  title.textContent = playerPlace === 1 ? t('results.victory')
+    : t(won ? 'results.podiumPlace' : 'race.place', { place: ordinal(playerPlace) });
+  text.textContent = localPlaces.length > 1 ? t('results.duoPlaces', {
+    first: 1, firstPlace: ordinal(localPlaces[0]), second: 2, secondPlace: ordinal(localPlaces[1]),
+  }) : playerPlace === 1 ? t('results.fastest') : won ? t('results.onPodium') : t('results.tryAgain');
+}
+onLanguageChange(showPodiumText);
 
 function updateCamera(amount) {
   const showingTrophy = phase === 'trophy', distant = Math.max(1, 1.3 / camera.aspect);

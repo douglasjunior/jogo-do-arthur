@@ -1,5 +1,6 @@
 // The help button follows the active input method, whether touch, controller, or keyboard.
 // While help is open, the diagram lights up the controls being pressed.
+import { onLanguageChange, t } from '../i18n/i18n.js';
 import * as C from '../controls.js';
 import { $ } from '../util.js';
 
@@ -11,22 +12,22 @@ export const ICONS = {
 // ---------- Controller diagram ----------
 // Each row gives [action, label, buttons to light, box x, box y, line to button].
 const LABELS = [
-  ['brake', 'Freio', '6', 4, 34, 'M140 54 232 78'],
-  ['power', 'Poder', '4', 4, 88, 'M140 108 218 112'],
-  ['tilt', 'Virar', 'axis', 4, 164, 'M140 184H238'],
-  ['power', 'Pra frente', '12', 4, 218, 'M140 238H314'],
-  ['power', 'Pra trás', '13', 4, 268, 'M140 288H314'],
-  ['pause', 'Ajuda', '8', 220, 2, 'M340 42 349 174'],
-  ['pause', 'Pausa', '9', 372, 2, 'M410 42V174'],
-  ['accelerate', 'Acelera', '7', 620, 34, 'M620 54 528 78'],
-  ['power', 'Poder', '5', 620, 88, 'M620 108 542 112'],
-  ['power', 'Poder', '2 3', 620, 142, 'M620 160 508 153'],
-  ['brake', 'Freio', '1', 620, 196, 'M620 214 540 187'],
-  ['accelerate', 'Acelera', '0', 620, 250, 'M620 270H550L504 226'],
+  ['brake', 'controls.brake', '6', 4, 34, 'M140 54 232 78'],
+  ['power', 'help.power', '4', 4, 88, 'M140 108 218 112'],
+  ['tilt', 'help.steer', 'axis', 4, 164, 'M140 184H238'],
+  ['power', 'help.throwForward', '12', 4, 218, 'M140 238H314'],
+  ['power', 'help.throwBack', '13', 4, 268, 'M140 288H314'],
+  ['pause', 'help.help', '8', 220, 2, 'M340 42 349 174'],
+  ['pause', 'help.pause', '9', 372, 2, 'M410 42V174'],
+  ['accelerate', 'controls.accelerate', '7', 620, 34, 'M620 54 528 78'],
+  ['power', 'help.power', '5', 620, 88, 'M620 108 542 112'],
+  ['power', 'help.power', '2 3', 620, 142, 'M620 160 508 153'],
+  ['brake', 'controls.brake', '1', 620, 196, 'M620 214 540 187'],
+  ['accelerate', 'controls.accelerate', '0', 620, 250, 'M620 270H550L504 226'],
 ];
 const round = (x, y, letter, buttonIndex, action) =>
   `<g class="${action}" data-button="${buttonIndex}"><circle cx="${x}" cy="${y}" r="17"/><text x="${x}" y="${y + 7}" class="letter">${letter}</text></g>`;
-const drawControllerDiagram = () => `<svg class="controller" viewBox="0 0 760 410" role="img" aria-label="Controle: gatilho direito ou A acelera, gatilho esquerdo ou B freia, X, Y, LB ou RB soltam o poder, direcional para cima lança para frente e para baixo lança para trás, alavanca esquerda vira">
+const drawControllerDiagram = () => `<svg class="controller" viewBox="0 0 760 410" role="img" aria-label="${t('help.controllerDiagram')}">
   <g class="brake" data-button="6"><path d="M222 100V80q4-26 36-26 34 0 36 26v20z"/><text x="258" y="86" class="letter">LT</text></g>
   <g class="accelerate" data-button="7"><path d="M466 100V80q4-26 36-26 34 0 36 26v20z"/><text x="502" y="86" class="letter">RT</text></g>
   <g class="power" data-button="4"><path d="M208 136q4-36 42-38h56v30z"/><text x="258" y="119" class="letter small">LB</text></g>
@@ -42,24 +43,24 @@ const drawControllerDiagram = () => `<svg class="controller" viewBox="0 0 760 41
   ${round(492, 152, 'Y', 3, 'power')}${round(458, 186, 'X', 2, 'power')}${round(526, 186, 'B', 1, 'brake')}${round(492, 220, 'A', 0, 'accelerate')}
   ${LABELS.map(([action, text, buttons, x, y, line]) => {
     const wide = 136;
-    return `<g class="callout ${action}" data-button="${buttons}"><path class="line" d="${line}"/><rect x="${x}" y="${y}" width="${wide}" height="40" rx="14"/><text x="${x + wide / 2}" y="${y + 29}">${text}</text></g>`;
+    return `<g class="callout ${action}" data-button="${buttons}"><path class="line" d="${line}"/><rect x="${x}" y="${y}" width="${wide}" height="40" rx="14"/><text x="${x + wide / 2}" y="${y + 29}">${t(text)}</text></g>`;
   }).join('')}
 </svg>`;
 
 // ---------- Keyboard diagram ----------
 const key = (action, name, text, codes, area) =>
-  `<div class="key ${action}" data-key-code="${codes}" style="grid-area:${area}"><b>${name}</b><span>${text}</span></div>`;
+  `<div class="key ${action}" data-key-code="${codes}" style="grid-area:${area}"><b>${name}</b><span>${t(text)}</span></div>`;
 const drawKeyboardDiagram = () => `<div class="keyboards">
-  <div class="keys"><h3>Com as letras</h3>
-    ${key('accelerate', 'W', 'Acelera', 'KeyW', 'up')}${key('tilt', 'A', 'Vira', 'KeyA', 'left')}${key('brake', 'S', 'Freio', 'KeyS', 'down')}${key('tilt', 'D', 'Vira', 'KeyD', 'right')}
-    ${key('power', 'E', 'Poder', 'KeyE', 'power')}${key('power', 'Espaço', 'Poder', 'Space', 'power2')}
-    ${key('power', 'R', 'Frente', 'KeyR', 'forward')}${key('power', 'F', 'Trás', 'KeyF', 'backward')}</div>
-  <div class="keys"><h3>Com as setas</h3>
-    ${key('accelerate', '▲', 'Acelera', 'ArrowUp', 'up')}${key('tilt', '◀', 'Vira', 'ArrowLeft', 'left')}${key('brake', '▼', 'Freio', 'ArrowDown', 'down')}${key('tilt', '▶', 'Vira', 'ArrowRight', 'right')}
-    ${key('power', 'Shift da direita', 'Poder', 'ShiftRight', 'power2')}
-    ${key('power', 'L', 'Frente', 'KeyL', 'forward')}${key('power', '.', 'Trás', 'Period', 'backward')}</div>
+  <div class="keys"><h3>${t('help.letterKeys')}</h3>
+    ${key('accelerate', 'W', 'controls.accelerate', 'KeyW', 'up')}${key('tilt', 'A', 'help.steerKey', 'KeyA', 'left')}${key('brake', 'S', 'controls.brake', 'KeyS', 'down')}${key('tilt', 'D', 'help.steerKey', 'KeyD', 'right')}
+    ${key('power', 'E', 'help.power', 'KeyE', 'power')}${key('power', t('keys.space'), 'help.power', 'Space', 'power2')}
+    ${key('power', 'R', 'help.forwardKey', 'KeyR', 'forward')}${key('power', 'F', 'help.backKey', 'KeyF', 'backward')}</div>
+  <div class="keys"><h3>${t('help.arrowKeys')}</h3>
+    ${key('accelerate', '▲', 'controls.accelerate', 'ArrowUp', 'up')}${key('tilt', '◀', 'help.steerKey', 'ArrowLeft', 'left')}${key('brake', '▼', 'controls.brake', 'ArrowDown', 'down')}${key('tilt', '▶', 'help.steerKey', 'ArrowRight', 'right')}
+    ${key('power', t('keys.rightShift'), 'help.power', 'ShiftRight', 'power2')}
+    ${key('power', 'L', 'help.forwardKey', 'KeyL', 'forward')}${key('power', '.', 'help.backKey', 'Period', 'backward')}</div>
 </div>
-<p class="extra"><span class="key pause" data-key-code="Escape"><b>Esc</b></span> pausa a corrida</p>`;
+<p class="extra">${t('help.pauseKey', { key: `<span class="key pause" data-key-code="Escape"><b>Esc</b></span>` })}</p>`;
 
 let mode = 'touch', onChange = () => {};
 export const isUsingTouch = () => mode === 'touch';
@@ -77,13 +78,20 @@ function setInputMode(nextMode) {
   $('b-touch').hidden = mode !== 'touch';
   $('b-help').hidden = mode === 'touch';
   $('b-help').innerHTML = ICONS[mode] ?? '';
-  $('b-help').setAttribute('aria-label', mode === 'controller' ? 'Ver os botões do controle' : 'Ver as teclas do teclado');
+  labelHelpButton();
   if (mode === 'touch') closeHelp();
   else if (helpOpen()) draw();
   onChange();
 }
+function labelHelpButton() {
+  $('b-help').setAttribute('aria-label', mode === 'controller' ? t('help.controllerButton') : t('help.keyboardButton'));
+}
+onLanguageChange(() => {
+  labelHelpButton();
+  if (helpOpen()) draw();
+});
 function draw() {
-  $('help-title').textContent = mode === 'controller' ? 'Botões do controle' : 'Teclas do teclado';
+  $('help-title').textContent = mode === 'controller' ? t('help.controllerTitle') : t('help.keyboardTitle');
   $('help-diagram').innerHTML = mode === 'controller' ? drawControllerDiagram() : drawKeyboardDiagram();
 }
 export function openHelp() {

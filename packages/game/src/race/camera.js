@@ -1,3 +1,4 @@
+import { language, onLanguageChange, ordinal, t } from '../i18n/i18n.js';
 import * as THREE from 'three';
 import * as P from '../world/track.js';
 import { $, LAPS, PLAYERS, WHEEL_HEIGHT, limit, smooth, topSpeed } from '../util.js';
@@ -117,6 +118,20 @@ function frameOnStage() {
   menuCamera.setViewOffset(L, A, L / 2 - left - width / 2, A / 2 - top - height / 2, L, A);
 }
 
+const hudText = new WeakMap();
+function updateRaceText(k) {
+  const place = race.state === 'countdown' ? 0 : k.place, arrived = hasArrived(k);
+  const key = `${language}:${place}:${k.lap}:${LAPS}:${arrived}`;
+  if (hudText.get(k) === key) return;
+  hudText.set(k, key);
+  const [position, info] = k.hud.children;
+  position.textContent = place ? ordinal(place) : '';
+  info.querySelector('.lap').textContent = t('race.lap', { lap: k.lap, total: LAPS });
+  k.hud.classList.toggle('arrived', arrived);
+  k.arrivalPlace.textContent = arrived ? t('race.place', { place: ordinal(k.place) }) : '';
+}
+onLanguageChange(() => race.locals.forEach(updateRaceText));
+
 export function draw(dt) {
   moveParts(race.state === 'paused' ? 0 : dt);
   moveSmoke(race.state === 'paused' ? 0 : dt);
@@ -166,11 +181,6 @@ export function draw(dt) {
     }
     illuminate(k.m.group.position);
     render.render(scene, k.camera);
-    const [place, info] = k.hud.children;
-    const write = (el, t) => { if (el.textContent !== t) el.textContent = t; };
-    write(place, race.state === 'countdown' ? '' : `${k.place}º`);
-    write(info.querySelector('.lap'), `Volta ${k.lap} de ${LAPS}`);
-    k.hud.classList.toggle('arrived', hasArrived(k));
-    write(k.arrivalPlace, hasArrived(k) ? `${k.place}º lugar` : '');
+    updateRaceText(k);
   });
 }

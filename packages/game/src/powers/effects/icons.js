@@ -1,4 +1,5 @@
-import { NAMES, MULTI_USE } from '../types.js';
+import { language, t } from '../../i18n/i18n.js';
+import { MULTI_USE } from '../types.js';
 
 const svg = (drawing) => `<svg viewBox="0 0 48 48" aria-hidden="true">${drawing}</svg>`;
 const stack = (color) => `<path fill="#f7f3f6" d="M19 7h10v5H19z"/><rect x="14" y="11" width="20" height="30" rx="5" fill="${color}"/><path fill="#fff3a8" d="M25 14l-7 12h6l-2 10 8-13h-6z"/><path d="M18 16v4" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>`;
@@ -25,13 +26,21 @@ export const ICONS = {
   goldenTurbo: svg(goldRing + stack('#d79b24')),
 };
 
+function labelPowerIcon(el, kind, uses, button) {
+  const power = kind && t(`powers.${kind}`);
+  const label = MULTI_USE[kind]
+    ? t(button ? 'race.usePowerWithUses' : 'race.powerUses', { power, count: uses })
+    : button ? (power ? t('race.useNamedPower', { power }) : t('controls.usePower')) : power || t('race.noPower');
+  el.setAttribute('aria-label', label);
+  el.dataset.powerLabel = language + el.dataset.kind;
+}
+
 export function showIcon(el, kind, uses = 3, charge = 1, button = false) {
   const base = MULTI_USE[kind], drawing = base ? kind + uses : kind;
   if (el.dataset.kind !== drawing) {
     el.dataset.kind = drawing;
     el.innerHTML = base ? copies(base, uses) : ICONS[kind] ?? '';
-    const name = base ? `${NAMES[kind]}, ${uses} ${uses === 1 ? 'uso' : 'usos'}` : NAMES[kind];
-    el.setAttribute('aria-label', button ? (name ? `Usar ${name}` : 'Usar poder') : (name ?? 'Sem poder'));
   }
+  if (el.dataset.powerLabel !== language + drawing) labelPowerIcon(el, kind, uses, button);
   if (kind === 'goldenTurbo') el.querySelector('.golden-charge').setAttribute('stroke-dashoffset', 1 - charge);
 }

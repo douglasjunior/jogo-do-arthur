@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Karthur">
+<!-- Sharing apps do not run scripts, so the title, description, Open Graph tags and manifest stay in Portuguese. -->
 <title>Karthur</title>
 <meta name="description" content="Jogo de kart em 3D feito por um pai e o filho. Escolha seu herói e corra sozinho, em dupla ou online com até 10 pessoas. Grátis, sem instalar nada.">
 <meta name="author" content="Douglas Nassif Roma Junior">
@@ -28,6 +29,21 @@
 <body class="opening">
 <div id="opening" aria-hidden="true"><canvas></canvas><svg></svg><p hidden></p></div>
 <svg hidden>
+  <symbol id="flag-pt" viewBox="0 0 36 24" stroke="none">
+    <path fill="#009c3b" d="M0 0h36v24H0z"/><path fill="#ffdf00" d="M3 12 18 3l15 9-15 9z"/>
+    <circle cx="18" cy="12" r="6" fill="#002776"/><path fill="#fff" d="M12.2 10.4c3.6-.6 8.1.7 11.4 3.8l-.7 1.3c-3-2.9-7.1-4.1-10.9-3.6z"/>
+  </symbol>
+  <symbol id="flag-en" viewBox="0 0 36 24" stroke="none">
+    <path fill="#fff" d="M0 0h36v24H0z"/>
+    <path fill="#b31942" d="M0 0h36v1.846H0zm0 3.692h36v1.846H0zm0 3.693h36v1.846H0zm0 3.692h36v1.846H0zm0 3.692h36v1.846H0zm0 3.693h36v1.846H0zm0 3.692h36V24H0z"/>
+    <path fill="#0a3161" d="M0 0h15v12.923H0z"/>
+    <path d="M2 2.5h11M3.4 5.1h8.2M2 7.7h11M3.4 10.3h8.2" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round" stroke-dasharray="0 2.75"/>
+  </symbol>
+  <symbol id="flag-es" viewBox="0 0 36 24" stroke="none">
+    <path fill="#aa151b" d="M0 0h36v24H0z"/><path fill="#f1bf00" d="M0 6h36v12H0z"/>
+    <path fill="#aa151b" d="m8.5 9 .5-1 1 1 1-1 1 1 1-1 .5 1-.5 1H9zm.5 2h4v3l-2 1.5L9 14z"/>
+    <path fill="#fff3cc" d="M9.5 11.5H11V13H9.5zm1.5 1.5h1.5v1l-1.5.8zM7.5 11h1v4h-1zm6 0h1v4h-1z"/>
+  </symbol>
   <symbol id="icon-one" viewBox="0 0 32 32"><circle class="filled" cx="16" cy="9" r="5"/><path class="filled" d="M6 28q0-12 10-12t10 12z"/></symbol>
   <symbol id="icon-two" viewBox="0 0 40 32"><circle class="filled" cx="12" cy="9" r="4.5"/><path class="filled" d="M4 27q0-10 8-10t8 10z"/><circle class="filled" cx="28" cy="9" r="4.5"/><path class="filled" d="M23.500 27q0-6-2-8 2.500-2 6.500-2 8 0 8 10z"/></symbol>
   <symbol id="icon-globe" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><path d="M4 16h24M16 4q-10 12 0 24 10-12 0-24"/></symbol>
@@ -40,37 +56,38 @@
 </div>
 
 <div id="top">
-  <button id="b-laps" title="Trocar a quantidade de voltas"></button>
-  <button id="b-karts" title="Trocar a quantidade de karts"></button>
+  <button id="b-language" class="icon" data-t-label="languageButton"><svg viewBox="0 0 36 24" aria-hidden="true"><use/></svg></button>
+  <button id="b-laps"></button>
+  <button id="b-karts" data-t-title="top.changeKarts"></button>
   <button id="b-players" class="icon"><svg aria-hidden="true"><use/></svg><span></span></button>
   <button id="b-touch" class="icon" aria-pressed="false"></button>
   <button id="b-help" hidden></button>
-  <button id="b-sound" class="icon" aria-pressed="true" aria-label="Som"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="filled" d="M4 12v8h6l8 7V5l-8 7z"/><path class="enabled" d="M22 11q4 5 0 10m4-14q7 9 0 18"/><path class="muted" d="m22 12 8 8m0-8-8 8"/></svg></button>
-  <button id="b-fullscreen" class="icon" aria-label="Tela inteira" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path class="enter" d="M5 12V5h7m8 0h7v7m0 8v7h-7m-8 0H5v-7"/><path class="exit" d="M12 5v7H5m22 0h-7V5m0 22v-7h7M5 20h7v7"/></svg></button>
-  <button id="b-pause" class="icon" aria-label="Pausar"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="filled" d="M8 6h4v20H8zm12 0h4v20h-4z"/></svg></button>
-  <button id="b-more" class="icon" aria-expanded="false" aria-label="Mais botões"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9h22M5 16h22M5 23h22"/></svg></button>
+  <button id="b-sound" class="icon" aria-pressed="true" data-t-label="top.sound"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="filled" d="M4 12v8h6l8 7V5l-8 7z"/><path class="enabled" d="M22 11q4 5 0 10m4-14q7 9 0 18"/><path class="muted" d="m22 12 8 8m0-8-8 8"/></svg></button>
+  <button id="b-fullscreen" class="icon" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path class="enter" d="M5 12V5h7m8 0h7v7m0 8v7h-7m-8 0H5v-7"/><path class="exit" d="M12 5v7H5m22 0h-7V5m0 22v-7h7M5 20h7v7"/></svg></button>
+  <button id="b-pause" class="icon" data-t-label="top.pause"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="filled" d="M8 6h4v20H8zm12 0h4v20h-4z"/></svg></button>
+  <button id="b-more" class="icon" aria-expanded="false" data-t-label="top.more"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9h22M5 16h22M5 23h22"/></svg></button>
 </div>
 
 <div id="touch">
   <div class="side">
-    <button data-action="power" aria-label="Usar poder" hidden></button>
+    <button data-action="power" hidden></button>
     <button data-action="forward" id="b-reverse-launch" hidden><svg viewBox="0 0 24 24"><path d="M12 3 21 14h-5v7H8v-7H3z"/></svg></button>
-    <div id="stick" role="img" aria-label="Direção: arraste a bolinha para os lados"><svg viewBox="0 0 100 100"><path d="M14 40 4 50l10 10zM86 40l10 10-10 10z"/></svg><i></i></div>
+    <div id="stick" role="img" data-t-label="controls.stick"><svg viewBox="0 0 100 100"><path d="M14 40 4 50l10 10zM86 40l10 10-10 10z"/></svg><i></i></div>
   </div>
   <div class="side">
-    <button data-action="brake" class="small">Freio</button>
-    <button data-action="accelerate" class="accelerate">Acelera</button>
+    <button data-action="brake" class="small" data-t="controls.brake"></button>
+    <button data-action="accelerate" class="accelerate" data-t="controls.accelerate"></button>
   </div>
 </div>
 
-<ul id="room-heroes" class="player-list" aria-label="Heróis da sala" hidden></ul>
+<ul id="room-heroes" class="player-list" data-t-label="menu.roomHeroes" hidden></ul>
 
-<section id="entry" class="panel" aria-label="Como vocês vão jogar?" hidden>
+<section id="entry" class="panel" data-t-label="entry.title" hidden>
   <h1 class="logo"><img src="brand/logo.svg" alt="Karthur" width="2000" height="566"></h1>
   <div id="modes">
-    <button id="b-mode-solo" class="card"><svg aria-hidden="true"><use href="#icon-one"/></svg>Sozinho<small>1 jogador</small></button>
-    <button id="b-mode-duo" class="card"><svg aria-hidden="true"><use href="#icon-two"/></svg>Em dupla<small>2 jogadores</small></button>
-    <button id="b-mode-online" class="card"><svg aria-hidden="true"><use href="#icon-globe"/></svg>Online<small>até 10 jogadores</small></button>
+    <button id="b-mode-solo" class="card"><svg aria-hidden="true"><use href="#icon-one"/></svg><span data-t="entry.solo"></span><small data-t="entry.onePlayer"></small></button>
+    <button id="b-mode-duo" class="card"><svg aria-hidden="true"><use href="#icon-two"/></svg><span data-t="entry.duo"></span><small data-t="entry.twoPlayers"></small></button>
+    <button id="b-mode-online" class="card"><svg aria-hidden="true"><use href="#icon-globe"/></svg><span data-t="entry.online"></span><small data-t="entry.onlinePlayers"></small></button>
   </div>
 </section>
 
@@ -78,126 +95,126 @@
   <h1 class="logo"><img src="brand/logo.svg" alt="Karthur" width="2000" height="566"></h1>
   <div id="stage"></div>
   <div class="player">
-    <p class="label">Jogador 1</p>
+    <p class="label" data-t="common.player" data-values='{"player":1}'></p>
     <div class="selection">
-      <button id="prev" aria-label="Herói anterior">&#9664;</button>
+      <button id="prev" data-t-label="menu.previousHero">&#9664;</button>
       <div><h2 id="hero-name"></h2></div>
-      <button id="next" aria-label="Próximo herói">&#9654;</button>
+      <button id="next" data-t-label="menu.nextHero">&#9654;</button>
     </div>
     <div id="ratings" class="ratings"></div>
     <button id="ready" class="ready primary"></button>
   </div>
   <div class="player second">
-    <p class="label">Jogador 2</p>
+    <p class="label" data-t="common.player" data-values='{"player":2}'></p>
     <div class="selection">
-      <button id="prev2" aria-label="Herói anterior">&#9664;</button>
+      <button id="prev2" data-t-label="menu.previousHero">&#9664;</button>
       <div><h2 id="hero-name2"></h2></div>
-      <button id="next2" aria-label="Próximo herói">&#9654;</button>
+      <button id="next2" data-t-label="menu.nextHero">&#9654;</button>
     </div>
     <div id="ratings2" class="ratings"></div>
     <button id="ready2" class="ready primary"></button>
   </div>
-  <button id="b-play" class="large" data-controller="A" data-keyboard="Enter">Pronto!</button>
+  <button id="b-play" class="large" data-controller="A" data-t-keyboard="keys.enter"></button>
 </section>
 
 <section id="online" class="panel window" hidden>
-  <header><button id="b-online-close" class="back icon" data-controller="Y" data-keyboard="Esc" aria-label="Voltar"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2 id="online-title"></h2></header>
+  <header><button id="b-online-close" class="back icon" data-controller="Y" data-keyboard="Esc" data-t-label="common.back"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2 id="online-title"></h2></header>
   <div id="online-entry" class="slots">
     <div class="slot">
-      <h3 class="label">Sala nova</h3>
-      <button id="b-online-karts" title="Trocar a quantidade de karts"></button>
-      <button id="b-online-create" class="primary" data-controller="A" data-keyboard="Enter">Criar sala</button>
+      <h3 class="label" data-t="online.newRoom"></h3>
+      <button id="b-online-karts" data-t-title="top.changeKarts"></button>
+      <button id="b-online-create" class="primary" data-controller="A" data-t-keyboard="keys.enter" data-t="online.create"></button>
     </div>
     <div class="slot">
-      <h3 class="label">Tenho um código</h3>
+      <h3 class="label" data-t="online.haveCode"></h3>
       <div id="online-join">
-        <input id="online-code-input" maxlength="6" placeholder="Código" aria-label="Código da sala" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false">
-        <button id="b-online-join">Entrar</button>
+        <input id="online-code-input" maxlength="6" data-t-placeholder="online.code" data-t-label="online.roomCode" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false">
+        <button id="b-online-join" data-t="online.join"></button>
       </div>
     </div>
   </div>
   <div id="online-room" class="slots" hidden>
     <div class="slot">
-      <h3 class="label">Chame os amigos</h3>
-      <b id="online-code" aria-label="Código da sala"></b>
-      <button id="b-online-share">Copiar link</button>
-      <input id="online-link" type="text" aria-label="Link da sala" readonly hidden>
+      <h3 class="label" data-t="online.inviteFriends"></h3>
+      <b id="online-code" data-t-label="online.roomCode"></b>
+      <button id="b-online-share"></button>
+      <input id="online-link" type="text" data-t-label="online.roomLink" readonly hidden>
     </div>
     <div class="slot">
-      <h3 class="label">Quem já entrou</h3>
+      <h3 class="label" data-t="online.whoJoined"></h3>
       <ul id="online-players"></ul>
     </div>
   </div>
   <p id="online-status" role="status"></p>
-  <p id="online-brave" hidden>No Chrome o jogo online fica mais rápido!</p>
+  <p id="online-brave" hidden data-t="online.braveNotice"></p>
   <div class="buttons">
-    <button id="b-online-invite" class="large" data-controller="A" data-keyboard="Enter" hidden>Entrar</button>
-    <button id="b-online-ok" class="large" data-controller="A" data-keyboard="Enter" hidden>Escolher herói</button>
-    <button id="b-online-leave" hidden>Sair da sala</button>
+    <button id="b-online-invite" class="large" data-controller="A" data-t-keyboard="keys.enter" hidden data-t="online.join"></button>
+    <button id="b-online-ok" class="large" data-controller="A" data-t-keyboard="keys.enter" hidden data-t="online.chooseHero"></button>
+    <button id="b-online-leave" hidden data-t="common.leaveRoom"></button>
   </div>
 </section>
 <div id="online-waiting" role="status" hidden></div>
 
 <section id="tracks" class="panel" hidden>
   <div id="tracks-loading" aria-hidden="true"></div>
-  <button id="b-track-back" class="back icon" data-controller="Y" data-keyboard="Esc" aria-label="Voltar"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button>
+  <button id="b-track-back" class="back icon" data-controller="Y" data-keyboard="Esc" data-t-label="common.back"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button>
   <h2 id="tracks-title" role="status"></h2>
   <div id="track-list"></div>
   <div class="buttons">
-    <button id="b-track-confirm" class="large" data-controller="A" data-keyboard="Enter">Correr!</button>
+    <button id="b-track-confirm" class="large" data-controller="A" data-t-keyboard="keys.enter" data-t="tracks.race"></button>
   </div>
 </section>
 
 <section id="pause" class="panel window" hidden>
-  <header><h2>Pausa</h2><h2 id="reconnecting" role="status">Tentando reconectar…</h2></header>
+  <header><h2 data-t="pause.title"></h2><h2 id="reconnecting" role="status" data-t="pause.reconnecting"></h2></header>
   <p id="pause-warning" class="notice" role="alert" hidden></p>
   <div class="buttons">
-    <button id="b-resume" class="large" data-controller="A" data-keyboard="Enter">Continuar</button>
-    <button id="b-menu" data-controller="Y">Sair da corrida</button>
-    <button id="b-leave-room" hidden>Sair da sala</button>
+    <button id="b-resume" class="large" data-controller="A" data-t-keyboard="keys.enter"></button>
+    <button id="b-menu" data-controller="Y"></button>
+    <button id="b-leave-room" hidden data-t="common.leaveRoom"></button>
   </div>
 </section>
 
 <section id="help" class="panel window" hidden>
   <header><h2 id="help-title"></h2></header>
-  <p>Aperte e veja acender!</p>
+  <p data-t="help.tryControls"></p>
   <div id="help-diagram"></div>
-  <div class="buttons"><button id="b-help-ok" class="large" data-controller="☰" data-keyboard="Enter">Entendi!</button></div>
+  <div class="buttons"><button id="b-help-ok" class="large" data-controller="☰" data-t-keyboard="keys.enter" data-t="help.ok"></button></div>
 </section>
 
 <section id="duo" class="panel window" hidden>
-  <header><button id="b-duo-close" class="back icon" data-controller="Y" data-keyboard="Esc" aria-label="Voltar"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2>Dois jogadores</h2></header>
-  <p id="duo-warning" class="notice" role="alert">Para jogar em dupla, conectem <b>dois controles</b>, ou <b>um controle e um teclado</b>.</p>
+  <header><button id="b-duo-close" class="back icon" data-controller="Y" data-keyboard="Esc" data-t-label="common.back"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2 data-t="duo.title"></h2></header>
+  <p id="duo-warning" class="notice" role="alert" data-t="duo.requirements"></p>
   <div id="duo-slots" class="slots">
-    <div class="slot"><h3 class="label">Jogador 1</h3><div id="slot-1"></div></div>
-    <div class="slot"><h3 class="label">Jogador 2</h3><div id="slot-2"></div></div>
+    <div class="slot"><h3 class="label" data-t="common.player" data-values='{"player":1}'></h3><div id="slot-1"></div></div>
+    <div class="slot"><h3 class="label" data-t="common.player" data-values='{"player":2}'></h3><div id="slot-2"></div></div>
   </div>
   <div id="duo-reserve"></div>
-  <p id="duo-hint">Vire para um lado para trocar de jogador.</p>
+  <p id="duo-hint" data-t="duo.swapHint"></p>
   <div class="buttons">
-    <button id="b-duo-ok" class="large" data-controller="A" data-keyboard="Enter">Pronto!</button>
-    <button id="b-solo">Jogar sozinho</button>
+    <button id="b-duo-ok" class="large" data-controller="A" data-t-keyboard="keys.enter" data-t="menu.ready"></button>
+    <button id="b-solo" data-t="duo.playSolo"></button>
   </div>
 </section>
 
 <section id="no-sensor" class="overlay" role="alert" hidden>
   <h2></h2>
   <ol></ol>
-  <div class="buttons"><button id="b-retry" class="primary">Tentar de novo</button><button id="b-arrows">Voltar para o toque</button></div>
+  <div class="buttons"><button id="b-retry" class="primary" data-t="common.retry"></button><button id="b-arrows" data-t="touch.backToTouch"></button></div>
 </section>
 
 <section id="tilt" class="overlay" role="alert" hidden>
   <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="19" y="7" width="26" height="50" rx="6"/><path d="M29 50h6"/></svg>
-  <h2>Vire o aparelho de lado</h2>
-  <button id="b-tilt">Voltar para o toque</button>
+  <h2 data-t="touch.rotate"></h2>
+  <button id="b-tilt" data-t="touch.backToTouch"></button>
 </section>
 
 <div id="screen-hint" role="status" hidden></div>
 
 <section id="results" class="panel window" hidden>
-  <header><h2>Chegada</h2></header>
+  <header><h2 data-t="results.title"></h2></header>
   <ol id="results-list"></ol>
-  <div class="buttons"><button id="b-podium" class="large" data-controller="A" data-keyboard="Enter">Continuar</button></div>
+  <div class="buttons"><button id="b-podium" class="large" data-controller="A" data-t-keyboard="keys.enter" data-t="common.continue"></button></div>
 </section>
 
 <section id="finish" class="panel" hidden>
@@ -205,9 +222,9 @@
   <h2 id="finish-title"></h2>
   <p id="finish-text"></p>
   <div id="finish-buttons" class="buttons" hidden>
-    <button id="b-menu2" class="large" data-controller="A" data-keyboard="Enter">Voltar ao início</button>
-    <button id="b-podium-leave" data-controller="Y" hidden>Sair da sala</button>
-    <button id="b-retry-race" data-controller="Y" data-keyboard="R">De novo!</button>
+    <button id="b-menu2" class="large" data-controller="A" data-t-keyboard="keys.enter" data-t="results.backHome"></button>
+    <button id="b-podium-leave" data-controller="Y" hidden data-t="common.leaveRoom"></button>
+    <button id="b-retry-race" data-controller="Y" data-keyboard="R" data-t="results.replay"></button>
   </div>
 </section>
 </body>
