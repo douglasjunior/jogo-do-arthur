@@ -153,6 +153,8 @@ A comet raises top speed by 30% and a giant by 15%. With turbo, speed is capped 
 
 Triple boomerangs and missiles deploy on the first press. Further presses launch one item at a time. The orbit spends items on kart contacts and to intercept enemy projectiles and barriers. Contacts between karts are decided together. Finishing, tumbling, or being squashed ends the orbit. Its angle follows the powers clock from the held power's `orbitStartedAt` timestamp.
 
+Boomerangs and barriers thrown forward fly straight in the world, whatever the road does. A barrier that meets the wall falls there. A boomerang bounces off the wall's real direction, and a hit of less than 10 degrees does not count as a bounce.
+
 When a rule uses a new kart or item field, include it in the snapshot schema and the byte format. The snapshot exports `RACE_FIELDS` and `KART_FIELDS`.
 
 ## Tracks

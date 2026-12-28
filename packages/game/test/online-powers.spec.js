@@ -334,10 +334,12 @@ it('lands a thrown web silently on a follower, even if the sample crosses its la
   host.powers.grant(host.kart, 'web');
   host.powers.use(host.kart, 1);
   const bytes = encodePowers(packet());
-  const start = host.powers.webs[0].s;
+  for (let i = 0; i < 60; i++) host.powers.step(1 / 60, true);
+  const [landed] = host.powers.webs;
   advance(1);
   guest.receive('host', 'state', bytes);
-  expect(guest.powers.webs[0].s).toBeCloseTo(start + 39);
+  expect(guest.powers.webs[0].s).toBeCloseTo(landed.s);
+  expect(guest.powers.webs[0].d).toBeCloseTo(landed.d);
   expect(guest.powers.webs[0].h).toBe(0);
   expect(guest.events).toEqual([]);
 });

@@ -86,12 +86,21 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
     const v = Math.max(0, k.v) + THROW_RANGE / THROW_FLIGHT_TIME;
     return { ...exit, h: 1, airborne: THROW_FLIGHT_TIME, spawned: time + THROW_FLIGHT_TIME, vs: v * cos, vd: v * sine };
   }
+  // The velocity is relative to the track, so it turns against the curve to keep the barrier flying straight.
+  function flyStraight(c, dt) {
+    P.frame(c.s, ctx.q);
+    const advance = c.vs * dt / Math.max(0.4, 1 - ctx.q.k * c.d), turn = ctx.q.k * advance;
+    const cos = Math.cos(turn), sine = Math.sin(turn), d = c.d + c.vd * dt;
+    c.s += advance;
+    c.d = clampToSide(c.s, d);
+    [c.vs, c.vd] = [c.vs * cos + c.vd * sine, c.vd * cos - c.vs * sine];
+    if (c.d !== d) c.vs = c.vd = 0; // The wall stops it, and it falls there.
+  }
   function updateThrownBarriers(dt) {
     for (const c of [...webs, ...traps]) {
       if (!(c.airborne > 0)) continue;
       c.airborne = Math.max(0, c.airborne - dt);
-      c.s += c.vs * dt;
-      c.d = clampToSide(c.s, c.d + c.vd * dt);
+      flyStraight(c, dt);
       const t = 1 - c.airborne / THROW_FLIGHT_TIME;
       c.h = 1 - t + 13 * t * (1 - t);
       if (!follower && !c.airborne) emitBarrierEvent('landed', c, webs.includes(c) ? 'web' : 'trap');

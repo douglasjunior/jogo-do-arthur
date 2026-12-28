@@ -3,8 +3,11 @@ import { showIcon } from '../src/powers/effects/icons.js';
 import { BIG_JUMP, CELEBRATION_DURATION, HOP } from '../src/powers/transformations.js';
 import { initialPowers, loadPowerRules } from './power-fixture.js';
 
-let createPowers;
-beforeAll(async () => { createPowers = await loadPowerRules(); });
+let createPowers, LENGTH, frame, limitAt, newFrame, onTrack;
+beforeAll(async () => {
+  createPowers = await loadPowerRules();
+  ({ LENGTH, frame, limitAt, newFrame, onTrack } = await import('../src/world/track.js'));
+});
 
 function setup() {
   const events = [];
@@ -177,4 +180,69 @@ it.each([['boomerang3', 'Bumerangue triplo'], ['missile3', 'Míssil triplo']])('
   showIcon(icon, kind, 1);
   expect(icon.innerHTML.match(/<g /g)).toHaveLength(1);
   expect(attributes['aria-label']).toBe(name + ', 1 uso');
+});
+
+describe('boomerang against the wall', () => {
+  it('should keep flying when launched along the wall anywhere on the lap', () => {
+    const { powers, owner, rival, activate } = setup();
+    rival.finished = 1; // Out of the way.
+    const lostAt = [];
+    for (let s = 0; s < LENGTH; s += 5) {
+      for (const side of [-1, 1]) for (const angle of [0, 0.05, 0.2]) {
+        Object.assign(owner, { s, d: onTrack(s, side * 100), a: side * angle });
+        activate(owner, 'boomerang');
+        for (let i = 0; i < 66; i++) powers.step(1 / 60, true);
+        if (!powers.boomerangs.length) lostAt.push([s, side, angle]);
+        powers.boomerangs.length = 0;
+      }
+    }
+    expect(lostAt).toEqual([]);
+  });
+
+  it('should leave the wall and count the bounce after a direct hit', () => {
+    const { powers, owner, events, activate } = setup();
+    Object.assign(owner, { s: 0, d: onTrack(0, 100), a: Math.PI / 2 });
+    activate(owner, 'boomerang');
+    powers.step(1 / 60, true);
+    const [boomerang] = powers.boomerangs;
+    expect(boomerang.bounces).toBe(1);
+    expect(events.at(-1).kind).toBe('bounced');
+    const edge = boomerang.d;
+    powers.step(1 / 60, true);
+    expect(boomerang.d).toBeLessThan(edge);
+  });
+});
+
+describe('barrier thrown forward', () => {
+  // Turns a point of the track into a point of the world.
+  const inWorld = ({ s, d }) => {
+    const { p, r } = frame(s, newFrame());
+    return [p.x + r.x * d, p.z + r.z * d];
+  };
+
+  it.each(['web', 'trap'])('should send the %s in a straight line until it lands or meets the wall', (kind) => {
+    const { powers, owner, rival, activate } = setup();
+    rival.finished = 1; // Out of the way.
+    const list = powers[kind + 's'];
+    let landed = 0, stopped = 0;
+    for (let s = 0; s < LENGTH; s += 25) {
+      Object.assign(owner, { s, d: 0, a: 0.1, v: 35 });
+      activate(owner, kind, 1);
+      const [item] = list, path = [inWorld(item)];
+      while (item.airborne > 0) {
+        powers.step(1 / 60, true);
+        if (item.vs || item.vd) path.push(inWorld(item));
+      }
+      if (item.vs || item.vd) landed++;
+      else {
+        stopped++;
+        expect(Math.abs(item.d)).toBeCloseTo(limitAt(item.s, item.d), 5);
+      }
+      const [x, z] = path[0], [ex, ez] = path.at(-1), length = Math.hypot(ex - x, ez - z);
+      for (const [px, pz] of path) expect(Math.abs((px - x) * (ez - z) - (pz - z) * (ex - x)) / length).toBeLessThan(0.6);
+      list.length = 0;
+    }
+    expect(landed).toBeGreaterThan(0);
+    expect(stopped).toBeGreaterThan(0);
+  });
 });
