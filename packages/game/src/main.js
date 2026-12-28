@@ -225,6 +225,7 @@ C.events.confirm = (origin, device) => {
   else if (isPaused()) pause();
 };
 // The browser needs a tap or keypress to enable audio. A controller press may not count.
+S.openSound();
 for (const t of ['pointerup', 'keydown']) { addEventListener(t, S.startSound); addEventListener(t, onUserGesture); }
 // A click clears focus so Space fires the power instead of pressing the same button again.
 document.addEventListener('click', (e) => e.target.closest('button')?.blur());

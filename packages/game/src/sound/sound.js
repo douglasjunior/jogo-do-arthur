@@ -45,7 +45,12 @@ function resumeAudio() {
   lastAttempt = performance.now();
   if (ctx.state !== 'running') ctx.resume().catch(() => {}); // The browser may reject this without a touch.
 }
-// Runs on touches and keypresses when the browser allows audio to start.
+// Runs when the game opens. The browser lets an installed game play right away, which matters to someone holding only a controller.
+// Elsewhere the sound waits for `startSound`.
+export function openSound() {
+  if (!ctx) buildSound();
+}
+// Runs on touches and keypresses, which every browser accepts as permission to play.
 export function startSound() {
   if (!ctx) buildSound();
   if (!ctx) return;
@@ -55,13 +60,15 @@ export function startSound() {
   silentSince ||= wallTime;
   resumeAudio();
 }
+const allowed = () => navigator.userActivation?.hasBeenActive ?? true;
 // Runs each frame while the page is visible and revives stopped audio automatically.
 export function updateAudio() {
   if (!ctx) return;
   const wallTime = performance.now();
   if (ctx.state !== 'running') {
     dragOffset = { at: wallTime, until: ctx.currentTime };
-    if (wallTime - lastAttempt > TRY_AGAIN) resumeAudio();
+    // Before the first touch, trying again would only fill the console with warnings.
+    if (allowed() && wallTime - lastAttempt > TRY_AGAIN) resumeAudio();
   } else if (ctx.currentTime !== dragOffset.until) {
     dragOffset = { at: wallTime, until: ctx.currentTime };
     silentSince = 0;
