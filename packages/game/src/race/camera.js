@@ -28,9 +28,14 @@ let L = 1, A = 1;
 // In duo, the two viewports are stacked vertically.
 const window = (j) => [0, (j * A) / PLAYERS, L, A / PLAYERS];
 
+// Tablets and phones have far more pixels than their graphics chip can light at 60 frames per second.
+// The picture is drawn with this many and the browser enlarges it. The buttons and texts stay sharp.
+const asked = Number(new URLSearchParams(location.search).get('pixels'));
+const MOST_PIXELS = asked ? asked * 1e6 : matchMedia('(pointer: coarse)').matches ? 1.6e6 : Infinity;
+
 export function resizeViewports() {
   L = innerWidth; A = innerHeight;
-  render.setPixelRatio(Math.min(devicePixelRatio, 2));
+  render.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(MOST_PIXELS / (L * A))));
   render.setSize(L, A, false);
   race.locals.forEach((k) => {
     const [x, y, l, a] = window(k.slot);
