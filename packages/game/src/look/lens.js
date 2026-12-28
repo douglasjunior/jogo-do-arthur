@@ -25,7 +25,7 @@ const contact = pass(['depth', 'reach', 'planes'], `
     float away = -p.z;
     if (away > 90.) { gl_FragColor = vec4(1.); return; }
     vec3 n = normalize(cross(dFdx(p), dFdy(p)));
-    // Sixteen turns in a four by four tile, which the last step averages away.
+    // Sixteen turns in a four by four tile, which the next step averages away.
     vec2 tile = mod(floor(gl_FragCoord.xy), 4.);
     float turn = .3927 * mod(tile.x * 5. + tile.y * 11. + floor(tile.y * .5) * 2., 16.);
     float radius = .85, closed = 0.;
@@ -37,6 +37,17 @@ const contact = pass(['depth', 'reach', 'planes'], `
       closed += max(0., dot(v, n) - .012 * away * .25 - .02) / (far + .05) * smoothstep(radius * radius * 1.6, 0., far);
     }
     gl_FragColor = vec4(mix(clamp(1. - closed * .42, 0., 1.), 1., smoothstep(45., 90., away)));
+  }`);
+
+// Averages the sixteen turns of the tile. Read between the points, four samples cover all of them.
+const soften = pass(['shade', 'shadeDot'], `
+  uniform sampler2D shade;
+  uniform vec2 shadeDot;
+  varying vec2 vUv;
+  void main() {
+    float s = 0.;
+    for (int i = 0; i < 4; i++) s += texture2D(shade, vUv + (vec2(i % 2, i / 2) * 2. - 1.5) * shadeDot).r;
+    gl_FragColor = vec4(s * .25);
   }`);
 
 const brightest = pass(['picture'], `
@@ -61,15 +72,12 @@ const spread = pass(['picture', 'dot'], `
     gl_FragColor = c / 16.;
   }`);
 
-const develop = pass(['picture', 'shade', 'glow1', 'glow2', 'glow3', 'shadeDot'], `
+const develop = pass(['picture', 'shade', 'glow1', 'glow2', 'glow3'], `
   uniform sampler2D picture, shade, glow1, glow2, glow3;
-  uniform vec2 shadeDot;
   varying vec2 vUv;
   void main() {
     vec3 c = texture2D(picture, vUv).rgb;
-    float s = 0.;
-    for (int i = 0; i < 4; i++) s += texture2D(shade, vUv + (vec2(i % 2, i / 2) * 2. - 1.) * shadeDot).r;
-    s *= .25;
+    float s = texture2D(shade, vUv).r;
     c *= mix(vec3(.34, .27, .44), vec3(1.), s); // Never a gray shadow: it keeps a hint of violet.
     c += (texture2D(glow1, vUv).rgb + texture2D(glow2, vUv).rgb + texture2D(glow3, vUv).rgb) * .16;
     // Bright colors stay vivid, and only their very top bends towards white.
@@ -89,7 +97,7 @@ plane.frustumCulled = false;
 
 const target = (options) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, ...options });
 const picture = target({ samples: 4, depthBuffer: true, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
-const shade = target({ type: THREE.UnsignedByteType });
+const shade = target({ type: THREE.UnsignedByteType }), softShade = target({ type: THREE.UnsignedByteType });
 const glows = [4, 8, 16].map((share) => ({ share, a: target(), b: target() }));
 const size = new THREE.Vector4(), corner = new THREE.Vector4();
 
@@ -105,7 +113,7 @@ export function drawThroughLens(render, scene, camera) {
   const { z: width, w: height } = size;
   if (picture.width !== width || picture.height !== height) {
     picture.setSize(width, height);
-    shade.setSize(width >> 1, height >> 1);
+    for (const t of [shade, softShade]) t.setSize(width >> 1, height >> 1);
     for (const { share, a, b } of glows) for (const t of [a, b]) t.setSize(Math.ceil(width / share), Math.ceil(height / share));
   }
   render.setRenderTarget(picture);
@@ -116,6 +124,7 @@ export function drawThroughLens(render, scene, camera) {
   run(render, contact, shade, {
     depth: picture.depthTexture, planes: new THREE.Vector2(camera.near, camera.far), reach: corner.set(1 / m[0], 1 / m[5], m[8], m[9]).clone(),
   });
+  run(render, soften, softShade, { shade: shade.texture, shadeDot: new THREE.Vector2(1 / shade.width, 1 / shade.height) });
   let from = picture.texture;
   glows.forEach(({ a, b }, i) => {
     run(render, i ? spread : brightest, a, i ? { picture: from, dot: new THREE.Vector2(2 / a.width, 2 / a.height) } : { picture: from });
@@ -124,8 +133,7 @@ export function drawThroughLens(render, scene, camera) {
     from = a.texture;
   });
   run(render, develop, null, {
-    picture: picture.texture, shade: shade.texture, glow1: glows[0].a.texture, glow2: glows[1].a.texture, glow3: glows[2].a.texture,
-    shadeDot: new THREE.Vector2(1 / shade.width, 1 / shade.height),
+    picture: picture.texture, shade: softShade.texture, glow1: glows[0].a.texture, glow2: glows[1].a.texture, glow3: glows[2].a.texture,
   });
   render.shadowMap.autoUpdate = shadows;
 }
