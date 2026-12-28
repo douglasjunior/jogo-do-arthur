@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { distanceToTrack, replay } from '../workshop.js';
+import { distanceToTrack, replay, round } from '../workshop.js';
 import { newFrame } from '../track.js';
 import { surface } from '../../look/look.js';
 
@@ -10,7 +10,7 @@ const TREE_SHAPES = [
   [[0, 0.04, 1.24, 0.52, 0.92], [-0.81, -0.12, 0.72, 0.44, 0.65], [0.75, -0.09, 0.72, 0.44, 0.68]],
 ];
 
-export const cloudMaterial = () => surface({ emissive: 0xffdfce, emissiveIntensity: 0.17 });
+export const cloudMaterial = () => surface({ finish: 'cotton', emissive: 0xffdfce, emissiveIntensity: 0.17 });
 
 export function puff(list, x, y, z, l, a, p, steering) {
   const dx = Math.cos(steering) * l, dz = -Math.sin(steering) * l;
@@ -22,8 +22,8 @@ export function puff(list, x, y, z, l, a, p, steering) {
 }
 
 // Keep smooth silhouettes near the kart and submit less geometry farther down the lap.
-export const NEAR_PUFF = new THREE.SphereGeometry(1, 14, 9);
-const FAR_PUFF = new THREE.SphereGeometry(1, 7, 5);
+export const NEAR_PUFF = round(14, 9);
+const FAR_PUFF = round(7, 5);
 const CELL_LENGTH = 130;
 const TREE_TRUNK = new THREE.CylinderGeometry(0.78, 1.25, 1, 7);
 
@@ -139,6 +139,6 @@ export function* buildCloudside(group, T, luck, reserved) {
   replay(group, FAR_PUFF, cloudMaterial(), tufts);
   yield;
   yield* placeCloudBatches(group, cells.map((cell) => cell.islands), cloudMaterial(), 106);
-  yield* placeCloudBatches(group, cells.map((cell) => cell.treetops), surface(), 107);
-  replay(group, TREE_TRUNK, surface(), cells.flatMap((cell) => cell.trunks));
+  yield* placeCloudBatches(group, cells.map((cell) => cell.treetops), surface({ finish: 'felt' }), 107);
+  replay(group, TREE_TRUNK, surface({ finish: 'felt' }), cells.flatMap((cell) => cell.trunks));
 }

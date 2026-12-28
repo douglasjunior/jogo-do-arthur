@@ -126,7 +126,7 @@ function* castle(group, sites) {
     ], 3));
     cloth.setIndex([0, 2, 1, 0, 3, 2, 2, 3, 5, 2, 5, 4]);
     cloth.computeVertexNormals();
-    const flag = new THREE.Mesh(cloth, surface({ color: flagTint, side: THREE.DoubleSide }));
+    const flag = new THREE.Mesh(cloth, surface({ finish: 'cloth', color: flagTint, side: THREE.DoubleSide }));
     flag.position.set(tx, h + roofHeight + 1.24, tz);
     flags.push(flag);
     island.add(flag);

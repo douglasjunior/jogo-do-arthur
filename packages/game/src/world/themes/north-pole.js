@@ -171,6 +171,7 @@ function createSnow(luck, T, tunnels) {
         float a = smoothstep(.5, .1, length(gl_PointCoord - .5)) * brightness * .85;
         if (a < .02) discard;
         gl_FragColor = vec4(.95, .97, 1., a);
+        #include <screen_color>
       }`,
   });
   const snow = new THREE.Points(g, material);
@@ -287,7 +288,7 @@ export function* build(group, T) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
     g.computeVertexNormals();
-    group.add(new THREE.Mesh(g, surface({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x2c4a94, emissiveIntensity: 0.55 })));
+    group.add(new THREE.Mesh(g, surface({ finish: 'cotton', vertexColors: true, side: THREE.DoubleSide, emissive: 0x2c4a94, emissiveIntensity: 0.55 })));
     yield;
     const arches = Math.round((until - fromOffset) / 7);
     for (let k = 0; k <= arches; k++) {
@@ -316,12 +317,12 @@ export function* build(group, T) {
   });
   const outsideLoops = (v) => trees.every((q) => Math.hypot(v.x - q.x, v.z - q.z) > 17);
   // Snowy ground, drifts, and mountains in the distance.
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(520, 40), surface({ color: 0xe9f0ff }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(520, 40), surface({ finish: 'cotton', color: 0xe9f0ff }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND;
   group.add(ground);
   yield;
   const drifts = offTrackPoints(T, luck, { howMany: 46, area: 330, clearance: 17 }).filter(outsideLoops).map((m) => { const l = luck.between(8, 16); return { ...m, y: GROUND - 0.5, l, a: l * luck.between(0.16, 0.34), p: l * luck.between(0.8, 1.2) }; });
-  replay(group, BALL, surface(), drifts);
+  replay(group, BALL, surface({ finish: 'cotton' }), drifts);
   yield;
   const peaks = Array.from({ length: 30 }, (_, i) => { const a = (i / 30) * 6.283 + luck() * 0.15, r = luck.between(340, 400), l = luck.between(38, 66); return { x: Math.cos(a) * r, z: Math.sin(a) * r, y: GROUND - 2, l, a: l * luck.between(0.8, 1.35), steering: luck() * 3 }; });
   replay(group, shape([{ geo: new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0), tint: 0x7f95cf }, { geo: new THREE.ConeGeometry(0.47, 0.46, 7).translate(0, 0.775, 0), tint: 0xffffff }]), vertexColored(), peaks);
@@ -329,7 +330,7 @@ export function* build(group, T) {
 
   // Snowdrifts line the edge with a light every so often.
   const barrierWall = barrierWallPositions(T, 4, 0.2);
-  replay(group, SMALL_BALL, surface(), barrierWall.map((m) => ({ ...m, l: 0.95, a: 0.75, p: 2.35 })));
+  replay(group, SMALL_BALL, surface({ finish: 'cotton' }), barrierWall.map((m) => ({ ...m, l: 0.95, a: 0.75, p: 2.35 })));
   barrierWall.forEach((m) => { if (m.number % 2) keepAwake(m.number >> 1, m.x, m.y + 0.85, m.z, 0.24); });
   yield;
 
@@ -363,7 +364,7 @@ export function* build(group, T) {
     else pines.push({ ...l, steering: luck() * 6, l: luck.between(1.3, 2.5) });
   });
   yield;
-  replay(group, new THREE.CylinderGeometry(1, 1.35, 1, 14), surface(), hills);
+  replay(group, new THREE.CylinderGeometry(1, 1.35, 1, 14), surface({ finish: 'cotton' }), hills);
   replay(group, pineModel(), vertexColored(), pines);
   yield;
   const paintworks = [[0x9a5a36, 0xc92f3a], [0xb8483c, 0x2f7d4f], [0x4f7a9a, 0xe0a030]];

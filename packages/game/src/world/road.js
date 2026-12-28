@@ -10,7 +10,7 @@ const SLOT = { front: 3, wide: 4.6, side: 2.4, thick: 0.28 };
 
 // The road is made of long strips. The theme supplies colors as functions of the track segment.
 export function* createRoad(group, T, colors) {
-  const { pos, right, grassWidths, ROAD_HALF_WIDTH: M } = T, material = surface({ vertexColors: true, side: THREE.DoubleSide });
+  const { pos, right, grassWidths, ROAD_HALF_WIDTH: M } = T, material = surface({ finish: 'road', vertexColors: true, side: THREE.DoubleSide });
   let v = [], c = [];
   const q = [0, 1, 2, 3].map(() => new THREE.Vector3()), cr = new THREE.Color();
   // d is the distance from the center, either constant or a function of the segment.

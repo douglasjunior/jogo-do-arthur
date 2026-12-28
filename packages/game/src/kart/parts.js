@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { flamesOnSkin } from './paintwork-rock.js';
-import { surface } from '../look/look.js';
+import { finishInUse, surface } from '../look/look.js';
 
 const geos = new Map(), mats = new Map();
 export const box = (x, y, z) => {
@@ -9,9 +9,11 @@ export const box = (x, y, z) => {
   if (!geos.has(k)) geos.set(k, new RoundedBoxGeometry(x, y, z, Math.min(x, y, z) < 0.2 ? 1 : 2, Math.min(x, y, z) * 0.22));
   return geos.get(k);
 };
-export const materialForColor = (c) => {
-  if (!mats.has(c)) mats.set(c, surface({ color: c }));
-  return mats.get(c);
+// A part takes the finish of whatever is being built.
+export const materialForColor = (c, finish = finishInUse()) => {
+  const key = `${c} ${finish}`;
+  if (!mats.has(key)) mats.set(key, surface({ color: c, finish }));
+  return mats.get(key);
 };
 export const cylinder = new THREE.CylinderGeometry(1, 1, 1, 40).rotateZ(Math.PI / 2);
 export const sphere = new THREE.SphereGeometry(1, 28, 20);

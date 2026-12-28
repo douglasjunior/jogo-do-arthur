@@ -106,7 +106,7 @@ export function* createFirefight(group, luck, rockShape, sites) {
   ])), worn(0.9), placed);
   yield;
   const rocks = [[-12.6, 2], [-12, -2.6], [12.2, -2.4], [12.6, 2.2], [-6, 4.2], [0, 4.4], [6, 4.2], [-8, -4], [0, -4.1], [8, -4]];
-  replay(group, rockShape, surface({ flatShading: true, color: 0x8a6a58 }), sites.flatMap((q) => rocks.map(([px, pz], i) => {
+  replay(group, rockShape, surface({ finish: 'stone', flatShading: true, color: 0x8a6a58 }), sites.flatMap((q) => rocks.map(([px, pz], i) => {
     const y = i < 4 ? -0.9 : -2, at = new THREE.Vector3(px, y, pz).multiplyScalar(STAGE).applyAxisAngle(UP, q.steering);
     return { x: q.x + at.x, y: q.y + at.y, z: q.z + at.z, l: STAGE * (i < 4 ? 1.5 : 1.3), a: STAGE * (i < 4 ? 2 : 1.3), steering: i * 2.1 };
   })));
@@ -291,7 +291,9 @@ export function createSmoke(group, columns, haze) {
           gl_Position = projectionMatrix * v;
           gl_PointSize = min(220.0, ${size} * projectionMatrix[1][1] * tall * 0.5 / max(1.0, -v.z));
         }`,
-      fragmentShader: `uniform vec3 haze; varying float age, far_, turn; void main() { vec2 p = gl_PointCoord - 0.5; ${fragment} }`,
+      fragmentShader: `uniform vec3 haze; varying float age, far_, turn; void main() { vec2 p = gl_PointCoord - 0.5; ${fragment}
+        #include <screen_color>
+      }`,
     }));
     m.frustumCulled = false;
     m.onBeforeRender = (renderer) => { uniforms.tall.value = renderer.getCurrentViewport(viewport).w; };

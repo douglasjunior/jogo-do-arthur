@@ -39,18 +39,18 @@ export function* build(group, T) {
     },
   });
   yield;
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(900, 40), surface({ color: 0xffc3dc }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(900, 40), surface({ finish: 'felt', color: 0xffc3dc }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND;
   group.add(ground);
   // Chocolate lakes and patches of icing.
   const spots = offTrackPoints(T, luck, { howMany: 26, clearance: 24 }).map((m, i) => ({ ...m, y: GROUND + 0.05, l: luck.between(11, 20), a: 0.12, p: luck.between(9, 17), steering: luck() * 3, tint: [0x8a5234, 0xfff0d6, 0xd6f3e6][i % 3] }));
-  replay(group, new THREE.CylinderGeometry(1, 1, 1, 26), surface(), spots);
+  replay(group, new THREE.CylinderGeometry(1, 1, 1, 26), surface({ finish: 'felt' }), spots);
   yield;
   // A barrier wall of small candies.
   replay(group, SMALL_BALL, surface({ emissive: 0xffffff, emissiveIntensity: 0.05 }), barrierWallPositions(T, 4, 0.35).map((m) => ({ ...m, l: 0.95, a: 0.85, tint: HAPPY_THEMES[m.number % 6] })));
   yield;
   // Gumdrop hills in the distance.
-  replay(group, new THREE.SphereGeometry(1, 22, 10, 0, 6.284, 0, 1.6), surface(), offTrackPoints(T, luck, { howMany: 34, area: 430, clearance: 34 }).map((m) => { const l = luck.between(12, 24); return { ...m, y: GROUND - 0.2, l, a: l * luck.between(0.55, 0.95), tint: luck.one([0xff9cc0, 0xb9f0c6, 0xffdf94, 0xc9b6ff, 0xa9e4ff]) }; }));
+  replay(group, new THREE.SphereGeometry(1, 22, 10, 0, 6.284, 0, 1.6), surface({ finish: 'felt' }), offTrackPoints(T, luck, { howMany: 34, area: 430, clearance: 34 }).map((m) => { const l = luck.between(12, 24); return { ...m, y: GROUND - 0.2, l, a: l * luck.between(0.55, 0.95), tint: luck.one([0xff9cc0, 0xb9f0c6, 0xffdf94, 0xc9b6ff, 0xa9e4ff]) }; }));
   yield;
 
   // Alternate the sweets along the track.

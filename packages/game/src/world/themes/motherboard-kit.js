@@ -71,9 +71,8 @@ export const RAINBOW = `
 
 // One lit material for the whole computer. Metal mirrors a painted sky and board, and plastic keeps a soft toy shine.
 export function computerMaterial(time, fan) {
-  const material = surface({ vertexColors: true });
   const sheet = printSheet();
-  material.onBeforeCompile = (program) => {
+  const compile = (program) => {
     Object.assign(program.uniforms, { time, fan: { value: fan }, sheet: { value: sheet } });
     program.vertexShader = `
       attribute float finish;
@@ -125,7 +124,7 @@ export function computerMaterial(time, fan) {
           }
           #include <opaque_fragment>`)}`;
   };
-  return material;
+  return surface({ vertexColors: true, detail: { key: 'computer', compile } });
 }
 
 // A box with softened edges. The bevel keeps its size in meters however the box is stretched.

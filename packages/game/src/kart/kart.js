@@ -20,7 +20,7 @@ import { freeArm } from './arm.js';
 import { buildSleigh } from './sleigh.js';
 import { createFlag, flagColor } from './flag.js';
 import { cacheModel } from './merge.js';
-import { surface } from '../look/look.js';
+import { madeOf, surface } from '../look/look.js';
 
 const DECALS = { sword: swordDrawing, footprint: footprintDrawing, flight: flightDrawing, snowflake: snowflakeDrawing, paw: pawDrawing, sun: sunDrawing, lightning: lightningDrawing };
 
@@ -125,10 +125,10 @@ export const copyKart = cacheModel((h) => {
   head.position.y = 1.7 + bodyProportions(h).high;
   head.scale.setScalar(bodyProportions(h).head);
   p.add(head);
-  buildDriver(p, head, h);
-  const rightArm = seatedLimbs(p, h), rightHand = new THREE.Group();
+  madeOf('vinyl', () => buildDriver(p, head, h));
+  const rightArm = madeOf('vinyl', () => seatedLimbs(p, h)), rightHand = new THREE.Group();
   // This arm replaces the one on the wheel during celebrations.
-  const celebrationArm = freeArm(p, h, -1);
+  const celebrationArm = madeOf('vinyl', () => freeArm(p, h, -1));
   celebrationArm.visible = false;
   const wings = h.ptero ? kartWings(p, h) : [];
   if (h.astronaut) lifePack(p, h);

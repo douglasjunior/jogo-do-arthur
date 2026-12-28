@@ -51,7 +51,7 @@ export function* buildCloudSky(group, luck) {
     colors.push(color.r, color.g, color.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const material = surface({ vertexColors: true, emissive: 0xffe5d6, emissiveIntensity: 0.29 });
+  const material = surface({ finish: 'cotton', vertexColors: true, emissive: 0xffe5d6, emissiveIntensity: 0.29 });
   const layers = [];
   for (let band = 0; band < 2; band++) {
     const places = [];

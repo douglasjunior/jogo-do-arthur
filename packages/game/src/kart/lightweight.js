@@ -1,9 +1,10 @@
 // Each rounded shape gets only as many sides as its size needs. A tiny eye highlight
 // needs fewer polygons than a belly. The difference is invisible both near and far.
 import * as THREE from 'three';
+import { look } from '../look/look.js';
 import { sphere, hoodShape, capsule, cylinder, ring, thinRing, wheelRim } from './parts.js';
 
-const ERROR = 0.007; // How far the edge can deviate from a perfect curve, about one screen pixel.
+const ERROR = 0.007 / look.roundness; // How far the edge can deviate from a perfect curve, about one screen pixel.
 const segmentCount = (radius, max) => {
   const n = radius > ERROR ? Math.PI / Math.acos(1 - ERROR / radius) : 0;
   return Math.min(max, Math.max(8, 2 * Math.ceil(n / 2)));

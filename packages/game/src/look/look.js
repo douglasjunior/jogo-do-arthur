@@ -1,8 +1,13 @@
 // The look decides how everything is drawn, and nothing about how the game plays.
 // The rest of the game only says what a thing is made of. The address chooses the look: ?new opens the new one.
+import * as THREE from 'three';
 import { classic } from './classic.js';
+import { toy } from './toy.js';
 
-export const look = classic;
+export const look = new URLSearchParams(globalThis.location?.search).has('new') ? toy : classic;
+
+// A shader with colors of its own writes them as they should appear on the screen, and then includes this.
+THREE.ShaderChunk.screen_color = look.screenColor;
 
 // What a part is made of when it does not say so itself. A builder sets it for everything it makes.
 let current = 'plastic';
@@ -11,14 +16,20 @@ export function madeOf(finish, build) {
   current = finish;
   try { return build(); } finally { current = before; }
 }
-export const currentFinish = () => current;
 
-// The one way to make a lit material. It takes the Three.js options and a finish: plastic, rubber, metal, cloth, skin,
-// road, foliage, cloud or gold.
-export function surface({ finish = current, ...options } = {}) {
+export const finishInUse = () => current;
+
+// The one way to make a lit material. It takes the Three.js options and a finish: plastic, vinyl, rubber, metal, gold,
+// cloth, felt, cotton, stone or road. A `detail` draws more on top of the finish: `compile` changes the program, and `key` names it.
+export function surface({ finish = current, detail, ...options } = {}) {
   const material = look.surface(finish, options);
+  if (detail) {
+    const { onBeforeCompile } = material;
+    material.onBeforeCompile = (program) => { onBeforeCompile(program); detail.compile(program); };
+    material.customProgramCacheKey = () => detail.key;
+  }
   material.userData.finish = finish;
   // Parts that only have a color can merge into one mesh.
-  material.userData.plain = Object.keys(options).every((name) => name === 'color');
+  material.userData.plain = !detail && Object.keys(options).every((name) => name === 'color');
   return material;
 }

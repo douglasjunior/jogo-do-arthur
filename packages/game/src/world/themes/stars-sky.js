@@ -77,6 +77,7 @@ function dome(map) {
         vec3 d = normalize(direction);
         float row = sqrt(max(0.0, d.y - (${LOWEST})) / (1.0 - (${LOWEST})));
         gl_FragColor = vec4(texture2D(map, vec2(atan(d.x, d.z) / 6.283185 + 0.5, row)).rgb, 1.0);
+        #include <screen_color>
       }`,
   });
   const mesh = new THREE.Mesh(CUBE, material);
@@ -124,6 +125,7 @@ function stars(uniforms) {
         float away = length(gl_PointCoord - 0.5) * 5.0, soft = 0.8 / max(1.0, radius);
         float glow = (1.0 - smoothstep(1.0 - soft, 1.0 + soft, away)) + 0.3 * exp(-away * 1.6);
         gl_FragColor = vec4(light * glow, 1.0);
+        #include <screen_color>
       }`,
   }));
   const viewport = new THREE.Vector4();
@@ -256,6 +258,7 @@ function worlds() {
         }
         if (color == vec4(0.0)) discard;
         gl_FragColor = color;
+        #include <screen_color>
       }`,
   });
   material.uniforms.haze = { value: new THREE.Vector3(...rgb(HAZE)) };

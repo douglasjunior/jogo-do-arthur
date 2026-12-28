@@ -1,5 +1,6 @@
 // Each kart has its own wheels. They all fill the same radius and width, so every kart sits and rolls alike.
 import * as THREE from 'three';
+import { madeOf } from '../look/look.js';
 import { box, cylinder, sphere, wheelRim, addMesh } from './parts.js';
 
 const RUBBER = 0x2a2d3e, TREAD = 0x646b85, WIDTH = 0.6;
@@ -20,8 +21,10 @@ function onFaces(wheel, geo, color, angle, distance, x, scale, turn = 0) {
 }
 // Treads make rotation visible from behind.
 function tire(wheel, r, { color = RUBBER, tread = TREAD, count = 3 } = {}) {
-  disc(wheel, color, r, WIDTH);
-  for (let i = 0; i < count; i++) bar(wheel, tread, ((i + 0.5) * Math.PI) / count, r * 2 + 0.07, 0.15, 0.5);
+  madeOf('rubber', () => {
+    disc(wheel, color, r, WIDTH);
+    for (let i = 0; i < count; i++) bar(wheel, tread, ((i + 0.5) * Math.PI) / count, r * 2 + 0.07, 0.15, 0.5);
+  });
 }
 
 const STYLES = {

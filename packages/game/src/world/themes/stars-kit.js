@@ -39,9 +39,8 @@ function grimeTexture() {
 // A lit material with hull plates, panel seams and grime, computed from the model's own coordinates.
 // Plates are `plate` meters wide. Closed shapes need only their front faces.
 export function worn(plate = 1.4, options) {
-  const material = surface({ vertexColors: true, flatShading: true, ...options });
   const grime = grimeTexture();
-  material.onBeforeCompile = (program) => {
+  const compile = (program) => {
     program.uniforms.plate = { value: plate };
     program.uniforms.grime = { value: grime };
     program.vertexShader = `varying vec3 hullPoint;\n${program.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nhullPoint = position;')}`;
@@ -62,8 +61,7 @@ export function worn(plate = 1.4, options) {
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.45, 0.38), dirt * 0.7);
         }`)}`;
   };
-  material.customProgramCacheKey = () => 'worn';
-  return material;
+  return surface({ vertexColors: true, flatShading: true, detail: { key: 'worn', compile }, ...options });
 }
 
 // Store a finished shape in less memory: whole-number colors and normals are as good on screen.

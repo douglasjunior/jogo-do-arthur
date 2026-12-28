@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CHARACTERS } from '../heroes.js';
 import { copyKart } from '../kart/kart.js';
 import { buildPortrait, hasPortrait } from './portrait.js';
+import { look } from '../look/look.js';
 import { render, scene } from '../world/scene.js';
 import { TRACKS } from '../world/tracks.js';
 import { current } from '../world/track.js';
@@ -17,6 +18,13 @@ const camera = new THREE.PerspectiveCamera(), readySet = new Set(), builds = new
 const LAYER = 5, cornerCamera = new THREE.PerspectiveCamera(), worlds = new Map([[current, 'ready']]);
 cornerCamera.layers.set(LAYER);
 scene.traverse((o) => { if (o.isLight) o.layers.enable(LAYER); });
+// Shaders depend on where they draw, so they are prepared for the place that the look uses.
+function compile(what) {
+  render.setRenderTarget(look.rehearsal);
+  const compiled = render.compileAsync(what, camera, scene);
+  render.setRenderTarget(null);
+  return compiled;
+}
 function* uploadWorld(i) {
   while (!buildWorldUntil(i, 0)) yield;
   const group = worldGroup(i), paintworks = new Set();
@@ -24,7 +32,7 @@ function* uploadWorld(i) {
   for (const p of paintworks) { render.initTexture(p); yield; }
   let compiled = false;
   const compilationSettled = () => { compiled = true; };
-  render.compileAsync(group, camera, scene).then(compilationSettled, compilationSettled);
+  compile(group).then(compilationSettled, compilationSettled);
   while (!compiled) yield 'wait';
   for (const addMesh of [...group.children]) {
     addMesh.traverse((o) => o.layers.set(LAYER));
@@ -32,7 +40,9 @@ function* uploadWorld(i) {
     render.shadowMap.autoUpdate = false;
     render.setScissorTest(true);
     render.setViewport(0, 0, 1, 1); render.setScissor(0, 0, 1, 1);
+    render.setRenderTarget(look.rehearsal);
     render.render(scene, cornerCamera);
+    render.setRenderTarget(null);
     render.shadowMap.autoUpdate = true;
     group.add(addMesh);
     addMesh.traverse((o) => o.layers.set(0));
@@ -66,7 +76,7 @@ function* upload(h) {
   for (const p of paintworks) { render.initTexture(p); yield; }
   let compiled = false;
   const compilationSettled = () => { compiled = true; };
-  render.compileAsync(model, camera, scene).then(compilationSettled, compilationSettled);
+  compile(model).then(compilationSettled, compilationSettled);
   while (!compiled) yield;
 }
 

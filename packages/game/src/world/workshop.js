@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { surface } from '../look/look.js';
+import { look, surface } from '../look/look.js';
 
 // Scenery tools draw repeated geometry with a single InstancedMesh.
 export function createSeededRandom(seed) {
@@ -8,9 +8,11 @@ export function createSeededRandom(seed) {
 }
 
 const o = new THREE.Object3D(), base = new THREE.Matrix4(), cr = new THREE.Color();
+// A ball with this many sides, or more when the look asks for rounder shapes.
+export const round = (across, down) => new THREE.SphereGeometry(1, across * look.roundness, down * look.roundness);
 export const CUBE = new THREE.BoxGeometry(1, 1, 1);
-export const BALL = new THREE.SphereGeometry(1, 11, 7);
-export const SMALL_BALL = new THREE.SphereGeometry(1, 8, 5); // For small or distant geometry.
+export const BALL = round(11, 7);
+export const SMALL_BALL = round(8, 5); // For small or distant geometry.
 
 // Each instance sets x, y, z, width l, height a, depth p, turn, rx, rz, and tint.
 export function replay(group, geo, material, list, shadow = false) {

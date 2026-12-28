@@ -1,6 +1,7 @@
 // Each character's face, photographed from its 3D model. Lists and name tags use it to show who is who.
 import * as THREE from 'three';
 import { createStandingDriver } from '../kart/driver-standing.js';
+import { look } from '../look/look.js';
 import { render } from '../world/scene.js';
 
 const SIZE = 128; // Pixels.
@@ -8,10 +9,11 @@ const pictures = new Map();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, 0.1, 60);
 // The same kinds of light and fog as the race, so the materials reuse their shaders.
 scene.fog = new THREE.Fog(0xffffff, 500, 1000);
-const sun = new THREE.DirectionalLight(0xfff1d0, 2.2);
+const sun = new THREE.DirectionalLight(), skyLight = new THREE.HemisphereLight();
 sun.position.set(3, 6, 8);
 sun.castShadow = true;
-scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2d6, 2.4), sun);
+scene.add(skyLight, sun);
+look.light(scene, { skyLight, sun }, { high: 0xffffff, low: 0xb9b2d6, backgroundColor: 0xffffff, light: 2.4, sunIntensity: 2.2, sunOffset: [3, 6, 8] });
 const bounds = new THREE.Box3(), center = new THREE.Vector3(), size = new THREE.Vector3();
 
 function photograph(hero) {
@@ -30,7 +32,7 @@ function photograph(hero) {
   picture.width = picture.height = SIZE;
   render.setScissorTest(true);
   render.setViewport(0, 0, side, side); render.setScissor(0, 0, side, side);
-  render.render(scene, camera);
+  look.draw(render, scene, camera);
   picture.getContext('2d').drawImage(render.domElement, 0, render.domElement.height - SIZE, SIZE, SIZE, 0, 0, SIZE, SIZE);
   scene.remove(group);
   return { picture, url: `url(${picture.toDataURL()})` };

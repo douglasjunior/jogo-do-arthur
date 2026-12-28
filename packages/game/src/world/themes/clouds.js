@@ -47,7 +47,7 @@ function* sweep(group, T, stride, profile, material) {
 }
 
 function* cloudRail(group, T) {
-  const material = surface({ color: 0xfffaf8, emissive: 0xfff4ee, emissiveIntensity: 0.18 });
+  const material = surface({ finish: 'cotton', color: 0xfffaf8, emissive: 0xfff4ee, emissiveIntensity: 0.18 });
   const section = Array.from({ length: 8 }, (_, n) => {
     const angle = n * Math.PI / 4;
     return [Math.cos(angle), Math.sin(angle)];
@@ -74,7 +74,7 @@ function* cloudRail(group, T) {
 }
 
 function* cloudDeck(group, T) {
-  const material = surface({ color: 0xfff1e9, emissive: 0xffe8db, emissiveIntensity: 0.20, vertexColors: true });
+  const material = surface({ finish: 'cotton', color: 0xfff1e9, emissive: 0xffe8db, emissiveIntensity: 0.20, vertexColors: true });
   yield* sweep(group, T, 2, (i) => {
     const left = -T.grassWidths[-1][i], right = T.grassWidths[1][i];
     const phase = i * 2 * Math.PI * 184 / T.pos.length;

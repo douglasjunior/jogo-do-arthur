@@ -53,6 +53,7 @@ function sunsetSky() {
           color = mix(color, core, square(p, 0.05));
         }
         gl_FragColor = vec4(color, 1.0);
+        #include <screen_color>
       }`,
   });
   const dome = new THREE.Mesh(CUBE, material);
@@ -72,7 +73,7 @@ export function* build(group, T) {
     }
     extra?.(x, n);
   }, { pixels: true, repeats: true });
-  const material = (...a) => surface({ map: dots(...a) });
+  const material = (...a) => surface({ finish: 'felt', map: dots(...a) });
 
   const mutedColors = [0x8b8f99, 0x838791, 0x92969f, 0x7c808a], tile = Array.from({ length: 997 }, () => luck.one(mutedColors));
   yield* createRoad(group, T, {
@@ -91,7 +92,7 @@ export function* build(group, T) {
   // Grass stretches to the horizon.
   const turf = dots([112, 188, 74], 0.16, 16);
   turf.repeat.set(75, 75);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), surface({ map: turf }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), surface({ finish: 'felt', map: turf }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND;
   group.add(ground);
 

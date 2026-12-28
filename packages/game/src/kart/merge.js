@@ -9,16 +9,17 @@ const merged = look.merged(); // Bake each part's color into its vertices.
 // Generator functions pause at each yield and resume later.
 // This lets the game build characters between frames without freezing video or audio.
 function* merge(pieces, material) {
-  const measurements = { position: 3, normal: 3, ...(material.map ? { uv: 2 } : {}), ...(material.vertexColors ? { color: 3 } : {}) };
+  const measurements = { position: 3, normal: 3, ...(material.map ? { uv: 2 } : {}), ...(material.vertexColors ? { color: 3 } : {}), ...(pieces[0].finish ? { finish: 4 } : {}) };
   const names = Object.keys(measurements), boxes = [];
   let points = 0, corners = 0;
   for (const { geo } of pieces) { points += geo.attributes.position.count; corners += (geo.index ?? geo.attributes.position).count; }
   const data = Object.fromEntries(names.map((n) => [n, new Float32Array(points * measurements[n])])), faces = new Uint32Array(corners);
   let start = 0, f = 0;
-  for (const { geo, matrix, vertexColor } of pieces) {
+  for (const { geo, matrix, vertexColor, finish } of pieces) {
     const g = geo.clone().applyMatrix4(matrix), total = g.attributes.position.count;
     for (const n of names) {
       if (n === 'color' && vertexColor) for (let i = start * 3; i < (start + total) * 3; i += 3) { data.color[i] = vertexColor.r; data.color[i + 1] = vertexColor.g; data.color[i + 2] = vertexColor.b; }
+      else if (n === 'finish') for (let i = start; i < start + total; i++) data.finish.set(finish, i * 4);
       else data[n].set(g.attributes[n].array, start * measurements[n]);
     }
     if (g.index) for (const i of g.index.array) faces[f++] = start + i;
@@ -47,7 +48,7 @@ function* mergeParts(root, movingParts) {
     const untextured = Boolean(m.material.userData.plain), material = untextured ? merged : m.material;
     const key = `${owner.uuid} ${material.uuid} ${m.castShadow}`;
     if (!groups.has(key)) groups.set(key, { owner, material, shadow: m.castShadow, pieces: [] });
-    groups.get(key).pieces.push({ geo: lowPolyShape(m.geometry, size.setFromMatrixScale(m.matrixWorld)), vertexColor: untextured ? m.material.color : null, matrix: inverseMatrices.get(owner).clone().multiply(m.matrixWorld) });
+    groups.get(key).pieces.push({ geo: lowPolyShape(m.geometry, size.setFromMatrixScale(m.matrixWorld)), vertexColor: untextured ? m.material.color : null, finish: untextured ? look.finishOf(m.material.userData.finish) : null, matrix: inverseMatrices.get(owner).clone().multiply(m.matrixWorld) });
     yield;
   }
   sourceMeshes.forEach((m) => m.removeFromParent());
