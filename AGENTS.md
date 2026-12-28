@@ -33,7 +33,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/rumble.js` | Vibration, with every strength in one table: what happens to the kart (hits, bumps, the wall, powers, and strikes) and, softer, what lasts (curb, skid, grass, air, turbo, and the comet heartbeat). The curb is stronger than the grass. The controller in use vibrates, or the device itself when there is none. Safari never vibrates the device, and a shared screen does not vibrate because both players would feel it |
 | `src/kart/` | Parts, paintwork, and drivers. `kart.js` puts a kart together |
 | `src/kart/kits.js`, `src/kart/wheels.js` | What makes each hero's kart different: bumper, sides, exhausts and back, and the wheel styles. A hero picks them with `kit` and `wheels` in `heroes.js` |
-| `src/look/` | How everything is drawn, and nothing about how the game plays. `look.js` chooses between the two looks: `classic.js`, and `toy.js` with `?new` in the address (see [The two looks](#the-two-looks)) |
+| `src/look/` | How everything is drawn, and nothing about how the game plays. `look.js` chooses between the two looks: `toy.js`, and `legacy.js` with `?legacy` in the address (see [The two looks](#the-two-looks)) |
 | `src/world/` | Track layouts, roads, scenery, and particles |
 | `src/world/themes/` | Each track's world. A large theme splits into files with its name, such as `clouds-scenery.js`, `clouds-sky.js` and `clouds-landmarks.js` |
 | `src/race/` | Start, steering, collisions, rivals, and camera |
@@ -92,9 +92,9 @@ To check a change, compare all the heroes side by side from the front, the side 
 
 ### The two looks
 
-The game says what each thing is made of, and the look decides how that is drawn. `classic` is the published look. `toy` is being tried with `?new` in the address, which survives a reload but does not go into the room link, so each device keeps its own look.
+The game says what each thing is made of, and the look decides how that is drawn. `toy` is the look of the game. `legacy` opens with `?legacy` in the address, which survives a reload but does not go into the room link, so each device keeps its own look.
 
-**In the new look, everything is a handmade toy under one warm light.** It is never realistic, and never more realistic in one place than in another:
+**In the toy look, everything is a handmade toy under one warm light.** It is never realistic, and never more realistic in one place than in another:
 
 - **One table of finishes** (`FINISHES` in `toy.js`) holds every shine and texture: glossy plastic for karts, soft vinyl for heroes, and rubber, metal, gold, cloth, felt, cotton, stone and road. A hero or track picks from the table and never sets its own shine, texture or reflection.
 - **One grain** drawn by code gives every rough finish its texture, in meters, so it has the same size on every track.

@@ -1,7 +1,7 @@
 // The first look of the game: soft matte colors, lit by the sky and the sun.
 import * as THREE from 'three';
 
-export const classic = {
+export const legacy = {
   screenColor: '', // Shaders write straight to the screen.
   rehearsal: null, // Where to draw something once, just to have it ready.
   roundness: 1, // How many times more sides round shapes get.

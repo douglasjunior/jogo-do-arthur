@@ -1,10 +1,10 @@
 // The look decides how everything is drawn, and nothing about how the game plays.
-// The rest of the game only says what a thing is made of. The address chooses the look: ?new opens the new one.
+// The rest of the game only says what a thing is made of. The address can ask for the legacy look with ?legacy.
 import * as THREE from 'three';
-import { classic } from './classic.js';
+import { legacy } from './legacy.js';
 import { toy } from './toy.js';
 
-export const look = new URLSearchParams(globalThis.location?.search).has('new') ? toy : classic;
+export const look = new URLSearchParams(globalThis.location?.search).has('legacy') ? legacy : toy;
 
 // A shader with colors of its own writes them as they should appear on the screen, and then includes this.
 THREE.ShaderChunk.screen_color = look.screenColor;
