@@ -136,7 +136,6 @@ export const sounds = {
   },
   count: () => note(392, 0.25, { vol: 0.2 }),
   go: () => note(784, 0.6, { vol: 0.2 }),
-  opening: () => { if (ctx?.state === 'running') music.playJingle('opening'); },
   lap: () => music?.playJingle('lap'),
   lastLap: () => music?.playJingle('lastLap'),
   finished: () => music?.playJingle('finished'),
@@ -166,10 +165,16 @@ export function updateNearbySounds(distances, karts) {
   rivalEngines(karts.filter((k) => !k.local));
   ground(karts);
 }
-// The logo arriving is heard only where the browser already lets the game play. Returns a function that silences the rest.
-export const playOpening = (at) => (ctx?.state === 'running' ? playArrival(ctx, exit, at) : null);
+// The logo arriving, from `elapsed` seconds after its start. Returns a function that silences the rest, or null while the browser does not allow sound.
+export const playOpening = (at, elapsed) => (ctx?.state === 'running' ? playArrival(ctx, exit, at, elapsed) : null);
+// The band when the logo lands. Returns whether it could play.
+export function playLanding(elapsed) {
+  if (ctx?.state !== 'running') return false;
+  music.playJingle('opening', elapsed);
+  return true;
+}
 // Draws one instrument per call for the first music, and returns whether there is nothing left to draw.
-export const prepareOpening = () => ctx?.state !== 'running' || music.prepareOpening();
+export const prepareOpening = () => !ctx || music.prepareOpening();
 // Stop the music if there is no theme. A `busy` screen puts off drawing the instruments of the other songs.
 export function playMusic(theme, tempo = 1, busy = false) {
   if (!ctx || ctx.state !== 'running') return;

@@ -60,13 +60,13 @@ export function createMusic(ctx, destination) {
       next = Math.max(quietUntil, ctx.currentTime + 0.05);
       for (const t in stepByTheme) stepByTheme[t] -= stepByTheme[t] % THEMES[t].bar;
     },
-    // Plays a short piece now, in the key of the race music when it belongs to a lap.
-    playJingle(name) {
+    // Plays a short piece now, in the key of the race music when it belongs to a lap. One that is late starts from the middle.
+    playJingle(name, elapsed = 0) {
       const song = JINGLES[name];
       while (!prepareInstruments(ctx, song.instruments));
-      const start = ctx.currentTime + 0.02, race = TRACK_MUSIC[currentTheme], tonic = name === 'lastLap' && race ? race.key + FINAL_LAP_KEY : race && name === 'lap' ? race.key : song.key;
+      const start = ctx.currentTime + 0.02 - elapsed, race = TRACK_MUSIC[currentTheme], tonic = name === 'lastLap' && race ? race.key + FINAL_LAP_KEY : race && name === 'lap' ? race.key : song.key;
       const up = ((tonic - song.key + 5) % 12 + 12) % 12 - 5; // The closest way to that key.
-      for (let step = 0; step < song.length; step++) playStep(song, step, start + step * song.step, song.step, { up });
+      for (let step = Math.ceil(elapsed / song.step); step < song.length; step++) playStep(song, step, start + step * song.step, song.step, { up });
       if (name === 'lastLap' && race && !finalLap) {
         stepByTheme[currentTheme] = race.chorusStart;
         finalLap = true;

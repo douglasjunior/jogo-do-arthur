@@ -25,7 +25,7 @@ import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo,
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
 import { cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveOnlineFocus, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, startOnlineRace, updateOnline } from './ui/online.js';
 import { changeMode, confirmMode, dismissEntry, entryOpen, initEntry, openFirstEntry } from './ui/entry.js';
-import { initOpening, openingCovers, openingPhase, skipOpening, updateOpening } from './ui/opening.js';
+import { initOpening, openingCovers, openingPhase, pressOpening, updateOpening } from './ui/opening.js';
 import { podiumTheme, canLeavePodium } from './ui/podium.js';
 import { initAnalytics } from './analytics.js';
 
@@ -112,7 +112,7 @@ function gameLoop(frameTime) {
   const dt = Math.min(race.online ? MAX_ONLINE_FRAME : MAX_FRAME, Math.max(0, (frameTime - last) / 1000));
   last = frameTime;
   if (!openingCovers()) C.pollControllers(race.state === 'menu');
-  else if ([...C.heldButtons()].some((button) => button !== 'axis')) skipOpening();
+  else pressOpening([...C.heldButtons()].some((button) => button !== 'axis'));
   updateHelp();
   updateDuo();
   checkControllers();

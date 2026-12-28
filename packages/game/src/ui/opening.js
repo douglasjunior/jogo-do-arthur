@@ -23,8 +23,8 @@ function wheelAt(t) {
   return WHEEL.x + Math.exp(-grip * s) * (past * Math.cos(swing * s) + (SPEED + grip * past) / swing * Math.sin(swing * s));
 }
 
-const curtain = $('opening'), canvas = curtain.querySelector('canvas'), pen = canvas.getContext('2d');
-let logo = null, phase = 'waiting', clock = 0, waited = 0, lead = 0, screen = null, silence = null, landed = false;
+const curtain = $('opening'), canvas = curtain.querySelector('canvas'), pen = canvas.getContext('2d'), hint = curtain.querySelector('p');
+let logo = null, phase = 'waiting', clock = 0, waited = 0, lead = 0, screen = null, silence = null, landed = false, warned = false, pressing = false;
 
 // Whether the curtain still hides the game and holds the controls.
 export const openingCovers = () => phase === 'waiting' || phase === 'arriving' || (phase === 'leaving' && clock < REVEAL + CIRCLE);
@@ -160,9 +160,21 @@ function drawCurtain(t, place) {
   }
 }
 
-// Touching anything goes straight to the game.
-export function skipOpening() {
+// The first press may only be what the browser needs to let the sound out, so it takes a second one to go straight to the game.
+const HINTS = { touch: 'Toque de novo para pular', mouse: 'Clique de novo para pular', keyboard: 'Aperte Enter para pular', controller: 'Aperte A para pular' };
+function press(device) {
   if (phase !== 'arriving' && phase !== 'waiting') return;
+  hint.textContent = HINTS[device] ?? HINTS.touch;
+  hint.hidden = false;
+  if (warned) skip();
+  warned = true;
+}
+// Controllers are read once per frame.
+export function pressOpening(held) {
+  if (held && !pressing) press('controller');
+  pressing = held;
+}
+function skip() {
   if (!logo) return endOpening();
   curtain.querySelector('svg').append(logo.all);
   silence?.();
@@ -175,13 +187,13 @@ export function skipOpening() {
 export function initOpening(wanted) {
   if (!wanted || matchMedia('(prefers-reduced-motion: reduce)').matches) return endOpening();
   fetch(document.querySelector('.logo img').src).then((r) => r.text()).then((text) => { if (phase !== 'over') logo = readLogo(text); }).catch(endOpening);
-  curtain.addEventListener('pointerup', skipOpening);
-  // This key only skips the opening, and must not also choose something on the screen behind.
+  curtain.addEventListener('pointerup', (e) => press(e.pointerType));
+  // The key is for the opening, and must not also choose something on the screen behind.
   addEventListener('keydown', (e) => {
     if (!openingCovers()) return;
     e.stopImmediatePropagation();
     S.startSound();
-    skipOpening();
+    if (!e.repeat) press('keyboard');
   }, { capture: true });
 }
 
@@ -198,10 +210,12 @@ export function updateOpening(dt, ready, paused) {
     // On a long screen the wheel comes from farther away.
     lead = Math.max(0, (screen.right + WHEEL.radius * 1.3) / (1240 / LOGO.width) - (LOGO.x - wheelAt(0))) / SPEED;
     clock = -lead;
-    silence = S.playOpening({ firstLetter: lead + FIRST_LETTER, letterGap: LETTER_GAP, brake: lead + BRAKE, land: lead + LAND });
   } else clock += dt;
-  if (!landed && clock >= LAND) { landed = true; S.sounds.opening(); }
   if (clock >= REVEAL) phase = 'leaving';
+  // A sound that the browser only lets out in the middle joins the image where it is.
+  if (phase === 'arriving') silence ??= S.playOpening({ firstLetter: lead + FIRST_LETTER, letterGap: LETTER_GAP, brake: lead + BRAKE, land: lead + LAND }, clock + lead);
+  if (phase === 'arriving' && !landed && clock >= LAND) landed = S.playLanding(clock - LAND);
+  if (phase === 'leaving') hint.hidden = true;
   curtain.classList.toggle('revealing', phase === 'leaving');
   curtain.classList.toggle('open', !openingCovers());
   if (clock >= REVEAL + FLIGHT[1]) return endOpening();

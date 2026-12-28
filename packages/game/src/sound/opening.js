@@ -5,9 +5,9 @@ import { createHiss } from './hiss.js';
 const LETTERS = [67, 71, 74, 77, 79, 83, 86]; // G7, which leads into the music of the menu.
 const pitch = (key) => 440 * 2 ** ((key - 69) / 12);
 
-// `at` holds the moments of the opening, in seconds from its start. Returns a function that silences what is left.
-export function playArrival(ctx, exit, at) {
-  const start = ctx.currentTime + 0.02, bus = ctx.createGain(), noise = createHiss(ctx);
+// `at` holds the moments of the opening, in seconds from its start, and `elapsed` how much of it has already gone by in silence. Returns a function that silences what is left.
+export function playArrival(ctx, exit, at, elapsed) {
+  const start = ctx.currentTime + 0.02 - elapsed, bus = ctx.createGain(), noise = createHiss(ctx);
   bus.connect(exit);
   function volume(level, t, dur, attack, destination = bus) {
     const g = ctx.createGain();
@@ -18,6 +18,7 @@ export function playArrival(ctx, exit, at) {
     return g;
   }
   function tone(kind, from, to, bend, when, dur, level, attack = 0.006) {
+    if (when < elapsed) return;
     const t = start + when, o = ctx.createOscillator();
     o.type = kind;
     o.frequency.setValueAtTime(from, t);
@@ -26,6 +27,7 @@ export function playArrival(ctx, exit, at) {
     o.start(t); o.stop(t + dur);
   }
   function air(kind, from, to, when, dur, level, attack = 0.005) {
+    if (when < elapsed) return;
     const t = start + when, source = ctx.createBufferSource(), filter = ctx.createBiquadFilter();
     source.buffer = noise; source.loop = true;
     filter.type = kind; filter.Q.value = 0.8;
@@ -38,13 +40,15 @@ export function playArrival(ctx, exit, at) {
   // The engine crosses from the left with the wheel.
   const engineVolume = ctx.createGain(), side = ctx.createStereoPanner(), engine = createEngine(ctx, engineVolume);
   engineVolume.connect(side).connect(bus);
-  side.pan.setValueAtTime(-0.8, start);
-  side.pan.linearRampToValueAtTime(0.45, start + at.land);
-  engineVolume.gain.setValueAtTime(0.0005, start);
-  engineVolume.gain.exponentialRampToValueAtTime(1.25, start + at.firstLetter * 0.8);
-  engineVolume.gain.setValueAtTime(1.25, start + at.brake);
-  engineVolume.gain.exponentialRampToValueAtTime(0.0005, start + at.land + 0.25);
-  for (let t = 0; t < at.land + 0.3; t += 1 / 60)
+  if (elapsed < at.brake) {
+    side.pan.setValueAtTime(-0.8 + 1.25 * elapsed / at.land, start + elapsed);
+    side.pan.linearRampToValueAtTime(0.45, start + at.land);
+    engineVolume.gain.setValueAtTime(0.0005, start + elapsed);
+    engineVolume.gain.exponentialRampToValueAtTime(1.25, start + Math.max(at.firstLetter * 0.8, elapsed + 0.05));
+    engineVolume.gain.setValueAtTime(1.25, start + Math.max(at.brake, elapsed + 0.05));
+    engineVolume.gain.exponentialRampToValueAtTime(0.0005, start + at.land + 0.25);
+  } else engineVolume.gain.value = 0;
+  for (let t = elapsed; t < at.land + 0.3; t += 1 / 60)
     engine.update({ speed: t < at.brake ? 24 + 16 * t / at.brake : 0, throttle: t < at.brake, active: t < at.land + 0.1 }, start + t);
   air('bandpass', 260, 1500, 0, at.firstLetter, 0.2, at.firstLetter * 0.95);
 
@@ -60,6 +64,6 @@ export function playArrival(ctx, exit, at) {
   tone('sine', 135, 46, 0.1, at.land, 0.16, 0.75, 0.003);
   air('highpass', 4200, 6500, at.land, 1.1, 0.17);
 
-  setTimeout(() => bus.disconnect(), (at.land + 1.5) * 1000); // An engine never stops by itself.
+  setTimeout(() => bus.disconnect(), (at.land + 1.5 - elapsed) * 1000); // An engine never stops by itself.
   return () => bus.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
 }
