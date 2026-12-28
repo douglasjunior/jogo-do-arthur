@@ -1,16 +1,27 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 
 import type { ClientMessage } from '../models/room-message.model.js';
-import type { PeerLink } from '../models/room.model.js';
+import type { PeerLink, Room, RoomDevice } from '../models/room.model.js';
+import { IHandshakeReporterPort } from '../ports/handshake-reporter.port.js';
 import type { IRoomSocket } from '../ports/room-transport.port.js';
 import { RoomRegistryService } from '../services/room-registry.service.js';
 
 
 type ReportPeersMessage = Extract<ClientMessage, { type: 'peers.report' }>;
 
+/** The first report of a peer may leave before the browser finds out whether the path is relayed. */
+const REPORTS_TO_KNOW_PATH = 2;
+
 @Injectable()
 export class ReportPeersUseCase {
-  constructor(private readonly registry: RoomRegistryService) {}
+  /** How many reports in a row of each device listed each connection. */
+  private readonly reportsInARow = new WeakMap<RoomDevice, Map<string, number>>();
+
+  constructor(
+    private readonly registry: RoomRegistryService,
+    @Inject(IHandshakeReporterPort) private readonly handshakes: IHandshakeReporterPort,
+  ) {}
 
   execute(socket: IRoomSocket, message: ReportPeersMessage): void {
     const membership = this.registry.membership(socket);
@@ -19,7 +30,7 @@ export class ReportPeersUseCase {
     }
     const room = this.registry.room(membership.code);
     const device = room?.devices.find(candidate => candidate.id === membership.deviceId);
-    if (!device) {
+    if (!room || !device) {
       return;
     }
     const peers = new Map<string, PeerLink>();
@@ -29,5 +40,30 @@ export class ReportPeersUseCase {
       }
     }
     device.peers = peers;
+    this.reportHandshakes(room, device);
+  }
+
+  private reportHandshakes(room: Room, device: RoomDevice): void {
+    const previous = this.reportsInARow.get(device);
+    const current = new Map<string, number>();
+    for (const peer of room.devices) {
+      const link = device.peers.get(peer.id);
+      if (!link) {
+        continue;
+      }
+      const id = this.handshakeId(device, peer);
+      const reports = (previous?.get(id) ?? 0) + 1;
+      current.set(id, reports);
+      if (reports === REPORTS_TO_KNOW_PATH) {
+        this.handshakes.report({ id, relayed: link.relayed });
+      }
+    }
+    this.reportsInARow.set(device, current);
+  }
+
+  /** Both sides of a pair, and a link that drops and comes back, give the same id. Reloading a page gives another. */
+  private handshakeId(...pair: [RoomDevice, RoomDevice]): string {
+    const sides = pair.map(({ id, page }) => `${id}:${page}`).sort();
+    return createHash('sha256').update(sides.join('|')).digest('hex');
   }
 }

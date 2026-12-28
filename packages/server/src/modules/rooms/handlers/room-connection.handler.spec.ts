@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 
 import { createTestingModule } from '../../../../test/testing-module.js';
 import type { ServerMessage } from '../models/room-message.model.js';
+import { IHandshakeReporterPort } from '../ports/handshake-reporter.port.js';
 import { IRoomStorePort } from '../ports/room-store.port.js';
 import { IRoomTransportPort } from '../ports/room-transport.port.js';
 import { HostElectionService } from '../services/host-election.service.js';
 import { IceServersService } from '../services/ice-servers.service.js';
 import { RoomRegistryService } from '../services/room-registry.service.js';
+import { FakeHandshakeReporter } from '../testing/fake-handshake-reporter.js';
 import { FakeRoomStore } from '../testing/fake-room-store.js';
 import { FakeRoomTransport } from '../testing/fake-room-transport.js';
 import { CreateRoomUseCase } from '../use-cases/create-room.use-case.js';
@@ -36,6 +38,7 @@ describe('RoomConnectionHandler', () => {
       providers: [
         { provide: IRoomTransportPort, useValue: transport },
         { provide: IRoomStorePort, useValue: new FakeRoomStore() },
+        { provide: IHandshakeReporterPort, useValue: new FakeHandshakeReporter() },
         IceServersService,
         HostElectionService,
         RoomRegistryService,
