@@ -160,6 +160,7 @@ Track definitions live in `src/world/tracks.js`. Layout calculations live in `sr
 
 - Each track has its own music module in `src/sound/tracks/`, named after the track ID in kebab-case. It exports `STEP`, `BAR_LENGTH`, and `create`.
 - The music plays in track selection and starts from the beginning at the start of a race.
+- `src/sound/arrival.js` plays from when everyone on the device has finished until the podium, whatever their places. It opens with a drum roll under the sound of crossing the line, which ends on the note that leads into its first chord.
 - On the final lap, the music speeds up by 18% and goes up a whole tone. It should still sound good that way.
 - Keep the tracks at the same loudness so the effects remain audible. Adjust `VOLUME` by comparing frequencies above 350 Hz. Tablet and phone speakers reproduce little bass, so music with more treble sounds much louder.
 

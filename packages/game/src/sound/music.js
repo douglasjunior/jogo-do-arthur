@@ -3,6 +3,7 @@ import * as candy from './tracks/candy.js';
 import * as blocks from './tracks/blocks.js';
 import * as northPole from './tracks/north-pole.js';
 import * as stars from './tracks/stars.js';
+import * as arrival from './arrival.js';
 import { expandSteps, freq } from './tracks/instruments.js';
 
 const TRACK_MUSIC = { clouds, candy, blocks, northPole, stars }; // Each track's theme uses its ID as the key.
@@ -161,6 +162,7 @@ export function createMusic(ctx, destination) {
     comet: { overlaps: playCometStep, step: STEP },
     happy: { overlaps: playHappyStep, step: 0.115 },
     sad: { overlaps: playSadStep, step: 0.19 },
+    arrival: { overlaps: arrival.create(ctx, destination), step: arrival.STEP },
   };
   // Track previews use separate themes so the race music can start from the beginning.
   for (const [id, m] of Object.entries(TRACK_MUSIC)) THEMES[id] = THEMES[`preview-${id}`] = { overlaps: m.create(ctx, destination), step: m.STEP, barLength: m.BAR_LENGTH };

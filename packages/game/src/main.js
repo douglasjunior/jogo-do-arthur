@@ -38,8 +38,10 @@ race.powers = createPowers(() => race.karts, () => race.state === 'racing' || ra
 function currentMusic() {
   if (race.state === 'menu') return [tracksOpen() ? `preview-${selectedTrack()}` : 'menu'];
   if (race.state === 'podium') return [podiumTheme()];
-  if (race.state !== 'racing') return [''];
-  const racing = race.locals.filter((k) => !k.finished);
+  if (race.state !== 'racing' && race.state !== 'finished') return [''];
+  // The race music stays while someone on this device is still racing.
+  const racing = race.state === 'racing' ? race.locals.filter((k) => !k.finished) : [];
+  if (!racing.length) return ['arrival'];
   if (racing.some((k) => k.comet > 0)) return ['comet', 1.35];
   return [TRACKS[current].id, racing.some((k) => k.lap === LAPS) ? 1.18 : 1];
 }
