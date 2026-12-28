@@ -19,6 +19,7 @@ import { handleCollisions } from './collisions.js';
 import { assignRivalSkills } from './rivals.js';
 import { prepareCountdown, stepCountdown } from './start-line.js';
 import { resizeViewports } from './camera.js';
+import { countRace } from '../analytics.js';
 
 const ARRIVAL_DURATION = 5; // Seconds watching the kart after the race ends, before the results.
 const RESULTS_DURATION = 12; // Seconds to show the results if no one presses anything.
@@ -97,6 +98,7 @@ export function startRace(grid) {
   document.body.classList.add('racing');
   closeTopBar();
   resizeViewports();
+  countRace();
 }
 
 export const isPaused = () => race.state === 'paused' || !!race.online?.paused;
