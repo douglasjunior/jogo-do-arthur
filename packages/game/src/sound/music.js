@@ -12,6 +12,7 @@ const THEMES = { menu, comet, happy, sad, arrival, ...TRACK_MUSIC };
 // Track previews use separate themes: they play the calm opening, and the race goes straight to the full band.
 for (const [id, song] of Object.entries(TRACK_MUSIC)) THEMES[`preview-${id}`] = song;
 const ALL_INSTRUMENTS = [...new Set([...Object.values(JINGLES), ...Object.values(THEMES)].flatMap((song) => song.instruments))];
+const OPENING_INSTRUMENTS = [...new Set([...JINGLES.opening.instruments, ...menu.instruments])];
 const FINAL_LAP_KEY = 2; // Semitones that the music goes up on the last lap.
 
 export function createMusic(ctx, destination) {
@@ -31,6 +32,7 @@ export function createMusic(ctx, destination) {
     prepare(theme) {
       if (!theme || prepareInstruments(ctx, THEMES[theme].instruments)) prepareInstruments(ctx, ALL_INSTRUMENTS);
     },
+    prepareOpening: () => prepareInstruments(ctx, OPENING_INSTRUMENTS),
     // Schedule notes up to the requested time. Each theme starts at the beginning, but race music
     // resumes where it left off after the comet theme or a pause. The first call to the last lap brings the chorus.
     play(until, tempo, theme) {

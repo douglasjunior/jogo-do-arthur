@@ -4,6 +4,7 @@ import { $, PLAYERS } from '../util.js';
 import { duo, solo, needsController } from '../controls.js';
 import { scene } from '../world/scene.js';
 import { race } from '../race/state.js';
+import { sounds } from '../sound/sound.js';
 import { reset } from '../race/race.js';
 import { isReady, preloadCharacters, createLoadingPlaceholder } from './preload.js';
 
@@ -128,5 +129,6 @@ export function changeHero(n, j = 0) {
   do race.chosen[j] = (race.chosen[j] + n + T) % T; while (race.chosen[j] === other || race.taken.has(race.chosen[j]));
   saveSelection(j);
   showHero(j);
+  sounds.hero(n);
   changeReady(j, false); // Changing character clears the player's confirmation.
 }

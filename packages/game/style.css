@@ -328,6 +328,12 @@ body:not(.in-menu) #top :is(#b-laps, #b-karts), body.duo #top #b-touch { display
 #tracks-loading[data-track="stars"] { background: radial-gradient(circle at 50% 25%, #d98a4e 0, #0d132e 62%); }
 #tracks-loading[data-track="motherboard"] { background: radial-gradient(circle at 50% 25%, #35b185 0, #392365 64%); }
 
+/* The opening covers everything from the first moment, before the scripts arrive. The logo of the screen behind shows when the flying one lands on it. */
+#opening { position: fixed; inset: 0; z-index: 40; background: radial-gradient(circle farthest-corner, #d8f1ff 4%, #7fd0ff 45%, #2f8fe6); }
+#opening :is(canvas, svg) { position: absolute; inset: 0; width: 100%; height: 100%; }
+#opening.revealing { background: none; } #opening.open { pointer-events: none; }
+.opening .logo { visibility: hidden; }
+
 /* The first window asks how the players want to play. */
 #entry { inset: 0; padding: 0 16px; justify-content: center; align-items: center; gap: clamp(20px, 6vh, 56px); text-align: center; }
 #entry .logo { width: min(620px, 92vw, 118vh); }

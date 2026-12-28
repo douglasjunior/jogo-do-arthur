@@ -25,6 +25,7 @@ import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo,
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
 import { cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveOnlineFocus, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, startOnlineRace, updateOnline } from './ui/online.js';
 import { changeMode, confirmMode, dismissEntry, entryOpen, initEntry, openFirstEntry } from './ui/entry.js';
+import { initOpening, openingCovers, openingPhase, skipOpening, updateOpening } from './ui/opening.js';
 import { podiumTheme, canLeavePodium } from './ui/podium.js';
 import { initAnalytics } from './analytics.js';
 
@@ -110,14 +111,15 @@ function gameLoop(frameTime) {
   if (frameTime - last < MIN_FRAME_INTERVAL) return;
   const dt = Math.min(race.online ? MAX_ONLINE_FRAME : MAX_FRAME, Math.max(0, (frameTime - last) / 1000));
   last = frameTime;
-  C.pollControllers(race.state === 'menu');
+  if (!openingCovers()) C.pollControllers(race.state === 'menu');
+  else if ([...C.heldButtons()].some((button) => button !== 'axis')) skipOpening();
   updateHelp();
   updateDuo();
   checkControllers();
   pollDuo(race.state === 'menu' && !race.inRoom);
   updateReadyPlayers();
   if (tracksOpen()) updateTrackSelection();
-  else if (race.state === 'menu') updateShowcase();
+  else if (race.state === 'menu' && ['waiting', 'over'].includes(openingPhase())) updateShowcase(); // The moving opening has the device to itself.
   updateOnline(frameTime);
   const roomHost = race.inRoom && !roomGuest();
   const frozen = race.online?.frozen;
@@ -129,7 +131,9 @@ function gameLoop(frameTime) {
   race.online?.share(dt);
   if (race.inRoom) shareRoomScreen(frameTime);
   // A paused scene stays still, so rendering it occasionally saves battery.
-  if (!frozen && (race.state !== 'paused' || frameTime - lastDrawAt > PAUSED_RENDER_INTERVAL)) { draw(dt); lastDrawAt = frameTime; }
+  const hidden = openingPhase() === 'arriving';
+  if (!frozen && !hidden && (race.state !== 'paused' || frameTime - lastDrawAt > PAUSED_RENDER_INTERVAL)) { draw(dt); lastDrawAt = frameTime; }
+  updateOpening(dt, race.showcases.every((kart) => !kart.loading), !$('tilt').hidden || !$('no-sensor').hidden);
   // During the countdown the player can hear and rev the engine while stationary.
   const available = race.state === 'countdown';
   S.updateEngineSounds(race.locals.map((k) => ({
@@ -139,7 +143,8 @@ function gameLoop(frameTime) {
   updateNearbySounds();
   S.updateAudio();
   keepScreenAwake(!['menu', 'paused', 'podium'].includes(race.state), C.lastInput.at);
-  S.playMusic(...currentMusic());
+  if (openingPhase() === 'leaving') S.playMusic('menu', 1, true);
+  else if (openingPhase() === 'over') S.playMusic(...currentMusic());
 }
 
 // ---------- Buttons ----------
@@ -258,9 +263,11 @@ initDuo((owners) => {
 showTouch();
 rememberDuo();
 initEntry();
-if (!initOnline(openFirstEntry)) openFirstEntry();
+const room = initOnline(openFirstEntry);
+if (!room) openFirstEntry();
 goToMenu();
 resizeViewports();
+initOpening(room !== 'returning');
 requestAnimationFrame(gameLoop);
 initAnalytics();
 // Reload when the game changes, but wait until the race is over.

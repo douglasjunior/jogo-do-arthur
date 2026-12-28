@@ -667,5 +667,5 @@ export function initOnline(back) {
     inviteCode = code;
     openOnline(back);
   } else showRoom();
-  return !!code;
+  return seat ? 'returning' : code ? 'invited' : null;
 }

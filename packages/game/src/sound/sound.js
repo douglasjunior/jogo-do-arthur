@@ -4,6 +4,7 @@ import { createEngine } from './engine.js';
 import { createSaber } from './saber.js';
 import { createTurbo } from './turbo.js';
 import { createReleases } from './releases.js';
+import { playArrival } from './opening.js';
 import { createNearbySounds } from './nearby.js';
 import { createRivalEngines } from './rival-engines.js';
 import { createGroundSounds } from './ground.js';
@@ -127,8 +128,15 @@ export const sounds = {
     note(540, 0.32, { until: 155, kind: 'sine', vol: 0.26, at: ctx?.currentTime + 0.12 });
   },
   missileWarning: () => note(920, 0.08, { kind: 'sine', vol: 0.24 }),
+  // Choosing a hero: the kart slides in, going up to the next one and down to the previous one.
+  hero: (side) => {
+    const [from, to] = side > 0 ? [523, 784] : [784, 523];
+    note(from, 0.09, { until: to, kind: 'triangle', vol: 0.2 });
+    note(to * 2, 0.16, { at: ctx?.currentTime + 0.07, kind: 'triangle', vol: 0.13 });
+  },
   count: () => note(392, 0.25, { vol: 0.2 }),
   go: () => note(784, 0.6, { vol: 0.2 }),
+  opening: () => { if (ctx?.state === 'running') music.playJingle('opening'); },
   lap: () => music?.playJingle('lap'),
   lastLap: () => music?.playJingle('lastLap'),
   finished: () => music?.playJingle('finished'),
@@ -158,10 +166,14 @@ export function updateNearbySounds(distances, karts) {
   rivalEngines(karts.filter((k) => !k.local));
   ground(karts);
 }
-// Stop the music if there is no theme.
-export function playMusic(theme, tempo = 1) {
+// The logo arriving is heard only where the browser already lets the game play. Returns a function that silences the rest.
+export const playOpening = (at) => (ctx?.state === 'running' ? playArrival(ctx, exit, at) : null);
+// Draws one instrument per call for the first music, and returns whether there is nothing left to draw.
+export const prepareOpening = () => ctx?.state !== 'running' || music.prepareOpening();
+// Stop the music if there is no theme. A `busy` screen puts off drawing the instruments of the other songs.
+export function playMusic(theme, tempo = 1, busy = false) {
   if (!ctx || ctx.state !== 'running') return;
-  music.prepare(theme);
+  if (!busy) music.prepare(theme);
   if (theme) music.play(ctx.currentTime + 0.15, tempo, theme);
   else music.stopPlaying();
 }

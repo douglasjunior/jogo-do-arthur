@@ -79,6 +79,10 @@ export const arrival = compose({
 // Short pieces for a moment of the race. The music stops for the ones that `interrupt`, and comes back right on their last beat.
 const jingle = ({ steps, interrupt = true, ...song }) => ({ ...compose({ ...song, form: [song.form] }), length: steps, interrupt });
 export const JINGLES = {
+  // The logo landed when the game opened: the call, on the chord that pulls into the music of the menu.
+  opening: jingle({ step: 0.108, steps: 16, key: 'C4', volume: 0.33, form: section('G7',
+    tune('trumpet', 'G5:3 B5:1 D6:2 F6:4 -:2 D6:1 E6:1 F6:2', { length: 0.85 }), comp('electricPiano', 'X..X..X___..x.x.'), bass('bass', 'R..R..R___..R.R.'),
+    beat({ kick: 'X.....X.....x.x.', rim: '....x.......x..o', hat: 'x.xox.xox.xox.xo', snare: '..........o.xxxX' }), hit('crash', 0)) }),
   // The call that opens the last lap ends on the chord that pulls into the first beat of the faster, higher music.
   lastLap: jingle({ step: 0.088, steps: 24, key: 'C4', volume: 0.353, form: section('C F | G7sus4 G7',
     tune('trumpet', 'G5:2 C6:2 D6:2 E6:4 C6:2 F6:4 | G6:8 G6:1 A6:1 B6:2 -:4', { length: 0.85 }), harmony('trumpet', 'G5:2 C6:2 D6:2 E6:4 C6:2 F6:4 | G6:8 G6:1 A6:1 B6:2 -:4', { vol: 0.7, length: 0.85 }),
