@@ -1,67 +1,67 @@
+import * as pc from 'playcanvas';
 import * as THREE from 'three';
-import { box, cylinder, sphere, addMesh } from './parts.js';
-import { surface } from '../look/look.js';
+import { device } from '../draw/screen.js';
+import { ball, cloth, rod, show, toy } from '../draw/materials.js';
+import { turn } from '../draw/turns.js';
 
 // The flag defaults to the headlight color. The minimap uses the same flag color.
 export const flagColor = ({ colors }) => colors.flag ?? colors.headlight ?? 0xffe878;
 
-// A toy-kart flag with a long pole and a colorful pennant behind the kart.
-// Returns the function that animates the flag each frame.
-export function createFlag(g, flagTint) {
-  const ELEVATION = 4.3, ELONGATED = 1.9, STARTS = 1.05, COLUMNS = 12;
-  const pole = new THREE.Group();
-  pole.position.set(0.95, 0.6, -2.12);
-  g.add(pole);
-  addMesh(pole, box(0.26, 0.3, 0.26), 0x3c4260, 0, 0, 0);
-  addMesh(pole, cylinder, 0xf4f6ff, 0, ELEVATION / 2, 0).scale.set(ELEVATION, 0.035, 0.035);
-  pole.children[1].rotation.z = Math.PI / 2;
-  addMesh(pole, sphere, 0xffffff, 0, ELEVATION, 0).scale.setScalar(0.09);
+export const FLAG_HEIGHT = 4.2; // Meters.
+const LONG = 1.9, STARTS = 1.05, COLUMNS = 12, SOCKET = [0.98, 0.72, -1.94];
+const INDICES = Array.from({ length: COLUMNS }, (_, i) => [i, i + COLUMNS + 1, i + 1, i + 1, i + COLUMNS + 1, i + COLUMNS + 2]).flat();
 
-  const geo = new THREE.PlaneGeometry(1, 1, COLUMNS, 1), vertices = geo.attributes.position;
-  const fabric = new THREE.Mesh(geo, surface({ finish: 'cloth', color: flagTint, emissive: flagTint, emissiveIntensity: 0.25, side: THREE.DoubleSide }));
-  fabric.castShadow = true;
-  fabric.frustumCulled = false;
-  pole.add(fabric);
+// A toy-kart flag with a long pole and a colorful pennant behind the kart.
+// Returns the pole and the function that animates the flag each frame.
+export function createFlag(parent, flagTint) {
+  const pole = new pc.Entity('flag');
+  pole.setLocalPosition(...SOCKET);
+  parent.addChild(pole);
+  show(rod(0.035, FLAG_HEIGHT), toy(0xf4f6ff), { parent: pole }).setLocalPosition(0, FLAG_HEIGHT / 2, 0);
+  show(ball(0.09, 10), toy(0xffffff), { parent: pole }).setLocalPosition(0, FLAG_HEIGHT, 0);
+  const mesh = new pc.Mesh(device), spots = new Float32Array((COLUMNS + 1) * 6);
+  mesh.clear(true, false);
+  mesh.setPositions(spots); mesh.setNormals(spots); mesh.setIndices(INDICES); mesh.update();
+  show(mesh, cloth(flagTint), { parent: pole, always: true });
 
   // The fabric is a chain of free points in world space attached only to the pole. Air holds the points up,
   // the kart pulls them along, and gravity makes the flag droop when it stops.
   const strand = Array.from({ length: COLUMNS + 1 }, () => ({ p: new THREE.Vector3(), before: new THREE.Vector3() }));
   const top = new THREE.Vector3(), heading = new THREE.Vector3(), width = new THREE.Vector3(), lateral = new THREE.Vector3();
-  const backward = new THREE.Vector3(), point = new THREE.Vector3(), poleAngularVelocity = { x: 0, z: 0 };
+  const backward = new THREE.Vector3(), point = new THREE.Vector3(), world = new THREE.Matrix4(), local = new THREE.Matrix4();
+  const lean = { x: 0, z: 0 }, swing = { x: 0, z: 0 };
   let releases = false, previousSpeed = 0, time = Math.random() * 9;
 
   function paint(size) {
+    local.copy(world).invert();
     for (let i = 0; i <= COLUMNS; i++) {
       heading.subVectors(strand[Math.max(1, i)].p, strand[Math.max(1, i) - 1].p).normalize();
       // The fabric's width stays upright and tilts backward as the fabric droops.
       width.set(0, 1, 0).addScaledVector(backward, 0.4).addScaledVector(heading, -heading.y - 0.4 * backward.dot(heading)).normalize();
       const half = (STARTS / 2) * (1 - (i / COLUMNS) * 0.9) * size;
-      for (const l of [1, -1]) {
-        point.copy(strand[i].p).addScaledVector(width, l * half);
-        pole.worldToLocal(point);
-        vertices.setXYZ(i + (l > 0 ? 0 : COLUMNS + 1), point.x, point.y, point.z);
-      }
+      for (const l of [1, -1]) point.copy(strand[i].p).addScaledVector(width, l * half).applyMatrix4(local).toArray(spots, (i + (l > 0 ? 0 : COLUMNS + 1)) * 3);
     }
-    vertices.needsUpdate = true;
-    geo.computeVertexNormals();
+    mesh.setPositions(spots);
+    mesh.setNormals(pc.calculateNormals(spots, INDICES));
+    mesh.update(pc.PRIMITIVE_TRIANGLES, false);
   }
 
   // Speed and turning bend the pole. Breeze is extra wind from the front of the kart.
-  return (dt, speed, bend, breeze = 0) => {
+  const wave = (dt, speed, bend, breeze = 0) => {
     if (dt > 0) {
       const t = Math.min(dt, 0.05), skidAngle = Math.max(-60, Math.min(60, (speed - previousSpeed) / t));
       previousSpeed = speed;
       // The flexible pole overshoots and springs back.
       const target = { x: -speed * 0.004 - skidAngle * 0.005, z: -bend * Math.min(1, Math.abs(speed) / 20) * 0.24 };
       for (const e of ['x', 'z']) {
-        poleAngularVelocity[e] += ((target[e] - pole.rotation[e]) * 130 - poleAngularVelocity[e] * 7) * t;
-        pole.rotation[e] = Math.max(-0.5, Math.min(0.5, pole.rotation[e] + poleAngularVelocity[e] * t));
+        swing[e] += ((target[e] - lean[e]) * 130 - swing[e] * 7) * t;
+        lean[e] = Math.max(-0.5, Math.min(0.5, lean[e] + swing[e] * t));
       }
+      turn(pole, lean.x, 0, lean.z);
     }
-    pole.updateWorldMatrix(true, false);
-    const e = pole.matrixWorld.elements, size = Math.hypot(e[8], e[9], e[10]), link = (ELONGATED / COLUMNS) * size;
+    const e = world.fromArray(pole.getWorldTransform().data).elements, size = Math.hypot(e[8], e[9], e[10]), link = (LONG / COLUMNS) * size;
     backward.set(-e[8], -e[9], -e[10]).normalize();
-    top.set(0, ELEVATION - 0.12 - STARTS / 2, 0).applyMatrix4(pole.matrixWorld);
+    top.set(0, FLAG_HEIGHT - 0.12 - STARTS / 2, 0).applyMatrix4(world);
     if (!releases || top.distanceTo(strand[0].p) > 12) {
       strand.forEach((f, i) => { f.p.copy(top).addScaledVector(backward, i * link); f.before.copy(f.p); });
       releases = true;
@@ -86,4 +86,5 @@ export function createFlag(g, flagTint) {
     }
     paint(size);
   };
+  return { pole, wave };
 }

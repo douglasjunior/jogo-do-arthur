@@ -42,7 +42,7 @@ function bump(a, b, side, behind, forward) {
 }
 // Sparks and sound where the karts touch. Rivals hitting each other are heard from where they are.
 function clash(a, b, force) {
-  middle.addVectors(a.m.group.position, b.m.group.position).multiplyScalar(0.5);
+  middle.addVectors(a.m.position, b.m.position).multiplyScalar(0.5);
   middle.y += 0.8;
   release(middle, 0xffd23f, 5, 9, 0.35);
   release(middle, 0xfffaf0, 4, 7, 0.3);

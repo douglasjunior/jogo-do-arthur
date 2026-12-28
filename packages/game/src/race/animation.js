@@ -1,62 +1,45 @@
+import * as pc from 'playcanvas';
 import * as THREE from 'three';
 import * as P from '../world/track.js';
 import { WHEEL_HEIGHT } from '../util.js';
 import { release } from '../world/particles.js';
-import { giantScale, recoveryScale } from '../powers/transformations.js';
+import { CELEBRATION_DURATION, giantScale, recoveryScale } from '../powers/transformations.js';
 import { puff } from '../world/smoke.js';
+import { face, moveTo, turn } from '../draw/turns.js';
 import { race } from './state.js';
 import { updateDrift } from './drift.js';
 import { SPIN, updateBurnout } from './burnout.js';
-import { CELEBRATION_DURATION } from '../powers/transformations.js';
-import { RAISED } from '../kart/arm.js';
 
-const q = P.newFrame(), forward = new THREE.Vector3();
-const pivot = new THREE.Vector3(0, 1.5, 0), normal = new THREE.Vector3();
-const steering = new THREE.Quaternion(), support = new THREE.Vector3(), turboPosition = new THREE.Vector3();
-const tire = new THREE.Vector3(), velocity = new THREE.Vector3();
+const q = P.newFrame(), forward = new THREE.Vector3(), normal = new THREE.Vector3(), turboPosition = new THREE.Vector3();
+const tire = new THREE.Vector3(), velocity = new THREE.Vector3(), spot = new pc.Vec3();
+const PIVOT = new pc.Vec3(0, 1.5, 0), before = new pc.Vec3(), after = new pc.Vec3();
 
-export function turnKart(g, remaining, laps) {
-  const progress = 1 - remaining;
-  const angle = laps * 2 * Math.PI * progress ** 2 * (3 - 2 * progress);
-  steering.copy(g.quaternion);
-  g.rotateX(angle);
-  g.position.add(support.copy(pivot).applyQuaternion(steering)).sub(support.copy(pivot).applyQuaternion(g.quaternion));
+// Turns the kart head over heels around its middle and lifts it as much as it needs to stay above the ground.
+function tumble({ group, position, solids }, remaining, laps, yaw) {
+  const progress = 1 - remaining, angle = laps * 2 * Math.PI * progress ** 2 * (3 - 2 * progress);
+  group.getRotation().transformVector(PIVOT, before);
+  face(group, q.t, yaw, angle);
+  group.getRotation().transformVector(PIVOT, after);
+  position.x += before.x - after.x; position.y += before.y - after.y; position.z += before.z - after.z;
+  moveTo(group, position);
 
-  // The lowest projection of the kart's parts along the track normal keeps them above the ground.
   normal.crossVectors(q.r, q.t).normalize();
   let clearance = 0;
-  g.updateMatrixWorld(true);
-  g.traverse((m) => {
-    if (!m.isMesh || !m.material.depthWrite) return;
-    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
-    const e = m.matrixWorld.elements;
-    const x = normal.x * e[0] + normal.y * e[1] + normal.z * e[2];
-    const y = normal.x * e[4] + normal.y * e[5] + normal.z * e[6];
-    const z = normal.x * e[8] + normal.y * e[9] + normal.z * e[10];
-    const base = normal.dot(support.set(e[12], e[13], e[14]).sub(q.p));
-    for (const { min, max } of m.geometry.userData.boxes ?? [m.geometry.boundingBox]) {
-      const height = base + Math.min(x * min.x, x * max.x)
-        + Math.min(y * min.y, y * max.y) + Math.min(z * min.z, z * max.z);
-      clearance = Math.max(clearance, WHEEL_HEIGHT - height);
-    }
-  });
-  g.position.addScaledVector(normal, clearance);
+  for (const { e, center, half } of solids) {
+    const world = e.getWorldTransform(), m = world.data, along = (k) => Math.abs(normal.x * m[k] + normal.y * m[k + 1] + normal.z * m[k + 2]);
+    world.transformPoint(center, spot);
+    const middle = normal.x * (spot.x - q.p.x) + normal.y * (spot.y - q.p.y) + normal.z * (spot.z - q.p.z);
+    clearance = Math.max(clearance, WHEEL_HEIGHT - middle + along(0) * half.x + along(4) * half.y + along(8) * half.z);
+  }
+  moveTo(group, position.addScaledVector(normal, clearance));
 }
 
-// After hitting someone, the driver raises their right hand and bounces in their seat.
-const DRIVER_HEIGHT = 0.78;
+// After hitting someone, the driver celebrates.
 function celebrate(k) {
-  const m = k.m, celebration = k.celebration > 0, passed = CELEBRATION_DURATION - k.celebration;
-  m.celebrationArm.visible = celebration;
-  m.rightArm.visible = m.rightHand.visible = !celebration;
-  if (m.wings.length) m.wings[0].visible = !celebration; // The right wing follows the arm.
+  const passed = CELEBRATION_DURATION - k.celebration;
   // Ease the arm up and back down at the ends of the animation.
-  const f = celebration ? Math.min(1, passed / 0.22, k.celebration / 0.22) : 0, rise = f * f * (3 - 2 * f);
-  m.celebrationArm.rotation.set(-1.2 * (1 - rise), 0, -rise * (RAISED - 0.25 + Math.sin(passed * 17) * 0.35));
-  m.celebrationArm.scale.setScalar(1 + rise * 0.4); // Large enough to show beside a driver's head when seen from behind.
-  m.head.rotation.z = rise * Math.sin(passed * 10) * 0.17;
-  m.driver.position.y = DRIVER_HEIGHT + rise * Math.abs(Math.sin(passed * 8.5)) * 0.3;
-  if (celebration && m.wings.length) m.wings[1].rotation.z = rise * Math.sin(passed * 17) * 0.3;
+  const f = k.celebration > 0 ? Math.min(1, passed / 0.22, k.celebration / 0.22) : 0;
+  k.m.celebrate(f * f * (3 - 2 * f), passed);
 }
 
 // At low speed the wheels roll in step with the road. At higher speeds the real rotation would place
@@ -72,55 +55,51 @@ function wheelRotation(v, radius, dt) {
 // Smoke comes out from under the two back wheels.
 const SMOKE_RATE = 50, BACK_WHEEL = { side: 1.3, back: 1.5 }; // Puffs per second from each wheel, and meters.
 function smokeTires(k, level, dt, speed = k.v) {
-  const g = k.m.group, scale = giantScale(k);
+  const scale = giantScale(k), world = k.m.group.getWorldTransform();
   velocity.copy(forward).multiplyScalar(speed);
   for (const side of [-1, 1]) {
     if (Math.random() > SMOKE_RATE * level * dt) continue;
-    puff(tire.set(side * BACK_WHEEL.side, 0.3, -BACK_WHEEL.back).applyMatrix4(g.matrixWorld), velocity, 0.8 * scale);
+    world.transformPoint(spot.set(side * BACK_WHEEL.side, 0.3, -BACK_WHEEL.back), spot);
+    puff(tire.set(spot.x, spot.y, spot.z), velocity, 0.8 * scale);
   }
+}
+
+// How the body leans on the wheels: back in a turbo, sideways in a turn or a collision, and around when dizzy.
+function leanBody(k, squat = 0, shake = 0) {
+  turn(k.m.body, (k.turbo > 0 ? -0.09 : 0) - squat, k.dizzy > 0 ? Math.sin(k.dizzy * 22) * 0.35 : 0, k.steering * 0.11 - k.knockback * 0.022 + shake);
 }
 
 // The back wheels spin and push the smoke behind them, and the kart shakes while it waits.
 const SMOKE_SPEED = -5, SQUAT = 0.035, SHAKE = 0.012; // Meters per second, and radians.
 export function burnRubber(k, dt) {
-  const level = updateBurnout(k, dt), m = k.m;
+  const level = updateBurnout(k, dt);
   if (!level) return;
-  m.wheels.forEach((r) => { if (!m.forward.includes(r.parent)) r.rotation.x += wheelRotation(SPIN * level, r.parent.position.y, dt); });
-  m.body.rotation.x -= SQUAT * level;
-  m.body.rotation.z += Math.sin(race.clock * 70 + k.id) * SHAKE * level;
+  k.m.roll(({ front, y }) => (front ? 0 : wheelRotation(SPIN * level, y, dt)));
+  leanBody(k, SQUAT * level, Math.sin(race.clock * 70 + k.id) * SHAKE * level);
   smokeTires(k, level, dt, k.v + SMOKE_SPEED);
 }
 
-export function applyPaintwork(k, dt) {
-  const m = k.m, g = m.group;
-  const kartScale = giantScale(k), shape = recoveryScale(k);
-  const width = kartScale * (1.3 - 0.3 * shape);
-  g.scale.set(width, kartScale * (0.25 + 0.75 * shape), width);
+export function placeKart(k, dt) {
+  const { m } = k, { group, position } = m, scale = giantScale(k), shape = recoveryScale(k), width = scale * (1.3 - 0.3 * shape);
+  group.setLocalScale(width, scale * (0.25 + 0.75 * shape), width);
   P.frame(k.s, q);
-  g.position.copy(q.p).addScaledVector(q.r, k.d);
-  g.position.y += k.h + WHEEL_HEIGHT;
-  g.position.y += Math.min(0.4, Math.abs(k.knockback) * 0.03);
-  if (k.recoveryTimer > 0) g.position.y += 0.36 * Math.sin(Math.PI * shape);
+  position.copy(q.p).addScaledVector(q.r, k.d);
+  position.y += k.h + WHEEL_HEIGHT + Math.min(0.4, Math.abs(k.knockback) * 0.03);
+  if (k.recoveryTimer > 0) position.y += 0.36 * Math.sin(Math.PI * shape);
   forward.copy(q.t).multiplyScalar(Math.cos(k.a)).addScaledVector(q.r, Math.sin(k.a));
+  moveTo(group, position);
   // Follow the track's tilt first, then turn on its surface.
-  g.lookAt(g.position.x + q.t.x, g.position.y + q.t.y, g.position.z + q.t.z);
-  g.rotateY(-k.a);
-  m.body.rotation.z = k.steering * 0.11 - k.knockback * 0.022; // A collision rocks the kart.
-  m.body.rotation.y = k.dizzy > 0 ? Math.sin(k.dizzy * 22) * 0.35 : 0;
-  m.body.rotation.x = k.turbo > 0 ? -0.09 : 0;
-  m.head.rotation.y = -k.steering * 0.4;
-  m.steeringWheel.rotation.z = k.steering * 0.55;
-  m.wheels.forEach((r) => { r.rotation.x += wheelRotation(k.v, r.parent.position.y, dt); });
-  m.forward.forEach((r) => { r.rotation.y = -k.steering * 0.45; });
-  for (const p of g.children)
-    if (p.isMesh && !p.material.depthWrite) p.visible = k.tumble <= 0;
-  if (k.tumble > 0) turnKart(g, k.tumble, k.jump.laps);
+  face(group, q.t, -k.a);
+  leanBody(k);
+  m.steer(k.steering);
+  m.roll(({ y }) => wheelRotation(k.v, y, dt));
+  if (k.tumble > 0) tumble(m, k.tumble, k.jump.laps, -k.a);
   m.flag(race.state === 'paused' ? 0 : dt, k.v, k.steering);
   celebrate(k);
   const drift = updateDrift(k, q.k, dt);
   if (drift) smokeTires(k, drift, dt);
   if (k.turbo > 0 && race.state !== 'paused') {
-    turboPosition.copy(g.position).addScaledVector(forward, -2.4);
+    turboPosition.copy(position).addScaledVector(forward, -2.4);
     turboPosition.y += 0.8;
     release(turboPosition, Math.random() < 0.5 ? 0xffd23f : 0xff6a2b, 1, 5, 0.45);
   }

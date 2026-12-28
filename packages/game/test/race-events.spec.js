@@ -6,7 +6,7 @@ function makeStart() {
   return {
     type: 'start',
     race: 1,
-    track: 'clouds',
+    track: 'candy',
     laps: 3,
     grid: [
       { id: 0, character: 0, bot: true },

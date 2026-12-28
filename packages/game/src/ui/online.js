@@ -4,7 +4,7 @@ import { $, KARTS, LAPS, PLAYERS, STEERING_RATE, changeKarts, setLaps, poweredTo
 import { CHARACTERS } from '../heroes.js';
 import * as P from '../world/track.js';
 import { TRACKS } from '../world/tracks.js';
-import { showTrack } from '../world/scene.js';
+import { showTrack, worldReady } from '../world/scenery.js';
 import { race } from '../race/state.js';
 import { startRace, finishOnline, openRacePodium, pause } from '../race/race.js';
 import { DEFAULT_KARTS, buildGrid } from '../race/grid.js';
@@ -28,9 +28,8 @@ import { closeTracks, openTracks, selectedTrack, tracksOpen, watchTracks, watchi
 import { closeHelp, helpOpen } from './help.js';
 import { closeDuo, duoOpen } from './duo.js';
 import { showHint } from './fullscreen.js';
-import { preloadWorld } from './preload.js';
 
-const LOADING_FRAME_BUDGET = 9, PORTRAIT_FRAME_BUDGET = 3, REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_SILENCE_MS = 5000; // Milliseconds.
+const REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_SILENCE_MS = 5000; // Milliseconds.
 const ENTRY_BUTTONS = ['b-online-karts', 'b-online-create', 'b-online-join', 'b-online-invite'];
 const BRAVE_NOTICE_KEY = 'online-brave-notice';
 const ERROR_CODES = new Set(['room-full', 'room-not-found', 'version-mismatch', 'rejoin-refused', 'too-many-attempts', 'server-full']);
@@ -441,9 +440,8 @@ function lostHost() {
 const explainPenalty = () => showHint('online.penalty');
 
 function buildPending() {
-  const { start, online } = pending, until = performance.now() + LOADING_FRAME_BUDGET;
-  if (!preloadWorld(pending.track, until)) return;
-  if (!start.grid.every(({ bot, character }) => bot || buildPortrait(CHARACTERS[character], until))) return;
+  const { start, online } = pending;
+  if (!worldReady(pending.track)) return;
   ownChoices = { track: P.current, laps: LAPS };
   if (P.current !== pending.track) showTrack(pending.track);
   setLaps(start.laps);
@@ -525,7 +523,7 @@ export function updateOnline(frameTime) {
   });
   if (race.state === 'menu') {
     const unseen = people.find(({ hero }) => hero && !hasPortrait(hero));
-    if (unseen) buildPortrait(unseen.hero, performance.now() + PORTRAIT_FRAME_BUDGET);
+    if (unseen) buildPortrait(unseen.hero);
   }
   const list = $('room-heroes');
   if (race.state === 'menu' && !tracksOpen() && !onlineOpen()) {

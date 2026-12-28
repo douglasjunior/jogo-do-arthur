@@ -1,6 +1,6 @@
 // A frame counter for testing on real devices, shown with ?fps in the address. It counts the frames that the game draws.
 import { race } from '../race/state.js';
-import { screen } from '../world/scene.js';
+import { screen } from '../draw/screen.js';
 
 const REFRESH = 500, BREAK = 1000; // Milliseconds. A longer gap is a pause or a hidden page, not a slow frame.
 

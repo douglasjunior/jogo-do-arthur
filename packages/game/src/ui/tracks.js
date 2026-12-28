@@ -3,12 +3,10 @@ import { onLanguageChange, t } from '../i18n/i18n.js';
 import { $ } from '../util.js';
 import { TRACKS } from '../world/tracks.js';
 import { current, trackLayout } from '../world/track.js';
-import { showTrack } from '../world/scene.js';
+import { showTrack, worldReady } from '../world/scenery.js';
 import { race } from '../race/state.js';
 import { drawTrackOutline } from './map.js';
-import { worldUploaded, preloadWorld, preloadWorlds } from './preload.js';
 
-const LOADING_FRAME_BUDGET = 9; // Milliseconds per frame to build an unfinished world.
 let selected = current, cards = [], onStartRace, wantsToRace = null;
 let ownTrack = null; // A guest's own track, while it watches the host choose on the same screen.
 
@@ -31,7 +29,7 @@ function mark() {
 // A kart circles the track outline while the world builds.
 let waiting = -1;
 function showLoading() {
-  const shortfall = selected !== current && !worldUploaded(selected), loadingOverlay = $('tracks-loading');
+  const shortfall = selected !== current && !worldReady(selected), loadingOverlay = $('tracks-loading');
   loadingOverlay.classList.toggle('show', shortfall);
   if (!shortfall || waiting === selected) return;
   waiting = selected;
@@ -99,8 +97,7 @@ export function changeTrack(n) {
 }
 // While track selection is open, show the chosen world as soon as it is ready.
 export function updateTrackSelection() {
-  if (selected === current) { preloadWorlds(); return; }
-  if (!preloadWorld(selected, performance.now() + LOADING_FRAME_BUDGET)) return;
+  if (selected === current || !worldReady(selected)) return;
   showTrack(selected);
   race.trackFlyover = race.clock;
   showLoading();

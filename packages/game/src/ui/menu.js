@@ -3,11 +3,10 @@ import { HEROES, CHARACTERS } from '../heroes.js';
 import { createKart } from '../kart/kart.js';
 import { $, PLAYERS } from '../util.js';
 import { duo, solo, needsController } from '../controls.js';
-import { scene } from '../world/scene.js';
+import { viewLayer } from '../draw/screen.js';
 import { race } from '../race/state.js';
 import { sounds } from '../sound/sound.js';
 import { reset } from '../race/race.js';
-import { isReady, preloadCharacters, createLoadingPlaceholder } from './preload.js';
 
 // Save 'h' for hero or 'b' for bot together with the index so the choice survives
 // renamed characters or newly added heroes.
@@ -28,18 +27,10 @@ const bar = (name, note) => `<span>${name}</span><i role="img" aria-label="${t('
 
 // Player two's HTML IDs end in 2, such as prev2 and hero-name2.
 const finished = (j) => (j ? '2' : '');
-const loading = [createLoadingPlaceholder(), createLoadingPlaceholder()];
+// In duo, each player's half of the screen only shows their own kart.
 function putInShowcase(j) {
-  const h = CHARACTERS[race.chosen[j]];
-  if (race.showcases[j]) scene.remove(race.showcases[j].group);
-  race.showcases[j] = isReady(h) ? createKart(h) : loading[j];
-  scene.add(race.showcases[j].group);
-}
-// On each main-menu frame, replace the loading placeholder as soon as the kart is ready.
-export function updateShowcase() {
-  const onScreen = race.chosen.slice(0, race.showcases.length);
-  preloadCharacters(onScreen);
-  onScreen.forEach((n, j) => { if (race.showcases[j].loading && isReady(CHARACTERS[n])) putInShowcase(j); });
+  race.showcases[j]?.remove();
+  race.showcases[j] = createKart(CHARACTERS[race.chosen[j]], { layers: [viewLayer(j)] });
 }
 function showHero(j) {
   putInShowcase(j);
@@ -104,7 +95,7 @@ export function clearReady() {
 export function showShowcase() {
   clearReady();
   reset();
-  race.showcases.forEach((v) => scene.remove(v.group));
+  race.showcases.forEach((v) => v.remove());
   race.showcases = [];
   // The two players cannot choose the same character.
   if (race.chosen[0] === race.chosen[1]) race.chosen[1] = (race.chosen[1] + 1) % T;

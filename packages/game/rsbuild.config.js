@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from '@rsbuild/core';
 
 // Devices share a room only when they run the same version, so each publish gets its own number.
@@ -9,6 +10,10 @@ const versionFile = {
     api.processAssets({ stage: 'additional' }, ({ compilation, sources }) => compilation.emitAsset('version.json', new sources.RawSource(JSON.stringify({ version }))));
   },
 };
+
+// Browsers only offer WebGPU on a secure address. To test it on another device, give the folder with the key.pem and cert.pem of the computer.
+const { HTTPS_FOLDER: folder } = process.env;
+const https = folder ? { key: readFileSync(`${folder}/key.pem`), cert: readFileSync(`${folder}/cert.pem`) } : undefined;
 
 export default defineConfig({
   plugins: [versionFile],
@@ -27,7 +32,7 @@ export default defineConfig({
     meta: { charset: false, viewport: false },
   },
   // Listening on every address lets an iPad or phone of the home network open the game.
-  server: { host: '0.0.0.0', port: Number(process.env.PORT) || 8080, strictPort: true },
+  server: { host: '0.0.0.0', port: Number(process.env.PORT) || 8080, strictPort: true, https },
   // The game reloads itself when its code changes, because it waits for the race to end (src/main.js).
   dev: { liveReload: false },
 });

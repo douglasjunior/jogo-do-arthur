@@ -22,13 +22,17 @@ coverage/
 *.mp4
 *.zip
 
-# Allow the README screenshots, the cover shown when the page is shared, and the app icons
+# Allow the README screenshots, the cover shown when the page is shared, the app icons, and the pictures of the models
 !/docs/screenshots/*.jpg
 !/packages/game/public/cover.jpg
 !/packages/game/public/brand/*.png
+!/packages/game/public/models/*.webp
 
 # Secrets and local machine settings
 .env*
 *.pem
 *.key
 .claude/settings.local.json
+
+# Compiled Python left by the Blender scripts
+__pycache__/

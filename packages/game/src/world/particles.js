@@ -1,13 +1,10 @@
-import * as THREE from 'three';
-import { scene } from './scene.js';
-
 // Small cubes for turbo, powers, and confetti.
-const PMAX = 260, parts = Array.from({ length: PMAX }, () => ({ v: 0, p: new THREE.Vector3(), d: new THREE.Vector3(), t: 1 }));
-const partMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshBasicMaterial(), PMAX);
-partMesh.frustumCulled = false;
-scene.add(partMesh);
+import * as THREE from 'three';
+import { createCubes } from '../draw/cubes.js';
+
+const PMAX = 260, SIZE = 0.4, parts = Array.from({ length: PMAX }, () => ({ v: 0, p: new THREE.Vector3(), d: new THREE.Vector3(), t: 1 }));
+const cubes = createCubes(PMAX, [SIZE, SIZE, SIZE]);
 let next = 0;
-const partColor = new THREE.Color(), obj = new THREE.Object3D();
 
 export function release(p, color, n, force, life = 0.7, power = false) {
   for (let i = 0; i < n; i++) {
@@ -16,22 +13,19 @@ export function release(p, color, n, force, life = 0.7, power = false) {
     x.power = power;
     x.p.copy(p);
     x.d.set(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).multiplyScalar(force);
-    partMesh.setColorAt(next, partColor.setHex(color));
+    cubes.paint(next, color);
     next = (next + 1) % PMAX;
   }
-  partMesh.instanceColor.needsUpdate = true;
 }
 
 export function moveParts(dt) {
+  cubes.entity.enabled = parts.some((x) => x.v > 0);
+  if (!cubes.entity.enabled) return;
   parts.forEach((x, i) => {
     if (x.v > 0) { x.v -= dt; x.d.y -= 14 * dt; x.p.addScaledVector(x.d, dt); }
-    obj.position.copy(x.p);
-    obj.rotation.set(x.v * 6, x.v * 8, 0);
-    obj.scale.setScalar(Math.max(0, x.v / x.t));
-    obj.updateMatrix();
-    partMesh.setMatrixAt(i, obj.matrix);
+    cubes.place(i, x.p, Math.max(0, x.v / x.t), x.v * 6, x.v * 8);
   });
-  partMesh.instanceMatrix.needsUpdate = true;
+  cubes.send();
 }
 
 export function clearPowerParticles() {

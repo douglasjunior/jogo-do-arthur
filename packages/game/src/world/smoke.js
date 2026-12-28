@@ -1,17 +1,20 @@
 // Chunky puffs of tire smoke, like the ones behind the wheel of the logo.
+import * as pc from 'playcanvas';
 import * as THREE from 'three';
-import { scene } from './scene.js';
-import { surface } from '../look/look.js';
+import { device } from '../draw/screen.js';
+import { ball, show, toy } from '../draw/materials.js';
 
-const MAX = 320, COLORS = [0xffffff, 0xf1edfb, 0xdcd5ee].map((color) => new THREE.Color(color));
+const COLORS = [0xffffff, 0xf1edfb, 0xdcd5ee], EACH = 107, MAX = COLORS.length * EACH;
 const puffs = Array.from({ length: MAX }, () => ({ left: 0, life: 1, size: 0, place: new THREE.Vector3(), speed: new THREE.Vector3() }));
-const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 10, 7), surface({ emissive: 0x6f6889 }), MAX);
-mesh.frustumCulled = false;
-mesh.visible = false;
-puffs.forEach((_, i) => mesh.setColorAt(i, COLORS[i % COLORS.length]));
-scene.add(mesh);
+// One draw per color.
+const groups = COLORS.map((color) => {
+  const e = show(ball(0.5, 7), toy(color, 0.1), { solid: false, always: true }), places = new Float32Array(EACH * 16);
+  const buffer = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), EACH, { usage: pc.BUFFER_DYNAMIC, data: places.buffer });
+  e.render.meshInstances[0].setInstancing(buffer);
+  e.enabled = false;
+  return { e, places, buffer };
+});
 const SPREAD = 0.7; // Meters around the tire.
-const shape = new THREE.Object3D();
 let next = 0;
 
 // `speed` is the velocity of the kart. The smoke follows it a little, and is gone before the camera behind reaches it.
@@ -30,17 +33,15 @@ export function puff(place, speed, size) {
 }
 
 export function moveSmoke(dt) {
-  mesh.visible = puffs.some((x) => x.left > 0);
-  if (!mesh.visible) return;
+  const any = puffs.some((x) => x.left > 0);
+  for (const { e } of groups) e.enabled = any;
+  if (!any) return;
   puffs.forEach((x, i) => {
     x.left = Math.max(0, x.left - dt);
     x.place.addScaledVector(x.speed, dt);
     const age = 1 - x.left / x.life; // It swells quickly and then shrinks away.
-    shape.position.copy(x.place);
-    shape.rotation.set(i, i * 2 + age, 0);
-    shape.scale.setScalar(x.left ? x.size * Math.min(1, 0.35 + age * 2.2) * Math.min(1, (1 - age) * 2.5) : 0);
-    shape.updateMatrix();
-    mesh.setMatrixAt(i, shape.matrix);
+    const size = x.left ? x.size * Math.min(1, 0.35 + age * 2.2) * Math.min(1, (1 - age) * 2.5) : 0;
+    groups[i % COLORS.length].places.set([size, 0, 0, 0, 0, size, 0, 0, 0, 0, size, 0, x.place.x, x.place.y, x.place.z, 1], Math.floor(i / COLORS.length) * 16);
   });
-  mesh.instanceMatrix.needsUpdate = true;
+  for (const { buffer, places } of groups) buffer.setData(places.buffer);
 }

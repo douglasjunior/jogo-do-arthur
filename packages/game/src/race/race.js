@@ -7,9 +7,8 @@ import { createKart } from '../kart/kart.js';
 import * as C from '../controls.js';
 import * as S from '../sound/sound.js';
 import { $, KARTS, PLAYERS } from '../util.js';
-import { scene } from '../world/scene.js';
 import { release, clearPowerParticles } from '../world/particles.js';
-import { createNameTag, nameTagLayer, removeNameTag } from '../ui/name-tag.js';
+import { createNameTag, removeNameTag } from '../ui/name-tag.js';
 import { createMinimap } from '../ui/map.js';
 import { openPodium, closePodium } from '../ui/podium.js';
 import { openResults, closeResults, resultsOpen } from '../ui/results.js';
@@ -19,7 +18,7 @@ import { moveKart } from './steering.js';
 import { handleCollisions } from './collisions.js';
 import { assignRivalSkills } from './rivals.js';
 import { prepareCountdown, stepCountdown } from './start-line.js';
-import { resizeViewports } from './camera.js';
+import { newCamera, resizeViewports } from './camera.js';
 import { countRace } from '../analytics.js';
 
 const ARRIVAL_DURATION = 5; // Seconds watching the kart after the race ends, before the results.
@@ -29,7 +28,6 @@ const confettiPosition = new THREE.Vector3();
 
 export function newKart(hero, id, { human, local, driver }) {
   const m = createKart(hero);
-  scene.add(m.group);
   // The driver marks who controls the kart: 'local', 'bot', or 'remote'.
   return { hero, m, id, human, local, driver, ...startPosition(id, P.ROAD_HALF_WIDTH), a: 0, steering: 0, v: 0, h: 0, turbo: 0, dizzy: 0, place: id + 1, finished: 0, time: 0, lap: 1, phase: id * 1.7,
     power: '', drawUntil: 0, useDeadline: Infinity, uses: 0, goldenTurboUntil: 0, stuck: 0, tumble: 0, protectedUntil: 0,
@@ -42,7 +40,7 @@ export function reset() {
   race.powers.reset();
   race.effects.reset(true);
   clearPowerParticles();
-  race.karts.forEach((k) => { scene.remove(k.m.group); removeNameTag(k); });
+  race.karts.forEach((k) => { removeNameTag(k); k.m.remove(); });
   race.karts = []; race.locals = []; race.humans = [];
 }
 
@@ -65,7 +63,7 @@ export function startRace(grid) {
   if (race.hasUpdate && !race.inRoom) return location.reload();
   S.startSound();
   C.releaseAll();
-  race.showcases.forEach((v) => scene.remove(v.group));
+  race.showcases.forEach((v) => v.remove());
   race.showcases = [];
   reset();
   $('huds').replaceChildren();
@@ -75,7 +73,7 @@ export function startRace(grid) {
     if (number !== undefined) k.number = number;
     if (!local) continue;
     k.slot = seat;
-    k.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700);
+    k.camera = newCamera();
     if (PLAYERS > 1 && !race.online) createNameTag(k);
     k.hud = document.createElement('div');
     k.hud.className = 'hud';
@@ -91,7 +89,6 @@ export function startRace(grid) {
   if (race.online) {
     for (const k of race.humans) {
       if (!k.local || PLAYERS > 1) createNameTag(k);
-      for (const viewer of race.locals) if (viewer !== k) viewer.camera.layers.enable(nameTagLayer(k));
     }
     const ranking = document.createElement('ol');
     ranking.className = 'player-list';
@@ -160,8 +157,8 @@ export function openRacePodium() {
   document.body.classList.remove('racing');
   // The podium stands on the track, where the karts would run through it.
   for (const k of race.karts) {
-    k.m.group.visible = false;
-    if (k.nameTag) k.nameTag.visible = false;
+    k.m.group.enabled = false;
+    removeNameTag(k);
   }
   openPodium(race.standings, race.locals.map((k) => race.standings.indexOf(k) + 1));
 }
@@ -197,7 +194,7 @@ export function step(dt, roomHost = false) {
     (race.online?.order ?? [...race.karts].sort((a, b) => (a.finished || 99) - (b.finished || 99) || b.s - a.s)).forEach((k, i) => { k.place = i + 1; });
     if (race.state === 'finished' && Math.random() < 0.3)
       race.locals.filter((k) => k.place <= 3).forEach((k) => {
-        confettiPosition.copy(k.m.group.position); confettiPosition.y += 7;
+        confettiPosition.copy(k.m.position); confettiPosition.y += 7;
         release(confettiPosition, [0xff6b81, 0xffd23f, 0x4cc3ff, 0x58c322][Math.floor(Math.random() * 4)], 5, 14, 1.6);
       });
   }

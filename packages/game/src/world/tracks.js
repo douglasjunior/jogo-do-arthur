@@ -26,7 +26,7 @@ const northPoleHeight = (u) => {
 // Grass width in meters is base on straights plus outside on the outside of curves,
 // plus shortcut on the inside and wave, which varies around the lap.
 // Grass narrows where space is tight, including bridges, tunnels, nearby roads, and tight turns.
-export const TRACKS = [
+const LAYOUTS = [
   {
     id: 'clouds', theme: 'clouds', // A figure eight with a bridge.
     grass: { base: 3, outside: 16, shortcut: 24, wave: 9 },
@@ -68,3 +68,7 @@ export const TRACKS = [
     height: (u) => 1.2 * wave(u, 4) + 0.6 * wave(u, 7),
   },
 ];
+
+// Only the tracks whose world exists in Blender can be raced.
+const BUILT = ['candy'];
+export const TRACKS = LAYOUTS.filter(({ id }) => BUILT.includes(id));
