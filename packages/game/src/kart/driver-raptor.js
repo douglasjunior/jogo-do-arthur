@@ -80,9 +80,8 @@ export function raptorDriver(p, head, h) {
   addMesh(head, teeth, IVORY, 0, 0, 0);
 
   for (const x of [-1, 1]) {
-    // A pronounced cheek and raised mouth corner make the raptor look like it is laughing.
+    // The mouth ends inside a pronounced cheek.
     oval(head, c.clothing, x * 0.31, -0.06, 0.04, 0.13, 0.32, 0.27);
-    oval(head, 0x7a2230, x * 0.3, -0.06, 0.29, 0.05, 0.04, 0.13).rotation.x = 0.6;
     oval(head, 0x2b2233, x * 0.125, 0.3, 1.04, 0.035, 0.05, 0.04);
     // Bony ridge from the eye to the nose.
     oval(head, c.clothing, x * 0.15, 0.46, 0.56, 0.075, 0.075, 0.4).rotation.x = 0.16;
