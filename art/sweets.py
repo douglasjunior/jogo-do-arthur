@@ -247,11 +247,26 @@ def pebble():
 
 
 def post():
-    """A leg of the start gate, 17 m tall."""
-    leg = turn([(-4, 0), (-4, 1.2)] + [(-4 + k * 0.1, 1.15) for k in range(1, 171)] + [(13, 0)], painted('post'), (0, 0, 0), 'y', 128)
-    red, white = linear(RED), linear(WHITE)
-    paint(leg, lambda p, n: mix(white, red, smoothstep(-0.07, 0.07, math.sin(p.y * 1.8 + math.atan2(p.z, p.x)))))
-    ball((0, 14, 0), 1.7, sugar(YELLOW), detail=48)
+    """A leg of the start gate, 17 m tall. Each stripe is a band of its own, so that its edge stays sharp up close."""
+    AROUND, UP, TURNS, LOW, HIGH = 40, 2, 1.8, -4, 13
+    for color, first in ((RED, 0), (WHITE, 1)):
+        bm = bmesh.new()
+        for band in range(-6 + first, 12, 2):
+            rows = []
+            for j in range(UP + 1):
+                points = []
+                for i in range(AROUND + 1):
+                    a = 2 * math.pi * i / AROUND
+                    y = min(HIGH, max(LOW, (math.pi * (band + j / UP) - a) / TURNS))
+                    points.append(bm.verts.new((math.cos(a) * 1.15, y, math.sin(a) * 1.15)))
+                rows.append(points)
+            for low, high in zip(rows, rows[1:]):
+                for i in range(AROUND):
+                    if high[i].co.y - low[i].co.y + high[i + 1].co.y - low[i + 1].co.y > 1e-4:
+                        bm.faces.new((low[i], high[i], high[i + 1], low[i + 1]))
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+        from_bmesh(bm, sugar(color))
+    ball((0, 14, 0), 1.7, sugar(YELLOW), detail=24)
 
 
 def brick():

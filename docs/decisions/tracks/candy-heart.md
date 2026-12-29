@@ -6,8 +6,9 @@ The first Blender version merged the whole scenery into one shape with very few 
 
 What passes close to the player has to look good, and what is far away can be simple. A merged shape cannot do that, so each sweet became a shape of its own, with a detailed version up to 60 m from the player and a simple one beyond. The graphics chip keeps each shape once and repeats it, so the files also became smaller.
 
-- **The start gate gets the detailed version too.** It is the piece that stands out the most. Its stripes are painted on a smooth model, because painting each triangle in one color made them jagged.
+- **The start gate gets the detailed version too.** It is the piece that stands out the most. Each stripe is a shape of its own, because stripes painted on the triangles or kept in a picture were jagged up close.
 - **The sweets take their light while the game draws them.** The light worked out in Blender depended on where each one stands, which would need a copy of each. The ground never moves or repeats, so it keeps the light from Blender.
+- **The sweets are a little darker than their colors.** Under the sun of this track, white ones lost their shape.
 
 ## How many sweets
 

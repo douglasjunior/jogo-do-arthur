@@ -6,6 +6,7 @@ import { colorOf, matte } from '../draw/materials.js';
 import { loadModel, loadPlaces, loadTexture } from '../draw/models.js';
 
 const NEAR = 60, FAR = 520; // Meters: where the simple version starts, and where the air hides everything.
+const SHADE = 0.88; // Under the sun of the track, a pure white would lose its shape.
 const NUMBERS = 16; // In the matrix of each copy.
 
 export async function loadSweets() {
@@ -42,7 +43,7 @@ export function createSweets({ places, versions }) {
   for (const [name, list] of Object.entries(places)) {
     for (const tint of new Set(list.map((place) => place.at(-1)))) {
       const mine = list.filter((place) => place.at(-1) === tint);
-      const [near, far] = versions.map(({ shapes, picture }) => createCrowd(shapes[name].mesh, matte(picture, colorOf(tint)), mine.length));
+      const [near, far] = versions.map(({ shapes, picture }) => createCrowd(shapes[name].mesh, matte(picture, colorOf(tint).mulScalar(SHADE)), mine.length));
       const { center, halfExtents } = versions[0].shapes[name].mesh.aabb;
       crowds.push(near, far);
       mine.forEach(([x, y, z, width, height, depth, yaw, forward, sideways], i) => {
