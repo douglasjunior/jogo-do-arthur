@@ -61,6 +61,7 @@ const FILES = {
   'santaClaus.glb': () => packModel('santaClaus'),
   'kartodactyl.glb': () => packModel('kartodactyl'),
   'spinokart.glb': () => packModel('spinokart'),
+  'nutella.glb': () => packModel('nutella'),
   'dinoboy-paint.webp': () => copy('dinoboy-body-color', 1024, 1024), // The other heroes repaint it until they have a model.
   'items.glb': () => packModel('items'),
   'candy-lap.glb': () => packModel('candy-lap'),
