@@ -56,6 +56,7 @@ export function createKart(hero, { layers } = {}) {
   const kart = part('kart', body), torso = part('body', driver), head = part('head', driver), arm = part('arm', driver), raised = part('raised', driver), steeringWheel = part('steering', body);
   raised.setLocalPosition(...SHOULDER);
   raised.enabled = false;
+  const [leftWing, rightWing] = ['leftWing', 'rightWing'].map((name) => parts[name] && part(name, driver)); // Only some heroes fly.
 
   const wheels = WHEELS.map(([x, z, r]) => {
     const hub = new pc.Entity('hub');
@@ -66,16 +67,24 @@ export function createKart(hero, { layers } = {}) {
     wheel?.setLocalScale(1, r / WHEEL_RADIUS, r / WHEEL_RADIUS);
     return { wheel, hub, x, y: r, z, front: z > 0, turned: 0 };
   });
-  let headTurn = 0, headTilt = 0;
+  let headTurn = 0, headTilt = 0, flying = 0, cheer = 0;
   const { pole, wave } = createFlag(body, flagColor(hero));
   const solid = (e) => { const { center, halfExtents: half } = e.render.meshInstances[0].mesh.aabb; return { e, center, half }; };
   if (layers) for (const r of group.findComponents('render')) r.layers = layers;
 
   const made = {
-    group, body, position: new THREE.Vector3(), flag: wave,
+    group, body, position: new THREE.Vector3(),
     wheels: wheels.map(({ x, y, z, front }) => ({ x, y, z, front })),
     // What must stay above the ground in a tumble: each part with its box.
     solids: [...[kart, torso, head, ...wheels.flatMap(({ wheel }) => wheel ?? [])].map(solid), { e: pole, center: new pc.Vec3(0, FLAG_HEIGHT / 2, 0), half: new pc.Vec3(0.09, FLAG_HEIGHT / 2, 0.09) }],
+    // What moves in the wind: the flag, and the wings, which flap gently.
+    flag(dt, ...wind) {
+      wave(dt, ...wind);
+      flying += dt;
+      const flap = Math.sin(flying * 5) * 0.06;
+      if (leftWing) turn(leftWing, 0, 0, flap + cheer);
+      if (rightWing) turn(rightWing, 0, 0, -flap);
+    },
     // `turns` gives how much each wheel rolled since the last picture, in radians.
     roll(turns) {
       wheels.forEach((w) => { w.turned += turns(w); if (w.wheel) turn(w.wheel, Math.sign(w.x) * w.turned); });
@@ -91,6 +100,8 @@ export function createKart(hero, { layers } = {}) {
     celebrate(rise, time) {
       raised.enabled = rise > 0;
       arm.enabled = !raised.enabled;
+      if (rightWing) rightWing.enabled = arm.enabled; // The raised arm has a wing of its own.
+      cheer = rise * Math.sin(time * 17) * 0.3;
       turn(raised, -1.2 * (1 - rise), 0, -rise * (RAISED - 0.25 + Math.sin(time * 17) * 0.35));
       raised.setLocalScale(1 + rise * 0.4, 1 + rise * 0.4, 1 + rise * 0.4); // Large enough to show beside the head when seen from behind.
       headTilt = rise * Math.sin(time * 10) * 0.17;

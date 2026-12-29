@@ -8,7 +8,7 @@ began = time.time()
 
 
 # Where each moving part turns, in meters of the game: right, up and forward.
-PIVOTS = {'head': (0, 2.05, -0.3), 'steering': (0, 1.44, 0.6), 'arm': (-0.47, 1.68, -0.28), 'raised': (-12, 0, 0)}
+PIVOTS = {'head': (0, 2.05, -0.3), 'steering': (0, 1.44, 0.6), 'arm': (-0.47, 1.68, -0.28), 'raised': (-12, 0, 0), 'leftWing': (0.56, 1.52, 0.35), 'rightWing': (-0.56, 1.52, 0.35)}
 
 
 def say(*words):
@@ -48,14 +48,22 @@ def number_parts(sources):
     return names
 
 
-def drop_hidden(o, names=(), still=(), tries=60, spacing=0.03):
+HOP = 0.3  # Meters that the driver rises from the seat to celebrate, as in kart.js.
+
+
+def drop_hidden(o, names=(), tries=60, spacing=0.03):
     """Removes the triangles that no one can see from outside, such as the part of a tooth inside the gum.
     It looks at points all over each triangle, because a large one may show only through a gap.
-    A part that moves may uncover what is behind it, so only the still ones and the part itself hide a triangle."""
+    A part that moves may uncover what is behind it, so a triangle is hidden only by its own part, by the body of the
+    driver, if it moves with it, and by the kart, if it does so during the whole hop of the driver."""
     points, faces = [v.co.copy() for v in o.data.vertices], [p.vertices[:] for p in o.data.polygons]
     of = [d.value for d in o.data.attributes['part'].data] if names else [0] * len(faces)
-    fixed = {names.index(n) for n in still}
-    trees = {part: BVHTree.FromPolygons(points, [f for f, k in zip(faces, of) if k == part or k in fixed]) for part in set(of)}
+    tree = lambda parts: BVHTree.FromPolygons(points, [f for f, k in zip(faces, of) if k in parts])
+    name_of = lambda k: names[k] if names else 'all'
+    hops = lambda k: name_of(k) not in ('all', 'kart', 'steering')
+    trees = {k: tree({k, names.index('body')} if hops(k) else {k}) for k in set(of)}
+    kart = tree({names.index('kart')}) if names else None
+    rises = [Vector((0, 0, HOP * t)) for t in (0, 0.5, 1)]
     luck = random.Random(1)
     ways = [Vector((luck.gauss(0, 1), luck.gauss(0, 1), luck.gauss(0, 1))).normalized() for _ in range(tries)]
     bm = bmesh.new()
@@ -66,7 +74,9 @@ def drop_hidden(o, names=(), still=(), tries=60, spacing=0.03):
         n = min(24, max(3, math.ceil(max(e.calc_length() for e in f.edges) / spacing)))
         spots = ((a * (i + 1 / 3) + b * (j + 1 / 3) + c * (n - i - j - 2 / 3)) / n for i in range(n) for j in range(n - i))
         outward = [w for w in ways if w.dot(f.normal) > 0.05]
-        if not any(trees[part].ray_cast(p + f.normal * 0.002, w)[0] is None for p in spots for w in outward):
+        start = f.normal * 0.002
+        free = lambda p, w: trees[part].ray_cast(p + start, w)[0] is None and (not hops(part) or any(kart.ray_cast(p + start + up, w)[0] is None for up in rises))
+        if not any(free(p, w) for p in spots for w in outward):
             hidden.append(f)
     say('hidden', len(hidden), 'of', len(bm.faces))
     bmesh.ops.delete(bm, geom=hidden, context='FACES')
@@ -98,6 +108,22 @@ def split(o, names, pivots):
     return out
 
 
+def lift(o, names, height):
+    """Raises the parts of the driver out of the kart."""
+    import numpy as np
+    part, corner = np.empty(len(o.data.polygons), 'i'), np.empty(len(o.data.loops), 'i')
+    o.data.attributes['part'].data.foreach_get('value', part)
+    o.data.loops.foreach_get('vertex_index', corner)
+    count = np.empty(len(o.data.polygons), 'i')
+    o.data.polygons.foreach_get('loop_total', count)
+    places = np.empty(len(o.data.vertices) * 3, 'f')
+    o.data.vertices.foreach_get('co', places)
+    driver = [names.index(n) for n in names if n not in ('kart', 'steering')]
+    places.reshape(-1, 3)[np.unique(corner[np.isin(np.repeat(part, count), driver)])] += o.matrix_world.to_3x3().inverted() @ Vector((0, 0, height))
+    o.data.vertices.foreach_set('co', places)
+    o.data.update()
+
+
 def unfold(o, size):
     active(o)
     while o.data.uv_layers:
@@ -109,8 +135,10 @@ def unfold(o, size):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
-def bake(sources, light, size, folder, reach=0.03):
-    """Copies color, relief, shine and glow from the model to one set of textures."""
+def bake(sources, light, size, folder, names=(), reach=0.03):
+    """Copies color, relief, shine and glow from the model to one set of textures.
+    The driver leaves the kart meanwhile. Otherwise, what touches the seat would take its color, and turn black, and the
+    game shows it when the driver hops."""
     s = bpy.context.scene
     s.render.engine, s.cycles.device = 'CYCLES', 'CPU'
     s.render.bake.use_selected_to_active, s.render.bake.cage_extrusion, s.render.bake.max_ray_distance = True, reach, reach * 3
@@ -165,10 +193,18 @@ def bake(sources, light, size, folder, reach=0.03):
     def glow(tree, b, lamp):
         lamp.inputs[0].default_value = [c * min(1, b.inputs['Emission Strength'].default_value) for c in b.inputs['Emission Color'].default_value]
 
+    def raise_driver(height):
+        for o in (*sources, light) if names else ():
+            lift(o, names, height)
+
+    AWAY = 5
+    raise_driver(AWAY)
     shoot('EMIT', 'color', 4, False, color)
     shoot('EMIT', 'shine', 1, True, shine)
     shoot('NORMAL', 'relief', 4)
+    raise_driver(HOP - AWAY)  # Near enough for the kart to shade the driver.
     shoot('AO', 'shade', 24)
+    raise_driver(-HOP)
     if any(m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value > 0 and m.name in ('violet',) for m in used):
         shoot('EMIT', 'glow', 1, False, glow)
     # The shade goes in the red of the shine, where both engines look for it.
@@ -233,11 +269,10 @@ if __name__ == '__main__':
     body = [o for o in pieces if o not in wheel and o not in others]
     names, results = number_parts(body), []
     rolls = bool(wheel)  # A sleigh has skis, which are part of the kart.
-    STILL = [n for n in names if n in ('kart', 'body')]
     for name, sources, share, size in (('body', body, budget - 4 * 1500 * rolls, 2048), ('wheel', wheel, 1500, 512))[:1 + rolls]:
         light = light_copy(sources, share, name)
         if name == 'body':
-            drop_hidden(light, names, STILL)
+            drop_hidden(light, names)
         else:
             drop_hidden(light)
         unfold(light, size)
@@ -246,7 +281,7 @@ if __name__ == '__main__':
         whole = join([copy(o) for o in sources], None, f'{name} whole')
         for o in bpy.data.objects:  # Two copies in the same place would shade each other.
             o.hide_render = o.type == 'MESH' and o not in (whole, light)
-        bake([whole], light, size, folder)
+        bake([whole], light, size, folder, names if name == 'body' else ())
         whole.hide_render = True
         results.append(light)
     if rolls:
