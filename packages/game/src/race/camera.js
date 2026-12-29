@@ -144,7 +144,7 @@ function drawMenu(dt) {
 
 function drawViews(cameras) {
   showViews(cameras.length);
-  lookAtWorld(cameras.map(({ from }) => from));
+  lookAtWorld(cameras);
   cameras.forEach((camera, j) => aim(j, camera));
   drawScreen();
 }

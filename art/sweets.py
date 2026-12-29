@@ -246,6 +246,19 @@ def pebble():
     ball((0, 0, 0), (1, 0.9, 1), sugar(0xFFFFFF, 0.12), detail=32)
 
 
+def post():
+    """A leg of the start gate, 17 m tall."""
+    leg = turn([(-4, 0), (-4, 1.2)] + [(-4 + k * 0.1, 1.15) for k in range(1, 171)] + [(13, 0)], painted('post'), (0, 0, 0), 'y', 128)
+    red, white = linear(RED), linear(WHITE)
+    paint(leg, lambda p, n: mix(white, red, smoothstep(-0.07, 0.07, math.sin(p.y * 1.8 + math.atan2(p.z, p.x)))))
+    ball((0, 14, 0), 1.7, sugar(YELLOW), detail=48)
+
+
+def brick():
+    """A piece of the banner of the start gate."""
+    block((0, 0, 0), (3.7, 1.3, 1.1), sugar(0xFFFFFF, 0.3), r=0.16, steps=4)
+
+
 SWEETS = {
     'lollipop0': (lollipop, 0xFF4F7B, 0xFFF4F8, BLUE), 'lollipop1': (lollipop, 0x35B8FF, 0xFFF7C9, RED), 'lollipop2': (lollipop, 0x9B5BF0, 0xFFD0EE, YELLOW), 'lollipop3': (lollipop, 0xFF8A2B, 0xFFF3B8, GREEN),
     'chocolate0': (chocolate, 0xFF4F7B), 'chocolate1': (chocolate, 0x35B8FF), 'chocolate2': (chocolate, 0x9B6BFF),
@@ -255,7 +268,7 @@ SWEETS = {
     'iceCream0': (ice_cream, 0xFFB6D0, 0xFFF3D6), 'iceCream1': (ice_cream, 0xB6F0D0, 0xFFB6D0), 'iceCream2': (ice_cream, 0xFFF3D6, 0x8A5234),
     'cotton0': (cotton, 0xFF93C8), 'cotton1': (cotton, 0x86CCFF),
     'cupcake0': (cupcake, 0xFFF6E6, 0xFF7FB2), 'cupcake1': (cupcake, 0xFFC0DA, 0x35B8FF), 'cupcake2': (cupcake, 0xC7F2DD, 0xFFC22E),
-    'gumdrop0': (gumdrop,), 'pebble0': (pebble,),
+    'gumdrop0': (gumdrop,), 'pebble0': (pebble,), 'post0': (post,), 'brick0': (brick,),
 }
 
 

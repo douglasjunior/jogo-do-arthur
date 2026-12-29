@@ -6,6 +6,7 @@ import { loadModel, loadPicture, loadTexture } from '../draw/models.js';
 import { moveTo } from '../draw/turns.js';
 import { TRACKS } from './tracks.js';
 import { trackLayout, useTrack } from './track.js';
+import { createSweets, loadSweets } from './sweets.js';
 
 const LIGHT = { towards: [-15, 70, 42], color: new pc.Color(1, 0.967, 0.906), sun: 3.2, sky: 1.25 };
 const AIR = { color: new pc.Color(1, 0.863, 0.926), near: 150, far: 520 };
@@ -85,13 +86,13 @@ function createShadowLayer({ pos, right }) {
   return pieces;
 }
 
-let shadows = [], skies = [];
+let shadows = [], skies = [], showSweets;
 export async function loadWorld() {
-  const [lap, sweets, sky, reflection] = await Promise.all([loadModel('candy-lap.glb'), loadTexture('sweets-atlas.ktx2'), loadTexture('candy-sky.ktx2'), loadPicture('candy-reflection.webp')]);
+  const [lap, sweets, sky, reflection] = await Promise.all([loadModel('candy-lap.glb'), loadSweets(), loadTexture('candy-sky.ktx2'), loadPicture('candy-reflection.webp')]);
   // Blender halves the light so that the strong one fits.
-  const candy = flat({ emissiveMap: sweets, emissiveVertexColor: true, emissiveIntensity: 2 });
   const ground = flat({ emissiveMap: textureOf(grain(), { repeats: true }), emissiveVertexColor: true, emissiveIntensity: 2, cull: pc.CULLFACE_NONE });
-  for (const [name, { mesh }] of Object.entries(lap)) show(mesh, name.startsWith('sweets') ? candy : ground, { solid: false });
+  for (const { mesh } of Object.values(lap)) show(mesh, ground, { solid: false });
+  showSweets = createSweets(sweets);
   skies = createSky(sky);
   lightUp(reflection);
   setAir(AIR);
@@ -102,8 +103,10 @@ export async function loadWorld() {
 export const worldReady = (i) => TRACKS[i].id === 'candy';
 export const showTrack = (i) => useTrack(i);
 
-// Before each picture: where the views are.
-export function lookAtWorld(places) {
+// Before each picture: where the views are and the point that each one looks at.
+export function lookAtWorld(cameras) {
+  const places = cameras.map(({ from }) => from);
+  showSweets(cameras);
   places.forEach((place, j) => moveTo(skies[j], place));
   for (const { e, middle } of shadows) e.enabled = places.some(({ x, z }) => Math.hypot(middle.x - x, middle.z - z) < REACH);
 }

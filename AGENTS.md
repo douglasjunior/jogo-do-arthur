@@ -205,6 +205,10 @@ Track definitions live in `src/world/tracks.js`. Layout calculations live in `sr
 - `arrival` plays from when everyone on the device has finished until the podium, whatever their places. The sound of crossing the line ends on the chord that leads into it.
 - Keep the songs at the same loudness so the effects remain audible. Adjust `volume` by comparing frequencies above 350 Hz. Tablet and phone speakers reproduce little bass, so music with more treble sounds much louder.
 
+## Decisions
+
+`docs/decisions/` has one file for each hero and one for each track. They tell why something is the way it is: what was tried, what went wrong and what the choice depends on. Never describe there what the code already shows. Read the file before changing a hero or a track, and add to it when a decision is made or changes.
+
 ## Adding a hero
 
 Give the hero a stable English camelCase `id` in `src/heroes.js`. Add its name under that ID in the `heroes` section of each dictionary in `src/i18n/`, even when the name is the same in all three languages. Keep the same roster order for online play.

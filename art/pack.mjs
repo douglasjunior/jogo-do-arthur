@@ -62,7 +62,11 @@ const FILES = {
   'dinoboy-paint.webp': () => copy('dinoboy-body-color', 1024, 1024), // The other heroes repaint it until they have a model.
   'items.glb': () => packModel('items'),
   'candy-lap.glb': () => packModel('candy-lap'),
-  'sweets-atlas.ktx2': () => pack('sweets-atlas', 'color'),
+  'candy-sweets.json': () => readFileSync(join(folder, 'candy-sweets.json')),
+  'sweets-near.glb': () => packModel('sweets-near'),
+  'sweets-near.ktx2': () => pack('sweets-near', 'color'),
+  'sweets-far.glb': () => packModel('sweets-far'),
+  'sweets-far.ktx2': () => pack('sweets-far', 'color'),
   'candy-sky.ktx2': () => pack('candy-sky', 'smooth'),
   'candy-reflection.webp': () => copy('candy-sky', 1024, 512), // What the karts reflect.
 };

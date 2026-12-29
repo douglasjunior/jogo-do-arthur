@@ -19,6 +19,9 @@ export const cloth = (hex) => once(`cloth ${hex}`, () => material({ diffuse: col
 // Items carry a color on every point.
 export const painted = () => once('painted', () => material({ diffuseVertexColor: true, gloss: 0.75 }));
 
+// Without shine: a picture that already holds it, lit by the sun and the sky.
+export const matte = (picture, tint) => material({ diffuseMap: picture, diffuse: tint, specular: pc.Color.BLACK, gloss: 0 });
+
 // Without light: a picture, a light source or something that already has its light.
 export const flat = (options = {}) => material({ useLighting: false, useSkybox: false, diffuse: pc.Color.BLACK, emissive: pc.Color.WHITE, ...options });
 export const glow = (hex, opacity) => once(`glow ${hex} ${opacity}`, () => flat({ emissive: colorOf(hex), opacity, blendType: pc.BLEND_ADDITIVEALPHA, depthWrite: false, cull: pc.CULLFACE_NONE, useFog: false }));

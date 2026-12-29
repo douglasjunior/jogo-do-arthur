@@ -52,7 +52,7 @@ export async function rehearse(progress) {
   const steps = scenes.length + 2;
   let step = 0;
   const next = async () => { await settle(); progress(++step / steps); };
-  lookAtWorld([eye, eye]);
+  lookAtWorld([camera, camera]);
   for (const scene of scenes) {
     const clear = scene();
     // Two views, as in a duo.
@@ -65,7 +65,7 @@ export async function rehearse(progress) {
   showViews(1);
   openPodium([{ hero }, { hero }, { hero }], [1], true);
   const seen = podiumCamera(0, innerWidth / innerHeight);
-  lookAtWorld([seen.from]);
+  lookAtWorld([seen]);
   aim(0, seen);
   drawScreen();
   await next();

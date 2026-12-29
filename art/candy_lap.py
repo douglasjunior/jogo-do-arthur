@@ -1,4 +1,5 @@
-"""The whole candy lap with its light already worked out, in pieces that a game can skip when they are out of view.
+"""The ground of the candy lap with its light already worked out, in pieces that a game can skip when they are out of view, and the
+places of the sweets, which the game draws one by one (src/world/sweets.js).
 blender -b -P art/candy_lap.py -- folder"""
 import sys, os, json, time
 sys.path.append(os.path.dirname(__file__))
@@ -25,7 +26,7 @@ def around(x, z):
     return gap[i], i
 
 
-# ---------- Everything goes into two big shapes: sweets, with their picture, and ground, with plain colors ----------
+# ---------- Two big shapes with plain colors: the ground, and the sweets that shade it ----------
 class Pile:
     def __init__(self):
         self.points, self.faces, self.tints, self.uvs, self.chunks, self.count = [], [], [], [], [], 0
@@ -175,7 +176,7 @@ for n, (x, z, i) in enumerate(off_track(26, 24)):  # Chocolate and icing lakes w
     ground.add(pts, f, kind, 100 + int((math.atan2(z, x) / math.pi + 1) * 5.999))
 
 # ---------- Sweets ----------
-with bpy.data.libraries.load(f'{folder}/sweets-light.blend') as (src, dst):
+with bpy.data.libraries.load(f'{folder}/sweets-far.blend') as (src, dst):
     dst.objects = ['sweets']
 model = dst.objects[0]
 me = model.data
@@ -195,26 +196,31 @@ for i, (name, big) in enumerate(zip(model['names'], model['big'])):
     parts[name] = ((P[ids] - [i * 40, 0, 0]) / big, faces.reshape(-1, 3), U[f].reshape(-1, 2))
 
 
-def put(name, x, y, z, size=1, yaw=0, lean=(0, 0), tint=0xFFFFFF, chunk=0):
-    points, faces, uv = parts[name]
+standing = {}
+
+
+def put(name, x, y, z, size=1, yaw=0, lean=(0, 0), tint=0xFFFFFF):
+    points, faces, _ = parts[name]
     m = np.array((Matrix.Rotation(yaw, 3, 'Y') @ Matrix.Rotation(lean[0], 3, 'X') @ Matrix.Rotation(lean[1], 3, 'Z')))
     size = np.broadcast_to(size, 3)
-    sweets.add((points * size) @ m.T + [x, y, z], faces, C(tint), chunk, uv)
+    sweets.add((points * size) @ m.T + [x, y, z], faces, C(tint), 0)
+    standing.setdefault(name, []).append([round(float(v), 3) for v in (x, y, z, *size, yaw % (2 * math.pi), *lean)] + [tint])
 
 
-for s in (-1, 1):  # The wall of small candies.
+for s in (-1, 1):  # The wall of small candies, with a gap between them.
     wall = POS + RIGHT * ((WIDTH[s] - 0.3) * s)[:, None]
     along = np.r_[0, np.cumsum(np.linalg.norm(np.roll(wall, -1, 0) - wall, axis=1))]
-    total = round(along[-1] / 2.1)
+    total = round(along[-1] / 4)
     for n in range(total):
         d = n / total * along[-1]
         i = min(N - 1, int(np.searchsorted(along, d, 'right') - 1))
         p = wall[i] + (wall[(i + 1) % N] - wall[i]) * (d - along[i]) / (along[i + 1] - along[i])
-        put('pebble0', p[0], p[1] + 0.35, p[2], (1.05, 0.9, 1.05), n * 1.3, tint=HAPPY[n % 6], chunk=i // CHUNK)
+        put('pebble0', p[0], p[1] + 0.35, p[2], (0.95, 0.85, 0.95), n * 1.3, tint=HAPPY[n % 6])
 for x, z, i in off_track(34, 34, 430):
     l = luck.uniform(14, 30)
-    put('gumdrop0', x, FLOOR - 0.4, z, (l, l * luck.uniform(0.7, 1.05), l), luck.random() * 6, tint=luck.choice([0xFF9CC4, 0xC9A6FF, 0x9ADCFF, 0xFFD98A, 0xA8EBC0]), chunk=100 + int((math.atan2(z, x) / math.pi + 1) * 5.999))
+    put('gumdrop0', x, FLOOR - 0.4, z, (l, l * luck.uniform(0.7, 1.05), l), luck.random() * 6, tint=luck.choice([0xFF9CC4, 0xC9A6FF, 0x9ADCFF, 0xFFD98A, 0xA8EBC0]))
 
+APART = 7.5  # Meters between two large sweets of the usual size, so that none grows into another.
 KINDS = ['lollipop', 'chocolate', 'wrapped', 'cane', 'donut', 'lollipop', 'iceCream', 'chocolate', 'cotton', 'wrapped', 'lollipop', 'cupcake']
 HOW_MANY = {k: len([n for n in parts if n.startswith(k)]) for k in set(KINDS)}
 used, places = {k: 0 for k in HOW_MANY}, []
@@ -226,20 +232,24 @@ for n in range(int(lap['length'] / 13)):
         if around(x, z)[0] < 6.5:
             continue
         t = POS[(i + 1) % N] - POS[i - 1]
-        places.append((x, z, i, math.atan2(-t[0], -t[2]) + side * 0.35, luck.uniform(0.9, 1.35), i // CHUNK))
-places += [(x, z, i, luck.random() * 6, luck.uniform(1.3, 2), i // CHUNK) for x, z, i in off_track(60, 22)]
-for n, (x, z, i, yaw, size, chunk) in enumerate(places):
+        places.append((x, z, i, math.atan2(-t[0], -t[2]) + side * 0.35, luck.uniform(0.9, 1.35)))
+places += [(x, z, i, luck.random() * 6, luck.uniform(1.3, 2)) for x, z, i in off_track(60, 22)]
+kept = []
+for n, (x, z, i, yaw, size) in enumerate(places):
     kind = KINDS[(n * 5 + (n >> 3)) % 12]
     used[kind] += 1
     lean = {'chocolate': (luck.uniform(-0.1, 0.1), luck.choice((-1, 1)) * luck.uniform(0.08, 0.2)), 'wrapped': (0, luck.uniform(-0.15, 0.15))}.get(kind, (0, 0))
-    put(f'{kind}{used[kind] % HOW_MANY[kind]}', x, FLOOR - (0.3 if kind == 'chocolate' else 0), z, size, yaw, lean, chunk=chunk)
+    if any(math.hypot(u - x, v - z) < APART * (size + other) / 2 for u, v, other in kept):
+        continue
+    kept.append((x, z, size))
+    put(f'{kind}{used[kind] % HOW_MANY[kind]}', x, FLOOR - (0.3 if kind == 'chocolate' else 0), z, size, yaw, lean)
 for n in range(int(lap['length'] / 6)):
     for side in (-1, 1):
         i = luck.randrange(N)
         d = WIDTH[side][i] + luck.uniform(4, 24)
         x, z = POS[i, 0] + RIGHT[i, 0] * d * side, POS[i, 2] + RIGHT[i, 2] * d * side
         if around(x, z)[0] > 3.5:
-            put('pebble0', x, FLOOR + 0.3, z, luck.uniform(0.5, 1.1), n, tint=HAPPY[n % 6], chunk=i // CHUNK)
+            put('pebble0', x, FLOOR + 0.3, z, luck.uniform(0.5, 1.1), n, tint=HAPPY[n % 6])
 
 # ---------- Start gate: two canes and a checkered banner ----------
 i = 2
@@ -249,26 +259,17 @@ yaw = math.atan2(t[0], t[2])
 spin = np.array(Matrix.Rotation(yaw, 3, 'Y'))
 
 
-def gate(o, tint_of):
-    modify(o, 'TRIANGULATE')
-    pts = np.array([v.co[:] for v in o.data.vertices]) @ spin.T + POS[i]
-    faces = np.array([p.vertices[:] for p in o.data.polygons])
-    ground.add(pts, faces, np.array([tint_of(o.data.vertices[f[0]].co, p.center) for f, p in zip(faces, o.data.polygons)]), 0)
-    bpy.data.objects.remove(o)
-
-
-import toolbox
-toolbox.root = bpy.data.objects.new('root', None)
 for s in (-1, 1):
-    o = turn([(-4, 0), (-4, 1.2)] + [(-4 + k * 0.5, 1.15) for k in range(1, 34)] + [(13, 0)], None, (s * wide, 0, 0), 'y', 32)
-    gate(o, lambda v, c, s=s: C(0xF0325A) if math.sin(c.y * 1.8 + math.atan2(c.z, c.x - s * wide)) > 0 else C(0xFFFAF0))
-    gate(ball((s * wide, 14, 0), 1.7, None, detail=20), lambda v, c: C(0xFFC22E))
+    x, y, z = np.array([s * wide, 0, 0]) @ spin.T + POS[i]
+    put('post0', x, y, z, yaw=yaw)
 cell = (wide * 2 + 1.7) / 14
 for k in range(28):
-    gate(block(((k % 14 - 6.5) * cell, 11.6 + (k // 14) * 1.3, 0), (cell, 1.3, 1.1), None, r=0.1, steps=1), lambda v, c, k=k: C(0xFFFAF0 if (k % 14 + k // 14) % 2 else 0xF0325A))
+    x, y, z = np.array([(k % 14 - 6.5) * cell, 11.6 + (k // 14) * 1.3, 0]) @ spin.T + POS[i]
+    put('brick0', x, y, z, (cell / 3.7, 1, 1), yaw, tint=0xFFFAF0 if (k % 14 + k // 14) % 2 else 0xF0325A)
+json.dump(standing, open(f'{folder}/candy-sweets.json', 'w'), separators=(',', ':'))
 
 A, B = sweets.mesh('sweets lap'), ground.mesh('ground lap')
-say('placed', len(A.data.polygons), len(B.data.polygons), 'triangles', len(places), 'sweets')
+say('placed', len(A.data.polygons), len(B.data.polygons), 'triangles', len(kept), 'of', len(places), 'sweets')
 
 # ---------- Light ----------
 s = bpy.context.scene
@@ -298,46 +299,45 @@ s.render.engine, s.cycles.samples, s.cycles.max_bounces, s.cycles.diffuse_bounce
 s.cycles.device = 'CPU'
 bake = s.render.bake
 bake.target, bake.use_pass_direct, bake.use_pass_indirect, bake.use_pass_color = 'VERTEX_COLORS', True, True, False
-for o, pile in ((A, sweets), (B, ground)):
-    active(o)
-    bpy.ops.object.bake(type='DIFFUSE')
-    light = np.empty(len(o.data.loops) * 4, 'f')
-    o.data.color_attributes['light'].data.foreach_get('color', light)
-    light, ids = light.reshape(-1, 4)[:, :3], np.empty(len(o.data.loops), 'i')
-    o.data.loops.foreach_get('vertex_index', ids)
-    # Corners that share a point receive the same light, which also clears the noise.
-    total, times = np.zeros((len(o.data.vertices), 3)), np.bincount(ids, minlength=len(o.data.vertices))[:, None]
-    for c in range(3):
-        total[:, c] = np.bincount(ids, light[:, c], len(o.data.vertices))
-    light = (total / np.maximum(times, 1))[ids]
-    # The far floor starts under the near one, in the dark, so it takes the usual light of open ground.
-    light[np.repeat(pile.chunk == 112, 3)] = np.median(light[np.repeat(pile.chunk >= 100, 3)], 0)
-    say(o.name, 'light from', light.min(0).round(2), 'to', light.max(0).round(2), 'usual', np.median(light, 0).round(2))
-    final = np.clip(light * np.repeat(pile.tint, 3, 0) / 2, 0, 1)  # Halved, so that strong light fits. The game doubles it.
-    o.data.color_attributes['light'].data.foreach_set('color', np.c_[final, np.ones(len(final))].astype('f').ravel())
+o, pile = B, ground
+active(o)
+bpy.ops.object.bake(type='DIFFUSE')
+light = np.empty(len(o.data.loops) * 4, 'f')
+o.data.color_attributes['light'].data.foreach_get('color', light)
+light, ids = light.reshape(-1, 4)[:, :3], np.empty(len(o.data.loops), 'i')
+o.data.loops.foreach_get('vertex_index', ids)
+# Corners that share a point receive the same light, which also clears the noise.
+total, times = np.zeros((len(o.data.vertices), 3)), np.bincount(ids, minlength=len(o.data.vertices))[:, None]
+for c in range(3):
+    total[:, c] = np.bincount(ids, light[:, c], len(o.data.vertices))
+light = (total / np.maximum(times, 1))[ids]
+# The far floor starts under the near one, in the dark, so it takes the usual light of open ground.
+light[np.repeat(pile.chunk == 112, 3)] = np.median(light[np.repeat(pile.chunk >= 100, 3)], 0)
+say(o.name, 'light from', light.min(0).round(2), 'to', light.max(0).round(2), 'usual', np.median(light, 0).round(2))
+final = np.clip(light * np.repeat(pile.tint, 3, 0) / 2, 0, 1)  # Halved, so that strong light fits. The game doubles it.
+o.data.color_attributes['light'].data.foreach_set('color', np.c_[final, np.ones(len(final))].astype('f').ravel())
 
 # ---------- Pieces ----------
 pieces = []
-for o, pile, name in ((A, sweets, 'sweets'), (B, ground, 'ground')):
-    o.data.color_attributes.remove(o.data.color_attributes['tint'])
-    o.data.materials.clear()
-    points, faces = np.concatenate(pile.points), np.concatenate(pile.faces)
-    if name == 'ground':  # The grain of the ground follows the world, in meters.
-        flat = points[faces.ravel()]
-        o.data.uv_layers[0].data.foreach_set('uv', (flat[:, [0, 2]] / 7).astype('f').ravel())
-    slot = {c: k for k, c in enumerate(sorted(set(pile.chunk)))}
-    for c in slot:
-        o.data.materials.append(bpy.data.materials.new(f'{name}-{c}'))
-    o.data.polygons.foreach_set('material_index', [slot[c] for c in pile.chunk])
-    active(o)
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.separate(type='MATERIAL')
-    bpy.ops.object.mode_set(mode='OBJECT')
-    for q in bpy.context.selected_objects:
-        q.name = q.data.materials[q.data.polygons[0].material_index].name
-        q.data.materials.clear()
-        q.data.color_attributes.active_color_index = 0
-        pieces.append(q)
+o.data.color_attributes.remove(o.data.color_attributes['tint'])
+o.data.materials.clear()
+points, faces = np.concatenate(pile.points), np.concatenate(pile.faces)
+# The grain of the ground follows the world, in meters.
+flat = points[faces.ravel()]
+o.data.uv_layers[0].data.foreach_set('uv', (flat[:, [0, 2]] / 7).astype('f').ravel())
+slot = {c: k for k, c in enumerate(sorted(set(pile.chunk)))}
+for c in slot:
+    o.data.materials.append(bpy.data.materials.new(f'ground-{c}'))
+o.data.polygons.foreach_set('material_index', [slot[c] for c in pile.chunk])
+active(o)
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.separate(type='MATERIAL')
+bpy.ops.object.mode_set(mode='OBJECT')
+for q in bpy.context.selected_objects:
+    q.name = q.data.materials[q.data.polygons[0].material_index].name
+    q.data.materials.clear()
+    q.data.color_attributes.active_color_index = 0
+    pieces.append(q)
 bpy.ops.object.select_all(action='DESELECT')
 for q in pieces:
     q.select_set(True)

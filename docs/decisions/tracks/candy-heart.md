@@ -1,0 +1,19 @@
+# Candy Heart: why it is the way it is
+
+## Two versions of each sweet
+
+The first Blender version merged the whole scenery into one shape with very few triangles, so that it would run at 60 frames per second on a tablet. It did, but the gumdrops had flat sides and black stains, the lollipops had corners, and the stripes of the start gate were jagged. Packing the files was not the cause: the picture was the same before and after it.
+
+What passes close to the player has to look good, and what is far away can be simple. A merged shape cannot do that, so each sweet became a shape of its own, with a detailed version up to 60 m from the player and a simple one beyond. The graphics chip keeps each shape once and repeats it, so the files also became smaller.
+
+- **The start gate gets the detailed version too.** It is the piece that stands out the most. Its stripes are painted on a smooth model, because painting each triangle in one color made them jagged.
+- **The sweets take their light while the game draws them.** The light worked out in Blender depended on where each one stands, which would need a copy of each. The ground never moves or repeats, so it keeps the light from Blender.
+
+## How many sweets
+
+- **The original game is the reference for the amount.** Spreading them 17 m apart left 176 and the track looked poor. With the original places, only those that grew into each other are left out: 251 of 294 remain.
+- **The candies of the wall have a gap between them, as in the original.** Touching each other, they were twice as many and made the scenery look crowded.
+
+## Slower devices
+
+A browser does not say how fast a device is. If one needs help, the distance of the detailed version can shrink according to the frame rate measured during the race, so that no sweet disappears. It is not done, because no device tested so far needed it.

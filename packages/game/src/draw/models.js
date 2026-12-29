@@ -45,6 +45,8 @@ export async function loadModel(file) {
   return parts;
 }
 export const loadTexture = (file) => load(file, 'texture', { srgb: true, addressu: 'clamp', addressv: 'clamp', anisotropy: 4 });
+// Where things stand.
+export const loadPlaces = (name) => insist(name, () => import(`../models/${name}.json`)).then((m) => m.default);
 // A picture to draw on a canvas.
 export const loadPicture = (file) => insist(file, async () => createImageBitmap(await (await fetch(address(file))).blob(), { premultiplyAlpha: 'none' }));
 
