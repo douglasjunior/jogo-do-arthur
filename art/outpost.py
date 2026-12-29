@@ -465,9 +465,14 @@ def bollard():
 
 
 # ---------- Soldiers ----------
-def soldier(plate, limb, trim, suit, cloth, cape):
-    """Two meters tall: a large helmet with one amber slit, a round pack and a short cape from one shoulder."""
-    armor, cloth_, trim_, suit_, dark, limb_ = coat(plate), finish(f'cloth{cloth:06x}', cloth, 0.85), coat(trim), finish(f'suit{suit:06x}', suit, 0.75), coat(DARK), coat(limb)
+HIPS, THIGH, SHIN, SUIT = 0.8, 0.345, 0.335, 0x2C2F38
+
+
+def soldier(plate, limb, trim, cloth, cape):
+    """A soldier from the hips up, which are the origin: a large helmet with one amber slit, a round pack and a short cape from one
+    shoulder. The legs are apart, so that the game bends the knees with the boots on the ground."""
+    already = {o.name for o in bpy.data.objects}
+    armor, cloth_, trim_, suit_, dark, limb_ = coat(plate), finish(f'cloth{cloth:06x}', cloth, 0.85), coat(trim), finish('suit', SUIT, 0.75), coat(DARK), coat(limb)
     loft([((0, 0, -0.16), 0.2, 0.17, 3), ((0, 0, -0.05), 0.27, 0.25, 3), ((0, 0, 0.12), 0.26, 0.24, 3), ((0, 0, 0.2), 0.18, 0.16, 3)], armor, 32).data.transform(Matrix.Translation((0, 1.17, 0.02)))
     block((0, 1.1, 0.19), (0.26, 0.1, 0.07), trim_, r=0.025)
     can((0, 0.9, 0), 0.25, 0.13, dark, edge=0.04, around=28)
@@ -484,10 +489,6 @@ def soldier(plate, limb, trim, suit, cloth, cape):
     can((0.28, 1.68, 0), 0.09, 0.09, dark, 'x', 0.03, 18)
     cape_ = block((-0.24, 1.0, -0.33), (0.36, 0.86, 0.07), finish(f'cape{cape:06x}', cape, 0.85), r=0.03, rot=(0.14, 0, -0.08))
     for x in BOTH:
-        rod((x * 0.13, 0.78, 0), (x * 0.15, 0.46, 0.05), 0.115, suit_)
-        rod((x * 0.15, 0.46, 0.05), (x * 0.16, 0.14, 0), 0.11, limb_)
-        ball((x * 0.15, 0.46, 0.13), (0.1, 0.1, 0.07), trim_, detail=16)
-        block((x * 0.16, 0.09, 0.05), (0.22, 0.18, 0.4), dark, r=0.07)
         ball((x * 0.33, 1.3, 0), (0.16, 0.14, 0.17), trim_, detail=20)
         rod((x * 0.34, 1.24, 0.02), (x * 0.36, 1.02, 0.14), 0.085, limb_)
         rod((x * 0.36, 1.02, 0.14), (x * 0.1 + 0.05, 1.05, 0.4 + x * 0.1), 0.085, armor)
@@ -497,6 +498,26 @@ def soldier(plate, limb, trim, suit, cloth, cape):
     can((0.06, 1.13, 0.92), 0.055, 0.5, coat(STEEL), 'z', 0.02, 14)
     can((0.06, 1.25, 0.36), 0.05, 0.3, coat(STEEL), 'z', 0.02, 14)
     shining_box((0, 1.67, 0.242), (0.31, 0.055, 0.02), AMBER)
+    for o in bpy.data.objects:
+        if o.name not in already:
+            o.data.transform(Matrix.Translation((0, -HIPS, 0)))
+
+
+def thigh():
+    """From the hip, which is the origin, down to the knee."""
+    rod((0, 0, 0), (0, -THIGH, 0), 0.118, finish('suit', SUIT, 0.75))
+
+
+def shin(limb, trim):
+    """From the knee, which is the origin, down to the ankle."""
+    ball((0, 0, 0), 0.118, finish('suit', SUIT, 0.75), detail=20)
+    rod((0, -0.03, 0), (0, -SHIN, 0), 0.11, coat(limb))
+    ball((0, 0, 0.085), (0.1, 0.1, 0.07), coat(trim), detail=16)
+
+
+def boot():
+    """The ankle is the origin."""
+    block((0, -0.05, 0.05), (0.22, 0.18, 0.4), coat(DARK), r=0.07)
 
 
 # ---------- Start gate ----------
@@ -555,7 +576,8 @@ THINGS = {
     'fighter': (fighter,), 'gunship': (gunship,), 'bomber': (bomber,), 'wreck': (wreck,), 'raider0': (raider, 0), 'raider1': (raider, 1), 'cruiser': (cruiser,),
     'bunker': (bunker,), 'hangar': (hangar,), 'radarMast': (radar_mast,), 'radarDish': (radar_dish,), 'shieldTower': (shield_tower,), 'fuelTanks': (fuel_tanks,), 'floodlight': (floodlight,), 'antenna': (antenna,), 'landing': (slab_,), 'guns': (guns,),
     'trap': (trap,), 'sandbags': (sandbags,), 'barrier': (barrier,), 'cover': (cover,), 'crate': (crate,), 'boulder0': (boulder, 3), 'boulder1': (boulder, 8), 'boulder2': (boulder, 21), 'bollard': (bollard,),
-    'soldier0': (soldier, 0xF6F4EE, 0xE4E3E0, RED, 0x2C2F38, 0xCDC6B8, RED), 'soldier1': (soldier, OLIVE, 0x4C5538, SAND, 0x2C2F38, 0x6B5138, 0x8A5A34),
+    'soldier0': (soldier, 0xF6F4EE, 0xE4E3E0, RED, 0xCDC6B8, RED), 'soldier1': (soldier, OLIVE, 0x4C5538, SAND, 0x6B5138, 0x8A5A34),
+    'thigh': (thigh,), 'shin0': (shin, 0xE4E3E0, RED), 'shin1': (shin, 0x4C5538, SAND), 'boot': (boot,),
     'gateTower': (gate_tower,), 'brick': (brick,),
     'postLamp': (shine, (0.42, 0.3, 0.7), 0xFFB347), 'laneLamp': (shine, (0.36, 0.1, 1.2), 0xBFDCFF), 'beacon': (orb, AMBER), 'fire': (fire,), 'flames': (flames,), 'bolt': (shine, (1, 1, 1), 0xFFFFFF), 'spark': (orb, 0xFFC070),
 }

@@ -13,13 +13,13 @@ BUDGETS = {
         'far': {'lollipop': 1300, 'chocolate': 700, 'wrapped': 900, 'cane': 800, 'donut': 1000, 'iceCream': 1500, 'cotton': 700, 'cupcake': 1300, 'gumdrop': 900, 'pebble': 90, 'post': 1500, 'brick': 44},
     },
     'outpost': {
-        'near': {'fighter': 6500, 'gunship': 8000, 'bomber': 7500, 'wreck': 5000, 'raider': 1200, 'cruiser': 11000, 'bunker': 4000, 'hangar': 7500, 'radarMast': 3000, 'radarDish': 2000, 'shieldTower': 3400, 'fuelTanks': 5000, 'floodlight': 2400, 'antenna': 1200, 'landing': 2000, 'guns': 2200, 'trap': 600, 'sandbags': 2600, 'barrier': 900, 'cover': 600, 'crate': 500, 'boulder': 600, 'bollard': 240, 'soldier': 4000, 'gateTower': 5000, 'brick': 600},
-        'far': {'fighter': 1500, 'gunship': 1800, 'bomber': 1700, 'wreck': 1100, 'raider': 500, 'cruiser': 11000, 'bunker': 900, 'hangar': 1700, 'radarMast': 900, 'radarDish': 700, 'shieldTower': 900, 'fuelTanks': 1100, 'floodlight': 700, 'antenna': 350, 'landing': 700, 'guns': 600, 'trap': 150, 'sandbags': 500, 'barrier': 200, 'cover': 150, 'crate': 120, 'boulder': 160, 'bollard': 60, 'soldier': 900, 'gateTower': 1500, 'brick': 44},
+        'near': {'fighter': 6500, 'gunship': 8000, 'bomber': 7500, 'wreck': 5000, 'raider': 1200, 'cruiser': 11000, 'bunker': 4000, 'hangar': 7500, 'radarMast': 3000, 'radarDish': 2000, 'shieldTower': 3400, 'fuelTanks': 5000, 'floodlight': 2400, 'antenna': 1200, 'landing': 2000, 'guns': 2200, 'trap': 600, 'sandbags': 2600, 'barrier': 900, 'cover': 600, 'crate': 500, 'boulder': 600, 'bollard': 240, 'soldier': 3400, 'thigh': 200, 'shin': 420, 'boot': 240, 'gateTower': 5000, 'brick': 600},
+        'far': {'fighter': 1500, 'gunship': 1800, 'bomber': 1700, 'wreck': 1100, 'raider': 500, 'cruiser': 11000, 'bunker': 900, 'hangar': 1700, 'radarMast': 900, 'radarDish': 700, 'shieldTower': 900, 'fuelTanks': 1100, 'floodlight': 700, 'antenna': 350, 'landing': 700, 'guns': 600, 'trap': 150, 'sandbags': 500, 'barrier': 200, 'cover': 150, 'crate': 120, 'boulder': 160, 'bollard': 60, 'soldier': 780, 'thigh': 60, 'shin': 110, 'boot': 60, 'gateTower': 1500, 'brick': 44},
     },
 }
 SIZES = {'near': 4096, 'far': 2048}  # Of the picture.
 # The share of the picture that a thing takes, when it appears larger or smaller than the others of its size.
-SHARES = {'gumdrop0': 6, 'pebble0': 2.5, 'cruiser': 0.32, 'raider0': 0.7, 'raider1': 0.7, 'hangar': 0.8, 'soldier0': 3, 'soldier1': 3, 'cover': 1.6, 'crate': 1.4, 'boulder0': 1.8, 'boulder1': 1.8, 'boulder2': 1.8, 'bollard': 1.6}
+SHARES = {'gumdrop0': 6, 'pebble0': 2.5, 'cruiser': 0.32, 'raider0': 0.7, 'raider1': 0.7, 'hangar': 0.8, 'soldier0': 3, 'soldier1': 3, 'thigh': 3, 'shin0': 3, 'shin1': 3, 'boot': 3, 'cover': 1.6, 'crate': 1.4, 'boulder0': 1.8, 'boulder1': 1.8, 'boulder2': 1.8, 'bollard': 1.6}
 
 folder, name, version = sys.argv[sys.argv.index('--') + 1:][:3]
 budget, size = BUDGETS[name][version], SIZES[version]

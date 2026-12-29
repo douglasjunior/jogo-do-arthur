@@ -20,5 +20,6 @@ The first version of this track had no sun, only planets, and its light came fro
 
 - **Everything follows the clock of the race,** so that it stops with the pause and needs no memory of its own.
 - **The squads fire along their own ledge,** never toward the track, so that no one mistakes the scenery for a power.
+- **The soldiers kneel, with their boots on the ground.** They used to be one stiff piece that moved down to take cover, and looked buried in the rock. The legs are now separate pieces. Their shade is already on the rock, because without it they seemed to float.
 - **The smoke is made of solid puffs.** Transparent smoke costs much more on a tablet. The puffs overlap, because apart they looked like a string of beads.
 - **The planes overhead and the great ship ignore the air,** or the dust would hide them.

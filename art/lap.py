@@ -147,12 +147,17 @@ class Lap:
             ids, faces = np.unique(V[OF == i], return_inverse=True)
             self.parts[name] = ((P[ids] - [i * 40, 0, 0]) / big, faces.reshape(-1, 3))
 
-    def put(self, name, x, y, z, size=1, yaw=0, lean=(0, 0), tint=0xFFFFFF):
+    def shade(self, name, x, y, z, size=1, yaw=0, lean=(0, 0), tint=0xFFFFFF):
+        """A thing that only casts its shade here, because the game moves it."""
         size = np.broadcast_to(size, 3)
         if name in self.parts:
             points, faces = self.parts[name]
             m = np.array((Matrix.Rotation(yaw, 3, 'Y') @ Matrix.Rotation(lean[0], 3, 'X') @ Matrix.Rotation(lean[1], 3, 'Z')))
             self.scenery.add((points * size) @ m.T + [x, y, z], faces, C(tint), 0)
+
+    def put(self, name, x, y, z, size=1, yaw=0, lean=(0, 0), tint=0xFFFFFF):
+        self.shade(name, x, y, z, size, yaw, lean, tint)
+        size = np.broadcast_to(size, 3)
         self.standing.setdefault(name, []).append([round(float(v), 3) for v in (x, y, z, *size, yaw % (2 * math.pi), *lean)] + [tint])
 
     def gate(self, post, brick, light, dark):

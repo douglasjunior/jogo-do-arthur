@@ -4,6 +4,7 @@ blender -b -P art/stars_lap.py -- folder"""
 import sys, os
 sys.path.append(os.path.dirname(__file__))
 from lap import *
+from mathutils.geometry import delaunay_2d_cdt
 
 folder = sys.argv[sys.argv.index('--') + 1]
 luck = random.Random(131)
@@ -60,8 +61,9 @@ def bumps(x, z):
 lap.land(soil, bumps)
 
 
-def column(place, rings, around, chunk, square=2.0, wobble=0.0, seed=0, shelf=False):
-    """A mass of rock. A shelf stays clear of the wall of the track, and its top has more points, to take the shadows of what stands on it. Each ring is (how wide, how high, color of the band above it), from 0 to 1."""
+def column(place, rings, around, chunk, square=2.0, wobble=0.0, seed=0, shelf=0):
+    """A mass of rock. A shelf stays clear of the wall of the track, and its top has a point every
+    `shelf` meters, to take the shadows of what stands on it. Each ring is (how wide, how high, color of the band above it), from 0 to 1."""
     x, y, z, wide, tall, deep, yaw = place[:7]
     waves = random.Random(seed)
     phases = [waves.random() * 6.28 for _ in range(4)]
@@ -73,12 +75,16 @@ def column(place, rings, around, chunk, square=2.0, wobble=0.0, seed=0, shelf=Fa
         pts.append((math.copysign(abs(c) ** (2 / square), c) * r / 2 * wide, math.copysign(abs(s) ** (2 / square), s) * r / 2 * deep))
     spin, points, faces, tints = np.array(Matrix.Rotation(yaw, 3, 'Y')), [], [], []
     if shelf:
-        for k, (u, v) in enumerate(pts):
+        shares = []
+        for u, v in pts:
             share = 1
             while share > 0.3 and lap.around(*(np.array([u, 0, v]) * share * 1.07 @ spin.T + [x, 0, z])[[0, 2]])[0] < 1.8:
-                share -= 0.02
-            pts[k] = (u * share, v * share)
-        rings = rings + [(rings[-1][0] * r, 1.0, DUST) for r in (0.9, 0.75, 0.6, 0.45, 0.3, 0.15)]
+                share -= 0.01
+            shares.append(share)
+        # The least of the neighbors and then their average, so that the edge has no steps.
+        near = lambda list_, k: [list_[(k + i) % around] for i in range(-4, 5)]
+        least = [min(near(shares, k)) for k in range(around)]
+        pts = [(u * sum(near(least, k)) / 9, v * sum(near(least, k)) / 9) for k, (u, v) in enumerate(pts)]
     for r, h, _ in rings:
         points += [np.array([u * r, h * tall, v * r]) @ spin.T + [x, y, z] for u, v in pts]
     for i in range(len(rings) - 1):
@@ -86,11 +92,20 @@ def column(place, rings, around, chunk, square=2.0, wobble=0.0, seed=0, shelf=Fa
             a, b = i * around + k, i * around + (k + 1) % around
             faces += [(a, b + around, b), (a, a + around, b + around)]
             tints += [rings[i][2]] * 2
-    top = len(points)
-    points.append(np.array([0, rings[-1][1] * tall, 0]) + [x, y, z])
-    last = (len(rings) - 1) * around
-    faces += [(top, last + (k + 1) % around, last + k) for k in range(around)]
-    tints += [rings[-1][2]] * around
+    top, last, height = len(points), (len(rings) - 1) * around, rings[-1][1] * tall
+    edge = [Vector((u * rings[-1][0], v * rings[-1][0])) for u, v in pts]
+    if shelf:
+        inside = [Vector((u, v)) for u in np.arange(-wide / 2, wide / 2, shelf) for v in np.arange(-deep / 2, deep / 2, shelf) if max(abs(u) / wide, abs(v) / deep) < 0.5]
+        spots, _, cells, *_ = delaunay_2d_cdt(edge + inside, [(k, (k + 1) % around) for k in range(around)], [], 1, 1e-4)
+        points += [np.array([p.x, height, p.y]) @ spin.T + [x, y, z] for p in spots]
+        flat = [tuple(top + i for i in cell) for cell in cells]
+        up = lambda f: np.cross(points[f[1]] - points[f[0]], points[f[2]] - points[f[0]])[1] > 0
+        flat = [f if up(f) else f[::-1] for f in flat]
+    else:
+        points.append(np.array([0, height, 0]) + [x, y, z])
+        flat = [(top, last + (k + 1) % around, last + k) for k in range(around)]
+    faces += flat
+    tints += [rings[-1][2]] * len(flat)
     ground.add(points, faces, np.array(tints), chunk)
 
 
@@ -123,12 +138,12 @@ for n, place in enumerate(PLACES['mesa']):
 # The rock shelves under the buildings and the squads. Their tops are flat.
 for n, place in enumerate(PLACES['shelf']):
     x, y, z, wide, tall, deep, yaw = place
-    column((x, y - tall / 2, z, wide * 0.9, tall, deep * 0.9, yaw), bands([(0, 0.45, 1.06, 1.03), (0.45, 1, 1.01, 1.0)], n, tall / wide), 64, int(sector(np.array(x), np.array(z))), 5, 0.02, n, True)
+    column((x, y - tall / 2, z, wide * 0.9, tall, deep * 0.9, yaw), bands([(0, 0.45, 1.06, 1.03), (0.45, 1, 1.01, 1.0)], n, tall / wide), 64, int(sector(np.array(x), np.array(z))), 5, 0.02, n, 1.6)
 STAGE = 1.8
 for n, place in enumerate(PLACES['ledge']):
     x, y, z, *_, yaw = place
     tall = y - FLOOR + 0.5
-    column((x, y - tall, z, 24.5 * STAGE, tall, 8.6 * STAGE, yaw), bands([(0, 0.5, 1.05, 1.02), (0.5, 1, 1.01, 1.0)], n + 1, tall / 44), 72, int(sector(np.array(x), np.array(z))), 5, 0.02, n, True)
+    column((x, y - tall, z, 24.5 * STAGE, tall, 8.6 * STAGE, yaw), bands([(0, 0.5, 1.05, 1.02), (0.5, 1, 1.01, 1.0)], n + 1, tall / 44), 176, int(sector(np.array(x), np.array(z))), 5, 0.02, n, 0.5)
 
 # ---------- Craters with a round rim ----------
 for n, (x, y, z, l, *_) in enumerate(PLACES['crater']):
@@ -165,6 +180,17 @@ for x, y, z, *_, yaw in PLACES['ledge']:
     for i, (u, v) in enumerate(((-12.6, 2), (-12, -2.6), (12.2, -2.4), (12.6, 2.2))):
         put(f'boulder{i % 3}', *at(u, -0.5, v), (2.7, 3.2, 2.7), i * 2.1, tint=0xC08A66)
     lap.standing.setdefault('ledge', []).append([x, y, z, yaw])
+    # The game bends the soldiers (src/world/battle.js), but they never leave their place, so their shade is already on the ground.
+    for u, v, _ in PLACES['post']:
+        for s, team in ((-1, 0), (1, 1)):
+            face = yaw - s * math.pi / 2
+            lap.shade(f'soldier{team}', *at(s * u, 0.62 * 1.77, v), STAGE * 1.77, face)
+            for foot in (-1, 1):
+                ahead, aside = -foot * 0.2, foot * 0.17
+                where = at(s * u - s * ahead * 1.77, 0.14 * 1.77, v + aside * 1.77)
+                lap.shade('boot', *where, STAGE * 1.77, face)
+                lap.shade(f'shin{team}', *(where + [0, 0.3 * STAGE * 1.77, 0]), STAGE * 1.77, face)
+lap.standing['post'] = PLACES['post']
 
 # Posts along the wall, with a lamp on one of every three, and lamps in the road.
 for s in (-1, 1):
