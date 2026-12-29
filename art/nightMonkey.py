@@ -3,16 +3,15 @@ import sys, os
 sys.path.append(os.path.dirname(__file__))
 from hero import *
 
-GREEN, YELLOW, RED, BLUE, SKIN, HAIR, WEB = 0x27B045, 0xFFC91F, 0xE8283C, 0x1F6FE5, 0xE3A677, 0x6A3E25, 0xF6FBFF
-SKY = 0x6FCBFF
+GREEN, YELLOW, RED, BLUE, SUIT_BLUE, SKIN, HAIR, WEB = 0x27B045, 0xFFC91F, 0xE8283C, 0x1F6FE5, 0x1D55BE, 0xE3A677, 0x6A3E25, 0xF6FBFF
 
 
 def materials():
-    global skin, hair, suit, glove, mask, seam, shine, enamel, tongue, white, black, iris, hull_paint, green, yellow, red, blue, thread, sky, lamp, rubber, tread, dark, seat, metal
+    global skin, hair, suit, glove, mask, seam, shine, enamel, tongue, white, black, iris, hull_paint, green, yellow, red, blue, thread, ink, lamp, rubber, tread, dark, seat, metal
     skin = finish('skin', SKIN, 0.45, subsurface=0.25, painted=True)
     hair = finish('hair', HAIR, 0.4, coat=0.2, bump=('noise', 0.05, 0.006))
     suit = finish('suit', RED, 0.7, fuzz=0.25, bump=('noise', 0.02, 0.003), painted=True)
-    glove = finish('glove', RED, 0.5, bump=('noise', 0.02, 0.003))
+    glove = finish('glove', RED, 0.7, fuzz=0.25, bump=('noise', 0.02, 0.003))
     mask = finish('mask', RED, 0.7, fuzz=0.25, bump=('noise', 0.02, 0.003))
     seam = finish('seam', 0x5E0E1E, 0.6)
     shine = finish('shine', 0xFFFFFF, 0.15, coat=1, glow=0.35)
@@ -27,7 +26,7 @@ def materials():
     red = finish('red', RED, 0.25, coat=0.9)
     blue = finish('blue', BLUE, 0.25, coat=0.9)
     thread = finish('thread', WEB, 0.35, coat=0.5)
-    sky = finish('sky', SKY, 0.3, coat=0.8)
+    ink = finish('ink', 0x1B1C2C, 0.3, coat=0.7)
     lamp = finish('violet', 0xFF2A2A, 0.15, coat=1, glow=0.6)  # What shines in the game.
     rubber = finish('rubber', 0x25262F, 0.75, bump=('noise', 0.012, 0.004))
     tread = finish('tread', 0x3A3C49, 0.7, bump=('noise', 0.012, 0.003))
@@ -45,12 +44,15 @@ def hoop(at, way, radius, thick, material):
 
 
 # ---------- The buggy ----------
-def web(on, at, way, right, up, half, spokes, rings, turned=0.0, hole=0.0, thick=0.019, material=None):
+def web(on, at, way, right, up, half, spokes, rings, turned=0.0, hole=0.0, thick=0.019, material=None, keep=lambda p: True):
     """Threads lying on a surface. `half` is how far they go to the side and up, and `hole` leaves the middle free."""
     at, right, up = Vector(at), Vector(right), Vector(up)
     angles = [turned + 2 * math.pi * k / spokes for k in range(spokes)]
     reach = lambda a: min(half[0] / max(1e-4, abs(math.cos(a))), half[1] / max(1e-4, abs(math.sin(a))))
-    lies = lambda a, r: on.hit(at + (right * math.cos(a) + up * math.sin(a)) * r, way, thick * 0.35)
+
+    def lies(a, r):
+        p = on.hit(at + (right * math.cos(a) + up * math.sin(a)) * r, way, thick * 0.35)
+        return p if p and keep(p) else None
 
     def string(points, size):
         """The thread breaks where the surface ends or steps down."""
@@ -71,27 +73,23 @@ def web(on, at, way, right, up, half, spokes, rings, turned=0.0, hole=0.0, thick
             string([lies(a + (b - a) * t / 6, (ra + (rb - ra) * t / 6) * (1 - 0.17 * math.sin(math.pi * t / 6))) for t in range(7)], thick * 0.82)
 
 
-def medallion(place, size):
-    """His smiling face, as a badge. It is made facing z."""
-    made = [turn([(-0.05, 0), (-0.05, 1.0), (0.05, 1.04), (0.11, 0.99), (0.11, 0.88), (0.06, 0.86), (0.06, 0)], white, (0, 0, 0), 'z', 64), turn([(0.05, 0), (0.05, 0.88), (0.075, 0.87), (0.08, 0)], sky, (0, 0, 0), 'z', 64)]
-    made.append(fuse([ball((0, -0.1, 0.08), (0.5, 0.5, 0.2)), *[ball((s * 0.5, -0.12, 0.08), (0.13, 0.17, 0.1)) for s in (-1, 1)]], finish('badge skin', SKIN, 0.4), 0.02, 4))
-    made.append(fuse([tube([(x, 0.2, 0.18), (x + 0.05, 0.08, 0.225), (x + 0.12, 0.03, 0.225)], 0.075, None, lambda t: 1.1 - 0.7 * t) for x in (-0.3, -0.08, 0.14)], hair, 0.02, 2))
-    beanie = ball((0, 0.12, 0.08), (0.56, 0.56, 0.23), mask, detail=40)
-    carve(beanie, [block((0, -0.4, 0.1), (2, 1.1, 1), r=0.02)])
-    made.append(beanie)
-    made.append(tube([(-0.55, 0.13, 0.12), (-0.3, 0.17, 0.25), (0, 0.18, 0.29), (0.3, 0.17, 0.25), (0.55, 0.13, 0.12)], 0.065, mask))
+def spider(on, at, size):
+    """A round and friendly spider, resting on the hood with its head toward the driver."""
+    at = Vector(at)
+    on_hood = lambda x, y, lift: on.hit(at + Vector((x * size, 2, -y * size)), (0, -1, 0), lift)
     for s in (-1, 1):
-        made.append(ball((s * 0.21, 0.4, 0.245), (0.17, 0.135, 0.05), black, rot=(-0.3, 0, s * 0.45)))
-        made.append(ball((s * 0.21, 0.4, 0.27), (0.125, 0.095, 0.045), white, rot=(-0.3, 0, s * 0.45)))
-        made.append(ball((s * 0.18, -0.12, 0.265), (0.065, 0.095, 0.04), black))
-        made.append(ball((s * 0.18 + 0.02, -0.08, 0.3), (0.022, 0.026, 0.015), white))
-    smile = [(0.27 * math.cos(a), -0.27 + 0.2 * math.sin(a)) for a in (math.pi + math.pi * k / 12 for k in range(13))]
-    o = slab(smile, 0.2, 0.275, finish('badge mouth', 0x7A2230, 0.4), 0.02)
-    o.data.transform(Matrix.Rotation(-math.pi / 2, 4, 'Y'))
-    made.append(fuse([o], finish('badge mouth', 0x7A2230, 0.4), 0.014, 2))
-    made.append(tube([(-0.19, -0.3, 0.262), (0, -0.305, 0.275), (0.19, -0.3, 0.262)], 0.036, white))
+        for bones in (((0.3, 0.45), (0.62, 0.62), (0.76, 0.88)), ((0.35, 0.15), (0.78, 0.2), (0.98, 0.4)), ((0.25, -0.2), (0.7, -0.22), (0.92, -0.46)), ((0.15, -0.42), (0.5, -0.56), (0.64, -0.86))):
+            tube([on_hood(s * x, y, 0.028) for x, y in bones], 0.14 * size, ink, lambda t: math.sqrt(max(0.03, 1 - max(0, (t - 0.8) / 0.2) ** 2)), around=16)['fine'] = 2
+    middle = on_hood(0, 0, 0)
+    slope = on_hood(0, 0.4, 0) - on_hood(0, -0.4, 0)
+    place = Matrix.Translation(middle) @ Matrix.Rotation(-math.pi / 2 + math.atan2(slope.y, -slope.z), 4, 'X') @ Matrix.Scale(size, 4)
+    made = [fuse([ball((0, -0.44, 0.06), (0.36, 0.34, 0.22), detail=40), ball((0, 0.2, 0.1), (0.58, 0.5, 0.3), detail=40)], ink, 0.02, 3, 'spider')]
+    for s in (-1, 1):
+        made += [ball((s * 0.22, 0.26, 0.335), (0.19, 0.215, 0.09), white, detail=32), ball((s * 0.19, 0.235, 0.4), (0.105, 0.13, 0.05), black), ball((s * 0.19 + 0.04, 0.295, 0.444), (0.04, 0.045, 0.016), shine)]
+        made.append(ball((s * 0.4, 0.01, 0.275), (0.085, 0.055, 0.04), tongue))
+    made.append(tube([(-0.12, -0.02, 0.375), (0, -0.075, 0.37), (0.12, -0.02, 0.375)], 0.03, white, around=12))
     for o in made:
-        o.data.transform(place @ Matrix.Scale(size, 4))
+        o.data.transform(place)
         o['fine'] = 2
 
 
@@ -106,9 +104,8 @@ def kart():
     paint(hull, lambda p, n: mix(linear(YELLOW), linear(GREEN), smoothstep(0.585, 0.597, p.y)))
     hull['fine'] = 1.6
     on = Skin(hull)
-    top = on.hit((0, 3, 1.27), (0, -1, 0))
-    medallion(Matrix.Translation(top + Vector((0, 0.03, 0))) @ Matrix.Rotation(-math.pi / 2 + 0.2, 4, 'X'), 0.37)
-    web(on, (0, 3, 1.27), (0, -1, 0), (1, 0, 0), (0, 0, -1), (0.74, 0.55), 12, (0.42, 0.9), math.pi / 12, 0.36)
+    spider(on, (0, 0, 1.3), 0.42)
+    web(on, (0, 3, 1.27), (0, -1, 0), (1, 0, 0), (0, 0, -1), (0.74, 0.55), 12, (0.36, 0.66, 0.95), math.pi / 12)
     web(on, (0, 1.5, -4), (0, 0, 1), (-1, 0, 0), (0, 1, 0), (0.7, 0.35), 12, (0.2, 0.44, 0.7, 0.96), math.pi / 12)
     for s in (-1, 1):
         web(on, (s * 4, 0.96, 0.02), (-s, 0, 0), (0, 0, -s), (0, 1, 0), (0.72, 0.33), 10, (0.3, 0.62, 0.95), math.pi / 10)
@@ -166,26 +163,30 @@ def wheels():
 
 
 # ---------- The boy ----------
-SMILE_HALF, SMILE_AT, SMILE_DEEP = 0.27, -0.245, 0.19
+SMILE_HALF, SMILE_AT, SMILE_DEEP = 0.215, -0.275, 0.14
 
 
 def head():
     face = fuse([
         ball(h(0, 0, -0.02), (0.74, 0.7, 0.68), detail=56),
         ball(h(0, -0.075, 0.68), (0.1, 0.085, 0.085)),
-        *[ball(h(s * 0.36, -0.22, 0.3), (0.31, 0.27, 0.3)) for s in (-1, 1)],
-        ball(h(0, -0.5, 0.3), (0.27, 0.17, 0.26)),
+        ball(h(0, -0.27, 0.2), (0.56, 0.42, 0.47), detail=48),
+        *[ball(h(s * 0.3, -0.2, 0.36), (0.27, 0.23, 0.24)) for s in (-1, 1)],
         *[ball(h(s * 0.75, -0.05, 0.02), (0.13, 0.19, 0.14)) for s in (-1, 1)],
         tube([h(0, -0.5, -0.05), h(0, -0.82, -0.04)], 0.27, around=20),
-    ], skin, 0.018, 9, 'face')
+    ], skin, 0.018, 26, 'face')
+    for v in face.data.vertices:  # The face gets narrower toward the chin.
+        low = v.co.y - HEAD.y
+        v.co.x *= 1 - 0.1 * smoothstep(-0.08, -0.6, low) * smoothstep(-0.95, -0.7, low)
+    face.data.update()
     for s in (-1, 1):
         carve(face, [ball(h(s * 0.86, -0.05, 0.1), (0.07, 0.11, 0.08))])
     grin = Skin(face)
     # A wide open smile, cut into the clay.
     n = 14
     bend = lambda t: math.sqrt(max(0, 1 - t * t))
-    lip = [(t * SMILE_HALF, SMILE_AT + 0.075 * t * t) for t in (2 * i / n - 1 for i in range(n + 1))]
-    lip += [(t * SMILE_HALF, SMILE_AT + 0.075 * t * t - SMILE_DEEP * bend(t) ** 1.1) for t in (1 - 2 * i / n for i in range(1, n))]
+    lip = [(t * SMILE_HALF, SMILE_AT + 0.05 * t * t) for t in (2 * i / n - 1 for i in range(n + 1))]
+    lip += [(t * SMILE_HALF, SMILE_AT + 0.05 * t * t - SMILE_DEEP * bend(t) ** 0.7) for t in (1 - 2 * i / n for i in range(1, n))]
     bm = bmesh.new()
     ahead = [bm.verts.new(grin.front(HEAD.x + x, HEAD.y + y, 0.1)) for x, y in lip]
     behind = [bm.verts.new(v.co - Vector((0, 0, 0.26))) for v in ahead]
@@ -199,23 +200,23 @@ def head():
     carve(face, [cutter])
     modify(face, 'REMESH', mode='VOXEL', voxel_size=0.012, use_smooth_shade=True)
     modify(face, 'SMOOTH', factor=0.5, iterations=4)
-    assert Skin(face).front(HEAD.x, HEAD.y - 0.33).z < grin.front(HEAD.x, HEAD.y - 0.33).z - 0.08, 'the mouth did not open'
+    assert Skin(face).front(HEAD.x, HEAD.y - 0.35).z < grin.front(HEAD.x, HEAD.y - 0.35).z - 0.08, 'the mouth did not open'
     tone, blush, inner = linear(SKIN), linear(0xF0785A), linear(0x7A2230)
 
     def face_color(p, n):
         q = p - HEAD
         c = tone
         for s in (-1, 1):
-            c = mix(c, blush, 0.5 * math.exp(-(((q.x - s * 0.44) / 0.13) ** 2 + ((q.y + 0.18) / 0.1) ** 2)))
+            c = mix(c, blush, 0.5 * math.exp(-(((q.x - s * 0.4) / 0.12) ** 2 + ((q.y + 0.17) / 0.085) ** 2)))
         c = mix(c, blush, 0.25 * math.exp(-((q.x / 0.1) ** 2 + ((q.y + 0.08) / 0.09) ** 2)) * (1 if q.z > 0 else 0))
-        at = grin.front(p.x, p.y) if -0.5 < q.y < -0.18 and abs(q.x) < 0.31 and q.z > 0 else None
+        at = grin.front(p.x, p.y) if -0.47 < q.y < -0.2 and abs(q.x) < 0.24 and q.z > 0 else None
         return mix(c, inner, smoothstep(0.015, 0.05, at.z - p.z) if at else 0)
     paint(face, face_color)
     face['fine'] = 1.8
-    ball(h(0, -0.425, 0.5), (0.13, 0.055, 0.09), tongue)
+    ball(grin.front(HEAD.x, HEAD.y - 0.395) - Vector((0, 0, 0.115)), (0.105, 0.04, 0.075), tongue)
     # The upper teeth are one soft band, set behind the lip.
-    top = [grin.front(HEAD.x + x, HEAD.y + y, -0.055) for x, y in ((-0.2, -0.235), (-0.1, -0.268), (0, -0.28), (0.1, -0.268), (0.2, -0.235))]
-    tube(top, 0.052, enamel, lambda t: 0.55 + 0.5 * math.sin(math.pi * t), around=16)
+    top = [grin.front(HEAD.x + x, HEAD.y + y, -0.085) for x, y in ((-0.175, -0.262), (-0.09, -0.289), (0, -0.297), (0.09, -0.289), (0.175, -0.262))]
+    tube(top, 0.048, enamel, lambda t: 0.8 + 0.2 * math.sin(math.pi * t), around=16)
     for s in (-1, 1):
         at, yaw = grin.front(HEAD.x + s * 0.27, HEAD.y + 0.02), s * 0.36
         ball(at - Vector((0, 0, 0.04)), (0.135, 0.155, 0.085), white, rot=(0, yaw, 0), detail=40)
@@ -316,38 +317,75 @@ def hair_and_mask():
     fuse(locks, hair, 0.012, 4, 'hair')['fine'] = 1.6
 
 
+def arm_web(o, path, keep):
+    """Threads along a red sleeve and around it."""
+    on, made, path = Skin(o), [], [Vector(p) for p in path]
+    lengths = [0]
+    for a, b in zip(path, path[1:]):
+        lengths.append(lengths[-1] + (b - a).length)
+
+    def lies(d, turned):
+        i = next((i for i in range(len(path) - 1) if d <= lengths[i + 1]), len(path) - 2)
+        along = (path[i + 1] - path[i]).normalized()
+        middle = path[i] + along * (d - lengths[i])
+        a = along.cross(Vector((0, 0, 1))).normalized()
+        way = a * math.cos(turned) + along.cross(a) * math.sin(turned)
+        p = on.hit(middle + way * 0.6, -way, 0.003)
+        return p if p and keep(p) and (p - middle).length < 0.3 else None
+
+    def string(points, size):
+        run = []
+        for p in points + [None]:
+            if p is not None and (not run or (p - run[-1]).length < 0.12):
+                run.append(p)
+                continue
+            if len(run) > 2:
+                made.append(tube(run, size, seam, around=8, steps=2))
+            run = [p] if p is not None else []
+    for k in range(8):
+        string([lies(lengths[-1] * i / 30, math.pi * k / 4) for i in range(31)], 0.0105)
+    for i in range(round(lengths[-1] / 0.115) + 1):
+        string([lies(0.03 + i * 0.115 - 0.022 * abs(math.sin(2 * math.pi * k / 12)), 2 * math.pi * k / 48) for k in range(49)], 0.009)
+    return made
+
+
 def body():
-    shoulder = lambda s: (s * 0.48, 1.66, -0.3)
-    sleeve = lambda s: [ball(shoulder(s), 0.21), tube([shoulder(s), (s * 0.7, 1.43, -0.1), (s * 0.66, 1.37, 0.16), (s * 0.5, 1.44, 0.38)], 0.17, None, lambda t: 1.08 - 0.2 * t, around=20)]
+    path = lambda s: [(s * 0.48, 1.66, -0.3), (s * 0.7, 1.43, -0.1), (s * 0.66, 1.37, 0.16), (s * 0.5, 1.44, 0.38)]
+    sleeve = lambda s: [ball(path(s)[0], 0.21), tube(path(s), 0.17, None, lambda t: 1.08 - 0.25 * t, around=20)]
     trunk = [ball((0, 1.4, -0.34), (0.52, 0.6, 0.43), detail=48), ball((0, 1.68, -0.31), (0.47, 0.27, 0.36)), tube([(0, 1.75, -0.31), (0, 1.98, -0.31)], 0.32, around=28), *sleeve(1)]
     trunk += [tube([(s * 0.27, 1.02, 0), (s * 0.35, 1.12, 0.35), (s * 0.35, 0.95, 0.62)], 0.19, around=18) for s in (-1, 1)]
-    red_, blue_ = linear(RED), linear(BLUE)
+    red_, blue_ = linear(RED), linear(SUIT_BLUE)
 
-    def suit_color(p, n):
-        """Red on the chest and the shoulders, narrower at the waist. Blue on the sides, the arms and the legs."""
-        chest = 0.17 + 0.19 * smoothstep(1.15, 1.7, p.y) - abs(p.x)
-        inside = max(smoothstep(-0.006, 0.006, chest), smoothstep(1.574, 1.586, p.y))
-        return mix(blue_, red_, inside * smoothstep(1.044, 1.056, p.y))
+    def red_at(p, half=0.006):
+        """Red on the chest, the shoulders and the forearms. Blue on the sides, the upper arms and the legs."""
+        chest = smoothstep(-half, half, 0.17 + 0.19 * smoothstep(1.15, 1.7, p.y) - abs(p.x)) if p.z < 0.12 else 0
+        shoulder = smoothstep(1.58 - half, 1.58 + half, p.y)
+        forearm = smoothstep(0.1 - half, 0.1 + half, p.z) if abs(p.x) > 0.36 and p.y > 1.18 else 0
+        return max(chest, shoulder, forearm) * smoothstep(1.05 - half, 1.05 + half, p.y)
+    red_only = lambda p: red_at(p) > 0.9
     trunk = fuse(trunk, suit, 0.013, 8, 'suit')
-    paint(trunk, suit_color)
+    paint(trunk, lambda p, n: mix(blue_, red_, red_at(p)))
     trunk['fine'] = 1.5
     arm = fuse(sleeve(-1), suit, 0.013, 8, 'right sleeve')
-    paint(arm, lambda p, n: mix(blue_, red_, smoothstep(1.574, 1.586, p.y)))
+    paint(arm, lambda p, n: mix(blue_, red_, red_at(p)))
     belongs(arm, 'arm')
-    on = Skin(trunk)
-    web(on, (0, 1.5, 3), (0, 0, -1), (1, 0, 0), (0, 1, 0), (0.27, 0.4), 14, (0.2, 0.42, 0.64, 0.86), math.pi / 14, thick=0.0105, material=seam)
+    web(Skin(trunk), (0, 1.5, 3), (0, 0, -1), (1, 0, 0), (0, 1, 0), (0.46, 0.46), 16, (0.2, 0.38, 0.56, 0.74, 0.92), math.pi / 16, thick=0.0105, material=seam, keep=lambda p: red_only(p) and abs(p.x) < 0.42 and p.z < 0.12)
+    arm_web(trunk, path(1), lambda p: red_only(p) and p.x > 0.42)
+    for o in arm_web(arm, path(-1), red_only):
+        belongs(o, 'arm')
     steering_wheel(dark, metal, yellow)
     for s in (-1, 1):
-        belongs(hoop((s * 0.5, 1.44, 0.36), (-s * 0.45, 0.05, 0.9), 0.145, 0.05, yellow), side(s))
         hand(s, glove, (-0.75, 0, 0.75), 0.064, 0.15)
 
 
 def raised_arm():
     # It hangs from the shoulder. The game brings it to the kart and swings it.
     at = lambda x, y, z: (AWAY + x, y, z)
-    sleeve = fuse([ball(at(0, 0, 0), 0.2), tube([at(0, 0, 0), at(-0.03, -0.36, 0.02), at(0, -0.7, 0.05)], 0.17, None, lambda t: 1.08 - 0.2 * t, around=20)], suit, 0.013, 8, 'raised sleeve')
-    paint(sleeve, lambda p, n: mix(linear(BLUE), linear(RED), smoothstep(-0.106, -0.094, p.y)))
-    hoop(at(0, -0.7, 0.05), (0, 1, 0), 0.145, 0.05, yellow)
+    path = [at(0, 0, 0), at(-0.03, -0.36, 0.02), at(0, -0.72, 0.05)]
+    sleeve = fuse([ball(path[0], 0.2), tube(path, 0.17, None, lambda t: 1.08 - 0.25 * t, around=20)], suit, 0.013, 8, 'raised sleeve')
+    red_at = lambda p: max(smoothstep(-0.106, -0.094, p.y), smoothstep(-0.394, -0.406, p.y))
+    paint(sleeve, lambda p, n: mix(linear(SUIT_BLUE), linear(RED), red_at(p)))
+    arm_web(sleeve, path, lambda p: red_at(p) > 0.9)
     clay = [ball(at(0, -0.86, 0.06), (0.165, 0.16, 0.125))]
     for x, long in ((-0.11, 0.2), (0, 0.24), (0.11, 0.2)):  # An open hand that waves.
         clay.append(tube([at(x, -0.92, 0.06), at(x * 1.2, -0.95 - long * 0.5, 0.065), at(x * 1.45, -0.95 - long, 0.06)], 0.064, None, lambda t: 1.08 - 0.15 * t, around=14))
