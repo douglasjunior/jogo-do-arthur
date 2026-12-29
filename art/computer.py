@@ -8,6 +8,7 @@ from scenery import *
 BLACK, INK, IVORY, SILVER, STEEL, GOLD, COPPER = 0x2B3644, 0x161E29, 0xFFF0CF, 0xE4ECF2, 0x9FB0BD, 0xFFC02E, 0xF08A4B
 BLUE, AQUA, RED, LIME, PINK, ORANGE, TAN, BOARD, WHITE, SILK = 0x1F6DFF, 0x12C2B6, 0xF52F42, 0x9BD62E, 0xFF6FA8, 0xFF8420, 0xE0A468, 0x0F7F52, 0xFFFFFF, 0xEFF4EE
 UP = (-math.pi / 2, 0, 0)  # Turns a print that faces +z toward the sky.
+BACK = (0, math.pi, 0)  # Turns it to the other side.
 turned_by = lambda p: math.atan2(p.y, p.x) / 2 / math.pi
 ROTOR = 10  # The radius of the blades as they are modeled. The game makes them larger or smaller.
 
@@ -272,26 +273,29 @@ def audio_jack(color):
             block((x * 4.25, 1.4, z), (0.4, 2.6, 1.3), metal(TIN), r=0.12)
 
 
-def tower(color):
-    """A radiator as tall as a building: thin fins crossed by copper pipes, on a copper foot, under a lit crown."""
-    silk_box(21, 21)
-    block((0, 1.2, 0), (17.6, 2.4, 17.6), epoxy(0x22262C), r=0.5)
-    block((0, 3.0, 0), (9.5, 1.6, 9.5), metal(COPPER), r=0.3)
-    for x in BOTH:
-        for z in BOTH:
-            can((x * 7.2, 2.5, z * 7.2), 1.1, 0.8, metal(TIN), edge=0.2, around=24)
-            block((x * 7.2, 2.95, z * 7.2), (1.5, 0.16, 0.34), plastic(INK), r=0.04, rot=(0, 0.7, 0), steps=1)
-            tube([(x * 2.4, 3.6, z * 5.2), (x * 4.6, 3.9, z * 5.2), (x * 5.6, 5.4, z * 5.2), (x * 5.6, 16, z * 5.2), (x * 5.6, 28.5, z * 5.2)], 0.85, metal(COPPER, 0.26), around=20)
-    for i in range(16):
-        accent = i % 5 == 2
-        block((0, 6.2 + i * 1.36, 0), (16.2 if accent else 15.2, 0.6 if accent else 0.46, 16.2 if accent else 15.2), metal(color, 0.4) if accent else metal(ALUMINUM), r=0.2, steps=2)
-    cut_seam(lamp(block((0, 28.6, 0), (15.2, 1.8, 15.2), None, r=0.5, steps=1), WHITE, RAINBOW, lambda p: math.atan2(p.x, p.z) / 2 / math.pi))
-    block((0, 30.6, 0), (17, 2.4, 17), epoxy(0x22262C), r=0.6)
-    block((0, 31.95, 0), (11.5, 0.4, 11.5), metal(color, 0.4), r=0.15)
-    for x in BOTH:
-        for z in BOTH:
-            can((x * 5.6, 32.4, z * 5.2), 0.95, 1.4, metal(COPPER, 0.26), edge=0.45, around=24)
-    words('KT', (0, 32.2, 0), 5, WHITE, UP)
+def power_sink():
+    """The heat sink of the power stage: a long block of dark aluminum with deep cuts, a smooth cover along its back and one copper pipe."""
+    long, dark, light = 104, metal(0x4A525C, 0.42), metal(ALUMINUM)
+    silk_box(long + 8, 30)
+    block((0, 0.9, 0), (long, 1.8, 24), epoxy(), r=0.3)
+    for i in range(9):  # The chips that it cools, seen under it.
+        block(((i - 4) * 11, 2.6, 9.6), (7.6, 2.4, 6.4), epoxy(0x1C1F23), r=0.3)
+        for k in BOTH:
+            block(((i - 4) * 11 + k * 2.2, 1.9, 13.2), (1.5, 0.5, 2.2), metal(TIN), r=0.15)
+    block((0, 5.6, -0.5), (long, 4.4, 21), dark, r=0.8)
+    for i in range(17):  # Thick fins across, with a slope toward the road.
+        x = (i - 8) * 6.0
+        block((x, 14.4, 1.4), (4.0, 15, 17), dark, r=0.7, shape=lambda x_, y, z: (x_, y, z * (0.45 if y > 0 and z > 0 else 1)))
+    tube([(-long / 2 - 3.4, 8.2, -7.6), (-long / 2 + 3, 8.2, -7.6), (long / 2 - 3, 8.2, -7.6), (long / 2 + 3.4, 8.2, -7.6)], 1.7, metal(COPPER, 0.26), around=24)
+    block((0, 21.4, -6), (long + 1.6, 4.4, 11), light, r=1.1)
+    for i in range(3):  # A few grooves at one end of the cover.
+        block((38 + i * 4.4, 23.6, -6), (1.6, 0.5, 11.2), dark, r=0.2, rot=(0, 0.5, 0))
+    words('KARTHUR X-10', (-14, 23.66, -6), 5, INK, UP, wide=52)
+    block((0, 14, 8.3), (46, 9.6, 1.6), light, r=0.7, rot=(-0.29, 0, 0))
+    words('KARTHUR X-10', (0, 14, 9.14), 4.4, INK, (-0.29, 0, 0), wide=39)
+    for s in BOTH:
+        can((s * (long / 2 - 4), 9.2, 8), 2.0, 3.2, light, edge=0.5, around=32)
+        block((s * (long / 2 - 4), 10.86, 8), (2.8, 0.2, 0.6), plastic(INK), r=0.05, rot=(0, 0.6, 0), steps=1)
 
 
 # ---------- Fans ----------
@@ -396,25 +400,45 @@ def processor():
     fan(19, (0, 33, -15.4), math.pi)
 
 
+CARD_FANS, CARD_FAN, CARD_HIGH = (-33.5, 0, 33.5), 14, 25  # The middle of each fan of the graphics card, its radius and its height.
+
+
 def graphics_card():
-    """It stands on its edge, with three fans toward the road."""
-    block((0, 2.3, 0), (105, 4.6, 9.6), epoxy(0x2A2F36), r=1.0)
-    block((0, 19, -5), (98, 28, 2.2), plastic(BOARD), r=0.5)
-    block((0, 21.6, -7.2), (102, 27.6, 2.6), metal(STEEL), r=0.9)
-    for x in (-34, 0, 34):
-        for k in range(4):
-            block((x + (k - 1.5) * 5, 21.6, -8.6), (2.2, 17, 0.8), epoxy(0x2A2F36), r=0.35, rot=(0, 0, -0.45))
-    block((0, 21, 0), (100, 26, 8.6), epoxy(0x2A2F36), r=2.4)
-    block((-52, 19, 0), (3.4, 38, 13.6), metal(ALUMINUM), r=0.9)
-    for i in range(30):
-        block(((i - 14.5) * 3.05, 5.9, -5), (2.0, 3.6, 2.9), metal(GOLD), r=0.3, steps=2)
-    lamp(block((0, 34.9, 0.4), (96, 2.6, 5.4), None, r=0.9, steps=1), WHITE, RAINBOW, lambda p: p.x / 90)
-    words('TURBO GPU', (0, 36.25, 0.4), 3.2, INK, UP)
-    for s in BOTH:
-        block((s * 15.5, 21, 4.6), (2.9, 21, 3.6), plastic(RED), r=1.0)
-        block((s * 47.2, 21, 4.6), (2.9, 21, 3.6), plastic(RED), r=1.0)
-    for x in (-31, 0, 31):
-        fan(11.6, (x, 21, 5.6))
+    """It stands in its slot with three fans in one single cover, over the fins of its heat sink."""
+    dark, light = epoxy(0x2A2F36), metal(ALUMINUM)
+    silk_box(126, 16)
+    block((4, 2.6, -4), (100, 5.2, 7.4), dark, r=0.8)  # The slot, with the lock at its end.
+    block((55.5, 4.4, -4), (5, 8.8, 6.4), plastic(IVORY), r=0.9)
+    for i in range(27):
+        block(((i - 13) * 3.3 + 4, 6.6, -4), (2.1, 3.4, 2.5), metal(GOLD), r=0.25, steps=2)
+    block((0, 25, -4), (106, 33, 1.8), plastic(BOARD), r=0.4)
+    block((0, 25, -6.0), (107, 34, 1.6), light, r=0.7)  # The back plate.
+    for i in range(6):
+        block((-38 + i * 6, 25, -6.95), (2.4, 19, 0.5), dark, r=0.24, rot=(0, 0, -0.4))
+    words('KARTHUR', (22, 25, -6.86), 7, INK, BACK, wide=48)
+    for i in range(41):  # The fins, seen above and below the cover.
+        block(((i - 20) * 2.52, 25, 0.6), (0.9, 32, 6.6), light, r=0.2, steps=2)
+    # One cover with clipped corners and three round windows.
+    w, h, c = 53.5, 15.8, 6
+    edge = [(-w + c, -h), (-10, -h), (-7, -h + 1.6), (7, -h + 1.6), (10, -h), (w - c, -h), (w, -h + c), (w, h - c), (w - c, h), (10, h), (7, h - 1.6), (-7, h - 1.6), (-10, h), (-w + c, h), (-w, h - c), (-w, -h + c)]
+    cover = slab([(-x, y) for x, y in edge], -3.2, 3.2, dark, 0.7, 3)
+    cover.data.transform(Matrix.Rotation(-math.pi / 2, 4, 'Y'))
+    carve(cover, [turn([(-9, 0), (-9, CARD_FAN + 0.7), (9, CARD_FAN + 0.7), (9, 0)], dark, (x, 0, 0), 'z', 72) for x in CARD_FANS])
+    modify(cover, 'WEIGHTED_NORMAL')
+    cover.data.transform(Matrix.Translation((0, CARD_HIGH, 7)))
+    for x in CARD_FANS:
+        ring = turn([(0.75 * math.sin(a), CARD_FAN + 0.75 + 0.8 * math.cos(a)) for a in (k * math.pi / 4 for k in range(9))], None, (0, 0, 0), 'z', 48)
+        spun(cut_seam(lamp(ring, WHITE, RAINBOW, turned_by)), (x, CARD_HIGH, 10.3), 0)
+        can((x, CARD_HIGH, 3.9), 4.4, 1.4, dark, 'z', 0.3, 40)
+    for s in BOTH:  # Two bright plates between the fans, and the four screws.
+        for k in BOTH:
+            slab([(-(s * 16.75 + d), CARD_HIGH + k * y) for d, y in (((-5.4, 14.2), (5.4, 14.2), (0, 6.6)) if k > 0 else ((-5.4, 14.2), (0, 6.6), (5.4, 14.2)))], 10.1, 10.9, plastic(RED) if k > 0 else light, 0.3, 2).data.transform(Matrix.Rotation(-math.pi / 2, 4, 'Y'))
+            can((s * 50.4, CARD_HIGH + k * 11.2, 10.4), 1.2, 0.9, light, 'z', 0.25, 24)
+    block((-56.6, 23, 1.5), (1.8, 40, 17), light, r=0.5)  # The metal plate with the video ports, and the power plug on top.
+    for y in (15, 24, 33):
+        block((-57.6, y, 3), (0.8, 5.4, 10), plastic(INK), r=0.3)
+    block((34, 42.4, -1.6), (15, 4.2, 6), epoxy(0x15171A), r=0.5)
+    lamp(block((-10, 41.6, 1), (66, 1.6, 2.6), None, r=0.5, steps=1), WHITE, RAINBOW, lambda p: p.x / 90)
 
 
 def memory(color, wide):
@@ -509,16 +533,23 @@ def back_panel():
 
 
 def battery():
-    """A coin battery that leans in its holder, with a golden spring."""
-    can((0, 2, 0), 27, 4, epoxy(0x2A2F36), edge=1.2, around=72)
-    tilt = Matrix.Translation((0, 8, 0)) @ Matrix.Rotation(0.42, 4, 'X')
-    coin = [can((0, 2.9, 0), 23, 5.8, metal(ALUMINUM), edge=1.3, around=72), can((0, 5.9, 0), 20.4, 0.7, metal(ALUMINUM, 0.42), edge=0.3, around=72)]
-    coin += [words('+', (0, 6.32, -8.6), 9, 0x3C4D5C, UP), words('3V', (0, 6.32, 4.6), 9, 0x3C4D5C, UP), words('KARTHUR', (0, 6.32, 14.4), 2.6, 0x3C4D5C, UP)]
-    for o in coin:
-        o.data.transform(tilt)
-    block((0, 4.8, 24.4), (13, 9.6, 5.6), epoxy(0x2A2F36), r=1.3)
-    block((0, 13, -22), (5.6, 23, 3.4), metal(GOLD), r=0.9, rot=(0.35, 0, 0))
-    block((0, 23.4, -17.6), (9.6, 3.2, 9.6), metal(GOLD), r=1.0, rot=(0.42, 0, 0))
+    """A coin battery lying in its round holder, held by a golden clip on one side and a dark catch on the other."""
+    dark, coin = epoxy(0x2A2F36), metal(ALUMINUM)
+    turn([(0, 28.6), (0.5, 28.6), (0.5, 29.8), (0, 29.8)], plastic(SILK), (0, 0, 0), 'y', 72)
+    can((0, 2, 0), 27, 4, dark, edge=1.0, around=72)
+    for k in range(4):  # The walls of the holder leave the coin in sight between them.
+        a = k * math.pi / 2 + math.pi / 4
+        block((math.sin(a) * 25.2, 7, math.cos(a) * 25.2), (12, 10, 3.2), dark, r=0.9, rot=(0, a, 0))
+    can((0, 7.4, 0), 21.5, 4, coin, edge=0.6, around=72)
+    can((0, 11.2, 0), 23, 4.6, coin, edge=1.1, around=72)
+    can((0, 13.55, 0), 20.6, 0.5, metal(ALUMINUM, 0.42), edge=0.2, around=72)
+    words('+', (0, 13.86, -10), 9, 0x3C4D5C, UP)
+    words('3V', (0, 13.86, 1.6), 9, 0x3C4D5C, UP)
+    words('KARTHUR', (0, 13.86, 11.6), 2.8, 0x3C4D5C, UP)
+    block((0, 8.6, -25.6), (9, 13, 1.6), metal(GOLD), r=0.5)
+    block((0, 14.9, -20.6), (9, 1.4, 11), metal(GOLD), r=0.5)
+    block((0, 8.6, 25), (8, 13.4, 2.6), dark, r=0.8)
+    block((0, 14.6, 22.6), (8, 1.9, 6.4), dark, r=0.7)
 
 
 def arch():
@@ -633,7 +664,7 @@ def wall_light():
 
 THINGS = {
     'blueCan': (polymer, 4.4, 12.5, BLUE), 'redCan': (polymer, 3.5, 8.6, RED), 'wineCap': (sleeved, 3.8, 13.4, 0x8E1B3A), 'navyCap': (sleeved, 3.2, 9.6, 0x24409C),
-    'tower': (tower, AQUA), 'redTower': (tower, RED), 'redMemory': (memory, RED, 40), 'blueBank': (memory, BLUE, 68), 'aquaBank': (memory, AQUA, 68),
+    'powerSink': (power_sink,), 'redMemory': (memory, RED, 40), 'blueBank': (memory, BLUE, 68), 'aquaBank': (memory, AQUA, 68),
     'choke': (choke,), 'transistor': (transistor,), 'brain': (brain,), 'blueSink': (heat_sink,), 'sata': (sata,), 'header': (header,), 'ceramics': (ceramics,),
     'resistor0': (resistor, '103'), 'resistor1': (resistor, '472'), 'greenLamp': (small_lamp, 0x63FF7D), 'amberLamp': (small_lamp, 0xFFB52E), 'limeJack': (audio_jack, 0x8FDB3C), 'pinkJack': (audio_jack, PINK),
     'processor': (processor,), 'graphicsCard': (graphics_card,), 'backPanel': (back_panel,), 'battery': (battery,), 'arch': (arch,), 'rotor': (rotor,), 'gateTower': (gate_tower,), 'latch': (latch,), 'brick': (brick,),

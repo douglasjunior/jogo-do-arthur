@@ -1,16 +1,16 @@
 """The road of the Gamer Circuit and the board under it with their light already worked out, and the places of what stands on them, which
-the game draws one by one (src/world/things.js). motherboard_places.json says where each part stands.
+the game draws one by one (src/world/things.js). motherboard_places.py says where each part stands.
 blender -b -P art/motherboard_lap.py -- folder"""
 import sys, os
 sys.path.append(os.path.dirname(__file__))
 from lap import *
 from scenery import RAINBOW, PULSE
+from motherboard_places import PLACES, ARCHES, VRM
 
 folder = sys.argv[sys.argv.index('--') + 1]
 lap = Lap(folder, 'motherboard', 19.0, -2.4)
 POS, RIGHT, WIDTH, N, STEP, FLOOR, HALF = lap.pos, lap.right, lap.width, lap.n, lap.step, lap.floor, lap.half
 ribbon, ground, put = lap.ribbon, lap.ground, lap.put
-PLACES = json.load(open(f'{os.path.dirname(os.path.abspath(__file__))}/motherboard_places.json'))
 GOLD, INK, IVORY = C(0xFFC02E), C(0x1B2430), C(0xFFF0CF)
 
 
@@ -86,13 +86,12 @@ say('board', ground.count)
 # ---------- What stands on it ----------
 lap.bring('computer')
 for name, places in PLACES.items():
-    if name == 'arch':
-        for x, z, left, right, yaw in places:
-            middle = (left + right) / 2
-            put('arch', x + math.cos(yaw) * middle, FLOOR, z - math.sin(yaw) * middle, ((right - left) / 100, 1, 1), yaw)
-    else:
-        for x, z, size, yaw in places:
-            put(name, x, FLOOR, z, size, yaw)
+    for x, z, size, yaw in places:
+        put(name, x, FLOOR, z, size, yaw)
+for x, z, left, right, yaw in ARCHES:
+    middle = (left + right) / 2
+    put('arch', x + math.cos(yaw) * middle, FLOOR, z - math.sin(yaw) * middle, ((right - left) / 100, 1, 1), yaw)
+put('powerSink', VRM[0], FLOOR, VRM[1], 1.15, VRM[2])
 
 
 def fans(x, z, yaw, places):
@@ -107,7 +106,7 @@ def fans(x, z, yaw, places):
 put('processor', 0, FLOOR, 0, 1, -0.62)
 fans(0, 0, -0.62, [((0, 33, 15.4), 19, 0), ((0, 33, -15.4), 19, math.pi)])
 put('graphicsCard', -150, FLOOR, 212, 1, 1.8)
-fans(-150, 212, 1.8, [((x, 21, 5.6), 11.6, 0) for x in (-31, 0, 31)])
+fans(-150, 212, 1.8, [((x, 25, 6.2), 14.6, 0) for x in (-33.5, 0, 33.5)])
 for i in range(4):
     put('blueBank' if i % 2 else 'aquaBank', 135 + i * 6 - 9, FLOOR, 205 + i * 13 - 19.5)
 put('backPanel', 8, FLOOR, -398)
