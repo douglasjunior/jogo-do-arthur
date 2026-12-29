@@ -18,8 +18,16 @@ Arthur drew the three loops, and the road passes over itself in each one. The vi
 ## Village
 
 - **Everyone faces the road,** a little toward the karts that arrive. In the first version the doors, the faces of the snowmen and the noses of the reindeer were turned away from it.
-- **What stands beside a raised road has its own hill,** or the player would only see its roof. The hill is as wide as the place allows: with straight sides it looked like a tree stump.
-- **The hills belong to the ground,** so that their snow has the same light as the snow around them.
+- **The land follows the height of the road,** a little lower than it, and goes down softly to the lower road where two of them meet. With one height for all the land, the houses beside the low part showed only their roofs, and the ones beside the high part needed a hill each, which looked like a tree stump.
+- **Things stand only where the player sees them.** The snow is level under each one, and a place too steep or too far below the road is left empty.
+- **The ice walls appear only beside the tunnels,** where a high road and a low one are too close for a slope.
+- **What is buried in the snow takes the light of what is around it.** Its own is black, and black lines came out between the tunnels and the walls.
 - **The star of the great trees is two stars that cross.** A single one disappeared from the side.
 - **A lamp that is off keeps some of its color.** Darker, it looked like a hole in the ice.
 - **The bulbs are simple shapes,** because they are drawn from any distance and there are almost three thousand of them.
+
+## The sleigh
+
+- **It is Santa Claus of the game,** with his sleigh and his presents, so that there are not two different ones. Only the garland is simpler, because its needles would be lost in a light version.
+- **Four reindeer, not six.** The team already reads as Santa's from far away, and a longer one cost more without looking better.
+- **It crosses in front of the karts at the start,** when everyone is looking ahead with nothing else to do.

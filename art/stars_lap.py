@@ -58,7 +58,7 @@ def bumps(x, z):
     return 0.5 * noise.noise(Vector((x * 0.04, z * 0.04, 0))) * smoothstep(1.7, 3.2, near)
 
 
-lap.land(soil, bumps)
+lap.land(soil, lap.flat(bumps))
 
 
 def column(place, rings, around, chunk, square=2.0, wobble=0.0, seed=0, shelf=0):

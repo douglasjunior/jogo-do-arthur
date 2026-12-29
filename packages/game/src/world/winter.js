@@ -1,4 +1,5 @@
-// The life of the North Pole: strings of lights that blink, northern lights, stars that twinkle and falling snow.
+// The life of the North Pole: strings of lights that blink, northern lights, stars that twinkle, falling snow and
+// Santa Claus passing overhead.
 // Every pose comes straight from the clock of the race, which may stop, jump or start again.
 import * as pc from 'playcanvas';
 import * as THREE from 'three';
@@ -143,6 +144,37 @@ function createSnow(tunnels, luck, root) {
   };
 }
 
+// ---------- The sleigh ----------
+// Santa Claus goes around the sky above the track, pulled by four reindeer that gallop in turns. The one with the red nose leads.
+const ROUND_TIME = 48, SLEIGH_SIZE = 2.7, ROUND = { x: 20, z: 0, wide: 135, long: 150, high: 46, wave: 6, from: 3.74 }; // It crosses in front of the karts at the start.
+const ASIDE = 1.8, AHEAD = [7.6, 12.8]; // Meters from the sleigh to the reindeer. The reins in art/village.py have the same.
+const GALLOP = 7, ROCK = 0.13, HOP = 0.28;
+function createSleigh(things) {
+  const [sleigh] = things.actors('sleigh', 1), [nose] = things.actors('redNose', 1);
+  const team = things.actors('flyer', 4).map((move, i) => ({ move, x: i % 2 ? ASIDE : -ASIDE, z: AHEAD[i >> 1], beat: i * 1.9 }));
+  const o = new THREE.Object3D(), deer = new THREE.Object3D(), here = new THREE.Vector3(), next = new THREE.Vector3();
+  o.rotation.order = 'YXZ';
+  const spot = (a, v) => v.set(ROUND.x + Math.cos(a) * ROUND.wide, ROUND.high + ROUND.wave * Math.sin(a * 3), ROUND.z + Math.sin(a) * ROUND.long);
+  return (time) => {
+    const a = ROUND.from + (time / ROUND_TIME) * Math.PI * 2;
+    spot(a, here);
+    spot(a + 0.01, next).sub(here).normalize();
+    o.position.copy(here);
+    o.rotation.set(-Math.asin(next.y), Math.atan2(next.x, next.z), 0.12); // It leans into its own turn.
+    o.scale.setScalar(SLEIGH_SIZE);
+    o.updateMatrix();
+    sleigh(o.matrix);
+    team.forEach(({ move, x, z, beat }, i) => {
+      deer.position.set(x, HOP * Math.sin(time * GALLOP + beat), z);
+      deer.rotation.x = ROCK * Math.cos(time * GALLOP + beat);
+      deer.updateMatrix();
+      deer.matrix.premultiply(o.matrix);
+      move(deer.matrix);
+      if (i === 3) nose(deer.matrix);
+    });
+  };
+}
+
 // Puts everything in place, a part per `yield`, and returns what moves it to a moment of the clock.
 export function* createWinter(things, { places: { tunnels, ...still }, lights }, heavens, root) {
   const luck = createSeededRandom(77);
@@ -151,7 +183,7 @@ export function* createWinter(things, { places: { tunnels, ...still }, lights },
   yield;
   const stars = createStars(heavens, luck);
   yield;
-  const snow = createSnow(tunnels, luck, root), parts = [lights, curtains, stars, snow];
+  const snow = createSnow(tunnels, luck, root), parts = [lights, curtains, stars, snow, { move: createSleigh(things) }];
   return {
     move(time, eyes) { for (const part of parts) part.move(time, eyes); },
     free() { for (const part of [curtains, stars, snow]) part.free(); },

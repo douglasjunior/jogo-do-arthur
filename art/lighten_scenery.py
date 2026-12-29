@@ -21,8 +21,8 @@ BUDGETS = {
         'far': {'blueCan': 600, 'redCan': 500, 'wineCap': 600, 'navyCap': 500, 'powerSink': 1500, 'redMemory': 700, 'blueBank': 700, 'aquaBank': 700, 'choke': 250, 'transistor': 350, 'brain': 800, 'blueSink': 550, 'sata': 550, 'header': 400, 'ceramics': 300, 'resistor': 160, 'greenLamp': 90, 'amberLamp': 90, 'limeJack': 450, 'pinkJack': 450, 'processor': 4000, 'graphicsCard': 2800, 'backPanel': 3000, 'battery': 900, 'arch': 2200, 'rotor': 800, 'gateTower': 700, 'latch': 70, 'brick': 44},
     },
     'village': {
-        'near': {'house': 9000, 'pine': 3600, 'greatTree': 11000, 'reindeer': 6000, 'snowman': 5000, 'bank': 700, 'peak': 2600, 'bulb': 90, 'canePost': 4500, 'brick': 600},
-        'far': {'house': 1900, 'pine': 800, 'greatTree': 3000, 'reindeer': 1100, 'snowman': 900, 'bank': 130, 'peak': 2600, 'bulb': 24, 'canePost': 1200, 'brick': 44},
+        'near': {'house': 9000, 'pine': 3600, 'greatTree': 11000, 'reindeer': 6000, 'snowman': 5000, 'sleigh': 7000, 'flyer': 2600, 'bank': 700, 'peak': 2600, 'bulb': 90, 'canePost': 4500, 'brick': 600},
+        'far': {'house': 1900, 'pine': 800, 'greatTree': 3000, 'reindeer': 1100, 'snowman': 900, 'sleigh': 2600, 'flyer': 900, 'bank': 130, 'peak': 2600, 'bulb': 24, 'canePost': 1200, 'brick': 44},
     },
 }
 SIZES = {'near': 4096, 'far': 2048}  # Of the picture.

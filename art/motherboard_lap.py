@@ -80,7 +80,7 @@ for s in (-1, 1):
 say('road', ground.count)
 
 # The board is flat, and its drawing is a picture that the game lays on it.
-lap.land(lambda x, z: np.ones(3), lambda x, z: 0, 440, 4)
+lap.land(lambda x, z: np.ones(3), lap.flat(), 440, 4)
 say('board', ground.count)
 
 # ---------- What stands on it ----------

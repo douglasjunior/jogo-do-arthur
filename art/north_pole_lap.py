@@ -7,11 +7,21 @@ from lap import *
 
 folder = sys.argv[sys.argv.index('--') + 1]
 luck = random.Random(77)
-lap = Lap(folder, 'northPole', 19.0, -3.0)
+lap = Lap(folder, 'northPole', 19.0, -0.6)
 POS, RIGHT, WIDTH, N, STEP, FLOOR, HALF = lap.pos, lap.right, lap.width, lap.n, lap.step, lap.floor, lap.half
 ribbon, grid, ground, put = lap.ribbon, lap.grid, lap.ground, lap.put
 SNOW, SHADY, ICE, SEAM = C(0xF4F8FF), C(0xE4ECFC), [C(c) for c in (0x86BDF8, 0x9FD0FC, 0x72ABF0)], C(0xE2F1FF)
 lumps = lambda x, y, z, size: noise.noise(Vector((x / size, y / size, z / size)))
+
+# ---------- Land: it follows the height of the road ----------
+def level(x, z):
+    """The land beside the road is a little lower than it. Between two roads it goes down to the lower one, and far away to the floor."""
+    dx, dz = x - POS[:, 0], z - POS[:, 2]
+    gap = np.maximum(0, np.hypot(dx, dz) - np.where(dx * RIGHT[:, 0] + dz * RIGHT[:, 2] < 0, WIDTH[-1], WIDTH[1]))
+    near = (gap + 2) ** -3
+    mean = FLOOR + ((POS[:, 1] - 0.6 - FLOOR) * near).sum() / near.sum() * (1 - smoothstep(20, 110, gap.min()))
+    return mean, (POS[:, 1] - 0.6 + gap * 0.5).min()
+
 
 # ---------- Tunnels: where a loop passes over itself ----------
 CROSSINGS = [(0.2615, 0.3918), (0.4776, 0.6079), (0.8211, 0.9514)]  # The same as NORTH_POLE_CROSSINGS in src/world/layouts.js.
@@ -109,7 +119,7 @@ for low, top, first, last in tunnels:
     shell(first, last, OUTSIDE, HIGH + THICK, np.linspace(0, 1, round(long / 1.6)), np.linspace(0, 1, 40), lambda r, c: SNOW, rough=0.5)
     for end, out in ((first, -1), (last, 1)):
         ring = [arch(end + out * 0.2, (INSIDE + OUTSIDE) / 2 + 0.1, HIGH + THICK / 2, math.pi * a) for a in np.linspace(0, 1, 90)]
-        feet = lambda p: [[p[0], h, p[2]] for h in (FLOOR - 0.5, FLOOR + 1.2, FLOOR + 2.2)]
+        feet = lambda p: [[p[0], h, p[2]] for h in (p[1] - 3, p[1] - 1.6, p[1] - 0.6)]
         chunk = int(end / STEP) % N // CHUNK
         rope([*(np.array(q) for q in feet(ring[0])), *ring, *(np.array(q) for q in feet(ring[-1])[::-1])], 1.15, chunk, SNOW)
         for n in range(26):  # Icicles.
@@ -140,21 +150,12 @@ for s in (-1, 1):
     edge = WIDTH[s] + 0.2
     ribbon(order([(s * (HALF + 1.0 + (edge + 0.5 - HALF - 1.0) * t), -0.02, False) for t in np.linspace(0, 1, 8)]), lambda r, c: SHADY if (r >> 3) % 2 else SNOW)
     # Below the snow, blocks of ice hold the road up, as far as the land or the top of a tunnel.
-    bottom = np.array([over[s].get(k, FLOOR - 0.2) for k in range(N)])
+    foot = POS + RIGHT * ((edge + 1.0) * s)[:, None]
+    bottom = np.array([over[s].get(k, min(level(foot[k, 0], foot[k, 2])) - 1.2) for k in range(N)])
     top = POS[:, 1] - 0.9
     ribbon(order([(s * (edge + 0.5), -0.02, False), (s * (edge + 1.0), -0.25, False), (s * (edge + 1.1), -0.9, False)]), lambda r, c: SNOW)
-    levels = [(s * (edge + 1.0), np.clip(FLOOR + h, bottom, np.maximum(bottom, top)), True) for h in np.arange(16, -0.1, -1.6)]
+    levels = [(s * (edge + 1.0), np.clip(FLOOR + h, bottom, np.maximum(bottom, top)), True) for h in np.arange(14.4, -1.7, -1.6)]
     ribbon(order(levels), lambda r, c: ICE[((r + (flip(c, 10) % 2) * 2) // 4 * 5 + flip(c, 10) * 7) % 3])
-    # Snow piled against its foot, where there is room.
-    room = np.zeros(N)
-    for k in range(N):
-        if k not in over[s]:
-            x, _, z = POS[k] + RIGHT[k] * s * (edge[k] + 3.6)
-            other = np.minimum(np.abs(np.arange(N) - k), N - np.abs(np.arange(N) - k)) > 45
-            room[k] = 1 if (np.hypot(POS[other, 0] - x, POS[other, 2] - z)).min() > 26 else 0
-    room = np.convolve(np.r_[room[-6:], room, room[:6]], np.ones(13) / 13, 'valid') ** 2
-    rise = np.array([1.5 + 0.5 * lumps(k * 0.13, s * 9, 0, 1) for k in range(N)]) * room
-    ribbon(order([(s * (edge + 0.9), FLOOR + rise, True), (s * (edge + 1.0 + 0.7 * room), FLOOR + rise * 0.9, True), (s * (edge + 1.0 + 1.6 * room), FLOOR + rise * 0.5, True), (s * (edge + 1.0 + 2.7 * room), FLOOR + rise * 0.14, True), (s * (edge + 1.0 + 3.8 * room), FLOOR - 0.2, True)]), lambda r, c: SNOW)
 for k in range(8, N - 6, 8):
     ribbon([(-0.24, 0.03, False), (0.24, 0.03, False)], lambda r, c: C(0xFFF3C4), k, k + 4)
 lap.start(0xFFFFFF, 0x1C2447)
@@ -170,7 +171,7 @@ for a, b in CROSSINGS:
 say('trees', [(round(x), round(z), round(r, 1)) for x, z, r in trees])
 away = lambda x, z: min(math.hypot(x - a, z - b) for a, b, _ in trees)
 
-# ---------- Snow, with soft hills ----------
+# ---------- What stands on the snow, and its soft hills ----------
 taken = [(x, z, 11) for x, z, _ in trees]  # What stands on the land: x, z and radius.
 
 
@@ -192,49 +193,47 @@ def rough(x, z):
     return float((HILLS[:, 3] * t * t * (3 - 2 * t)).max()) + 0.35 * lumps(x, 0, z, 26)
 
 
-lap.land(lambda x, z: SNOW * (0.985 if lumps(x, 3, z, 19) > 0.1 else 1), rough)
-height = lambda x, z: FLOOR + rough(x, z) * smoothstep(0, 12, lap.around(x, z)[0]) - 0.15
+CELL = 3.2  # The side of the squares of snow.
+flats = []  # Where the snow is level under a thing: x, z, radius and height.
 
 
-def mound(x, z, top, r, foot):
-    """Lifts what stands beside a raised road to where the player sees it."""
-    around, tall, seed = 44, top - FLOOR, luck.uniform(0, 99)
-    wide = foot / r
-    shape = [(1 + (wide - 1) * w, h) for w, h in ((1.0, -0.03), (0.78, 0.1), (0.52, 0.32), (0.3, 0.6), (0.12, 0.83))] + [(0.99, 0.93), (0.9, 0.98), (0.78, 1.0), (0.44, 1.0), (0.2, 1.0)]
-    points = [(x, top, z)]
-    for w, h in shape:
-        for k in range(around):
-            a = 2 * math.pi * k / around
-            bump = 1 + 0.12 * lumps(math.cos(a) * 2 + seed, h * 3, math.sin(a) * 2, 1) * (w > 0.8)
-            points.append((x + math.cos(a) * r * w * bump, FLOOR + h * tall, z + math.sin(a) * r * w * bump))
-    faces = [f for i in range(len(shape) - 1) for k in range(around) for f in ((1 + i * around + k, 1 + (i + 1) * around + k, 1 + (i + 1) * around + (k + 1) % around), (1 + i * around + k, 1 + (i + 1) * around + (k + 1) % around, 1 + i * around + (k + 1) % around))]
-    last = 1 + (len(shape) - 1) * around
-    faces += [(0, last + (k + 1) % around, last + k) for k in range(around)]
-    ground.add(points, faces, SNOW, int(sector(np.array(x), np.array(z))))
+def height(x, z, gap=None):
+    mean, most = level(x, z)
+    y = mean + rough(x, z) * smoothstep(0, 12, lap.around(x, z)[0] if gap is None else gap)
+    if flats:
+        a, b, r, h = np.array(flats).T
+        far = np.hypot(a - x, b - z) - r - CELL  # A whole square of snow more, or its slope would start under the thing.
+        k = int(far.argmin())
+        y += (h[k] - y) * (1 - smoothstep(0, 6, far[k]))
+    return min(y, most)
 
 
-say('land', ground.count)
+def bumpy(x, z, r):
+    """How much the height changes around a place."""
+    around = [height(x + math.cos(a) * r, z + math.sin(a) * r) for a in np.arange(0, 6.28, 0.785)]
+    return max(around) - min(around)
 
-# ---------- What stands on it ----------
+
 lap.bring('village')
 for x, z, r in trees:
-    put('greatTree', x, FLOOR, z, (r / 5, 1, r / 5), 0.4)
+    y = height(x, z) - 0.3
+    flats.append((x, z, r, y + 0.3))
+    put('greatTree', x, y, z, (r / 5, 1, r / 5), 0.4)
     for k, tint in enumerate((0xFF8A6A, 0xFFD27A, 0x8AFFB0, 0x8AC8FF)):
         a = k * math.pi / 2 + 0.6
-        lap.lamp((x + math.cos(a) * (r + 2), FLOOR + 3.4, z + math.sin(a) * (r + 2)), tint, 150, 1)
+        at = x + math.cos(a) * (r + 2), z + math.sin(a) * (r + 2)
+        lap.lamp((at[0], max(y, height(*at)) + 3.7, at[1]), tint, 150, 1)
 ROOM = {'house': 5.9, 'pine': 2.9, 'reindeer': 2.2, 'snowman': 2.3}
-KINDS, counts = ['house', 'pine', 'reindeer', 'house', 'snowman', 'pine'], dict.fromkeys(ROOM, 0)
+FEET = {'house': 4.6, 'pine': 0.6, 'reindeer': 0.9, 'snowman': 1.2}  # The part that touches the snow.
+KINDS, stood, counts = ['house', 'pine', 'reindeer', 'house', 'snowman', 'pine'], [], dict.fromkeys(ROOM, 0)
 
 
 def stand(kind, x, y, z, size, yaw):
     n = counts[kind]
     counts[kind] += 1
     name = {'house': f'house{n % 3}', 'pine': f'pine{n % 2}', 'reindeer': f'reindeer{int(n % 4 == 0)}', 'snowman': 'snowman'}[kind]
-    put(name, x, y, z, size, yaw)
     taken.append((x, z, ROOM[kind] * size))
-    if kind == 'house':
-        out = np.array([math.sin(yaw), 0, math.cos(yaw)])
-        lap.lamp(np.array([x, y + 2.6 * size, z]) + out * 5.2 * size, 0xFFBE66, 75, 0.7)
+    stood.append((name, kind, x, y, z, size, yaw))
 
 
 i = 0
@@ -246,18 +245,18 @@ for s in np.arange(9, lap.length - 4, 17):
             size = {'house': luck.uniform(0.95, 1.12), 'pine': luck.uniform(1.1, 1.6), 'reindeer': luck.uniform(1.15, 1.4), 'snowman': luck.uniform(1, 1.25)}[kind]
             r, at = ROOM[kind] * size, s + luck.uniform(-5, 5)
             k = int(at / STEP) % N
-            raised = POS[k, 1] > 4
-            foot = r * (2.1 if attempt < 8 else 1.7 if attempt < 16 else 1.35) + 0.6 if raised else r
-            x, _, z = lap.spot(at, side * (WIDTH[side][k] + foot + 2.6 + luck.uniform(0, 5)))
-            if lap.around(x, z)[0] > foot + 1.4 and free(x, z, foot) and away(x, z) > 17:
+            x, _, z = lap.spot(at, side * (WIDTH[side][k] + r + 2.6 + luck.uniform(0, 5)))
+            if lap.around(x, z)[0] > r + 1.4 and free(x, z, r) and away(x, z) > 17:
+                y = min(height(x, z), *(level(x + math.cos(a) * d, z + math.sin(a) * d)[1] for d in (r, r + CELL * 1.4) for a in np.arange(0, 6.28, 0.52)))  # As low as the snow has to be around it.
+                if POS[k, 1] - y > (1.6 if attempt < 14 else 2.6) or bumpy(x, z, r) > (2 if attempt < 14 else 3.5):
+                    continue  # The player would not see it, or it is on a slope.
+                if any(abs(h - y) > 0.7 and math.hypot(x - a, z - b) < r + q + CELL * 2 for a, b, q, h in flats):
+                    continue  # The level snow of the two would cut each other.
                 t = POS[(k + 1) % N] - POS[k - 1]
                 facing = math.atan2(-t[0], -t[2]) - side * math.pi / 2  # To the road.
-                y = POS[k, 1] - 0.8 if raised else height(x, z)
-                if raised:
-                    mound(x, z, y, r + 0.6, foot)
+                flats.append((x, z, r, y))
                 yaw = {'house': facing + side * 0.75, 'pine': luck.random() * 6, 'reindeer': facing + luck.uniform(-0.9, 0.9), 'snowman': facing + side * 0.8}[kind]  # A little toward the karts that arrive.
-                stand(kind, x, y, z, size, yaw)
-                taken[-1] = (x, z, foot)
+                stand(kind, x, y - 0.15, z, size, yaw)
                 break
 wild = 0
 while wild < 120:
@@ -268,7 +267,30 @@ while wild < 120:
     if lap.around(x, z)[0] > max(9, r + 3) and away(x, z) > 17 and free(x, z, r):
         stand(kind, x, height(x, z) - 0.2, z, size, luck.random() * 6)
         wild += 1
-say('standing', counts)
+
+
+def drawn(x, z):
+    """The height of the snow as its squares draw it, each one of two triangles."""
+    u, v = (x + 340) / CELL, (z + 340) / CELL
+    b, a = math.floor(u), math.floor(v)
+    u, v = u - b, v - a
+    one, two, three, four = (height((b + i) * CELL - 340, (a + k) * CELL - 340) for i, k in ((0, 0), (1, 0), (1, 1), (0, 1)))
+    return one + (two - one) * u + (three - two) * v if u >= v else one + (four - one) * v + (three - four) * u
+
+
+sunk = dict.fromkeys(ROOM, 0)
+for name, kind, x, y, z, size, yaw in stood:
+    r = FEET[kind] * size
+    edge = [drawn(x + math.cos(t) * r, z + math.sin(t) * r) for t in np.arange(0, 6.28, 0.4)]
+    sunk[kind] = max(sunk[kind], round(float(max(edge) - min(edge)), 2))
+    y = min(edge) - 0.12
+    put(name, x, y, z, size, yaw)
+    if kind == 'house':  # The light of the windows, above the snow even where it goes up in front of them.
+        a, b = x + math.sin(yaw) * 5.2 * size, z + math.cos(yaw) * 5.2 * size
+        lap.lamp((a, max(y, *(height(a + i, b + k) for i in (-2, 0, 2) for k in (-2, 0, 2))) + 2.6 * size, b), 0xFFBE66, 75, 0.7)
+say('standing', counts, 'most slope under them', sunk)
+lap.land(lambda x, z: SNOW * (0.985 if lumps(x, 3, z, 19) > 0.1 else 1), height, cell=CELL)
+say('land', ground.count)
 for i in range(30):  # Mountains.
     a, r, l = i / 30 * 6.283 + luck.random() * 0.15, luck.uniform(345, 400), luck.uniform(42, 68)
     put(f'peak{i % 3}', math.cos(a) * r, FLOOR - 2, math.sin(a) * r, (l, l * luck.uniform(0.8, 1.35), l), luck.random() * 6)
@@ -305,4 +327,4 @@ def sheltered(points):
     return out
 
 
-lap.finish('northPole-things', (0.5, 0.64, 1.0), 0.85, (0.86, 0.92, 1.0), 2.6, upright=True, darkest=0.6, calm=sheltered)
+lap.finish('northPole-things', (0.5, 0.64, 1.0), 0.85, (0.86, 0.92, 1.0), 2.6, upright=True, darkest=0.6, calm=sheltered, buried=0.2)

@@ -127,15 +127,19 @@ class Lap:
             paint_slot(front - 2.4, front - line, left, left + line)
             paint_slot(front - 2.4, front - line, right - line, right)
 
-    def land(self, color, rough, reach=340, cell=3.2):
-        """The land around the track, in small squares so that shadows have a shape. color(x, z) paints it and rough(x, z) raises it."""
+    def flat(self, rough=lambda x, z: 0):
+        """Land at the height of the floor, with bumps that disappear near the track."""
+        return lambda x, z, gap: self.floor + rough(x, z) * smoothstep(0, 12, gap)
+
+    def land(self, color, height, reach=340, cell=3.2):
+        """The land around the track, in small squares so that shadows have a shape. color(x, z) paints it and height(x, z, gap) says how high it is, `gap` meters from the track."""
         line = np.arange(-reach, reach + 1, cell)
         where, spots, cells = {}, [], []
         gaps = np.array([[self.around(x, z)[0] for x in line] for z in line])
         for a, z in enumerate(line):
             for b, x in enumerate(line):
                 where[a, b] = len(spots)
-                spots.append((x, self.floor + rough(x, z) * smoothstep(0, 12, gaps[a, b]), z))
+                spots.append((x, height(x, z, gaps[a, b]), z))
         for a in range(len(line) - 1):
             for b in range(len(line) - 1):
                 if gaps[a:a + 2, b:b + 2].min() > -5:
@@ -194,10 +198,11 @@ class Lap:
             self.put(brick, *(np.array([(k % 14 - 6.5) * cell, 11.6 + (k // 14) * 1.3, 0]) @ spin.T + self.pos[i]), (cell / 3.7, 1, 1), yaw, tint=light if (k % 14 + k // 14) % 2 else dark)
 
     # ---------- Light ----------
-    def finish(self, places, sky, strength, sun_color, energy, upright=False, darkest=0, calm=None):
+    def finish(self, places, sky, strength, sun_color, energy, upright=False, darkest=0, calm=None, buried=0):
         """Works out the light and writes the pieces and the places. `upright` lays the grain on the walls too, instead of only from above.
         `darkest` is the least light of the land, as a share of the usual: its points are far apart, so the dark under a thing spreads around it.
-        `calm(points)` says which points take the light of the ones beside them too, which clears stains."""
+        `calm(points)` says which points take the light of the ones beside them too, which clears stains.
+        A point with less light than `buried` is inside something, and takes the light of the ones beside it, or its dark would reach what the player sees."""
         json.dump(self.standing, open(f'{self.folder}/{places}.json', 'w'), separators=(',', ':'))
         A, B = self.scenery.mesh('scenery lap'), self.ground.mesh('ground lap')
         baked = [(B, self.ground)]
@@ -207,9 +212,9 @@ class Lap:
         lit = [A, *(o for o, _ in baked)]
         say('placed', *(len(o.data.polygons) for o in lit), 'triangles')
         s = bpy.context.scene
-        for o in list(s.collection.objects):
+        for o in list(s.objects):  # Blender opens with a lamp and a cube of its own.
             if o not in lit:
-                s.collection.objects.unlink(o)
+                bpy.data.objects.remove(o)
         clay = bpy.data.materials.new('clay')
         clay.use_nodes = True
         b = clay.node_tree.nodes['Principled BSDF']
@@ -250,9 +255,20 @@ class Lap:
             for c in range(3):
                 total[:, c] = np.bincount(ids, light[:, c], len(o.data.vertices))
             each = total / np.maximum(times, 1)
+            faces = ids.reshape(-1, 3)
+            a, b = faces.ravel(), faces[:, [1, 2, 0]].ravel()
+            hidden = each.max(1) < buried
+            for _ in range(12 if buried else 0):
+                around, beside = np.zeros_like(each), np.zeros(len(each))
+                for p, q in ((a, b), (b, a)):
+                    seen = ~hidden[q]
+                    around += np.stack([np.bincount(p[seen], each[q[seen], c], len(each)) for c in range(3)], 1)
+                    beside += np.bincount(p[seen], minlength=len(each))
+                found = hidden & (beside > 0)
+                each[found] = around[found] / beside[found][:, None]
+                hidden &= ~found
             if calm:
-                chosen, faces = calm(np.concatenate(pile.points)), ids.reshape(-1, 3)
-                a, b = faces.ravel(), faces[:, [1, 2, 0]].ravel()
+                chosen = calm(np.concatenate(pile.points))
                 for _ in range(10):
                     around = sum(np.stack([np.bincount(p, each[q, c], len(each)) for c in range(3)], 1) for p, q in ((a, b), (b, a)))
                     beside = np.bincount(a, minlength=len(each)) + np.bincount(b, minlength=len(each))

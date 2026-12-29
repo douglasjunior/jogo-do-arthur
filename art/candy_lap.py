@@ -33,7 +33,7 @@ lap.start(0xFFFAF0, 0x4A2A1C)
 say('road', ground.count)
 
 # ---------- The pink floor ----------
-lap.land(lambda x, z: C(0xFFC3DC), lambda x, z: 0.22 * noise.noise(Vector((x * 0.045, z * 0.045, 0))))
+lap.land(lambda x, z: C(0xFFC3DC), lap.flat(lambda x, z: 0.22 * noise.noise(Vector((x * 0.045, z * 0.045, 0)))))
 
 
 def off_track(count, clearance, area=320):

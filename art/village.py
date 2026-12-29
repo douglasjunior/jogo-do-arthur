@@ -4,6 +4,7 @@ blender -b -P art/village.py -- folder house0 …   (pictures of some of them)""
 import sys, os
 sys.path.append(os.path.dirname(__file__))
 from scenery import *
+import santa
 
 UP = (-math.pi / 2, 0, 0)
 WHITE, RED, GREEN, GOLD, WOOD = 0xF7FAFF, 0xD92B3A, 0x1F8A4C, 0xFFC733, 0x7A4A2E
@@ -220,19 +221,21 @@ def great_tree():
 
 
 # ---------- Who lives here ----------
-def reindeer(red_nose):
-    fur, light, dark = (finish(n, c, 0.75, fuzz=0.5, bump=('noise', 0.05, 0.02)) for n, c in (('fur', 0x9C6238), ('belly', 0xF0DCBE), ('hoof', 0x4A2E20)))
+def reindeer(red_nose=False, flies=False):
+    """One that flies gallops, wears the harness of the sleigh and has no snow under it."""
+    legs = [[(x * 0.38, 1.5, z), (x * 0.4, 0.9, z + 0.04), (x * 0.4, 0.3, z)] for x in BOTH for z in (-0.85, 0.65)]
+    if flies:
+        legs = [leg for x in BOTH for leg in ([(x * 0.38, 1.55, -0.85), (x * 0.42, 1.0, -1.35), (x * 0.42, 0.85 + x * 0.12, -2.1)], [(x * 0.38, 1.5, 0.7), (x * 0.42, 1.0, 1.4), (x * 0.42, 0.75 - x * 0.15, 2.05)])]
+    fur, light, dark = (finish(n, c, 0.75, fuzz=0.5, bump=('noise', 0.05, 0.02)) for n, c in (('deer fur', 0x9C6238), ('belly', 0xF0DCBE), ('hoof', 0x4A2E20)))
     horn = finish('horn', 0xE8CFA6, 0.6, bump=('noise', 0.1, 0.02))
     fuse([ball((0, 1.75, -0.1), (0.68, 0.66, 1.2), detail=32), ball((0, 1.95, 0.7), (0.56, 0.62, 0.56), detail=28), tube([(0, 2.0, 0.75), (0, 2.6, 1.15), (0, 3.15, 1.4)], 0.42, around=20),
           ball((0, 3.4, 1.55), (0.6, 0.56, 0.62), detail=32), ball((0, 3.18, 2.05), (0.4, 0.33, 0.42), detail=28),
-          *[tube([(x * 0.38, 1.5, z), (x * 0.4, 0.9, z + 0.04), (x * 0.4, 0.3, z)], 0.25, around=18) for x in BOTH for z in (-0.85, 0.65)]], fur, 0.05, 8, 'deer')
+          *[tube(leg, 0.25, around=18) for leg in legs]], fur, 0.05, 8, 'deer')
     ball((0, 1.52, 0.02), (0.55, 0.52, 1.02), light, detail=28)
     ball((0, 3.1, 2.17), (0.36, 0.27, 0.36), light, detail=28)
     ball((0, 2.15, -1.28), (0.24, 0.32, 0.24), snow(), detail=20)
     ball((0, 1.95, 0.98), (0.42, 0.5, 0.36), light, detail=28)
     for x in BOTH:
-        for z in (-0.85, 0.65):
-            can((x * 0.4, 0.17, z), 0.29, 0.36, dark, edge=0.09, around=20)
         for tip, size in (((1.02, 5.3, 1.25), 0.072), ((0.52, 5.2, 1.5), 0.053), ((1.5, 5.25, 1.3), 0.05)):
             ball((x * tip[0], *tip[1:]), size, horn, detail=12)
         ball((x * 0.72, 3.68, 1.35), (0.34, 0.17, 0.12), fur, rot=(0, x * 0.5, x * 0.35), detail=20)
@@ -242,6 +245,9 @@ def reindeer(red_nose):
         tube([(x * 0.26, 3.82, 1.35), (x * 0.5, 4.35, 1.2), (x * 0.95, 4.75, 1.15), (x * 1.02, 5.3, 1.25)], 0.12, horn, lambda t: 1.1 - 0.5 * t, 14)
         tube([(x * 0.62, 4.5, 1.18), (x * 0.5, 4.95, 1.35), (x * 0.52, 5.2, 1.5)], 0.095, horn, lambda t: 1 - 0.45 * t, 12)
         tube([(x * 0.95, 4.76, 1.15), (x * 1.38, 4.95, 1.2), (x * 1.5, 5.25, 1.3)], 0.09, horn, lambda t: 1 - 0.45 * t, 12)
+    for _, knee, foot in legs:
+        way = (Vector(foot) - Vector(knee)).normalized()
+        tube([Vector(foot) - way * 0.06, Vector(foot) + way * 0.08, Vector(foot) + way * 0.22], 0.29, dark, around=20)
     if red_nose:
         shining_ball((0, 3.3, 2.5), 0.2, 0xFF3A30)
     else:
@@ -250,7 +256,46 @@ def reindeer(red_nose):
     neck, spin = Vector((0, 2.5, 1.07)), Matrix.Rotation(0.62, 3, 'X')
     tube([neck + spin @ Vector((0.52 * math.cos(a), 0, 0.52 * math.sin(a))) for a in (2 * math.pi * k / 16 for k in range(16))], 0.13, plastic(RED), closed=True, steps=3, around=16)
     ball((0, 2.06, 1.58), 0.2, plastic(GOLD, 0.2), detail=20)
-    ball((0, 0, 0), (1.3, 0.16, 1.7), snow(), detail=28)
+    if flies:
+        tube([(0.78 * math.cos(a), 1.75 + 0.74 * math.sin(a), 0.12) for a in (2 * math.pi * k / 16 for k in range(16))], 0.12, plastic(RED), closed=True, steps=3, around=14)
+        for x in BOTH:
+            ball((x * 0.82, 1.9, 0.12), 0.17, plastic(GOLD, 0.2), detail=16)
+    else:
+        ball((0, 0, 0), (1.3, 0.16, 1.7), snow(), detail=28)
+
+
+# The team, in meters from the sleigh: how far to the side each reindeer is, and how far ahead each pair. src/world/winter.js has the same.
+ASIDE, AHEAD = 1.8, (7.6, 12.8)
+
+
+def sleigh():
+    """Santa Claus of the game with his sleigh, simpler, because it flies high, and the reins as far as the first pair."""
+    before = set(bpy.data.objects)
+    santa.materials()
+    needles = finish('needles', GREEN, 0.75, bump=('noise', 0.08, 0.08))
+
+    def garland(points, dip, out):
+        for a, b in zip(points, points[1:]):
+            tube([a, (Vector(a) + Vector(b)) / 2 + Vector(out) * 0.03 - Vector((0, dip, 0)), b], 0.12, needles, around=12)
+        for n, p in enumerate(points):
+            bulb(Vector(p) + Vector(out) * 0.08, n, 0.13)
+    santa.sleigh(garland)
+    santa.presents()
+    santa.head()
+    santa.body(wheel=False)
+    for s in BOTH:
+        shining_ball((s * 0.62, 0.98, 1.95), 0.19, 0xFFD27A)
+    for o in set(bpy.data.objects) - before:
+        if o.type == 'MESH':
+            o.data.transform(Matrix.Scale(1.55, 4))
+    rope = plastic(0x8A4B22)
+    for s in BOTH:
+        tube([(s * 0.76, 2.25, 0.62), (s * 0.85, 2.35, 3.4), (s * 0.95, 1.95, AHEAD[0]), (s * 0.95, 1.8, sum(AHEAD) / 2), (s * 0.95, 1.95, AHEAD[1] + 0.1)], 0.085, rope, around=10)
+        ball((s * 0.76, 2.25, 0.62), 0.14, rope, detail=12)
+
+
+def red_nose():
+    shining_ball((0, 3.3, 2.5), 0.24, 0xFF3A30)
 
 
 def snowman():
@@ -347,7 +392,7 @@ def brick():
 THINGS = {
     'house0': (house, 0xA5623A, 0xC92F3A, 0x2F7D4F), 'house1': (house, 0xB8443A, 0x2F7D4F, 0xF1E3C8), 'house2': (house, 0x4F7FA8, 0xE0A030, 0xC92F3A),
     'pine0': (pine, 0x1F7A58, [(1.1, 2.75, 3.3), (3.1, 2.15, 2.9), (4.9, 1.5, 2.6)], 9, 1), 'pine1': (pine, 0x2A8A5C, [(0.9, 2.5, 2.8), (2.6, 2.1, 2.6), (4.2, 1.6, 2.4), (5.7, 1.1, 2.1)], 8, 2), 'greatTree': (great_tree,),
-    'reindeer0': (reindeer, False), 'reindeer1': (reindeer, True), 'snowman': (snowman,), 'bank': (bank,), 'peak0': (peak, 1), 'peak1': (peak, 2), 'peak2': (peak, 3),
+    'reindeer0': (reindeer, False), 'reindeer1': (reindeer, True), 'snowman': (snowman,), 'sleigh': (sleigh,), 'flyer': (reindeer, False, True), 'redNose': (red_nose,), 'bank': (bank,), 'peak0': (peak, 1), 'peak1': (peak, 2), 'peak2': (peak, 3),
     **{f'bulb{n}': (make_bulb, n) for n in range(4)}, **{f'arch{n}': (ceiling_bulb, n) for n in range(4)}, 'canePost': (cane_post,), 'brick': (brick,),
 }
 
