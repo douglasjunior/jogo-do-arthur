@@ -342,6 +342,6 @@ bpy.ops.object.select_all(action='DESELECT')
 for q in pieces:
     q.select_set(True)
 bpy.ops.object.transform_apply(rotation=True)
-bpy.ops.export_scene.gltf(filepath=f'{folder}/candy-lap.glb', export_format='GLB', use_selection=True, export_materials='NONE', export_normals=False, export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True, export_animations=False)
+bpy.ops.export_scene.gltf(filepath=f'{folder}/candy-lap.glb', export_format='GLB', export_draco_mesh_compression_enable=True, export_draco_position_quantization=17, export_draco_texcoord_quantization=14, use_selection=True, export_materials='NONE', export_normals=False, export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True, export_animations=False)
 bpy.ops.wm.save_as_mainfile(filepath=f'{folder}/candy-lap.blend')
 say('done', len(pieces), 'pieces', os.path.getsize(f'{folder}/candy-lap.glb') // 1024, 'KB')

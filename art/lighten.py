@@ -217,7 +217,7 @@ def export(objects, path):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objects:
         o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_image_format='WEBP', export_image_quality=88, export_tangents=False, export_animations=False)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_draco_mesh_compression_enable=True, export_draco_position_quantization=14, export_draco_texcoord_quantization=14, use_selection=True, export_image_format='WEBP', export_image_quality=88, export_tangents=False, export_vertex_color='NONE', export_animations=False)
 
 
 if __name__ == '__main__':

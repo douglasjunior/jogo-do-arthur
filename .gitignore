@@ -26,7 +26,7 @@ coverage/
 !/docs/screenshots/*.jpg
 !/packages/game/public/cover.jpg
 !/packages/game/public/brand/*.png
-!/packages/game/public/models/*.webp
+!/packages/game/src/models/*.webp
 
 # Secrets and local machine settings
 .env*

@@ -3,25 +3,43 @@ import * as pc from 'playcanvas';
 import { app } from './screen.js';
 import { painted, show, textureOf, toy } from './materials.js';
 
-const address = (file) => `models/${file}`;
+// The bundler puts a hash of the content in each address, so a device never keeps an old model.
+const files = import.meta.webpackContext('../models', { regExp: /\.(glb|ktx2|webp)$/ });
+const address = (file) => files(`./${file}`);
 
-// Gives the shapes of a file by name, each with its material and its place.
-export function loadModel(file) {
+// What reads the compact formats: the shapes (Draco) and the pictures (Basis), which stay compressed in the memory of the device.
+const url = (address) => address.href;
+pc.dracoInitialize({
+  jsUrl: url(new URL('three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js', import.meta.url)),
+  wasmUrl: url(new URL('three/examples/jsm/libs/draco/gltf/draco_decoder.wasm', import.meta.url)),
+  numWorkers: 2,
+});
+pc.basisInitialize({
+  glueUrl: url(new URL('three/examples/jsm/libs/basis/basis_transcoder.js', import.meta.url)),
+  wasmUrl: url(new URL('three/examples/jsm/libs/basis/basis_transcoder.wasm', import.meta.url)),
+  numWorkers: 2,
+  rgbPriority: ['astc', 'etc2', 'etc1', 'dxt'], // ASTC keeps the relief cleanest.
+});
+
+function load(file, kind, data) {
   return new Promise((done, fail) => {
-    const asset = new pc.Asset(file, 'container', { url: address(file), filename: file });
-    asset.once('load', () => {
-      const parts = {};
-      for (const { entity, meshInstances: [mi] } of asset.resource.instantiateRenderEntity().findComponents('render')) parts[entity.name] = { mesh: mi.mesh, material: mi.material, place: entity.getLocalPosition().clone() };
-      done(parts);
-    });
+    const asset = new pc.Asset(file, kind, { url: address(file), filename: file }, data);
+    asset.once('load', () => done(asset.resource));
     asset.once('error', (e) => fail(new Error(`${file}: ${e}`)));
     app.assets.add(asset);
     app.assets.load(asset);
   });
 }
-// WebGPU takes no <img>, so the picture is decoded into a bitmap.
+
+// Gives the shapes of a file by name, each with its material and its place.
+export async function loadModel(file) {
+  const parts = {};
+  for (const { entity, meshInstances: [mi] } of (await load(file, 'container')).instantiateRenderEntity().findComponents('render')) parts[entity.name] = { mesh: mi.mesh, material: mi.material, place: entity.getLocalPosition().clone() };
+  return parts;
+}
+export const loadTexture = (file) => load(file, 'texture', { srgb: true, addressu: 'clamp', addressv: 'clamp', anisotropy: 4 });
+// A picture to draw on a canvas.
 export const loadPicture = async (file) => createImageBitmap(await (await fetch(address(file))).blob(), { premultiplyAlpha: 'none' });
-export const loadTexture = async (file) => textureOf(await loadPicture(file));
 
 let items = {};
 export async function loadItems() {

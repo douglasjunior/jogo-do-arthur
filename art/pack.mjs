@@ -1,0 +1,73 @@
+// Packs what Blender made into the files of the game: `node art/pack.mjs <folder of the scripts> [name…]`.
+// Pictures become KTX2, which stays compressed in the memory of the device. It needs `ktx` of KTX-Software, from ~/tools/ktx or the KTX variable.
+// Colors use the smallest kind. Relief and shine use the precise one, because errors there show as stains of light, and half the size.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const [folder, ...only] = process.argv.slice(2);
+const ktx = process.env.KTX ?? join(homedir(), 'tools/ktx/bin/ktx'), models = new URL('../packages/game/src/models/', import.meta.url).pathname, work = mkdtempSync(join(tmpdir(), 'pack-'));
+const run = (...args) => execFileSync(ktx, args, { stdio: 'inherit' });
+const kilobytes = (data) => `${Math.round(data.length / 1024)} KB`;
+
+const SMALL = ['--encode', 'basis-lz', '--clevel', '2', '--qlevel', '230'], PRECISE = ['--encode', 'uastc', '--uastc-quality', '2', '--uastc-rdo', '--uastc-rdo-l', '0.75', '--zstd', '18'];
+const KINDS = {
+  color: { format: 'R8G8B8_SRGB', transfer: 'srgb', how: SMALL },
+  smooth: { format: 'R8G8B8_SRGB', transfer: 'srgb', how: PRECISE }, // For long gradients, where the small kind shows steps.
+  relief: { format: 'R8G8B8_UNORM', transfer: 'linear', how: [...PRECISE, '--normalize'], largest: 1024 },
+  shine: { format: 'R8G8B8_UNORM', transfer: 'linear', how: PRECISE, largest: 1024 },
+};
+const kindOf = (name) => (name.endsWith('-relief') ? 'relief' : name.endsWith('-shine') ? 'shine' : 'color');
+
+function pack(name, kind) {
+  const png = join(folder, `${name}.png`), out = join(work, `${name}.ktx2`), { format, transfer, how, largest } = KINDS[kind];
+  const width = readFileSync(png).readUInt32BE(16), size = largest < width ? ['--width', `${largest}`, '--height', `${largest}`] : [];
+  run('create', '--format', format, '--assign-tf', transfer, '--assign-primaries', 'bt709', '--generate-mipmap', ...size, ...how, png, out);
+  return readFileSync(out);
+}
+
+// Replaces the pictures inside a model.
+function packModel(name) {
+  const file = readFileSync(join(folder, `${name}.glb`)), length = file.readUInt32LE(12), json = JSON.parse(file.subarray(20, 20 + length)), old = file.subarray(28 + length);
+  const pictures = new Map((json.images ?? []).map(({ name: picture, bufferView }) => [bufferView, pack(picture, kindOf(picture))])), parts = [];
+  let at = 0;
+  json.bufferViews.forEach((view, i) => {
+    const data = pictures.get(i) ?? old.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength), gap = Buffer.alloc(-data.length & 3);
+    Object.assign(view, { byteOffset: at, byteLength: data.length });
+    parts.push(data, gap);
+    at += data.length + gap.length;
+  });
+  json.buffers[0].byteLength = at;
+  for (const image of json.images ?? []) image.mimeType = 'image/ktx2';
+  for (const texture of json.textures ?? []) {
+    texture.extensions = { KHR_texture_basisu: { source: texture.extensions?.EXT_texture_webp?.source ?? texture.source } };
+    delete texture.source;
+  }
+  if (json.textures) for (const key of ['extensionsUsed', 'extensionsRequired']) json[key] = [...(json[key] ?? []).filter((n) => n !== 'EXT_texture_webp'), 'KHR_texture_basisu'];
+  const text = Buffer.from(JSON.stringify(json)), head = Buffer.concat([text, Buffer.alloc(-text.length & 3, ' ')]), numbers = (...n) => Buffer.from(Uint32Array.from(n).buffer);
+  return Buffer.concat([numbers(0x46546c67, 2, 28 + head.length + at, head.length, 0x4e4f534a), head, numbers(at, 0x004e4942), ...parts]);
+}
+
+// A small copy for what the game draws on a canvas.
+function copy(name, width, height) {
+  const out = join(work, `${name}.webp`);
+  execFileSync('cwebp', ['-quiet', '-q', '88', '-resize', `${width}`, `${height}`, join(folder, `${name}.png`), '-o', out]);
+  return readFileSync(out);
+}
+
+const FILES = {
+  'dinoboy.glb': () => packModel('dinoboy'),
+  'dinoboy-paint.webp': () => copy('body-color', 1024, 1024), // The other heroes repaint it until they have a model.
+  'items.glb': () => packModel('items'),
+  'candy-lap.glb': () => packModel('candy-lap'),
+  'sweets-atlas.ktx2': () => pack('sweets-atlas', 'color'),
+  'candy-sky.ktx2': () => pack('candy-sky', 'smooth'),
+  'candy-reflection.webp': () => copy('candy-sky', 1024, 512), // What the karts reflect.
+};
+for (const [file, make] of Object.entries(FILES)) {
+  if (only.length && !only.some((name) => file.startsWith(name))) continue;
+  const data = make();
+  writeFileSync(join(models, file), data);
+  console.log(file, kilobytes(data));
+}

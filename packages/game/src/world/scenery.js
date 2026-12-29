@@ -87,13 +87,13 @@ function createShadowLayer({ pos, right }) {
 
 let shadows = [], skies = [];
 export async function loadWorld() {
-  const [lap, sweets, picture] = await Promise.all([loadModel('candy-lap.glb'), loadTexture('sweets-atlas.webp'), loadPicture('candy-sky.webp')]);
+  const [lap, sweets, sky, reflection] = await Promise.all([loadModel('candy-lap.glb'), loadTexture('sweets-atlas.ktx2'), loadTexture('candy-sky.ktx2'), loadPicture('candy-reflection.webp')]);
   // Blender halves the light so that the strong one fits.
   const candy = flat({ emissiveMap: sweets, emissiveVertexColor: true, emissiveIntensity: 2 });
   const ground = flat({ emissiveMap: textureOf(grain(), { repeats: true }), emissiveVertexColor: true, emissiveIntensity: 2, cull: pc.CULLFACE_NONE });
   for (const [name, { mesh }] of Object.entries(lap)) show(mesh, name.startsWith('sweets') ? candy : ground, { solid: false });
-  skies = createSky(textureOf(picture));
-  lightUp(picture);
+  skies = createSky(sky);
+  lightUp(reflection);
   setAir(AIR);
   shadows = createShadowLayer(trackLayout(0));
 }

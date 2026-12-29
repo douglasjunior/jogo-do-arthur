@@ -3,7 +3,7 @@ import * as pc from 'playcanvas';
 import * as THREE from 'three';
 import { app } from '../draw/screen.js';
 import { hue, show, textureOf } from '../draw/materials.js';
-import { loadModel } from '../draw/models.js';
+import { loadModel, loadPicture } from '../draw/models.js';
 import { turn } from '../draw/turns.js';
 import { CHARACTERS } from '../heroes.js';
 import { createFlag, flagColor, FLAG_HEIGHT } from './flag.js';
@@ -16,11 +16,11 @@ const PAINT_SIZE = 1024; // Pixels.
 let parts, looks;
 
 // Until each hero has a model, everyone drives the kart of the Dinoboy, painted with the hero's own color.
-function paintFor(hero, own) {
+function paintFor(hero, own, paint) {
   if (hero.id === 'dinoboy') return own;
   const c = document.createElement('canvas'), x = c.getContext('2d'), look = own.clone();
   c.width = c.height = PAINT_SIZE;
-  x.drawImage(own.diffuseMap.getSource(), 0, 0, PAINT_SIZE, PAINT_SIZE);
+  x.drawImage(paint, 0, 0, PAINT_SIZE, PAINT_SIZE);
   x.globalCompositeOperation = 'hue';
   x.fillStyle = `#${hero.colors.kart.toString(16).padStart(6, '0')}`;
   x.fillRect(0, 0, PAINT_SIZE, PAINT_SIZE);
@@ -29,8 +29,9 @@ function paintFor(hero, own) {
   return look;
 }
 export async function loadKarts() {
-  parts = await loadModel('dinoboy.glb');
-  looks = new Map(CHARACTERS.map((hero) => [hero, paintFor(hero, parts.kart.material)]));
+  const [model, paint] = await Promise.all([loadModel('dinoboy.glb'), loadPicture('dinoboy-paint.webp')]);
+  parts = model;
+  looks = new Map(CHARACTERS.map((hero) => [hero, paintFor(hero, parts.kart.material, paint)]));
 }
 
 // `layers` limits the kart to some of the views.

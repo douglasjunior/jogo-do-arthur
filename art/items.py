@@ -148,7 +148,7 @@ if __name__ == '__main__':
     bpy.ops.object.select_all(action='DESELECT')
     for o in made:
         o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=f'{folder}/items.glb', export_format='GLB', use_selection=True, export_materials='NONE', export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True, export_texcoords=False, export_animations=False)
+    bpy.ops.export_scene.gltf(filepath=f'{folder}/items.glb', export_format='GLB', export_draco_mesh_compression_enable=True, export_draco_position_quantization=14, export_draco_texcoord_quantization=12, use_selection=True, export_materials='NONE', export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True, export_texcoords=False, export_animations=False)
     # A photo of everything on one shelf.
     paper = finish('paint', 0xFFFFFF, 0.25, painted=True)
     for o in made:
