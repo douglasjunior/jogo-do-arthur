@@ -28,7 +28,7 @@ import { initTouchToggle, showTouch } from './ui/touch.js';
 import { initTopBar } from './ui/top-bar.js';
 import { initLanguagePicker } from './ui/language.js';
 import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
-import { bringHeroes } from './ui/arrivals.js';
+import { drawArrivals } from './ui/arrivals.js';
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
 import { cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveOnlineFocus, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, startOnlineRace, updateOnline } from './ui/online.js';
 import { changeMode, confirmMode, dismissEntry, entryOpen, initEntry, openFirstEntry } from './ui/entry.js';
@@ -129,7 +129,7 @@ function gameLoop(frameTime) {
   updateReadyPlayers();
   if (tracksOpen()) updateTrackSelection();
   updateOnline(frameTime);
-  if (race.state === 'menu') bringHeroes();
+  if (race.state === 'menu') drawArrivals();
   startWhenReady();
   const roomHost = race.inRoom && !roomGuest();
   const frozen = race.online?.frozen;

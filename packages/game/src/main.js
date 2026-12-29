@@ -1,5 +1,5 @@
 // Opens the screen and loads the world and the last hero behind the curtain of the opening, and only then the game, which builds its
-// things on them. The other heroes arrive later (ui/arrivals.js).
+// things on them. The other heroes arrive when they are needed (ui/arrivals.js).
 import { fillPage } from './i18n/i18n.js';
 import '../style.css';
 import { openScreen } from './draw/screen.js';

@@ -1,7 +1,7 @@
 // Each character's face, photographed from its 3D model. Lists and name tags use it to show who is who.
 import { photograph, studioLayer } from '../draw/screen.js';
 import { colorOf } from '../draw/materials.js';
-import { createHead, headBox } from '../kart/kart.js';
+import { createHead, headBox, loadHero } from '../kart/kart.js';
 
 const SIZE = 128, FOV = 24; // Pixels and degrees.
 const pictures = new Map();
@@ -20,11 +20,14 @@ export function portraitPicture(hero) {
   return pictures.get(hero).picture;
 }
 
-// A round portrait. It stays plain until the picture is ready.
+// A round portrait. It stays plain until the hero is downloaded and the picture is ready.
 export function createPortrait(hero) {
   const face = document.createElement('i');
   face.className = 'portrait';
-  if (hero) face.style.backgroundColor = `#${hero.colors.kart.toString(16).padStart(6, '0')}`;
+  if (hero) {
+    face.style.backgroundColor = `#${hero.colors.kart.toString(16).padStart(6, '0')}`;
+    loadHero(hero);
+  }
   if (hasPortrait(hero)) face.style.backgroundImage = pictures.get(hero).url;
   return face;
 }
