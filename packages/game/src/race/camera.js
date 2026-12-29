@@ -2,7 +2,7 @@ import { language, onLanguageChange, ordinal, t } from '../i18n/i18n.js';
 import * as THREE from 'three';
 import * as P from '../world/track.js';
 import { $, LAPS, PLAYERS, WHEEL_HEIGHT, limit, smooth, topSpeed } from '../util.js';
-import { aim, drawScreen, resizeScreen, showViews } from '../draw/screen.js';
+import { aim, drawNextFrame, resizeScreen, showViews } from '../draw/screen.js';
 import { face } from '../draw/turns.js';
 import { lookAtWorld } from '../world/scenery.js';
 import { moveParts } from '../world/particles.js';
@@ -146,7 +146,7 @@ function drawViews(cameras) {
   showViews(cameras.length);
   lookAtWorld(cameras);
   cameras.forEach((camera, j) => aim(j, camera));
-  drawScreen();
+  drawNextFrame();
 }
 
 const hudText = new WeakMap();

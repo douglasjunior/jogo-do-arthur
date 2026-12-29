@@ -2,7 +2,7 @@ import { onLanguageChange, t } from './i18n/i18n.js';
 import * as C from './controls.js';
 import * as S from './sound/sound.js';
 import { $, LAPS, changeLaps, PLAYERS, setPlayers } from './util.js';
-import { screen } from './draw/screen.js';
+import { app, screen } from './draw/screen.js';
 import { current } from './world/track.js';
 import { TRACKS } from './world/tracks.js';
 import { distanceToPlayers } from './sound/distance.js';
@@ -111,15 +111,18 @@ function updateNearbySounds() {
     id: k.id, local: k.local, ground: { ...groundUnder(k), skid: Math.max(driftOf(k), burnoutOf(k)) }, speed: k.v, tireSpeed: Math.max(Math.abs(k.v), SPIN * burnoutOf(k)), throttle: k.driver === 'remote' ? k.v > 1 || k.burnout : k.accelerating, giant: k.giant > 0, rocket: k.rocket > 0, distance: distance(k),
   })));
 }
-let last = performance.now(), lastDrawAt = 0;
-const MIN_FRAME_INTERVAL = 10, PAUSED_RENDER_INTERVAL = 250; // Milliseconds.
+let waited = 0, lastDrawAt = 0;
+const MIN_FRAME = 0.01; // Seconds.
+const PAUSED_RENDER_INTERVAL = 250; // Milliseconds.
 const MAX_FRAME = 0.05, MAX_ONLINE_FRAME = 0.25; // Seconds. Online, a slow device keeps up with the others.
-function gameLoop(frameTime) {
-  requestAnimationFrame(gameLoop);
+// The engine calls this before each frame, with the seconds since the last one.
+function update(elapsed) {
+  app.maxDeltaTime = race.online ? MAX_ONLINE_FRAME : MAX_FRAME;
   // 60 frames per second is enough and saves battery on 120 Hz screens.
-  if (frameTime - last < MIN_FRAME_INTERVAL) return;
-  const dt = Math.min(race.online ? MAX_ONLINE_FRAME : MAX_FRAME, Math.max(0, (frameTime - last) / 1000));
-  last = frameTime;
+  waited += elapsed;
+  if (waited < MIN_FRAME) return;
+  const dt = waited, frameTime = performance.now();
+  waited = 0;
   if (!openingCovers()) C.pollControllers(race.state === 'menu');
   else pressOpening([...C.heldButtons()].some((button) => button !== 'axis'));
   updateHelp();
@@ -133,6 +136,7 @@ function gameLoop(frameTime) {
   startWhenReady();
   const roomHost = race.inRoom && !roomGuest();
   const frozen = race.online?.frozen;
+  // The engine only has fixed steps for its own physics, so the karts take theirs here. They keep the speed the same at any frame rate.
   if (!frozen && race.state !== 'paused') for (let r = dt; r > 0; r -= 1 / 60) {
     if (race.online) race.online.lag = Math.max(0, r - 1 / 60);
     step(Math.min(r, 1 / 60), roomHost);
@@ -281,7 +285,7 @@ if (!room) openFirstEntry();
 goToMenu();
 resizeViewports();
 initOpening(room !== 'returning');
-requestAnimationFrame(gameLoop);
+app.on('update', update);
 initAnalytics();
 // Reload when the game changes, but wait until the race is over.
 // Only the development server sends updates. New styles apply on their own, and new code stops at 'abort'.
@@ -293,6 +297,6 @@ import.meta.webpackHot?.addStatusHandler((status) => {
 // Development only: lets the browser console look at a race and change it.
 if (import.meta.env.DEV) {
   const { grant, use, missiles, boomerangs, webs, traps, boxes } = race.powers;
-  globalThis.game = { get state() { return race.state; }, get karts() { return race.karts; }, get showcase() { return race.showcases[0]; }, step, draw,
+  globalThis.game = { get state() { return race.state; }, get karts() { return race.karts; }, get showcase() { return race.showcases[0]; }, step, draw, app,
     powers: { grant, use, missiles, boomerangs, webs, traps, boxes } };
 }

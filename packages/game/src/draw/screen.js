@@ -17,7 +17,7 @@ export async function openScreen() {
   Object.assign(options, { graphicsDevice: device, componentSystems: [pc.RenderComponentSystem, pc.CameraComponentSystem, pc.LightComponentSystem], resourceHandlers: [pc.TextureHandler, pc.ContainerHandler] });
   app = new pc.AppBase(screen);
   app.init(options);
-  app.autoRender = false; // The game loop decides when to draw.
+  app.autoRender = false; // The game asks for each picture, because a paused race needs few of them.
   app.setCanvasFillMode(pc.FILLMODE_NONE);
   app.start();
   app.scene.ambientLight = pc.Color.BLACK;
@@ -78,7 +78,8 @@ export function aim(j, { from, to, fov, box = [0, 0, 1, 1], window: part }) {
   } : null;
 }
 
-export const drawScreen = () => app.render();
+export const drawNextFrame = () => { app.renderNextFrame = true; };
+export const drawNow = () => app.render();
 
 // Takes a square photo of what is in the studio layer. It is drawn in a corner of the screen and the next picture covers it.
 export const studioLayer = () => studio.layer;

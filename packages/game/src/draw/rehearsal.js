@@ -18,7 +18,7 @@ import { chosenHero } from '../ui/chosen.js';
 import { buildPortrait } from '../ui/portrait.js';
 import { createNameTag, removeNameTag, scaleNameTag } from '../ui/name-tag.js';
 import { closePodium, openPodium, podiumCamera } from '../ui/podium.js';
-import { aim, app, device, drawScreen, resizeScreen, showViews, viewLayer } from './screen.js';
+import { aim, app, device, drawNow, resizeScreen, showViews, viewLayer } from './screen.js';
 
 // Waits until the chip has really drawn, so that the next thing does not queue behind it.
 async function settle() {
@@ -58,7 +58,7 @@ export async function rehearse(progress) {
     // Two views, as in a duo.
     showViews(2);
     aim(0, { ...camera, box: [0, 0.5, 1, 0.5] }); aim(1, { ...camera, box: [0, 0, 1, 0.5] });
-    drawScreen();
+    drawNow();
     await next();
     clear?.();
   }
@@ -67,7 +67,7 @@ export async function rehearse(progress) {
   const seen = podiumCamera(0, innerWidth / innerHeight);
   lookAtWorld([seen]);
   aim(0, seen);
-  drawScreen();
+  drawNow();
   await next();
   closePodium();
   buildPortrait(hero);
