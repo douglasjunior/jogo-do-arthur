@@ -5,7 +5,7 @@ import { app, device } from '../draw/screen.js';
 import { colorOf, matte } from '../draw/materials.js';
 import { loadModel, loadPlaces, loadTexture } from '../draw/models.js';
 
-const NEAR = 60, FAR = 520; // Meters: where the simple version starts, and where the air hides everything.
+const NEAR = 100, FAR = 520; // Meters: where the simple version starts, and where the air hides everything.
 const SHADE = 0.88; // Under the sun of the track, a pure white would lose its shape.
 const NUMBERS = 16; // In the matrix of each copy.
 

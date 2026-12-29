@@ -307,8 +307,9 @@ def raised_arm():
     at = lambda x, y, z: (AWAY + x, y, z)
     fuse([ball(at(0, 0, 0), 0.22), tube([at(0, 0, 0), at(-0.03, -0.34, 0.02), at(0, -0.62, 0.05)], 0.19, None, lambda t: 1.05 - 0.15 * t, around=20)], coat, 0.02, 7, 'raised sleeve')
     ruffle(fuse([ball(at(0.14 * math.cos(a), -0.64, 0.05 + 0.14 * math.sin(a)), (0.09, 0.09, 0.09), detail=16) for a in (2 * math.pi * k / 10 for k in range(10))], fur, 0.014, 2, 'raised cuff'), 0.1, 0.025)
-    clay = [ball(at(0, -0.85, 0.06), (0.17, 0.18, 0.14)), tube([at(0, -0.62, 0.04), at(0, -0.85, 0.06)], 0.13, around=16), tube([at(0.12, -0.8, 0.07), at(0.23, -0.88, 0.1), at(0.27, -0.97, 0.12)], 0.068, around=14)]
-    for x in (-0.12, -0.02, 0.08):
+    # The thumb is on the side of the head, so that it points up when the arm rises.
+    clay = [ball(at(0, -0.85, 0.06), (0.17, 0.18, 0.14)), tube([at(0, -0.62, 0.04), at(0, -0.85, 0.06)], 0.13, around=16), tube([at(-0.12, -0.8, 0.07), at(-0.23, -0.88, 0.1), at(-0.27, -0.97, 0.12)], 0.068, around=14)]
+    for x in (0.12, 0.02, -0.08):
         clay.append(tube([at(x * 0.7, -0.9, 0.07), at(x * 1.3, -1.04, 0.09), at(x * 1.4, -1.13, 0.12)], 0.07, None, lambda t: 1.1 - 0.25 * t, around=14))
     fuse(clay, glove, 0.014, 5, 'raised hand')
 

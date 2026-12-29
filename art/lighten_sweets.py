@@ -8,7 +8,7 @@ from lighten import *
 
 BUDGETS = {
     'near': {'lollipop': 5600, 'chocolate': 3000, 'wrapped': 4000, 'cane': 3000, 'donut': 4000, 'iceCream': 8000, 'cotton': 4500, 'cupcake': 6500, 'gumdrop': 900, 'pebble': 560, 'post': 6000, 'brick': 600},
-    'far': {'lollipop': 1300, 'chocolate': 700, 'wrapped': 900, 'cane': 800, 'donut': 1000, 'iceCream': 1500, 'cotton': 700, 'cupcake': 1300, 'gumdrop': 200, 'pebble': 90, 'post': 1500, 'brick': 44},
+    'far': {'lollipop': 1300, 'chocolate': 700, 'wrapped': 900, 'cane': 800, 'donut': 1000, 'iceCream': 1500, 'cotton': 700, 'cupcake': 1300, 'gumdrop': 900, 'pebble': 90, 'post': 1500, 'brick': 44},
 }
 SIZES = {'near': 4096, 'far': 2048}  # Of the picture.
 ENLARGED = {'gumdrop0': 6, 'pebble0': 2.5}  # These are 1 m wide and appear much larger, so they deserve more of the picture.

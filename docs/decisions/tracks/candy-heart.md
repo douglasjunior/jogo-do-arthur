@@ -4,8 +4,10 @@
 
 The first Blender version merged the whole scenery into one shape with very few triangles, so that it would run at 60 frames per second on a tablet. It did, but the gumdrops had flat sides and black stains, the lollipops had corners, and the stripes of the start gate were jagged. Packing the files was not the cause: the picture was the same before and after it.
 
-What passes close to the player has to look good, and what is far away can be simple. A merged shape cannot do that, so each sweet became a shape of its own, with a detailed version up to 60 m from the player and a simple one beyond. The graphics chip keeps each shape once and repeats it, so the files also became smaller.
+What passes close to the player has to look good, and what is far away can be simple. A merged shape cannot do that, so each sweet became a shape of its own, with a detailed version near the player and a simple one beyond. The graphics chip keeps each shape once and repeats it, so the files also became smaller.
 
+- **The versions change at 100 m.** At 60 m the player could see a sweet change on the way to it. The longer distance and the rounder hills cost about 6% more triangles.
+- **The gumdrop hills are equally round in both versions.** They are so large that their outline shows from any distance.
 - **The start gate gets the detailed version too.** It is the piece that stands out the most. Each stripe is a shape of its own, because stripes painted on the triangles or kept in a picture were jagged up close.
 - **The sweets take their light while the game draws them.** The light worked out in Blender depended on where each one stands, which would need a copy of each. The ground never moves or repeats, so it keeps the light from Blender.
 - **The sweets are a little darker than their colors.** Under the sun of this track, white ones lost their shape.
