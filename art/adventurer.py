@@ -267,16 +267,15 @@ def haircut():
         cube(h(x, y, out - 0.22), (wide - 0.01, tall, 0.44), material, 0.05)
 
 
-def fist(s, material):
-    """A hand of blocks, closed around the steering wheel."""
-    a = 0.22 if s > 0 else math.pi - 0.22
-    grip, across, along, out = spot(a), TILT @ Vector((math.cos(a), math.sin(a), 0)), TILT @ Vector((-math.sin(a), math.cos(a), 0)), TILT @ Vector((0, 0, 1))
-    at = lambda x, y, z: grip + across * x + along * y + out * z
-    axes = (across, along, across.cross(along))
-    cube(at(0.03, 0, -0.1), (0.3, 0.32, 0.14), material, 0.045, axes)
-    for k in (-1, 0, 1):
-        cube(at(0.03, k * 0.107, 0.04), (0.27, 0.1, 0.24), material, 0.032, axes)
-    cube(at(-0.12, (0.17 if s > 0 else -0.17) * (1 if s > 0 else -1), -0.02), (0.13, 0.1, 0.2), material, 0.032, axes)
+ARM = 0.3  # The width of an arm, the same down to the hand.
+
+
+def straight_arm(s):
+    """One straight block from the shoulder to the steering wheel, with no elbow or fingers. The rim goes into its end."""
+    shoulder, grip = Vector((s * 0.67, 1.62, -0.36)), spot(0.22 if s > 0 else math.pi - 0.22)
+    along = (grip - shoulder).normalized()
+    belongs(beam(shoulder, grip + along * 0.13, ARM, skin, 0.05, (0, 1, 0)), side(s))
+    belongs(beam(shoulder - along * 0.03, shoulder + along * 0.45, ARM + 0.05, shirt, 0.05, (0, 1, 0)), side(s))
 
 
 def body():
@@ -289,25 +288,15 @@ def body():
     cube((0, 1.94, -0.32), (0.46, 0.2, 0.42), skin, 0.04)
     for s in (-1, 1):
         beam((s * 0.29, 1.1, -0.15), (s * 0.31, 1.1, 0.5), 0.34, pants, 0.05, (0, 1, 0))
-        shoulder, elbow, wrist = (s * 0.63, 1.76, -0.34), (s * 0.7, 1.38, 0.0), (s * 0.5, 1.45, 0.44)
-        belongs(beam(shoulder, elbow, 0.33, shirt, 0.06), side(s))
-        belongs(beam(Vector(elbow) + Vector((s * 0.01, 0.02, -0.06)), wrist, 0.225, skin, 0.045, (0, 1, 0)), side(s))
-        before = set(bpy.data.objects)
-        fist(s, skin)
-        for o in set(bpy.data.objects) - before:
-            belongs(o, side(s))
+        straight_arm(s)
     steering_wheel(dark, metal, orange)
 
 
 def raised_arm():
     # It hangs from the shoulder. The game brings it to the kart and swings it.
     at = lambda x, y, z: (AWAY + x, y, z)
-    cube(at(0, -0.16, 0), (0.34, 0.5, 0.34), shirt, 0.06)
-    cube(at(0, -0.56, 0.02), (0.235, 0.42, 0.235), skin, 0.045)
-    cube(at(0, -0.86, 0.03), (0.34, 0.26, 0.2), skin, 0.045)
-    for x, long in ((-0.113, 0.17), (0, 0.22), (0.113, 0.17)):  # An open hand that waves.
-        cube(at(x, -0.95 - long / 2, 0.03), (0.1, long + 0.08, 0.17), skin, 0.03)
-    cube(at(-0.22, -0.88, 0.05), (0.13, 0.2, 0.15), skin, 0.032)
+    cube(at(0, -0.5, 0), (ARM, 1.24, ARM), skin, 0.05)
+    cube(at(0, -0.13, 0), (ARM + 0.05, 0.56, ARM + 0.05), shirt, 0.05)
 
 
 def socket():
