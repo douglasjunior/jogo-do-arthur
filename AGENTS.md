@@ -208,6 +208,18 @@ Track definitions live in `src/world/tracks.js`. Layout calculations live in `sr
 - `arrival` plays from when everyone on the device has finished until the podium, whatever their places. The sound of crossing the line ends on the chord that leads into it.
 - Keep the songs at the same loudness so the effects remain audible. Adjust `volume` by comparing frequencies above 350 Hz. Tablet and phone speakers reproduce little bass, so music with more treble sounds much louder.
 
+## Making and checking sounds
+
+**Gemini makes, audits and corrects the character voices and other recorded sounds.** Claude cannot hear and only measures, so a sound that measures well may still sound like a motor, a person or the wrong animal. Gemini hears a file when it opens it with its own viewing tool, through Antigravity (`agy`), so it can make a sound, listen to it and fix it in rounds.
+
+1. **Claude writes the request**: who the character is, when the sound plays, its length, what was already rejected and why, and which recordings may be used. It asks for at least two approaches and for every round to be kept.
+2. **A second Gemini run compares the result blind** with the version it would replace. Give the files neutral names, and never say which is which or what is expected. Ask whether each one seems a machine, a person or another animal.
+3. **When something is wrong, Gemini redoes it and evaluates it again.** Claude does not repair the sound itself. A correction that loses to the original is discarded.
+4. **Trust the ranking within one run, not the score.** The score of the same sound changes from one run to the next, and Gemini can mistake an animal.
+5. **The family has the last word**, and an approved sound stays until they choose another.
+
+References from films and videos are only for listening and measuring. No piece of them enters the game. Never send a recording of a child to an outside service.
+
 ## Decisions
 
 `docs/decisions/` has one file for each hero and one for each track. They tell why something is the way it is: what was tried, what went wrong and what the choice depends on. Never describe there what the code already shows. Read the file before changing a hero or a track, and add to it when a decision is made or changes. [`docs/decisions/performance.md`](docs/decisions/performance.md) does the same for what keeps the game light, on every hero and track.
