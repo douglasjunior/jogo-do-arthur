@@ -6,6 +6,7 @@ import { hue, show, textureOf } from '../draw/materials.js';
 import { hasModel, loadModel, loadPicture } from '../draw/models.js';
 import { turn } from '../draw/turns.js';
 import { createFlag, flagColor } from './flag.js';
+import { addHeadlights } from './headlights.js';
 
 const WHEELS = [[-1.25, 1.15, 0.5], [1.25, 1.15, 0.5], [-1.3, -1.15, 0.6], [1.3, -1.15, 0.6]]; // Side, front and radius.
 const WHEEL_RADIUS = 0.6; // Of the model.
@@ -69,6 +70,7 @@ export function createKart(hero, { layers } = {}) {
   });
   let headTurn = 0, headTilt = 0, flying = 0, cheer = 0;
   const { tip, wave } = createFlag(body, flagColor(hero));
+  addHeadlights(group, body, hero);
   const solid = (e) => { const { center, halfExtents: half } = e.render.meshInstances[0].mesh.aabb; return { e, center, half }; };
   if (layers) for (const r of group.findComponents('render')) r.layers = layers;
 
