@@ -4,7 +4,7 @@ import { $, KARTS, LAPS, PLAYERS, STEERING_RATE, changeKarts, setLaps, poweredTo
 import { CHARACTERS } from '../heroes.js';
 import * as P from '../world/track.js';
 import { TRACKS } from '../world/tracks.js';
-import { showTrack, worldReady } from '../world/scenery.js';
+import { chosenTrack, showTrack, worldReady } from '../world/scenery.js';
 import { race } from '../race/state.js';
 import { startRace, heroesAreHere, finishOnline, openRacePodium, pause } from '../race/race.js';
 import { DEFAULT_KARTS, buildGrid } from '../race/grid.js';
@@ -366,7 +366,7 @@ function endRace() {
   showWaiting('');
   if (!ownChoices) return;
   setLaps(ownChoices.laps);
-  if (P.current !== ownChoices.track) showTrack(ownChoices.track);
+  showTrack(ownChoices.track);
   ownChoices = null;
 }
 
@@ -399,6 +399,7 @@ function prepare(start, host) {
   if (onlineOpen()) closeOnline();
   if (race.state !== 'menu' && race.state !== 'podium') goToMenu();
   endRace();
+  ownChoices = { track: chosenTrack(), laps: LAPS };
   lastNumber = start.race;
   previousStart = activeRace = { start, raceHost: host };
   const current = session;
@@ -442,8 +443,7 @@ const explainPenalty = () => showHint('online.penalty');
 function buildPending() {
   const { start, online } = pending;
   if (!worldReady(pending.track) || !heroesAreHere(start.grid)) return;
-  ownChoices = { track: P.current, laps: LAPS };
-  if (P.current !== pending.track) showTrack(pending.track);
+  showTrack(pending.track);
   setLaps(start.laps);
   raceDevices = start.grid.map(({ device }) => device);
   pending = null;

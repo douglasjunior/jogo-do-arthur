@@ -1,0 +1,35 @@
+// What each track downloads and the colors of its light and air. The direction of the light is in suns.json, which the Blender scripts read too.
+import * as pc from 'playcanvas';
+import { loadModel, loadPicture, loadPlaces, loadTexture } from '../draw/models.js';
+import { createBattle } from './battle.js';
+
+// Every file goes on the list `kept`, so that the track can leave the memory.
+async function loadThings(name, places, kept) {
+  const [list, near, nearPicture, far, farPicture] = await Promise.all([loadPlaces(places), loadModel(`${name}-near.glb`, kept), loadTexture(`${name}-near.ktx2`, kept), loadModel(`${name}-far.glb`, kept), loadTexture(`${name}-far.ktx2`, kept)]);
+  return { places: list, versions: [{ shapes: near, picture: nearPicture }, { shapes: far, picture: farPicture }] };
+}
+async function loadGround(track, kept) {
+  const [lap, sky, reflection] = await Promise.all([loadModel(`${track}-lap.glb`, kept), loadTexture(`${track}-sky.ktx2`, kept), loadPicture(`${track}-reflection.webp`)]);
+  return { lap, sky, reflection };
+}
+
+export const WORLDS = {
+  candy: {
+    light: { color: new pc.Color(1, 0.967, 0.906), sun: 3.2, sky: 1.25 },
+    air: { color: new pc.Color(1, 0.863, 0.926), near: 150, far: 520 },
+    async load(kept) {
+      const [ground, things] = await Promise.all([loadGround('candy', kept), loadThings('sweets', 'candy-sweets', kept)]);
+      return { ...ground, ...things };
+    },
+    furnish(things, { places }) { things.stand(places); },
+  },
+  stars: {
+    light: { color: new pc.Color(1, 0.84, 0.64), sun: 3.4, sky: 2.1 },
+    air: { color: new pc.Color(0.549, 0.416, 0.384), near: 170, far: 560 },
+    async load(kept) {
+      const [ground, things, lamps] = await Promise.all([loadGround('stars', kept), loadThings('outpost', 'stars-things', kept), loadModel('outpost-lamps.glb', kept)]);
+      return { ...ground, ...things, lamps };
+    },
+    furnish: createBattle,
+  },
+};

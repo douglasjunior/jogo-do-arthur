@@ -1,0 +1,257 @@
+"""What the laps of all tracks share: the road and the land as one shape with plain colors, the scenery that shades it, the light worked
+out in Blender, and the pieces that a game can skip when they are out of view."""
+import sys, os, json, time
+sys.path.append(os.path.dirname(__file__))
+from toolbox import *
+import numpy as np
+
+began = time.time()
+say = lambda *w: print(f'[{time.time() - began:.0f}s]', *w, flush=True)
+C = lambda c: np.array(linear(c))
+CHUNK = 50  # Points of the lap in each piece.
+AROUND = 12  # Pieces of the land around the track, from number 100 on. The horizon is number 112.
+HORIZON = 112
+
+
+def sector(x, z):
+    """The piece of the land where a point is."""
+    return 100 + ((np.arctan2(z, x) / math.pi + 1) * (AROUND / 2 - 0.001)).astype(int)
+
+
+class Pile:
+    def __init__(self):
+        self.points, self.faces, self.tints, self.uvs, self.chunks, self.count = [], [], [], [], [], 0
+
+    def add(self, points, faces, tint, chunk, uv=None):
+        """tint: one color per face, or a single one. uv: one pair per corner."""
+        points, faces = np.asarray(points, 'f'), np.asarray(faces, 'i')
+        self.points.append(points)
+        self.faces.append(faces + self.count)
+        self.count += len(points)
+        self.tints.append(np.broadcast_to(np.asarray(tint, 'f'), (len(faces), 3)))
+        self.chunks.append(np.broadcast_to(np.asarray(chunk, 'i'), (len(faces),)))
+        self.uvs.append(np.zeros((len(faces) * 3, 2), 'f') if uv is None else uv)
+
+    def mesh(self, name):
+        points, faces = np.concatenate(self.points), np.concatenate(self.faces)
+        self.tint, self.chunk = np.concatenate(self.tints), np.concatenate(self.chunks)
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(points.tolist(), [], faces.tolist())
+        me.uv_layers.new(name='map').data.foreach_set('uv', np.concatenate(self.uvs).ravel())
+        me.polygons.foreach_set('use_smooth', [True] * len(faces))
+        for n, values in (('tint', np.repeat(self.tint, 3, 0)), ('light', np.zeros((len(faces) * 3, 3), 'f'))):
+            me.color_attributes.new(n, 'FLOAT_COLOR', 'CORNER').data.foreach_set('color', np.c_[values, np.ones(len(values))].astype('f').ravel())
+        o = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(o)
+        o.rotation_euler.x = math.pi / 2
+        return o
+
+
+class Lap:
+    """`half` is half of the width of the road and `floor` the height of the land, in meters."""
+
+    def __init__(self, folder, name, half, floor):
+        lap = json.load(open(f'{folder}/{name}-lap.json'))
+        self.folder, self.name, self.half, self.floor, self.length = folder, name, half, floor, lap['length']
+        self.pos, self.right, self.width = np.array(lap['pos']), np.array(lap['right']), {-1: np.array(lap['left']), 1: np.array(lap['rightWidth'])}
+        self.n = len(self.pos)
+        self.step = self.length / self.n
+        self.ground, self.scenery, self.standing, self.parts = Pile(), Pile(), {}, {}
+
+    def around(self, x, z):
+        """Meters to the nearest edge of the track, negative inside it, and where along the lap that is."""
+        dx, dz = x - self.pos[:, 0], z - self.pos[:, 2]
+        side = np.where(dx * self.right[:, 0] + dz * self.right[:, 2] < 0, self.width[-1], self.width[1])
+        gap = np.hypot(dx, dz) - side
+        i = int(gap.argmin())
+        return gap[i], i
+
+    # ---------- Ground ----------
+    def grid(self, rows, colors, chunks):
+        """Rows of points, given as an array (rows, columns, 3). colors(row, column) paints each square."""
+        n, m, _ = rows.shape
+        i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing='ij')
+        a = (i * m + j).ravel()
+        faces = np.stack([np.c_[a, a + 1, a + m + 1], np.c_[a, a + m + 1, a + m]], 1).reshape(-1, 3)
+        tint = np.repeat(np.array([colors(r, c) for r, c in zip(i.ravel(), j.ravel())]), 2, 0)
+        self.ground.add(rows.reshape(-1, 3), faces, tint, np.repeat(np.array([chunks(r) for r in i.ravel()]), 2))
+
+    def ribbon(self, offsets, colors, first=0, last=None):
+        """offsets: a list of (meters to the right for each point of the lap, height, whether it is a height in the world instead of above the road)."""
+        N = self.n
+        ids = np.arange(first, (N if last is None else last) + 1) % N
+        rows = np.zeros((len(ids), len(offsets), 3))
+        for c, (d, y, world) in enumerate(offsets):
+            rows[:, c] = self.pos[ids] + self.right[ids] * np.broadcast_to(d, N)[ids][:, None]
+            if world:
+                rows[:, c, 1] = np.broadcast_to(y, N)[ids]
+            else:
+                rows[:, c, 1] += np.broadcast_to(y, N)[ids]
+        self.grid(rows, lambda r, c: colors((r + first) % N, c), lambda r: ((r + first) % N) // CHUNK)
+
+    def spot(self, s, d, up=0.04):
+        """A place of the road, in meters along the lap and to the right."""
+        f = s / self.step % self.n
+        i, j, k = int(f), (int(f) + 1) % self.n, f % 1
+        return (self.pos[i] * (1 - k) + self.pos[j] * k) + (self.right[i] * (1 - k) + self.right[j] * k) * d + [0, up, 0]
+
+    def start(self, light, dark):
+        """The checkered line and the places of src/race/grid.js: a line across the nose and a short one along each side, open at the back."""
+        house, light, dark = self.half / 5, C(light), C(dark)
+        for x in range(10):
+            for y in range(2):
+                self.ribbon([(x * house - self.half, 0.035, False), ((x + 1) * house - self.half, 0.035, False)], lambda r, c, x=x, y=y: light if (x + y) % 2 else dark, y * 2, y * 2 + 2)
+
+        def paint_slot(s0, s1, d0, d1):
+            self.ground.add([self.spot(s0, d0), self.spot(s0, d1), self.spot(s1, d1), self.spot(s1, d0)], [(0, 1, 2), (0, 2, 3)], light, 0 if s0 > 0 else (self.n - 1) // CHUNK)
+        for id_ in range(10):
+            front, center, line = -6 - id_ * 4 + 3, (1 if id_ % 2 else -1) * self.half * 0.35, 0.28
+            left, right = center - 2.3, center + 2.3
+            paint_slot(front - line, front, left, right)
+            paint_slot(front - 2.4, front - line, left, left + line)
+            paint_slot(front - 2.4, front - line, right - line, right)
+
+    def land(self, color, rough, reach=340, cell=3.2):
+        """The land around the track, in small squares so that shadows have a shape. color(x, z) paints it and rough(x, z) raises it."""
+        line = np.arange(-reach, reach + 1, cell)
+        where, spots, cells = {}, [], []
+        gaps = np.array([[self.around(x, z)[0] for x in line] for z in line])
+        for a, z in enumerate(line):
+            for b, x in enumerate(line):
+                where[a, b] = len(spots)
+                spots.append((x, self.floor + rough(x, z) * smoothstep(0, 12, gaps[a, b]), z))
+        for a in range(len(line) - 1):
+            for b in range(len(line) - 1):
+                if gaps[a:a + 2, b:b + 2].min() > -5:
+                    i, j, k, l = where[a, b], where[a, b + 1], where[a + 1, b + 1], where[a + 1, b]
+                    cells += [(i, k, j), (i, l, k)]
+        cells = np.array(cells)
+        middle = np.array(spots)[cells].mean(1)
+        self.ground.add(spots, cells, np.array([color(x, z) for x, _, z in middle]), sector(middle[:, 0], middle[:, 2]))
+        rim = [(math.cos(a) * r, self.floor - 0.3, math.sin(a) * r) for r in (reach - 10, 900) for a in (2 * math.pi * k / 48 for k in range(48))]
+        self.ground.add(rim, [f for k in range(48) for f in ((k, 48 + (k + 1) % 48, 48 + k), (k, (k + 1) % 48, 48 + (k + 1) % 48))], color(reach, 0), HORIZON)
+
+    # ---------- Scenery ----------
+    def bring(self, file):
+        """The simple version of each piece of the scenery, to cast its shade on the ground."""
+        with bpy.data.libraries.load(f'{self.folder}/{file}-far.blend') as (src, dst):
+            dst.objects = [file]
+        model = dst.objects[0]
+        me = model.data
+        P, V, OF = np.empty(len(me.vertices) * 3, 'f'), np.empty(len(me.loops), 'i'), np.empty(len(me.polygons), 'i')
+        me.vertices.foreach_get('co', P)
+        me.loops.foreach_get('vertex_index', V)
+        me.attributes['thing'].data.foreach_get('value', OF)
+        P, V = P.reshape(-1, 3), V.reshape(-1, 3)
+        for i, (name, big) in enumerate(zip(model['names'], model['big'])):
+            ids, faces = np.unique(V[OF == i], return_inverse=True)
+            self.parts[name] = ((P[ids] - [i * 40, 0, 0]) / big, faces.reshape(-1, 3))
+
+    def put(self, name, x, y, z, size=1, yaw=0, lean=(0, 0), tint=0xFFFFFF):
+        size = np.broadcast_to(size, 3)
+        if name in self.parts:
+            points, faces = self.parts[name]
+            m = np.array((Matrix.Rotation(yaw, 3, 'Y') @ Matrix.Rotation(lean[0], 3, 'X') @ Matrix.Rotation(lean[1], 3, 'Z')))
+            self.scenery.add((points * size) @ m.T + [x, y, z], faces, C(tint), 0)
+        self.standing.setdefault(name, []).append([round(float(v), 3) for v in (x, y, z, *size, yaw % (2 * math.pi), *lean)] + [tint])
+
+    def gate(self, post, brick, light, dark):
+        """Two posts and a checkered banner over the line."""
+        i = 2
+        wide = min(self.width[-1][i], self.width[1][i]) - 1.8
+        t = self.pos[i + 1] - self.pos[i - 1]
+        yaw = math.atan2(t[0], t[2])
+        spin = np.array(Matrix.Rotation(yaw, 3, 'Y'))
+        for s in (-1, 1):
+            self.put(post, *(np.array([s * wide, 0, 0]) @ spin.T + self.pos[i]), yaw=yaw)
+        cell = (wide * 2 + 1.7) / 14
+        for k in range(28):
+            self.put(brick, *(np.array([(k % 14 - 6.5) * cell, 11.6 + (k // 14) * 1.3, 0]) @ spin.T + self.pos[i]), (cell / 3.7, 1, 1), yaw, tint=light if (k % 14 + k // 14) % 2 else dark)
+
+    # ---------- Light ----------
+    def finish(self, places, sky, strength, sun_color, energy, upright=False):
+        """Works out the light and writes the pieces and the places. `upright` lays the grain on the walls too, instead of only from above."""
+        json.dump(self.standing, open(f'{self.folder}/{places}.json', 'w'), separators=(',', ':'))
+        A, B = self.scenery.mesh('scenery lap'), self.ground.mesh('ground lap')
+        say('placed', len(A.data.polygons), len(B.data.polygons), 'triangles')
+        s = bpy.context.scene
+        for o in list(s.collection.objects):
+            if o not in (A, B):
+                s.collection.objects.unlink(o)
+        clay = bpy.data.materials.new('clay')
+        clay.use_nodes = True
+        b = clay.node_tree.nodes['Principled BSDF']
+        b.inputs['Roughness'].default_value, b.inputs['Specular IOR Level'].default_value = 1, 0
+        colors = clay.node_tree.nodes.new('ShaderNodeVertexColor')
+        colors.layer_name = 'tint'
+        clay.node_tree.links.new(colors.outputs[0], b.inputs[0])
+        for o in (A, B):
+            o.data.materials.append(clay)
+            o.data.color_attributes.active_color = o.data.color_attributes['light']
+            o.data.color_attributes.render_color_index = 1
+        world = s.world = bpy.data.worlds.new('sky')
+        world.use_nodes = True
+        world.node_tree.nodes['Background'].inputs[0].default_value = (*sky, 1)
+        world.node_tree.nodes['Background'].inputs[1].default_value = strength
+        sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
+        sun.data.energy, sun.data.angle, sun.data.color = energy, math.radians(3), sun_color
+        shine_from(sun, sun_of(self.name)[1])
+        s.collection.objects.link(sun)
+        s.render.engine, s.cycles.samples, s.cycles.max_bounces, s.cycles.diffuse_bounces = 'CYCLES', 64, 2, 2
+        s.cycles.device = 'CPU'
+        bake = s.render.bake
+        bake.target, bake.use_pass_direct, bake.use_pass_indirect, bake.use_pass_color = 'VERTEX_COLORS', True, True, False
+        o, pile = B, self.ground
+        active(o)
+        bpy.ops.object.bake(type='DIFFUSE')
+        light = np.empty(len(o.data.loops) * 4, 'f')
+        o.data.color_attributes['light'].data.foreach_get('color', light)
+        light, ids = light.reshape(-1, 4)[:, :3], np.empty(len(o.data.loops), 'i')
+        o.data.loops.foreach_get('vertex_index', ids)
+        # Corners that share a point receive the same light, which also clears the noise.
+        total, times = np.zeros((len(o.data.vertices), 3)), np.bincount(ids, minlength=len(o.data.vertices))[:, None]
+        for c in range(3):
+            total[:, c] = np.bincount(ids, light[:, c], len(o.data.vertices))
+        light = (total / np.maximum(times, 1))[ids]
+        # The far floor starts under the near one, in the dark, so it takes the usual light of open ground.
+        light[np.repeat(pile.chunk == HORIZON, 3)] = np.median(light[np.repeat(pile.chunk >= 100, 3)], 0)
+        say(o.name, 'light from', light.min(0).round(2), 'to', light.max(0).round(2), 'usual', np.median(light, 0).round(2))
+        final = np.clip(light * np.repeat(pile.tint, 3, 0) / 2, 0, 1)  # Halved, so that strong light fits. The game doubles it.
+        o.data.color_attributes['light'].data.foreach_set('color', np.c_[final, np.ones(len(final))].astype('f').ravel())
+
+        # ---------- Pieces ----------
+        pieces = []
+        o.data.color_attributes.remove(o.data.color_attributes['tint'])
+        o.data.materials.clear()
+        points, faces = np.concatenate(pile.points), np.concatenate(pile.faces)
+        # The grain of the ground follows the world, in meters.
+        flat = points[faces.ravel()]
+        uv = flat[:, [0, 2]].copy()
+        if upright:
+            a, b, c = flat[::3], flat[1::3], flat[2::3]
+            way = np.cross(b - a, c - a)
+            way = np.repeat(np.abs(way) / np.maximum(1e-9, np.linalg.norm(way, axis=1, keepdims=True)), 3, 0)
+            for axis, other in ((0, 2), (2, 0)):
+                wall = (way[:, 1] < 0.6) & (way[:, axis] >= way[:, other])
+                uv[wall] = flat[wall][:, [other, 1]]
+        o.data.uv_layers[0].data.foreach_set('uv', (uv / 7).astype('f').ravel())
+        slot = {c: k for k, c in enumerate(sorted(set(pile.chunk)))}
+        for c in slot:
+            o.data.materials.append(bpy.data.materials.new(f'ground-{c}'))
+        o.data.polygons.foreach_set('material_index', [slot[c] for c in pile.chunk])
+        active(o)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.separate(type='MATERIAL')
+        bpy.ops.object.mode_set(mode='OBJECT')
+        for q in bpy.context.selected_objects:
+            q.name = q.data.materials[q.data.polygons[0].material_index].name
+            q.data.materials.clear()
+            q.data.color_attributes.active_color_index = 0
+            pieces.append(q)
+        bpy.ops.object.select_all(action='DESELECT')
+        for q in pieces:
+            q.select_set(True)
+        bpy.ops.object.transform_apply(rotation=True)
+        bpy.ops.export_scene.gltf(filepath=f'{self.folder}/{self.name}-lap.glb', export_format='GLB', export_draco_mesh_compression_enable=True, export_draco_position_quantization=17, export_draco_texcoord_quantization=14, use_selection=True, export_materials='NONE', export_normals=False, export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True, export_animations=False)
+        bpy.ops.wm.save_as_mainfile(filepath=f'{self.folder}/{self.name}-lap.blend')
+        say('done', len(pieces), 'pieces', os.path.getsize(f'{self.folder}/{self.name}-lap.glb') // 1024, 'KB')

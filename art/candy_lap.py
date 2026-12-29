@@ -1,90 +1,19 @@
-"""The ground of the candy lap with its light already worked out, in pieces that a game can skip when they are out of view, and the
-places of the sweets, which the game draws one by one (src/world/sweets.js).
+"""The ground of the candy lap with its light already worked out, and the places of the sweets, which the game draws one by one
+(src/world/things.js).
 blender -b -P art/candy_lap.py -- folder"""
-import sys, os, json, time
+import sys, os
 sys.path.append(os.path.dirname(__file__))
-from toolbox import *
-import numpy as np
+from lap import *
 
-began = time.time()
-say = lambda *w: print(f'[{time.time() - began:.0f}s]', *w, flush=True)
 folder = sys.argv[sys.argv.index('--') + 1]
-lap = json.load(open(f'{folder}/candy-lap.json'))
-POS, RIGHT = np.array(lap['pos']), np.array(lap['right'])
-WIDTH = {-1: np.array(lap['left']), 1: np.array(lap['rightWidth'])}
-N, STEP, FLOOR, HALF, CHUNK = len(POS), lap['length'] / len(POS), -5.0, 19.0, 50
 HAPPY = [0xFF4F7B, 0xFFC22E, 0x35C4FF, 0x9B6BFF, 0x4FD47A, 0xFF8A3C]
 luck = random.Random(23)
-
-
-def around(x, z):
-    """Meters to the nearest edge of the track, negative inside it, and where along the lap that is."""
-    dx, dz = x - POS[:, 0], z - POS[:, 2]
-    side = np.where(dx * RIGHT[:, 0] + dz * RIGHT[:, 2] < 0, WIDTH[-1], WIDTH[1])
-    gap = np.hypot(dx, dz) - side
-    i = int(gap.argmin())
-    return gap[i], i
-
-
-# ---------- Two big shapes with plain colors: the ground, and the sweets that shade it ----------
-class Pile:
-    def __init__(self):
-        self.points, self.faces, self.tints, self.uvs, self.chunks, self.count = [], [], [], [], [], 0
-
-    def add(self, points, faces, tint, chunk, uv=None):
-        """tint: one color per face, or a single one. uv: one pair per corner."""
-        points, faces = np.asarray(points, 'f'), np.asarray(faces, 'i')
-        self.points.append(points)
-        self.faces.append(faces + self.count)
-        self.count += len(points)
-        self.tints.append(np.broadcast_to(np.asarray(tint, 'f'), (len(faces), 3)))
-        self.chunks.append(np.broadcast_to(np.asarray(chunk, 'i'), (len(faces),)))
-        self.uvs.append(np.zeros((len(faces) * 3, 2), 'f') if uv is None else uv)
-
-    def mesh(self, name):
-        points, faces = np.concatenate(self.points), np.concatenate(self.faces)
-        self.tint, self.chunk = np.concatenate(self.tints), np.concatenate(self.chunks)
-        me = bpy.data.meshes.new(name)
-        me.from_pydata(points.tolist(), [], faces.tolist())
-        me.uv_layers.new(name='map').data.foreach_set('uv', np.concatenate(self.uvs).ravel())
-        me.polygons.foreach_set('use_smooth', [True] * len(faces))
-        for n, values in (('tint', np.repeat(self.tint, 3, 0)), ('light', np.zeros((len(faces) * 3, 3), 'f'))):
-            me.color_attributes.new(n, 'FLOAT_COLOR', 'CORNER').data.foreach_set('color', np.c_[values, np.ones(len(values))].astype('f').ravel())
-        o = bpy.data.objects.new(name, me)
-        bpy.context.scene.collection.objects.link(o)
-        o.rotation_euler.x = math.pi / 2
-        return o
-
-
-sweets, ground = Pile(), Pile()
-C = lambda c: np.array(linear(c))
-
-
-def grid(rows, colors, chunks):
-    """Rows of points, given as an array (rows, columns, 3). colors(row, column) paints each square."""
-    n, m, _ = rows.shape
-    i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing='ij')
-    a = (i * m + j).ravel()
-    faces = np.stack([np.c_[a, a + 1, a + m + 1], np.c_[a, a + m + 1, a + m]], 1).reshape(-1, 3)
-    tint = np.repeat(np.array([colors(r, c) for r, c in zip(i.ravel(), j.ravel())]), 2, 0)
-    ground.add(rows.reshape(-1, 3), faces, tint, np.repeat(np.array([chunks(r) for r in i.ravel()]), 2))
+lap = Lap(folder, 'candy', 19.0, -5.0)
+POS, RIGHT, WIDTH, N, STEP, FLOOR, HALF = lap.pos, lap.right, lap.width, lap.n, lap.step, lap.floor, lap.half
+around, ribbon, ground, put = lap.around, lap.ribbon, lap.ground, lap.put
 
 
 # ---------- Road ----------
-def ribbon(offsets, colors, first=0, last=N):
-    """offsets: a list of (meters to the right for each point of the lap, height above the road or a world height)."""
-    ids = np.arange(first, last + 1) % N
-    rows = np.zeros((len(ids), len(offsets), 3))
-    for c, (d, y, world) in enumerate(offsets):
-        d = np.broadcast_to(d, N)[ids]
-        rows[:, c] = POS[ids] + RIGHT[ids] * d[:, None]
-        if world:
-            rows[:, c, 1] = np.broadcast_to(y, N)[ids]
-        else:
-            rows[:, c, 1] += np.broadcast_to(y, N)[ids]
-    grid(rows, lambda r, c: colors((r + first) % N, c), lambda r: ((r + first) % N) // CHUNK)
-
-
 ROAD, LAWN, CURB = [C(0x9C6242), C(0xA76B48)], [C(0xFFA6CC), C(0xFFB3D4)], [C(0xF0325A), C(0xFFFFFF)]
 ribbon([(d, 0, False) for d in np.linspace(-HALF, HALF, 20)], lambda r, c: ROAD[(r >> 3) % 2])
 steps = np.arange(N)
@@ -100,51 +29,11 @@ for s in (-1, 1):
 dash = [k for k in range(8, N) if k % 8 == 0 and k < N - 6]
 for k in dash:
     ribbon([(-0.24, 0.03, False), (0.24, 0.03, False)], lambda r, c: C(0xFFF3DC), k, k + 4)
-house = HALF / 5
-for x in range(10):
-    for y in range(2):
-        ribbon([(x * house - HALF, 0.035, False), ((x + 1) * house - HALF, 0.035, False)], lambda r, c, x=x, y=y: C(0xFFFAF0 if (x + y) % 2 else 0x4A2A1C), y * 2, y * 2 + 2)
-
-
-def paint_slot(s0, s1, d0, d1):
-    """A painted rectangle between two places of the lap, in meters."""
-    def spot(s, d):
-        f = s / STEP % N
-        i, j, k = int(f), (int(f) + 1) % N, f % 1
-        return (POS[i] * (1 - k) + POS[j] * k) + (RIGHT[i] * (1 - k) + RIGHT[j] * k) * d + [0, 0.04, 0]
-    ground.add([spot(s0, d0), spot(s0, d1), spot(s1, d1), spot(s1, d0)], [(0, 1, 2), (0, 2, 3)], C(0xFFFAF0), 0 if s0 > 0 else (N - 1) // CHUNK)
-
-
-# The places of src/race/grid.js: a line across the nose and a short one along each side, open at the back.
-for id_ in range(10):
-    front, center, line_ = -6 - id_ * 4 + 3, (1 if id_ % 2 else -1) * HALF * 0.35, 0.28
-    left, right_ = center - 2.3, center + 2.3
-    paint_slot(front - line_, front, left, right_)
-    paint_slot(front - 2.4, front - line_, left, left + line_)
-    paint_slot(front - 2.4, front - line_, right_ - line_, right_)
+lap.start(0xFFFAF0, 0x4A2A1C)
 say('road', ground.count)
 
-# ---------- The pink floor, finer near the track so that shadows have a shape ----------
-CELL, REACH = 3.2, 340
-line = np.arange(-REACH, REACH + 1, CELL)
-where = {}
-spots, cells = [], []
-gaps = np.array([[around(x, z)[0] for x in line] for z in line])
-for a, z in enumerate(line):
-    for b, x in enumerate(line):
-        where[a, b] = len(spots)
-        spots.append((x, FLOOR + 0.22 * noise.noise(Vector((x * 0.045, z * 0.045, 0))) * smoothstep(0, 12, gaps[a, b]), z))
-for a in range(len(line) - 1):
-    for b in range(len(line) - 1):
-        if gaps[a:a + 2, b:b + 2].min() > -5:
-            i, j, k, l = where[a, b], where[a, b + 1], where[a + 1, b + 1], where[a + 1, b]
-            cells += [(i, k, j), (i, l, k)]
-cells = np.array(cells)
-middle = np.array(spots)[cells].mean(1)
-sector = 100 + ((np.arctan2(middle[:, 2], middle[:, 0]) / math.pi + 1) * 5.999).astype(int)
-ground.add(spots, cells, C(0xFFC3DC), sector)
-rim = [(math.cos(a) * r, FLOOR - 0.3, math.sin(a) * r) for r in (330, 900) for a in (2 * math.pi * k / 48 for k in range(48))]
-ground.add(rim, [f for k in range(48) for f in ((k, 48 + (k + 1) % 48, 48 + k), (k, (k + 1) % 48, 48 + (k + 1) % 48))], C(0xFFC3DC), 112)
+# ---------- The pink floor ----------
+lap.land(lambda x, z: C(0xFFC3DC), lambda x, z: 0.22 * noise.noise(Vector((x * 0.045, z * 0.045, 0))))
 
 
 def off_track(count, clearance, area=320):
@@ -176,37 +65,8 @@ for n, (x, z, i) in enumerate(off_track(26, 24)):  # Chocolate and icing lakes w
     ground.add(pts, f, kind, 100 + int((math.atan2(z, x) / math.pi + 1) * 5.999))
 
 # ---------- Sweets ----------
-with bpy.data.libraries.load(f'{folder}/sweets-far.blend') as (src, dst):
-    dst.objects = ['sweets']
-model = dst.objects[0]
-me = model.data
-P, V = np.empty(len(me.vertices) * 3, 'f'), np.empty(len(me.loops), 'i')
-me.vertices.foreach_get('co', P)
-me.loops.foreach_get('vertex_index', V)
-P, V = P.reshape(-1, 3), V.reshape(-1, 3)
-U = np.empty(len(me.loops) * 2, 'f')
-me.uv_layers[0].data.foreach_get('uv', U)
-U = U.reshape(-1, 3, 2)
-OF = np.empty(len(me.polygons), 'i')
-me.attributes['sweet'].data.foreach_get('value', OF)
-parts = {}
-for i, (name, big) in enumerate(zip(model['names'], model['big'])):
-    f = OF == i
-    ids, faces = np.unique(V[f], return_inverse=True)
-    parts[name] = ((P[ids] - [i * 40, 0, 0]) / big, faces.reshape(-1, 3), U[f].reshape(-1, 2))
-
-
-standing = {}
-
-
-def put(name, x, y, z, size=1, yaw=0, lean=(0, 0), tint=0xFFFFFF):
-    points, faces, _ = parts[name]
-    m = np.array((Matrix.Rotation(yaw, 3, 'Y') @ Matrix.Rotation(lean[0], 3, 'X') @ Matrix.Rotation(lean[1], 3, 'Z')))
-    size = np.broadcast_to(size, 3)
-    sweets.add((points * size) @ m.T + [x, y, z], faces, C(tint), 0)
-    standing.setdefault(name, []).append([round(float(v), 3) for v in (x, y, z, *size, yaw % (2 * math.pi), *lean)] + [tint])
-
-
+lap.bring('sweets')
+parts = lap.parts
 for s in (-1, 1):  # The wall of small candies, with a gap between them.
     wall = POS + RIGHT * ((WIDTH[s] - 0.3) * s)[:, None]
     along = np.r_[0, np.cumsum(np.linalg.norm(np.roll(wall, -1, 0) - wall, axis=1))]
@@ -224,7 +84,7 @@ APART = 7.5  # Meters between two large sweets of the usual size, so that none g
 KINDS = ['lollipop', 'chocolate', 'wrapped', 'cane', 'donut', 'lollipop', 'iceCream', 'chocolate', 'cotton', 'wrapped', 'lollipop', 'cupcake']
 HOW_MANY = {k: len([n for n in parts if n.startswith(k)]) for k in set(KINDS)}
 used, places = {k: 0 for k in HOW_MANY}, []
-for n in range(int(lap['length'] / 13)):
+for n in range(int(lap.length / 13)):
     for side in (-1, 1):
         i = int(((6 + n * 13 + luck.uniform(-4, 4)) / STEP) % N)
         d = WIDTH[side][i] + luck.uniform(7, 17)
@@ -243,7 +103,7 @@ for n, (x, z, i, yaw, size) in enumerate(places):
         continue
     kept.append((x, z, size))
     put(f'{kind}{used[kind] % HOW_MANY[kind]}', x, FLOOR - (0.3 if kind == 'chocolate' else 0), z, size, yaw, lean)
-for n in range(int(lap['length'] / 6)):
+for n in range(int(lap.length / 6)):
     for side in (-1, 1):
         i = luck.randrange(N)
         d = WIDTH[side][i] + luck.uniform(4, 24)
@@ -251,97 +111,6 @@ for n in range(int(lap['length'] / 6)):
         if around(x, z)[0] > 3.5:
             put('pebble0', x, FLOOR + 0.3, z, luck.uniform(0.5, 1.1), n, tint=HAPPY[n % 6])
 
-# ---------- Start gate: two canes and a checkered banner ----------
-i = 2
-wide = min(WIDTH[-1][i], WIDTH[1][i]) - 1.8
-t = POS[i + 1] - POS[i - 1]
-yaw = math.atan2(t[0], t[2])
-spin = np.array(Matrix.Rotation(yaw, 3, 'Y'))
-
-
-for s in (-1, 1):
-    x, y, z = np.array([s * wide, 0, 0]) @ spin.T + POS[i]
-    put('post0', x, y, z, yaw=yaw)
-cell = (wide * 2 + 1.7) / 14
-for k in range(28):
-    x, y, z = np.array([(k % 14 - 6.5) * cell, 11.6 + (k // 14) * 1.3, 0]) @ spin.T + POS[i]
-    put('brick0', x, y, z, (cell / 3.7, 1, 1), yaw, tint=0xFFFAF0 if (k % 14 + k // 14) % 2 else 0xF0325A)
-json.dump(standing, open(f'{folder}/candy-sweets.json', 'w'), separators=(',', ':'))
-
-A, B = sweets.mesh('sweets lap'), ground.mesh('ground lap')
-say('placed', len(A.data.polygons), len(B.data.polygons), 'triangles', len(kept), 'of', len(places), 'sweets')
-
-# ---------- Light ----------
-s = bpy.context.scene
-for o in list(s.collection.objects):
-    if o not in (A, B):
-        s.collection.objects.unlink(o)
-clay = bpy.data.materials.new('clay')
-clay.use_nodes = True
-b = clay.node_tree.nodes['Principled BSDF']
-b.inputs['Roughness'].default_value, b.inputs['Specular IOR Level'].default_value = 1, 0
-colors = clay.node_tree.nodes.new('ShaderNodeVertexColor')
-colors.layer_name = 'tint'
-clay.node_tree.links.new(colors.outputs[0], b.inputs[0])
-for o in (A, B):
-    o.data.materials.append(clay)
-    o.data.color_attributes.active_color = o.data.color_attributes['light']
-    o.data.color_attributes.render_color_index = 1
-world = s.world = bpy.data.worlds.new('sky')
-world.use_nodes = True
-world.node_tree.nodes['Background'].inputs[0].default_value = (0.86, 0.84, 1.0, 1)
-world.node_tree.nodes['Background'].inputs[1].default_value = 0.62
-sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
-sun.data.energy, sun.data.angle, sun.data.color = 2.5, math.radians(3), (1, 0.93, 0.8)
-shine_from(sun, sun_of('candy')[1])
-s.collection.objects.link(sun)
-s.render.engine, s.cycles.samples, s.cycles.max_bounces, s.cycles.diffuse_bounces = 'CYCLES', 64, 2, 2
-s.cycles.device = 'CPU'
-bake = s.render.bake
-bake.target, bake.use_pass_direct, bake.use_pass_indirect, bake.use_pass_color = 'VERTEX_COLORS', True, True, False
-o, pile = B, ground
-active(o)
-bpy.ops.object.bake(type='DIFFUSE')
-light = np.empty(len(o.data.loops) * 4, 'f')
-o.data.color_attributes['light'].data.foreach_get('color', light)
-light, ids = light.reshape(-1, 4)[:, :3], np.empty(len(o.data.loops), 'i')
-o.data.loops.foreach_get('vertex_index', ids)
-# Corners that share a point receive the same light, which also clears the noise.
-total, times = np.zeros((len(o.data.vertices), 3)), np.bincount(ids, minlength=len(o.data.vertices))[:, None]
-for c in range(3):
-    total[:, c] = np.bincount(ids, light[:, c], len(o.data.vertices))
-light = (total / np.maximum(times, 1))[ids]
-# The far floor starts under the near one, in the dark, so it takes the usual light of open ground.
-light[np.repeat(pile.chunk == 112, 3)] = np.median(light[np.repeat(pile.chunk >= 100, 3)], 0)
-say(o.name, 'light from', light.min(0).round(2), 'to', light.max(0).round(2), 'usual', np.median(light, 0).round(2))
-final = np.clip(light * np.repeat(pile.tint, 3, 0) / 2, 0, 1)  # Halved, so that strong light fits. The game doubles it.
-o.data.color_attributes['light'].data.foreach_set('color', np.c_[final, np.ones(len(final))].astype('f').ravel())
-
-# ---------- Pieces ----------
-pieces = []
-o.data.color_attributes.remove(o.data.color_attributes['tint'])
-o.data.materials.clear()
-points, faces = np.concatenate(pile.points), np.concatenate(pile.faces)
-# The grain of the ground follows the world, in meters.
-flat = points[faces.ravel()]
-o.data.uv_layers[0].data.foreach_set('uv', (flat[:, [0, 2]] / 7).astype('f').ravel())
-slot = {c: k for k, c in enumerate(sorted(set(pile.chunk)))}
-for c in slot:
-    o.data.materials.append(bpy.data.materials.new(f'ground-{c}'))
-o.data.polygons.foreach_set('material_index', [slot[c] for c in pile.chunk])
-active(o)
-bpy.ops.object.mode_set(mode='EDIT')
-bpy.ops.mesh.separate(type='MATERIAL')
-bpy.ops.object.mode_set(mode='OBJECT')
-for q in bpy.context.selected_objects:
-    q.name = q.data.materials[q.data.polygons[0].material_index].name
-    q.data.materials.clear()
-    q.data.color_attributes.active_color_index = 0
-    pieces.append(q)
-bpy.ops.object.select_all(action='DESELECT')
-for q in pieces:
-    q.select_set(True)
-bpy.ops.object.transform_apply(rotation=True)
-bpy.ops.export_scene.gltf(filepath=f'{folder}/candy-lap.glb', export_format='GLB', export_draco_mesh_compression_enable=True, export_draco_position_quantization=17, export_draco_texcoord_quantization=14, use_selection=True, export_materials='NONE', export_normals=False, export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True, export_animations=False)
-bpy.ops.wm.save_as_mainfile(filepath=f'{folder}/candy-lap.blend')
-say('done', len(pieces), 'pieces', os.path.getsize(f'{folder}/candy-lap.glb') // 1024, 'KB')
+lap.gate('post0', 'brick0', 0xFFFAF0, 0xF0325A)
+say(len(kept), 'of', len(places), 'sweets')
+lap.finish('candy-sweets', (0.86, 0.84, 1.0), 0.62, (1, 0.93, 0.8), 2.5)

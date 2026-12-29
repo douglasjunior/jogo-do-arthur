@@ -1,0 +1,212 @@
+// The life of the outpost of the stars track: squads trading fire, the chase overhead, the guns, the great ship and the smoke.
+// Every pose comes straight from the clock of the race, which may stop, jump or start again.
+import * as pc from 'playcanvas';
+import * as THREE from 'three';
+import { app, device } from '../draw/screen.js';
+import { ball, toy } from '../draw/materials.js';
+
+const FORWARD = new THREE.Vector3(0, 0, 1), UP = new THREE.Vector3(0, 1, 0), { clamp, smoothstep } = THREE.MathUtils;
+const o = new THREE.Object3D(), pose = () => { o.updateMatrix(); return o.matrix; };
+o.rotation.order = 'YXZ';
+const BRIGHT = { blendType: pc.BLEND_ADDITIVEALPHA, depthWrite: false };
+const fraction = (v) => v - Math.floor(v);
+const chance = (n) => fraction(Math.sin(n * 12.9898) * 43758.5453); // From 0 to 1, always the same for the same number.
+
+// ---------- Squads ----------
+const STAGE = 1.8; // The soldiers tower over the karts so that the fight can be seen from the road.
+const SQUADS = [{ name: 'soldier0', side: -1, beam: 0xff4a2a }, { name: 'soldier1', side: 1, beam: 0x49ff9c }];
+// Where each soldier stands: meters from the middle toward its own side, depth, and whether it kneels.
+const POSTS = [[6.8, -2.3, 0], [8.6, -1, 1], [7, 0.6, 0], [8.8, 2.2, 0], [10.2, -0.2, 0]];
+const COVER = 5.2, CYCLE = 2.7, BOLT_TIME = 0.32, SHOTS = [0.2, 0.36, 0.52], MUZZLE = { x: 0.06, y: 1.13, z: 1.15 };
+
+// The squads fire along their own ledge, never toward the track.
+function createSquads(things, ledges) {
+  const stages = ledges.map(([x, y, z, yaw]) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), new THREE.Vector3().setScalar(STAGE)));
+  const soldiers = SQUADS.flatMap(({ name, side, beam }, n) => {
+    const bodies = things.actors(name, stages.length * POSTS.length), bolts = things.actors('bolt', bodies.length * SHOTS.length, { tint: beam }), hits = things.actors('spark', bodies.length * SHOTS.length, { look: BRIGHT });
+    return stages.flatMap((stage, k) => POSTS.map(([x, z, kneels], i) => {
+      const slot = k * POSTS.length + i, seed = slot * 3 + n * 101, mine = (list) => list.slice(slot * SHOTS.length, (slot + 1) * SHOTS.length);
+      return { stage, side, x: side * x, z, kneels, body: bodies[slot], bolts: mine(bolts), hits: mine(hits), phase: fraction(i * 0.41 + n * 0.23 + k * 0.17), size: 1.7 + chance(seed + 1) * 0.15, aim: chance(seed + 2) * 4.4 - 2.2, high: 0.6 + chance(seed + 3) * 0.6 };
+    }));
+  });
+  const from = new THREE.Vector3(), to = new THREE.Vector3(), way = new THREE.Vector3(), world = new THREE.Matrix4();
+  const on = (stage) => world.multiplyMatrices(stage, pose());
+  return (time) => {
+    for (const g of soldiers) {
+      const u = fraction(time / CYCLE + g.phase), up = smoothstep(u, 0, 0.13) * (1 - smoothstep(u, 0.72, 0.84)); // Up to fire, then down behind the cover.
+      const turn = Math.atan2(-g.side * COVER - g.x, g.aim - g.z * 0.65), low = (1 - up) * 1.1 + g.kneels * 0.5;
+      o.position.set(g.x, -low, g.z);
+      o.rotation.set((1 - up) * 0.35, turn, 0);
+      o.scale.setScalar(g.size);
+      g.body(on(g.stage));
+      SHOTS.forEach((leaves, n) => {
+        const shot = ((u - leaves) * CYCLE) / BOLT_TIME, since = (shot - 1) * BOLT_TIME, flies = shot >= 0 && shot <= 1, bursts = since >= 0 && since < 0.18;
+        if (!flies) g.bolts[n](null);
+        if (!bursts) g.hits[n](null);
+        if (!flies && !bursts) return;
+        // From the muzzle to a point on the cover of the other squad.
+        from.set(MUZZLE.x, MUZZLE.y * g.size - low, MUZZLE.z).applyAxisAngle(UP, turn).add(o.position.set(g.x, 0, g.z));
+        to.set(-g.side * (COVER - 0.5), g.high, g.z * 0.35 + g.aim * (1 - n * 0.7));
+        if (flies) {
+          const long = 2.2, far = way.subVectors(to, from).length();
+          o.quaternion.setFromUnitVectors(FORWARD, way.normalize());
+          o.position.copy(from).addScaledVector(way, long / 2 + (far - long) * shot);
+          o.scale.set(0.16, 0.16, long);
+          g.bolts[n](on(g.stage));
+        } else {
+          o.position.copy(to);
+          o.rotation.set(0, 0, 0);
+          o.scale.setScalar(Math.sin((since / 0.18) * Math.PI) * 0.3);
+          g.hits[n](on(g.stage));
+        }
+      });
+    }
+  };
+}
+
+// ---------- The chase overhead ----------
+// Each pair is a craft and the one that follows it on the same path, a moment behind.
+const PAIRS = [
+  { x: 40, z: -60, wide: 130, long: 90, high: 36, rise: 9, speed: 0.31, phase: 0, prey: 0 },
+  { x: -30, z: 60, wide: 100, long: 150, high: 50, rise: 11, speed: -0.25, phase: 2.2, prey: 1 },
+  { x: 0, z: -20, wide: 160, long: 130, high: 64, rise: 8, speed: 0.22, phase: 4.1, prey: 0 },
+];
+const DELAY = 1.15, BOLT_EVERY = 1.9, BOLT_SPEED = 150, BURST = 3, FLASHES = 4;
+function route(pair, time, out) {
+  const a = time * pair.speed + pair.phase;
+  return out.set(pair.x + Math.cos(a) * pair.wide + Math.sin(a * 2.3) * 25, pair.high + Math.sin(a * 1.7) * pair.rise, pair.z + Math.sin(a) * pair.long + Math.sin(a * 3.1) * 18);
+}
+function createChase(things) {
+  const sky = { fog: false }, craft = [0, 1].map((side) => things.actors(`raider${side}`, PAIRS.length, sky));
+  const bolts = PAIRS.map(({ prey }) => things.actors('bolt', BURST, { ...sky, tint: prey ? 0xff5a32 : 0x56ff9e })), flashes = things.actors('spark', FLASHES, { ...sky, look: BRIGHT });
+  const here = new THREE.Vector3(), next = new THREE.Vector3(), before = new THREE.Vector3(), aim = new THREE.Vector3();
+  const fly = (move, pair, time) => {
+    route(pair, time, here); route(pair, time + 0.12, next); route(pair, time - 0.12, before);
+    const heading = Math.atan2(next.x - here.x, next.z - here.z), swing = heading - Math.atan2(here.x - before.x, here.z - before.z);
+    o.position.copy(here);
+    o.rotation.set(-Math.atan2(next.y - here.y, Math.hypot(next.x - here.x, next.z - here.z)), heading, clamp(-Math.atan2(Math.sin(swing), Math.cos(swing)) * 14, -1.1, 1.1));
+    o.scale.setScalar(2.4);
+    move(pose());
+  };
+  return (time) => {
+    PAIRS.forEach((pair, i) => {
+      fly(craft[pair.prey][i], pair, time);
+      fly(craft[1 - pair.prey][i], pair, time - DELAY);
+      // A burst of bolts, each aimed at where the other was when it left.
+      bolts[i].forEach((bolt, n) => {
+        const offset = i * 0.63 + n * 0.14, fired = Math.floor((time - offset) / BOLT_EVERY) * BOLT_EVERY + offset, age = time - fired;
+        if (age > 0.55) return bolt(null);
+        route(pair, fired - DELAY, here); route(pair, fired + 0.1, aim);
+        aim.sub(here).normalize();
+        o.position.copy(here).addScaledVector(aim, 10 + age * BOLT_SPEED);
+        o.quaternion.setFromUnitVectors(FORWARD, aim);
+        o.scale.set(0.6, 0.6, 9);
+        return bolt(pose());
+      });
+    });
+    // Brief bursts far away.
+    flashes.forEach((flash, i) => {
+      const every = 2.3 + i * 0.7, round = Math.floor(time / every), age = time - round * every, luck = (k) => chance(round * 37 + i * 11 + k);
+      if (age > 0.3) return flash(null);
+      const a = luck(1) * Math.PI * 2, r = 330 + luck(2) * 90;
+      o.position.set(Math.cos(a) * r, 60 + luck(3) * 90, Math.sin(a) * r);
+      o.rotation.set(0, 0, 0);
+      o.scale.setScalar(Math.sin((age / 0.3) * Math.PI) * (3 + luck(6) * 3));
+      return flash(pose());
+    });
+  };
+}
+
+// ---------- Guns ----------
+const PITCH = 0.85;
+function createGuns(things, guns) {
+  const bolts = guns.map(() => things.actors('bolt', 2, { tint: 0xffd070, fog: false })), way = new THREE.Vector3();
+  return (time) => guns.forEach(([x, y, z, size, , , yaw], i) => bolts[i].forEach((bolt, n) => {
+    const every = 3.4 + (i % 3) * 0.8, offset = i * 1.1 + n * 0.22, age = fraction((time - offset) / every) * every;
+    if (age > 1.1) return bolt(null);
+    way.set(Math.sin(yaw) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(yaw) * Math.cos(PITCH));
+    const aside = (n ? 0.85 : -0.85) * size;
+    o.position.set(x + Math.cos(yaw) * aside, y + 3.7 * size, z - Math.sin(yaw) * aside).addScaledVector(way, 12 + age * 130);
+    o.quaternion.setFromUnitVectors(FORWARD, way);
+    o.scale.set(0.55, 0.55, 8);
+    return bolt(pose());
+  }));
+}
+
+// ---------- The great ship ----------
+const LAP_TIME = 90, SHIP_SIZE = 1.35, ORBIT = { x: 0, z: -18, wide: 190, long: 240, high: 76 };
+function createCruiser(things) {
+  const [ship] = things.actors('cruiser', 1, { fog: false }), [flame] = things.actors('flames', 1, { fog: false, look: BRIGHT }), trail = new THREE.Matrix4(), stretch = new THREE.Matrix4();
+  return (time) => {
+    const a = (time / LAP_TIME) * Math.PI * 2 + 0.6;
+    o.position.set(ORBIT.x + Math.cos(a) * ORBIT.wide, ORBIT.high + 2 * Math.sin(a * 3), ORBIT.z + Math.sin(a) * ORBIT.long);
+    o.rotation.set(0, Math.atan2(-Math.sin(a) * ORBIT.wide, Math.cos(a) * ORBIT.long), 0.07); // It leans a little into its own turn.
+    o.scale.setScalar(SHIP_SIZE);
+    ship(pose());
+    flame(trail.makeTranslation(0, 0, -47).multiply(stretch.makeScale(1, 1, 1 + 0.1 * Math.sin(time * 13))).premultiply(o.matrix));
+  };
+}
+
+// ---------- Smoke ----------
+// Chunky puffs that rise from the fires, swell and shrink away: first the color of the fire, then dark, then dusty.
+const PUFFS = 16, RISE_TIME = 11, AGES = [[0.1, 0xff8a3a], [0.24, 0x6e4a44], [0.62, 0x574c55], [1, 0x8b7470]];
+function createSmoke(columns) {
+  const most = columns.length * PUFFS, entity = new pc.Entity('smoke');
+  const groups = AGES.map(([until, color]) => {
+    const places = new Float32Array(most * 16), mi = new pc.MeshInstance(ball(0.5, 12), toy(color, 0.1));
+    const buffer = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), most, { usage: pc.BUFFER_DYNAMIC, data: places.buffer });
+    mi.setInstancing(buffer);
+    mi.cull = false;
+    return { until, places, mi, buffer, count: 0 };
+  });
+  entity.addComponent('render', { meshInstances: groups.map(({ mi }) => mi), castShadows: false, receiveShadows: false });
+  app.root.addChild(entity);
+  return {
+    move(time) {
+      for (const g of groups) g.count = 0;
+      columns.forEach(({ x, y, z, wide, tall }, c) => {
+        for (let i = 0; i < PUFFS; i++) {
+          const age = fraction(time / RISE_TIME + i / PUFFS + c * 0.37), luck = c * 17 + i, size = wide * (1.6 + age * 4.4) * (0.75 + chance(luck) * 0.5) * Math.min(1, age * 12) * Math.min(1, (1 - age) * 3);
+          const g = groups.find(({ until }) => age <= until), at = g.count++ * 16;
+          g.places.fill(0, at, at + 16);
+          g.places[at] = g.places[at + 5] = g.places[at + 10] = size;
+          g.places[at + 12] = x + age * age * 13 + (chance(luck + 0.3) - 0.5) * size * 0.7;
+          g.places[at + 13] = y + age * tall;
+          g.places[at + 14] = z + age * age * 6 + (chance(luck + 0.7) - 0.5) * size * 0.7;
+          g.places[at + 15] = 1;
+        }
+      });
+      for (const { mi, buffer, places, count } of groups) { buffer.setData(places.buffer); mi.instancingCount = count; mi.visible = count > 0; }
+    },
+    remove() { entity.destroy(); for (const { buffer } of groups) buffer.destroy(); },
+  };
+}
+
+// Puts everything in place, and returns what moves it to a moment of the clock and what takes away what is not one of the things.
+export function createBattle(things, { places: { ledge, radarDish, beacon, ...still } }) {
+  things.stand(still);
+  const beacons = things.actors('beacon', beacon.length);
+  const dishes = things.actors('radarDish', radarDish.length);
+  const smoke = createSmoke([...still.fire.map(([x, y, z, size]) => ({ x, y, z, wide: size * 1.3, tall: 34 })), ...still.wreck.map(([x, y, z]) => ({ x, y: y + 1, z, wide: 1.4, tall: 20 }))]);
+  const parts = [createSquads(things, ledge), createChase(things), createGuns(things, still.guns), createCruiser(things), smoke.move];
+  return {
+    move(time) {
+      for (const part of parts) part(time);
+      radarDish.forEach(([x, y, z, size], i) => {
+        o.position.set(x, y, z);
+        o.rotation.set(0, time * 0.7 + i * 2, 0);
+        o.scale.setScalar(size);
+        dishes[i](pose());
+      });
+      // The lamps of the landing places throb together.
+      const throb = 0.7 + 0.5 * clamp(0.5 + 2 * Math.sin(time * 2.4), 0, 1);
+      beacon.forEach(([x, y, z, size], i) => {
+        o.position.set(x, y, z);
+        o.rotation.set(0, 0, 0);
+        o.scale.setScalar(size * throb);
+        beacons[i](pose());
+      });
+    },
+    remove: smoke.remove,
+  };
+}

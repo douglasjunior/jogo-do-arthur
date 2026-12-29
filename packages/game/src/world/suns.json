@@ -1,3 +1,4 @@
 {
-  "candy": { "around": -145, "up": 12, "lightUp": 42 }
+  "candy": { "around": -145, "up": 12, "lightUp": 42 },
+  "stars": { "around": -80, "up": 9, "lightUp": 38 }
 }

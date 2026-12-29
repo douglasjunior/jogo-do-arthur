@@ -3,7 +3,7 @@ import { onLanguageChange, t } from '../i18n/i18n.js';
 import { $ } from '../util.js';
 import { TRACKS } from '../world/tracks.js';
 import { current, trackLayout } from '../world/track.js';
-import { showTrack, worldReady } from '../world/scenery.js';
+import { chosenTrack, showTrack, worldReady } from '../world/scenery.js';
 import { race } from '../race/state.js';
 import { drawTrackOutline } from './map.js';
 
@@ -29,7 +29,7 @@ function mark() {
 // A kart circles the track outline while the world builds.
 let waiting = -1;
 function showLoading() {
-  const shortfall = selected !== current && !worldReady(selected), loadingOverlay = $('tracks-loading');
+  const shortfall = !worldReady(selected), loadingOverlay = $('tracks-loading');
   loadingOverlay.classList.toggle('show', shortfall);
   if (!shortfall || waiting === selected) return;
   waiting = selected;
@@ -66,7 +66,7 @@ export function openTracks() {
   showTracksTitle();
   $('b-track-confirm').hidden = watchingTracks();
   for (const card of cards) card.disabled = watchingTracks();
-  selected = current;
+  selected = chosenTrack(); // It may still be on its way.
   mark();
   race.trackFlyover = race.clock;
   $('tracks').hidden = false;
@@ -76,7 +76,7 @@ export function openTracks() {
 export function watchTracks(id) {
   if (!watchingTracks()) {
     if (tracksOpen()) closeTracks();
-    ownTrack = current;
+    ownTrack = chosenTrack();
     openTracks();
   }
   if (id === selectedTrack()) return;
@@ -84,7 +84,7 @@ export function watchTracks(id) {
   mark();
 }
 export function closeTracks() {
-  if (watchingTracks() && ownTrack !== current) showTrack(ownTrack);
+  if (watchingTracks()) showTrack(ownTrack);
   ownTrack = wantsToRace = null;
   $('tracks').hidden = true;
   race.trackFlyover = null;

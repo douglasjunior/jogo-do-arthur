@@ -85,6 +85,15 @@ const FILES = {
   'sweets-far.ktx2': () => pack('sweets-far', 'color'),
   'candy-sky.ktx2': () => pack('candy-sky', 'smooth'),
   'candy-reflection.webp': () => copy('candy-sky', 1024, 512), // What the karts reflect.
+  'stars-lap.glb': () => packModel('stars-lap'),
+  'stars-things.json': () => readFileSync(join(folder, 'stars-things.json')),
+  'outpost-near.glb': () => packModel('outpost-near'),
+  'outpost-near.ktx2': () => pack('outpost-near', 'color'),
+  'outpost-far.glb': () => packModel('outpost-far'),
+  'outpost-far.ktx2': () => pack('outpost-far', 'color'),
+  'outpost-lamps.glb': () => packModel('outpost-lamps'),
+  'stars-sky.ktx2': () => pack('stars-sky', 'smooth'),
+  'stars-reflection.webp': () => copy('stars-sky', 1024, 512),
 };
 for (const [file, make] of Object.entries(FILES)) {
   if (only.length && !only.some((name) => file.startsWith(name))) continue;

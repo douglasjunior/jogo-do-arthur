@@ -23,6 +23,7 @@ The goal is 60 frames per second on an iPad 11 and on a mid-range phone in batte
 ## Download and memory
 
 - **Only what is chosen is downloaded, when it is chosen.** The rule is in the [project guide](../../AGENTS.md#code).
+- **Only one track stays in the memory.** The one before leaves when the new one appears, and a download is dropped when the player changes their mind.
 - **Pictures are KTX2 files, which stay compressed in the memory of the device.** A PNG or WebP is small only until it is opened.
 - **Each kind of picture has its own compression** (`KINDS` in `art/pack.mjs`). Colors take the smallest format. Relief and shine take the precise one, at a smaller size, because errors there show as stains of light. The sky takes the precise one too, because a long gradient shows steps.
 - **Shapes are compressed with Draco.** A whole kart is about 2 MB.

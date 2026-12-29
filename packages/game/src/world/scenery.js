@@ -1,16 +1,16 @@
-// The world of the track. Its light was worked out in Blender (art/candy_lap.py) and is already in the colors of its points.
+// The world of the track. Its light was worked out in Blender (art/lap.py) and is already in the colors of the ground.
+// Only one world stays in the memory: a new one downloads when someone chooses it, and the one before leaves when the new one appears.
 import * as pc from 'playcanvas';
 import { app, device, litLayers, setAir, skyLayers } from '../draw/screen.js';
 import { flat, show, textureOf } from '../draw/materials.js';
-import { loadModel, loadPicture, loadTexture } from '../draw/models.js';
 import { moveTo } from '../draw/turns.js';
 import suns from './suns.json';
 import { TRACKS } from './tracks.js';
-import { trackLayout, useTrack } from './track.js';
-import { createSweets, loadSweets } from './sweets.js';
+import { current, trackLayout, useTrack } from './track.js';
+import { createThings } from './things.js';
+import { WORLDS } from './worlds.js';
+import { race } from '../race/state.js';
 
-const LIGHT = { color: new pc.Color(1, 0.967, 0.906), sun: 3.2, sky: 1.25 };
-const AIR = { color: new pc.Color(1, 0.863, 0.926), near: 150, far: 520 };
 const SHADOW = { darkness: 0.6, size: 2048, far: 62 };
 
 // A soft grain that repeats without a seam, for the road and the ground.
@@ -46,7 +46,7 @@ function createSky(texture) {
   }
   mesh.setPositions(spots); mesh.setUvs(0, uvs); mesh.setIndices(indices); mesh.update();
   const look = flat({ emissiveMap: texture, cull: pc.CULLFACE_NONE, depthWrite: false, useFog: false });
-  return skyLayers().map((layer) => show(mesh, look, { solid: false, always: true, layers: [layer] }));
+  return { looks: [look], entities: skyLayers().map((layer) => show(mesh, look, { solid: false, always: true, layers: [layer] })) };
 }
 
 // The light comes from where the sun, or the moon, is in the sky, but from higher up, or the shadows would cross the whole road.
@@ -56,7 +56,8 @@ function sunlight({ around, lightUp: up }) {
 }
 
 // Karts shine with the sky of their track.
-function lightUp(picture) {
+let sun;
+function lightUp(picture, light, place) {
   const WIDTH = 1024, HEIGHT = 512, turned = document.createElement('canvas'), x = turned.getContext('2d');
   turned.width = WIDTH; turned.height = HEIGHT;
   // The engine goes the other way around the sky and starts at +z.
@@ -64,12 +65,17 @@ function lightUp(picture) {
   for (const shift of [-1.75, -0.75, 0.25]) x.drawImage(picture, shift * WIDTH, 0, WIDTH, HEIGHT);
   const around = new pc.Texture(device, { width: WIDTH, height: HEIGHT, format: pc.PIXELFORMAT_SRGBA8, mipmaps: false, flipY: false, projection: pc.TEXTUREPROJECTION_EQUIRECT, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_CLAMP_TO_EDGE });
   around.setSource(turned);
-  app.scene.envAtlas = pc.EnvLighting.generateAtlas(pc.EnvLighting.generateLightingSource(around));
-  app.scene.skyboxIntensity = LIGHT.sky;
-  const sun = new pc.Entity('sun'), towards = sunlight(suns.candy);
-  sun.addComponent('light', { type: 'directional', color: LIGHT.color, intensity: LIGHT.sun / Math.PI, layers: litLayers(), castShadows: true, shadowResolution: SHADOW.size, shadowDistance: SHADOW.far, numCascades: 1, shadowType: pc.SHADOW_PCF3_32F, normalOffsetBias: 0.04, shadowBias: 0.15, shadowIntensity: SHADOW.darkness });
-  sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, -1, 0), towards.mulScalar(-1)));
-  app.root.addChild(sun);
+  const source = pc.EnvLighting.generateLightingSource(around), before = app.scene.envAtlas;
+  app.scene.envAtlas = pc.EnvLighting.generateAtlas(source);
+  app.scene.skyboxIntensity = light.sky;
+  for (const texture of [around, source, before]) texture?.destroy();
+  if (!sun) {
+    sun = new pc.Entity('sun');
+    sun.addComponent('light', { type: 'directional', layers: litLayers(), castShadows: true, shadowResolution: SHADOW.size, shadowDistance: SHADOW.far, numCascades: 1, shadowType: pc.SHADOW_PCF3_32F, normalOffsetBias: 0.04, shadowBias: 0.15, shadowIntensity: SHADOW.darkness });
+    app.root.addChild(sun);
+  }
+  Object.assign(sun.light, { color: light.color, intensity: light.sun / Math.PI });
+  sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, -1, 0), sunlight(place).mulScalar(-1)));
 }
 
 // The road ignores lights, so shadows fall on a clear layer just above it, in pieces to draw only the near ones.
@@ -90,30 +96,84 @@ function createShadowLayer({ pos, right }) {
     e.render.castShadows = false;
     pieces.push({ e, middle: pos[at(ROWS >> 1)] });
   }
-  return pieces;
+  return { pieces, looks: [dark] };
 }
 
-let shadows = [], skies = [], showSweets;
-export async function loadWorld() {
-  const [lap, sweets, sky, reflection] = await Promise.all([loadModel('candy-lap.glb'), loadSweets(), loadTexture('candy-sky.ktx2'), loadPicture('candy-reflection.webp')]);
+let grains, shown = null, next = null;
+// Puts a downloaded world on the screen.
+function build(i, { lap, sky, reflection, ...files }, kept) {
+  const { light, air, furnish } = WORLDS[TRACKS[i].id], place = suns[TRACKS[i].id];
+  grains ??= textureOf(grain(), { repeats: true });
   // Blender halves the light so that the strong one fits.
-  const ground = flat({ emissiveMap: textureOf(grain(), { repeats: true }), emissiveVertexColor: true, emissiveIntensity: 2, cull: pc.CULLFACE_NONE });
-  for (const { mesh } of Object.values(lap)) show(mesh, ground, { solid: false });
-  showSweets = createSweets(sweets);
-  skies = createSky(sky);
-  lightUp(reflection);
-  setAir(AIR);
-  shadows = createShadowLayer(trackLayout(0));
+  const ground = flat({ emissiveMap: grains, emissiveVertexColor: true, emissiveIntensity: 2, cull: pc.CULLFACE_NONE });
+  const land = Object.values(lap).map(({ mesh }) => show(mesh, ground, { solid: false })), heavens = createSky(sky), shadows = createShadowLayer(trackLayout(i)), things = createThings(files);
+  const life = furnish(things, files);
+  lightUp(reflection, light, place);
+  setAir(air);
+  return {
+    i, heavens, shadows, things, move: life?.move,
+    remove() {
+      life?.remove();
+      things.remove();
+      for (const e of [...land, ...heavens.entities, ...shadows.pieces.map((piece) => piece.e)]) e.destroy();
+      for (const look of [ground, ...heavens.looks, ...shadows.looks]) look.destroy();
+      for (const free of kept) free();
+    },
+  };
+}
+function change() {
+  const { i, files, kept } = next, before = shown;
+  next = null;
+  shown = build(i, files, kept);
+  before?.remove();
+  useTrack(i);
 }
 
-// A track can be shown once its world is loaded.
-export const worldReady = (i) => TRACKS[i].id === 'candy';
-export const showTrack = (i) => useTrack(i);
+// Downloads a world, unless it is already here. Another choice takes the place of a download in progress.
+function bring(i) {
+  if (next?.i === i) return next.arrival;
+  forget();
+  const mine = next = { i, kept: [] };
+  mine.arrival = WORLDS[TRACKS[i].id].load(mine.kept).then((files) => {
+    if (next !== mine) return free(mine);
+    mine.files = files;
+    if (mine.wanted) change();
+  });
+  return mine.arrival;
+}
+const free = ({ kept }) => { for (const release of kept) release(); };
+function forget() {
+  if (next?.files) free(next);
+  next = null;
+}
+
+// The world that the game opens with.
+export async function loadWorld() {
+  showTrack(current);
+  await next.arrival;
+}
+
+// Says if the world that someone chose can appear at once. If not, its download starts, and another one in progress stops.
+export function worldReady(i) {
+  if (shown?.i === i) { forget(); return true; }
+  bring(i);
+  return Boolean(next.files);
+}
+// Changes the world now, or as soon as it arrives.
+export function showTrack(i) {
+  if (shown?.i === i) return forget();
+  bring(i);
+  next.wanted = true;
+  if (next.files) change();
+}
+// The track on the screen, or the one about to take its place.
+export const chosenTrack = () => (next?.wanted ? next.i : current);
 
 // Before each picture: where the views are and the point that each one looks at.
 export function lookAtWorld(cameras) {
-  const places = cameras.map(({ from }) => from);
-  showSweets(cameras);
-  places.forEach((place, j) => moveTo(skies[j], place));
-  for (const { e, middle } of shadows) e.enabled = places.some(({ x, z }) => Math.hypot(middle.x - x, middle.z - z) < REACH);
+  const { things, heavens, shadows, move } = shown, places = cameras.map(({ from }) => from);
+  move?.(race.clock);
+  things.show(cameras);
+  places.forEach((place, j) => moveTo(heavens.entities[j], place));
+  for (const { e, middle } of shadows.pieces) e.enabled = places.some(({ x, z }) => Math.hypot(middle.x - x, middle.z - z) < REACH);
 }

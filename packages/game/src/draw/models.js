@@ -29,21 +29,23 @@ async function insist(file, get) {
     await new Promise((done) => { setTimeout(done, RETRY); });
   }
 }
-const load = (file, kind, data) => insist(file, () => new Promise((done, fail) => {
+// Gives what the file holds. A list in `kept` gets the function that frees its memory.
+const load = (file, kind, kept, data) => insist(file, () => new Promise((done, fail) => {
   const asset = new pc.Asset(file, kind, { url: address(file), filename: file }, data);
-  asset.once('load', () => done(asset.resource));
+  asset.once('load', () => { kept?.push(() => { app.assets.remove(asset); asset.unload(); }); done(asset.resource); });
   asset.once('error', (e) => { app.assets.remove(asset); fail(e); });
   app.assets.add(asset);
   app.assets.load(asset);
 }));
 
 // Gives the shapes of a file by name, each with its material and its place.
-export async function loadModel(file) {
-  const parts = {};
-  for (const { entity, meshInstances: [mi] } of (await load(file, 'container')).instantiateRenderEntity().findComponents('render')) parts[entity.name] = { mesh: mi.mesh, material: mi.material, place: entity.getLocalPosition().clone() };
+export async function loadModel(file, kept) {
+  const parts = {}, whole = (await load(file, 'container', kept)).instantiateRenderEntity();
+  kept?.push(() => whole.destroy());
+  for (const { entity, meshInstances: [mi] } of whole.findComponents('render')) parts[entity.name] = { mesh: mi.mesh, material: mi.material, place: entity.getLocalPosition().clone() };
   return parts;
 }
-export const loadTexture = (file) => load(file, 'texture', { srgb: true, addressu: 'clamp', addressv: 'clamp', anisotropy: 4 });
+export const loadTexture = (file, kept) => load(file, 'texture', kept, { srgb: true, addressu: 'clamp', addressv: 'clamp', anisotropy: 4 });
 // Where things stand.
 export const loadPlaces = (name) => insist(name, () => import(`../models/${name}.json`)).then((m) => m.default);
 // A picture to draw on a canvas.

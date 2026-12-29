@@ -101,6 +101,9 @@ def thing(mesh, material=None, name='part', smooth=True):
 
 def from_bmesh(bm, material, name='part'):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # Blender turns some closed shapes inside out, and whatever looks for hidden triangles would remove them.
+    if all(e.is_manifold for e in bm.edges) and bm.calc_volume(signed=True) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
