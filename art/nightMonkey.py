@@ -74,7 +74,7 @@ def web(on, at, way, right, up, half, spokes, rings, turned=0.0, hole=0.0, thick
 
 
 def spider(on, at, size):
-    """A round and friendly spider, resting on the hood with its head toward the driver."""
+    """A round black spider, resting on the hood with its head toward the driver."""
     at = Vector(at)
     on_hood = lambda x, y, lift: on.hit(at + Vector((x * size, 2, -y * size)), (0, -1, 0), lift)
     for s in (-1, 1):
@@ -83,14 +83,9 @@ def spider(on, at, size):
     middle = on_hood(0, 0, 0)
     slope = on_hood(0, 0.4, 0) - on_hood(0, -0.4, 0)
     place = Matrix.Translation(middle) @ Matrix.Rotation(-math.pi / 2 + math.atan2(slope.y, -slope.z), 4, 'X') @ Matrix.Scale(size, 4)
-    made = [fuse([ball((0, -0.44, 0.06), (0.36, 0.34, 0.22), detail=40), ball((0, 0.2, 0.1), (0.58, 0.5, 0.3), detail=40)], ink, 0.02, 3, 'spider')]
-    for s in (-1, 1):
-        made += [ball((s * 0.22, 0.26, 0.335), (0.19, 0.215, 0.09), white, detail=32), ball((s * 0.19, 0.235, 0.4), (0.105, 0.13, 0.05), black), ball((s * 0.19 + 0.04, 0.295, 0.444), (0.04, 0.045, 0.016), shine)]
-        made.append(ball((s * 0.4, 0.01, 0.275), (0.085, 0.055, 0.04), tongue))
-    made.append(tube([(-0.12, -0.02, 0.375), (0, -0.075, 0.37), (0.12, -0.02, 0.375)], 0.03, white, around=12))
-    for o in made:
-        o.data.transform(place)
-        o['fine'] = 2
+    body = fuse([ball((0, -0.44, 0.06), (0.36, 0.34, 0.22), detail=40), ball((0, 0.2, 0.1), (0.58, 0.5, 0.3), detail=40)], ink, 0.02, 3, 'spider')
+    body.data.transform(place)
+    body['fine'] = 2
 
 
 def kart():

@@ -6,5 +6,5 @@
 - **The mask is loose at the top.** A tight one looked like painted skin.
 - **The face gets narrower toward the chin, with small cheeks.** Large cheeks made him look swollen, and a strong taper turned the face into a triangle.
 - **The smile is small and rounded, with the teeth behind the lips.** A wide mouth with pointed corners looked like a scream.
-- **A friendly spider sits on the hood, in the middle of the web.** It took the place of a portrait of him. The large head and the short, thick legs keep it cute: with long legs it looked like a real spider.
+- **A plain black spider sits on the hood, in the middle of the web.** It took the place of a portrait of him. It has no face, so that it reads as the emblem of the suit. The large head and the short, thick legs keep it cute: with long legs it looked like a real spider.
 - **The webs of the kart are raised threads**, not a picture. They catch the light and stay sharp up close.

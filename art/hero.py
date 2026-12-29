@@ -42,8 +42,13 @@ side = lambda s: 'body' if s > 0 else 'arm'
 
 
 def flag_socket(material):
-    """The flag pole, which the game bends, stands here."""
-    block((0.98, 0.72, -1.94), (0.2, 0.18, 0.74), material, r=0.06)
+    """The game draws the flag pole, because it bends. It stands in this round holder, which leans back as much as the pole.
+    The foot and the lean are the ones of SOCKET and REST in flag.js."""
+    x, y, z, lean = 0.93, 0.72, -2.2, 0.13
+    up = lambda d: (x, y + d * math.cos(lean), z - d * math.sin(lean))
+    block((x, y, z + 0.29), (0.17, 0.17, 0.72), material, r=0.06)
+    tube([up(-0.1), up(0.04), up(0.2)], 0.105, material, around=28)
+    tube([up(0.17), up(0.24)], 0.125, material, around=28)
 
 
 VIEWS = {'menu': ((-4.6, 3.6, 7.2), (0, 1.75, 0.1), 55), 'front': ((0, 2.9, 8.6), (0, 1.75, 0), 55), 'back': ((-1.6, 4.4, -8), (0, 1.75, 0), 50), 'side': ((9, 2.4, 0.4), (0, 1.8, 0), 50), 'hood': ((0, 5.2, 4.6), (0, 1.0, 1.0), 60), 'wheel': ((5.4, 1.4, 0.6), (0.8, 0.7, 0), 50), 'behind': ((0, 2.6, -8), (0, 1.75, 0), 55), 'beak': ((2.6, 2.0, 3.6), (0, 2.45, 0.7), 45), 'mouth': ((-1.6, 3.6, 3.6), (0, 2.35, 0.7), 40), 'snout': ((-4.8, 3.3, 5.2), (0, 2.7, 0.5), 60), 'profile': ((-8, 2.9, 1.4), (0, 2.45, 0.5), 60), 'jaw': ((4.2, 2.5, 0.9), (0, 2.45, 0.7), 45), 'face': ((-1.3, 2.7, 4.6), (0, 2.45, 0.2), 60)}

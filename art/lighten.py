@@ -39,6 +39,13 @@ def light_copy(sources, budget, name):
     return light
 
 
+def number_pieces(sources):
+    """Writes on every triangle which piece of the model it comes from."""
+    for k, o in enumerate(sources):
+        layer = o.data.attributes.new('piece', 'INT', 'FACE')
+        layer.data.foreach_set('value', [k] * len(o.data.polygons))
+
+
 def number_parts(sources):
     """Writes on every triangle which moving part it belongs to, so that the parts can share one set of textures."""
     for o in sources:
@@ -51,6 +58,7 @@ def number_parts(sources):
     return names
 
 
+WHEEL = 3000  # Triangles.
 HOP = 0.3  # Meters that the driver rises from the seat to celebrate, as in kart.js.
 
 
@@ -101,7 +109,8 @@ def split(o, names, pivots):
         bmesh.ops.delete(bm, geom=[f for f, part in zip(bm.faces, of) if part != k], context='FACES')
         bm.to_mesh(c.data)
         bm.free()
-        c.data.attributes.remove(c.data.attributes['part'])
+        for number in ('part', 'piece'):
+            c.data.attributes.remove(c.data.attributes[number])
         c.data.validate()
         x, y, z = pivots.get(name, (0, 0, 0))
         c.data.transform(Matrix.Translation((-x, z, -y)))
@@ -111,20 +120,32 @@ def split(o, names, pivots):
     return out
 
 
+def shift(o, attribute, way):
+    """Moves the triangles of a shape. `way` gives the movement in the scene for the numbers of an attribute."""
+    import numpy as np
+    number, corner, count = np.empty(len(o.data.polygons), 'i'), np.empty(len(o.data.loops), 'i'), np.empty(len(o.data.polygons), 'i')
+    o.data.attributes[attribute].data.foreach_get('value', number)
+    o.data.loops.foreach_get('vertex_index', corner)
+    o.data.polygons.foreach_get('loop_total', count)
+    places, of = np.empty(len(o.data.vertices) * 3, 'f'), np.zeros(len(o.data.vertices), 'i')
+    o.data.vertices.foreach_get('co', places)
+    of[corner] = np.repeat(number, count)
+    places.reshape(-1, 3)[:] += way(of) @ np.array(o.matrix_world.to_3x3().inverted()).T
+    o.data.vertices.foreach_set('co', places)
+    o.data.update()
+
+
 def lift(o, names, height):
     """Raises the parts of the driver out of the kart."""
     import numpy as np
-    part, corner = np.empty(len(o.data.polygons), 'i'), np.empty(len(o.data.loops), 'i')
-    o.data.attributes['part'].data.foreach_get('value', part)
-    o.data.loops.foreach_get('vertex_index', corner)
-    count = np.empty(len(o.data.polygons), 'i')
-    o.data.polygons.foreach_get('loop_total', count)
-    places = np.empty(len(o.data.vertices) * 3, 'f')
-    o.data.vertices.foreach_get('co', places)
     driver = [names.index(n) for n in names if n not in ('kart', 'steering')]
-    places.reshape(-1, 3)[np.unique(corner[np.isin(np.repeat(part, count), driver)])] += o.matrix_world.to_3x3().inverted() @ Vector((0, 0, height))
-    o.data.vertices.foreach_set('co', places)
-    o.data.update()
+    shift(o, 'part', lambda of: np.isin(of, driver)[:, None] * np.array((0, 0, height)))
+
+
+def spread(o, apart):
+    """Moves the pieces away from each other, in a grid."""
+    import numpy as np
+    shift(o, 'piece', lambda of: np.stack((of % 16, of // 16, of * 0), 1) * apart)
 
 
 def unfold(o, size):
@@ -140,7 +161,8 @@ def unfold(o, size):
 
 def bake(sources, light, size, folder, names=(), reach=0.03):
     """Copies color, relief, shine and glow from the model to one set of textures.
-    The driver leaves the kart meanwhile. Otherwise, what touches the seat would take its color, and turn black, and the
+    The pieces stand apart meanwhile. Otherwise, where two of them touch, each would take some of the color of the other.
+    Only the shade needs them together, with the driver out of the seat. What touches the seat would turn black, and the
     game shows it when the driver hops."""
     s = bpy.context.scene
     s.render.engine, s.cycles.device = 'CYCLES', 'CPU'
@@ -158,8 +180,11 @@ def bake(sources, light, size, folder, names=(), reach=0.03):
     outputs = {m: next(n for n in m.node_tree.nodes if n.type == 'OUTPUT_MATERIAL') for m in used}
     images = {}
 
+    fine = size // 2  # The edges show in the color. Relief and shine do well with half of it.
+
     def shoot(kind, name, samples, data=True, light_of=None):
-        image = bpy.data.images.new(f'{light.name}-{name}', size, size, float_buffer=False)
+        wide = size if name == 'color' else fine
+        image = bpy.data.images.new(f'{light.name}-{name}', wide, wide, float_buffer=False)
         image.colorspace_settings.name = 'Non-Color' if data else 'sRGB'
         target.image = image
         extra = []
@@ -200,12 +225,15 @@ def bake(sources, light, size, folder, names=(), reach=0.03):
         for o in (*sources, light) if names else ():
             lift(o, names, height)
 
-    AWAY = 5
-    raise_driver(AWAY)
+    APART = 8  # Meters. More than any piece is long.
+    for o in (*sources, light):
+        spread(o, APART)
     shoot('EMIT', 'color', 4, False, color)
     shoot('EMIT', 'shine', 1, True, shine)
     shoot('NORMAL', 'relief', 4)
-    raise_driver(HOP - AWAY)  # Near enough for the kart to shade the driver.
+    for o in (*sources, light):
+        spread(o, -APART)
+    raise_driver(HOP)  # Near enough for the kart to shade the driver.
     light.visible_diffuse = light.visible_shadow = False  # Or it would shade the model wherever it lies just outside.
     shoot('AO', 'shade', 24)
     raise_driver(-HOP)
@@ -213,7 +241,7 @@ def bake(sources, light, size, folder, names=(), reach=0.03):
         shoot('EMIT', 'glow', 1, False, glow)
     # The shade goes in the red of the shine, where both engines look for it.
     import numpy as np
-    a, b = (np.empty(size * size * 4, 'f') for _ in range(2))
+    a, b = (np.empty(fine * fine * 4, 'f') for _ in range(2))
     images['shine'].pixels.foreach_get(a)
     images['shade'].pixels.foreach_get(b)
     a[0::4] = b[0::4]
@@ -271,9 +299,11 @@ if __name__ == '__main__':
     wheel = [o for o, m in spinning.items() if m.x > 0.9 and m.y > 0]  # The right back wheel serves for all four.
     others = [o for o, m in spinning.items() if abs(m.x) > 0.9 and o not in wheel]
     body = [o for o in pieces if o not in wheel and o not in others]
+    for sources in (body, wheel):
+        number_pieces(sources)
     names, results = number_parts(body), []
     rolls = bool(wheel)  # A sleigh has skis, which are part of the kart.
-    for name, sources, share, size in (('body', body, budget - 4 * 1500 * rolls, 2048), ('wheel', wheel, 1500, 512))[:1 + rolls]:
+    for name, sources, share, size in (('body', body, budget - 4 * WHEEL * rolls, 4096), ('wheel', wheel, WHEEL, 1024))[:1 + rolls]:
         light = light_copy(sources, share, name)
         if name == 'body':
             drop_hidden(light, names)

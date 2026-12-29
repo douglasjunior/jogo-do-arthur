@@ -12,13 +12,21 @@ const run = (...args) => execFileSync(ktx, args, { stdio: 'inherit' });
 const kilobytes = (data) => `${Math.round(data.length / 1024)} KB`;
 
 const SMALL = ['--encode', 'basis-lz', '--clevel', '2', '--qlevel', '230'], PRECISE = ['--encode', 'uastc', '--uastc-quality', '2', '--uastc-rdo', '--uastc-rdo-l', '0.75', '--zstd', '18'];
+const TIGHTER = PRECISE.with(PRECISE.indexOf('--uastc-rdo-l') + 1, '2');
 const KINDS = {
   color: { format: 'R8G8B8_SRGB', transfer: 'srgb', how: SMALL },
   smooth: { format: 'R8G8B8_SRGB', transfer: 'srgb', how: PRECISE }, // For long gradients, where the small kind shows steps.
   relief: { format: 'R8G8B8_UNORM', transfer: 'linear', how: [...PRECISE, '--normalize'], largest: 1024 },
   shine: { format: 'R8G8B8_UNORM', transfer: 'linear', how: PRECISE, largest: 1024 },
+  // The karts, which are most of the download of a race. Blender draws them larger, which smooths the edges.
+  'kart-color': { format: 'R8G8B8_SRGB', transfer: 'srgb', how: SMALL, largest: 2048 },
+  'kart-relief': { format: 'R8G8B8_UNORM', transfer: 'linear', how: [...TIGHTER, '--normalize'], largest: 1024 },
+  'kart-shine': { format: 'R8G8B8_UNORM', transfer: 'linear', how: TIGHTER, largest: 512 },
 };
-const kindOf = (name) => (name.endsWith('-relief') ? 'relief' : name.endsWith('-shine') ? 'shine' : 'color');
+const kindOf = (name) => {
+  const [, kart, kind] = /(-body|-wheel)?-(color|relief|shine)$/.exec(name) ?? [];
+  return kind ? `${kart ? 'kart-' : ''}${kind}` : 'color';
+};
 
 function pack(name, kind) {
   const png = join(folder, `${name}.png`), out = join(work, `${name}.ktx2`), { format, transfer, how, largest } = KINDS[kind];
