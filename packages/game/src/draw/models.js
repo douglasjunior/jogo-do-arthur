@@ -45,7 +45,7 @@ export async function loadModel(file, kept) {
   for (const { entity, meshInstances: [mi] } of whole.findComponents('render')) parts[entity.name] = { mesh: mi.mesh, material: mi.material, place: entity.getLocalPosition().clone() };
   return parts;
 }
-export const loadTexture = (file, kept) => load(file, 'texture', kept, { srgb: true, addressu: 'clamp', addressv: 'clamp', anisotropy: 4 });
+export const loadTexture = (file, kept, edge = 'clamp') => load(file, 'texture', kept, { srgb: true, addressu: edge, addressv: edge, anisotropy: 4 });
 // Where things stand.
 export const loadPlaces = (name) => insist(name, () => import(`../models/${name}.json`)).then((m) => m.default);
 // A picture to draw on a canvas.

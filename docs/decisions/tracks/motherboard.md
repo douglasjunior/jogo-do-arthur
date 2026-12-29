@@ -1,0 +1,23 @@
+# Gamer Circuit: why it is the way it is
+
+## The world
+
+- **The track runs inside a computer case, on its motherboard.** Parts are as big as buildings. The road, the wall of memory slots, the arches of cable and every landmark stand where they stood in the first version. The places are in `art/motherboard_places.json`, because the code that worked them out is not part of the new version.
+- **Nothing is written on the asphalt.** The first version had words on it, and they looked wrong.
+- **The sun is the great fan on the wall of the case.** It is 13.4 degrees above the horizon and its light comes from 44, for the reason given in [Candy Heart](candy-heart.md#light).
+
+## Parts
+
+- **The parts follow real ones, in the colors and with the thick edges of a toy.** The first ones in Blender were plain cylinders with stickers and looked wrong. What makes a part believable is small: the groove at the foot of a capacitor, the colored half moon that folds over its edge, the pale band of the negative side, legs that bend down to a golden contact, and a white outline printed on the board.
+- **Metal needs something to mirror.** Under an even light, aluminum looked like gray plastic. When the light of the parts is worked out, shine sees light and dark bands around it, only for this track.
+- **Names and codes are ours.** No brand or real part number appears.
+- **The board is a darker green than the grass of the road,** so that the limits of the track are clear.
+- **Traces on the board never cross.** On a real one they would touch, and where they crossed it looked like a mistake.
+
+## Lights
+
+- **All the lamps share one small picture, and only the picture moves.** Rainbow, blinking and pulses are rows of it, so the whole city of lights costs one change per frame.
+- **The gold traces on the asphalt are faint.** When they were strong, they looked like the lines of the road.
+- **The line of light on the walls is thin.** A wide one looked like an aurora and hid that the place is a computer case.
+- **What shines on the karts is paler than the sky.** With the real colors of the sky, every kart turned green.
+- **Thin lines painted on the ground give it no shade.** Points of the ground right under them turned dark and left dirty marks beside the lines.

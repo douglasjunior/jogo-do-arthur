@@ -56,7 +56,7 @@ class Lap:
         self.pos, self.right, self.width = np.array(lap['pos']), np.array(lap['right']), {-1: np.array(lap['left']), 1: np.array(lap['rightWidth'])}
         self.n = len(self.pos)
         self.step = self.length / self.n
-        self.ground, self.scenery, self.standing, self.parts = Pile(), Pile(), {}, {}
+        self.ground, self.paint, self.scenery, self.standing, self.parts, self.shining = Pile(), Pile(), Pile(), {}, {}, {}
 
     def around(self, x, z):
         """Meters to the nearest edge of the track, negative inside it, and where along the lap that is."""
@@ -67,17 +67,33 @@ class Lap:
         return gap[i], i
 
     # ---------- Ground ----------
-    def grid(self, rows, colors, chunks):
+    def grid(self, rows, colors, chunks, pile=None):
         """Rows of points, given as an array (rows, columns, 3). colors(row, column) paints each square."""
         n, m, _ = rows.shape
         i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing='ij')
         a = (i * m + j).ravel()
         faces = np.stack([np.c_[a, a + 1, a + m + 1], np.c_[a, a + m + 1, a + m]], 1).reshape(-1, 3)
         tint = np.repeat(np.array([colors(r, c) for r, c in zip(i.ravel(), j.ravel())]), 2, 0)
-        self.ground.add(rows.reshape(-1, 3), faces, tint, np.repeat(np.array([chunks(r) for r in i.ravel()]), 2))
+        (pile or self.ground).add(rows.reshape(-1, 3), faces, tint, np.repeat(np.array([chunks(r) for r in i.ravel()]), 2))
 
-    def ribbon(self, offsets, colors, first=0, last=None):
-        """offsets: a list of (meters to the right for each point of the lap, height, whether it is a height in the world instead of above the road)."""
+    def ribbon(self, offsets, colors, first=0, last=None, paint=False):
+        """offsets: a list of (meters to the right for each point of the lap, height, whether it is a height in the world instead of above the road).
+        `paint` is for thin lines on the ground, which give no shade to what is under them."""
+        self.grid(self.strip(offsets, first, last), lambda r, c: colors((r + first) % self.n, c), lambda r: ((r + first) % self.n) // CHUNK, self.paint if paint else None)
+
+    def glow(self, name, offsets, along, row, first=0, last=None):
+        """A strip that shines, in pieces of its own called after `name`. along(point) and row say where it is in the moving picture of the lamps."""
+        rows = self.strip(offsets, first, last)
+        n, m, _ = rows.shape
+        i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing='ij')
+        i, j = i.ravel(), j.ravel()
+        a = i * m + j
+        faces = np.stack([np.c_[a, a + 1, a + m + 1], np.c_[a, a + m + 1, a + m]], 1).reshape(-1, 3)
+        ends = np.stack([np.c_[i, i, i + 1], np.c_[i, i + 1, i + 1]], 1).reshape(-1) + first
+        uv = np.c_[[along(e) for e in ends], np.full(len(ends), row)].astype('f')
+        self.shining.setdefault(name, Pile()).add(rows.reshape(-1, 3), faces, (1, 1, 1), np.repeat((i + first) % self.n // (CHUNK * 2), 2), uv)
+
+    def strip(self, offsets, first, last):
         N = self.n
         ids = np.arange(first, (N if last is None else last) + 1) % N
         rows = np.zeros((len(ids), len(offsets), 3))
@@ -87,7 +103,7 @@ class Lap:
                 rows[:, c, 1] = np.broadcast_to(y, N)[ids]
             else:
                 rows[:, c, 1] += np.broadcast_to(y, N)[ids]
-        self.grid(rows, lambda r, c: colors((r + first) % N, c), lambda r: ((r + first) % N) // CHUNK)
+        return rows
 
     def spot(self, s, d, up=0.04):
         """A place of the road, in meters along the lap and to the right."""
@@ -174,14 +190,20 @@ class Lap:
             self.put(brick, *(np.array([(k % 14 - 6.5) * cell, 11.6 + (k // 14) * 1.3, 0]) @ spin.T + self.pos[i]), (cell / 3.7, 1, 1), yaw, tint=light if (k % 14 + k // 14) % 2 else dark)
 
     # ---------- Light ----------
-    def finish(self, places, sky, strength, sun_color, energy, upright=False):
-        """Works out the light and writes the pieces and the places. `upright` lays the grain on the walls too, instead of only from above."""
+    def finish(self, places, sky, strength, sun_color, energy, upright=False, darkest=0):
+        """Works out the light and writes the pieces and the places. `upright` lays the grain on the walls too, instead of only from above.
+        `darkest` is the least light of the land, as a share of the usual: its points are far apart, so the dark under a thing spreads around it."""
         json.dump(self.standing, open(f'{self.folder}/{places}.json', 'w'), separators=(',', ':'))
         A, B = self.scenery.mesh('scenery lap'), self.ground.mesh('ground lap')
-        say('placed', len(A.data.polygons), len(B.data.polygons), 'triangles')
+        baked = [(B, self.ground)]
+        if self.paint.count:
+            baked.append((self.paint.mesh('paint lap'), self.paint))
+            baked[1][0].visible_diffuse = baked[1][0].visible_shadow = False
+        lit = [A, *(o for o, _ in baked)]
+        say('placed', *(len(o.data.polygons) for o in lit), 'triangles')
         s = bpy.context.scene
         for o in list(s.collection.objects):
-            if o not in (A, B):
+            if o not in lit:
                 s.collection.objects.unlink(o)
         clay = bpy.data.materials.new('clay')
         clay.use_nodes = True
@@ -190,7 +212,7 @@ class Lap:
         colors = clay.node_tree.nodes.new('ShaderNodeVertexColor')
         colors.layer_name = 'tint'
         clay.node_tree.links.new(colors.outputs[0], b.inputs[0])
-        for o in (A, B):
+        for o in lit:
             o.data.materials.append(clay)
             o.data.color_attributes.active_color = o.data.color_attributes['light']
             o.data.color_attributes.render_color_index = 1
@@ -206,28 +228,37 @@ class Lap:
         s.cycles.device = 'CPU'
         bake = s.render.bake
         bake.target, bake.use_pass_direct, bake.use_pass_indirect, bake.use_pass_color = 'VERTEX_COLORS', True, True, False
-        o, pile = B, self.ground
-        active(o)
-        bpy.ops.object.bake(type='DIFFUSE')
-        light = np.empty(len(o.data.loops) * 4, 'f')
-        o.data.color_attributes['light'].data.foreach_get('color', light)
-        light, ids = light.reshape(-1, 4)[:, :3], np.empty(len(o.data.loops), 'i')
-        o.data.loops.foreach_get('vertex_index', ids)
-        # Corners that share a point receive the same light, which also clears the noise.
-        total, times = np.zeros((len(o.data.vertices), 3)), np.bincount(ids, minlength=len(o.data.vertices))[:, None]
-        for c in range(3):
-            total[:, c] = np.bincount(ids, light[:, c], len(o.data.vertices))
-        light = (total / np.maximum(times, 1))[ids]
-        # The far floor starts under the near one, in the dark, so it takes the usual light of open ground.
-        light[np.repeat(pile.chunk == HORIZON, 3)] = np.median(light[np.repeat(pile.chunk >= 100, 3)], 0)
-        say(o.name, 'light from', light.min(0).round(2), 'to', light.max(0).round(2), 'usual', np.median(light, 0).round(2))
-        final = np.clip(light * np.repeat(pile.tint, 3, 0) / 2, 0, 1)  # Halved, so that strong light fits. The game doubles it.
+        finals = []
+        for o, pile in baked:
+            active(o)
+            bpy.ops.object.bake(type='DIFFUSE')
+            light = np.empty(len(o.data.loops) * 4, 'f')
+            o.data.color_attributes['light'].data.foreach_get('color', light)
+            light, ids = light.reshape(-1, 4)[:, :3], np.empty(len(o.data.loops), 'i')
+            o.data.loops.foreach_get('vertex_index', ids)
+            # Corners that share a point receive the same light, which also clears the noise.
+            total, times = np.zeros((len(o.data.vertices), 3)), np.bincount(ids, minlength=len(o.data.vertices))[:, None]
+            for c in range(3):
+                total[:, c] = np.bincount(ids, light[:, c], len(o.data.vertices))
+            light = (total / np.maximum(times, 1))[ids]
+            # The far floor starts under the near one, in the dark, so it takes the usual light of open ground.
+            if HORIZON in pile.chunk:
+                light[np.repeat(pile.chunk == HORIZON, 3)] = np.median(light[np.repeat(pile.chunk >= 100, 3)], 0)
+            if darkest and HORIZON in pile.chunk:
+                land = np.repeat(pile.chunk >= 100, 3)
+                light[land] = np.maximum(light[land], np.median(light[land], 0) * darkest)
+            say(o.name, 'light from', light.min(0).round(2), 'to', light.max(0).round(2), 'usual', np.median(light, 0).round(2))
+            finals.append(np.clip(light * np.repeat(pile.tint, 3, 0) / 2, 0, 1))  # Halved, so that strong light fits. The game doubles it.
+        pile = Pile()
+        for o, part in baked:
+            pile.add(np.concatenate(part.points), np.concatenate(part.faces), part.tint, part.chunk)
+            bpy.data.objects.remove(o)
+        o, final = pile.mesh('ground lap'), np.concatenate(finals)
         o.data.color_attributes['light'].data.foreach_set('color', np.c_[final, np.ones(len(final))].astype('f').ravel())
 
         # ---------- Pieces ----------
         pieces = []
         o.data.color_attributes.remove(o.data.color_attributes['tint'])
-        o.data.materials.clear()
         points, faces = np.concatenate(pile.points), np.concatenate(pile.faces)
         # The grain of the ground follows the world, in meters.
         flat = points[faces.ravel()]
@@ -240,19 +271,26 @@ class Lap:
                 wall = (way[:, 1] < 0.6) & (way[:, axis] >= way[:, other])
                 uv[wall] = flat[wall][:, [other, 1]]
         o.data.uv_layers[0].data.foreach_set('uv', (uv / 7).astype('f').ravel())
-        slot = {c: k for k, c in enumerate(sorted(set(pile.chunk)))}
-        for c in slot:
-            o.data.materials.append(bpy.data.materials.new(f'ground-{c}'))
-        o.data.polygons.foreach_set('material_index', [slot[c] for c in pile.chunk])
-        active(o)
-        bpy.ops.object.mode_set(mode='EDIT')
-        bpy.ops.mesh.separate(type='MATERIAL')
-        bpy.ops.object.mode_set(mode='OBJECT')
-        for q in bpy.context.selected_objects:
-            q.name = q.data.materials[q.data.polygons[0].material_index].name
-            q.data.materials.clear()
-            q.data.color_attributes.active_color_index = 0
-            pieces.append(q)
+
+        def cut(o, chunks, name):
+            slot = {c: k for k, c in enumerate(sorted(set(chunks)))}
+            for c in slot:
+                o.data.materials.append(bpy.data.materials.new(f'{name}-{c}'))
+            o.data.polygons.foreach_set('material_index', [slot[c] for c in chunks])
+            active(o)
+            bpy.ops.object.mode_set(mode='EDIT')
+            bpy.ops.mesh.separate(type='MATERIAL')
+            bpy.ops.object.mode_set(mode='OBJECT')
+            for q in bpy.context.selected_objects:
+                q.name = q.data.materials[q.data.polygons[0].material_index].name
+                q.data.materials.clear()
+                q.data.color_attributes.active_color_index = 0
+                pieces.append(q)
+        cut(o, pile.chunk, 'ground')
+        for name, shine in self.shining.items():
+            o = shine.mesh(name)
+            o.data.color_attributes.remove(o.data.color_attributes['light'])
+            cut(o, shine.chunk, name)
         bpy.ops.object.select_all(action='DESELECT')
         for q in pieces:
             q.select_set(True)

@@ -133,7 +133,7 @@ function* build({ i, root, made }, { lap, sky, reflection, ...files }) {
   // Blender halves the light so that the strong one fits.
   const ground = flat({ emissiveMap: grains, emissiveVertexColor: true, emissiveIntensity: 2, cull: pc.CULLFACE_NONE });
   made.push(() => ground.destroy());
-  for (const { mesh } of Object.values(lap)) { show(mesh, ground, { parent: root, solid: false }); yield; }
+  for (const [name, { mesh }] of Object.entries(lap)) { show(mesh, files.lights?.ground(name) ?? ground, { parent: root, solid: false }); yield; }
   const heavens = createSky(sky, root);
   made.push(() => { for (const look of heavens.looks) look.destroy(); });
   yield;
@@ -141,8 +141,8 @@ function* build({ i, root, made }, { lap, sky, reflection, ...files }) {
   made.push(() => { for (const look of shadows.looks) look.destroy(); });
   const things = createThings(files, root);
   made.push(things.free);
-  const life = yield* furnish(things, files, root);
-  if (life) made.push(life.free);
+  const life = yield* furnish(things, files, heavens, root);
+  if (life?.free) made.push(life.free);
   const atlas = yield* createReflection(reflection);
   made.push(() => atlas.destroy());
   yield* rehearse(root);

@@ -94,6 +94,16 @@ const FILES = {
   'outpost-lamps.glb': () => packModel('outpost-lamps'),
   'stars-sky.ktx2': () => pack('stars-sky', 'smooth'),
   'stars-reflection.webp': () => copy('stars-sky', 1024, 512),
+  'motherboard-lap.glb': () => packModel('motherboard-lap'),
+  'motherboard-things.json': () => readFileSync(join(folder, 'motherboard-things.json')),
+  'motherboard-board.ktx2': () => pack('motherboard-board', 'color'),
+  'computer-near.glb': () => packModel('computer-near'),
+  'computer-near.ktx2': () => pack('computer-near', 'color'),
+  'computer-far.glb': () => packModel('computer-far'),
+  'computer-far.ktx2': () => pack('computer-far', 'color'),
+  'computer-lamps.glb': () => packModel('computer-lamps'),
+  'motherboard-sky.ktx2': () => pack('motherboard-sky', 'smooth'),
+  'motherboard-reflection.webp': () => copy('motherboard-mirror', 1024, 512),
 };
 for (const [file, make] of Object.entries(FILES)) {
   if (only.length && !only.some((name) => file.startsWith(name))) continue;

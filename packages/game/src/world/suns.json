@@ -1,4 +1,5 @@
 {
   "candy": { "around": -145, "up": 12, "lightUp": 42 },
-  "stars": { "around": -80, "up": 9, "lightUp": 38 }
+  "stars": { "around": -80, "up": 9, "lightUp": 38 },
+  "motherboard": { "around": -151, "up": 13.4, "lightUp": 44 }
 }

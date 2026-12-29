@@ -206,7 +206,7 @@ function createSmoke(columns, root) {
 }
 
 // Puts everything in place, a part per `yield`, and returns what moves it to a moment of the clock and what frees the smoke.
-export function* createBattle(things, { places: { ledge, post, radarDish, beacon, ...still } }, root) {
+export function* createBattle(things, { places: { ledge, post, radarDish, beacon, ...still } }, heavens, root) {
   yield* things.stand(still);
   const beacons = things.actors('beacon', beacon.length);
   const dishes = things.actors('radarDish', radarDish.length);

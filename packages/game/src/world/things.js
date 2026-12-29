@@ -9,7 +9,7 @@ const SHADE = 0.88; // Under the sun of the track, a pure white would lose its s
 const NUMBERS = 16; // In the matrix of each copy.
 
 // All the copies of one shape and color.
-function createCrowd(mesh, look, most, parent) {
+function createCrowd(mesh, look, most, parent, shared = false) {
   const matrices = new Float32Array(most * NUMBERS), shown = new Int32Array(most).fill(-1), mi = new pc.MeshInstance(mesh, look), entity = new pc.Entity('things');
   const buffer = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), most, { usage: pc.BUFFER_DYNAMIC, data: matrices.buffer });
   mi.setInstancing(buffer);
@@ -28,20 +28,20 @@ function createCrowd(mesh, look, most, parent) {
       mi.visible = count > 0;
       count = 0; changed = false;
     },
-    free() { buffer.destroy(); look.destroy(); },
+    free() { buffer.destroy(); if (!shared) look.destroy(); },
   };
 }
 
 const turn = (axis, angle) => new pc.Quat().setFromAxisAngle(axis, angle * pc.math.RAD_TO_DEG);
-// `versions` has the shapes and the picture of the near version and of the far one. `lamps` has the shapes that shine. Everything
-// goes inside the entity `root`.
-export function createThings({ versions, lamps = {} }, root) {
+// `versions` has the shapes and the picture of the near version and of the far one. `lamps` has the shapes that shine, and `lights`
+// draws all of them where they move together. Everything goes inside the entity `root`.
+export function createThings({ versions, lamps = {}, lights }, root) {
   const things = [], crowds = [];
   // Room for `most` copies of a thing. `look` changes how its lamps are drawn, and `fog` says whether the air covers it.
   function group(name, most, { tint = 0xffffff, fog = true, look = {} } = {}) {
     const lamp = lamps[`${name}-lamps`] ?? lamps[name], solid = versions[0].shapes[name], { center, halfExtents } = (solid ?? lamp).mesh.aabb;
     const [near, far] = solid ? versions.map(({ shapes, picture }) => createCrowd(shapes[name].mesh, matte(picture, colorOf(tint).mulScalar(SHADE), { useFog: fog }), most, root)) : [];
-    const light = lamp && createCrowd(lamp.mesh, flat({ emissiveVertexColor: true, emissive: colorOf(tint), useFog: fog, ...look }), most, root);
+    const light = lamp && createCrowd(lamp.mesh, lights?.lamp ?? flat({ emissiveVertexColor: true, emissive: colorOf(tint), useFog: fog, ...look }), most, root, Boolean(lights));
     crowds.push(...[near, far, light].filter(Boolean));
     const reach = center.length() + halfExtents.length();
     return (i, size) => {

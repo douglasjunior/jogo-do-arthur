@@ -2,6 +2,7 @@
 import * as pc from 'playcanvas';
 import { loadModel, loadPicture, loadPlaces, loadTexture } from '../draw/models.js';
 import { createBattle } from './battle.js';
+import { createComputer, createLights } from './computer.js';
 
 // Every file goes on the list `kept`, so that the track can leave the memory.
 async function loadThings(name, places, kept) {
@@ -31,5 +32,16 @@ export const WORLDS = {
       return { ...ground, ...things, lamps };
     },
     furnish: createBattle,
+  },
+  motherboard: {
+    light: { color: new pc.Color(1, 0.96, 0.88), sun: 3.2, sky: 1.9 },
+    air: { color: new pc.Color(0.498, 0.89, 0.863), near: 170, far: 600 },
+    async load(kept) {
+      const [ground, things, lamps, board] = await Promise.all([loadGround('motherboard', kept), loadThings('computer', 'motherboard-things', kept), loadModel('computer-lamps.glb', kept), loadTexture('motherboard-board.ktx2', kept, 'repeat')]);
+      const lights = createLights(board);
+      kept.push(lights.free);
+      return { ...ground, ...things, lamps, lights };
+    },
+    furnish: createComputer,
   },
 };

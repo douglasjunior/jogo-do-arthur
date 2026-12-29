@@ -70,5 +70,5 @@ const LAYOUTS = [
 ];
 
 // Only the tracks whose world exists in Blender can be raced.
-const BUILT = ['candy', 'stars'];
+const BUILT = ['candy', 'stars', 'motherboard'];
 export const TRACKS = LAYOUTS.filter(({ id }) => BUILT.includes(id));

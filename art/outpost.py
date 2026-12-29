@@ -3,41 +3,14 @@ and faces +z. What shines by itself, such as a window or an engine, is a simple 
 blender -b -P art/outpost.py -- folder [names to photograph]"""
 import sys, os, math, random
 sys.path.append(os.path.dirname(__file__))
-from toolbox import *
+from scenery import *
 
 HULL, PLATE, DARK, STEEL, BONE, RUST, SAND, OLIVE, CONCRETE, RED, YELLOW = 0x5C6B82, 0x7E8DA3, 0x2B303B, 0x98A3B3, 0xEBDFC4, 0xC65A32, 0xD0AC78, 0x76834A, 0xB3A594, 0xC9362C, 0xF2B02E
 AMBER, ENGINE, WARM, ICE, GREEN = 0xFFA62B, 0x6FD8FF, 0xFFD896, 0xC4EEFF, 0x5CFF9A
-FRONT = (math.pi / 2, 0, 0)  # Turns a shape made along y toward +z.
-BOTH = (-1, 1)
-
-
-def coat(color, rough=0.38):
-    return finish(f'coat{color:06x}{rough}', color, rough, coat=0.35)
 
 
 def stone(color):
     return finish(f'stone{color:06x}', color, 0.8, bump=('noise', 0.5, 0.06))
-
-
-def glass():
-    return finish('glass', 0x22405F, 0.08, coat=1)
-
-
-def lamp(o, color):
-    """Marks a shape that shines."""
-    o['lamp'] = color
-    return o
-
-
-def can(at, r, long, material, axis='y', edge=0.12, around=40, top=None):
-    """A thick disk or a tank with round edges, centered. `top` is another radius for its far end."""
-    h, e, b = long / 2, min(edge, long / 2.1, r / 2), r if top is None else top
-    return turn([(-h, 0), (-h, r - e), (-h + e * 0.3, r - e * 0.3), (-h + e, r), (h - e, b), (h - e * 0.3, b - e * 0.3), (h, b - e), (h, 0)], material, at, axis, around)
-
-
-def rod(a, b, r, material, around=14):
-    a, b = Vector(a), Vector(b)
-    return tube([a, (a + b) / 2, b], r, material, around=around, steps=1)
 
 
 def plank(points, y, thick, material, r=0.08, tilt=0.0, at=(0, 0, 0)):
@@ -45,18 +18,6 @@ def plank(points, y, thick, material, r=0.08, tilt=0.0, at=(0, 0, 0)):
     o = slab([(z, -x) for x, z in points], y - thick / 2, y + thick / 2, material, r)
     o.data.transform(Matrix.Translation(at) @ Matrix.Rotation(tilt, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'Z'))
     return o
-
-
-def shining_disk(at, r, color, axis='z', around=14):
-    return lamp(turn([(0, 0), (0, r)], None, at, axis, around), color)
-
-
-def shining_box(at, size, color, rot=(0, 0, 0)):
-    return lamp(block(at, size, None, r=min(size) * 0.2, rot=rot, steps=1), color)
-
-
-def shining_ball(at, r, color):
-    return lamp(ball(at, r, detail=8), color)
 
 
 def engine(x, y, z, r, material=None):
@@ -582,69 +543,5 @@ THINGS = {
     'postLamp': (shine, (0.42, 0.3, 0.7), 0xFFB347), 'laneLamp': (shine, (0.36, 0.1, 1.2), 0xBFDCFF), 'beacon': (orb, AMBER), 'fire': (fire,), 'flames': (flames,), 'bolt': (shine, (1, 1, 1), 0xFFFFFF), 'spark': (orb, 0xFFC070),
 }
 
-
-def build(only=None):
-    """Every thing as one object, and its lamps as another."""
-    made, lamps = {}, {}
-    for name, (maker, *how) in THINGS.items():
-        if only and name not in only:
-            continue
-        before = set(bpy.data.objects)
-        maker(*how)
-        fresh_ = [o for o in bpy.data.objects if o not in before and o.type == 'MESH']
-        shining = [o for o in fresh_ if o.get('lamp') is not None]
-        for o in shining:
-            color = [*linear(o['lamp']), 1]
-            share = [max(0, 1 + o.data.vertices[l.vertex_index].co.z / o['fades']) ** 2 for l in o.data.loops] if o.get('fades') else [1] * len(o.data.loops)
-            o.data.color_attributes.new('paint', 'FLOAT_COLOR', 'CORNER').data.foreach_set('color', [c for k in share for c in (color[0] * k, color[1] * k, color[2] * k, 1)])
-            o.data.materials.clear()
-        if len(fresh_) > len(shining):
-            made[name] = join([o for o in fresh_ if o not in shining], None, name)
-        if shining:
-            lamps[name] = join(shining, None, f'{name}-lamps')
-    return made, lamps
-
-
 if __name__ == '__main__':
-    import time
-    folder, *show = sys.argv[sys.argv.index('--') + 1:]
-    began = time.time()
-    fresh()
-    made, lamps = build(show)
-    count = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
-    print('BUILT', round(time.time() - began), 's', {n: count(o) // 1000 for n, o in made.items()}, 'lamps', {n: count(o) for n, o in lamps.items()}, flush=True)
-    if not show:
-        bpy.ops.object.select_all(action='DESELECT')
-        for name, o in lamps.items():
-            o.parent = None
-            o.rotation_euler.x = math.pi / 2
-            o.select_set(True)
-        bpy.context.view_layer.objects.active = o
-        bpy.ops.object.transform_apply(rotation=True)
-        bpy.ops.export_scene.gltf(filepath=f'{folder}/outpost-lamps.glb', export_format='GLB', export_draco_mesh_compression_enable=True, export_draco_position_quantization=14, use_selection=True, export_materials='NONE', export_normals=False, export_texcoords=False, export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True, export_animations=False)
-        for o in lamps.values():
-            bpy.data.objects.remove(o)
-        bpy.ops.wm.save_as_mainfile(filepath=f'{folder}/outpost.blend')
-    else:
-        studio((900, 700), 24)
-        lights = [(o, o.data.energy, o.location.copy(), o.data.size) for o in bpy.data.objects if o.type == 'LIGHT']
-        for name, o in lamps.items():
-            m = bpy.data.materials.new('lamp')
-            m.use_nodes = True
-            b, paint_ = m.node_tree.nodes['Principled BSDF'], m.node_tree.nodes.new('ShaderNodeVertexColor')
-            paint_.layer_name = 'paint'
-            m.node_tree.links.new(paint_.outputs[0], b.inputs['Emission Color'])
-            b.inputs['Emission Strength'].default_value = 1
-            b.inputs['Base Color'].default_value = (0, 0, 0, 1)
-            o.data.materials.append(m)
-        for name, o in made.items():
-            for other in [*made.values(), *lamps.values()]:
-                other.hide_render = other not in (o, lamps.get(name))
-            points = [v.co for v in o.data.vertices]
-            low, high = (Vector([f(p[i] for p in points) for i in range(3)]) for f in (min, max))
-            middle, far = (low + high) / 2, (high - low).length
-            for lamp_, power, at, wide in lights:
-                k = far / 5
-                lamp_.data.energy, lamp_.location, lamp_.data.size = power * k * k, at * k, wide * k
-            for view, eye in (('a', (0.75, 0.42, 1.1)), ('b', (-0.9, 0.5, -0.95))):
-                photo(f'{folder}/look/{name}-{view}.png', middle + Vector(eye) * far * 1.02, middle, 50)
+    make('outpost', THINGS)
