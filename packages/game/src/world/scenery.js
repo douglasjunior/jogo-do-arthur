@@ -1,5 +1,6 @@
 // The world of the track. Its light was worked out in Blender (art/lap.py) and is already in the colors of the ground.
-// Only one world stays in the memory: a new one downloads when someone chooses it, and the one before leaves when the new one appears.
+// Only one world stays in the memory: a new one downloads when someone chooses it, is built out of sight, and
+// the one before leaves when the new one appears.
 import * as pc from 'playcanvas';
 import { app, device, litLayers, setAir, skyLayers } from '../draw/screen.js';
 import { flat, show, textureOf } from '../draw/materials.js';
@@ -36,7 +37,7 @@ function grain() {
 }
 
 // A sphere seen from inside, that shows the picture of the sky.
-function createSky(texture) {
+function createSky(texture, parent) {
   const ACROSS = 48, UP = 24, RADIUS = 600, spots = [], uvs = [], indices = [], mesh = new pc.Mesh(device);
   for (let j = 0; j <= UP; j++) for (let i = 0; i <= ACROSS; i++) {
     const a = (i / ACROSS - 0.5) * 2 * Math.PI, e = (j / UP - 0.5) * Math.PI;
@@ -46,7 +47,7 @@ function createSky(texture) {
   }
   mesh.setPositions(spots); mesh.setUvs(0, uvs); mesh.setIndices(indices); mesh.update();
   const look = flat({ emissiveMap: texture, cull: pc.CULLFACE_NONE, depthWrite: false, useFog: false });
-  return { looks: [look], entities: skyLayers().map((layer) => show(mesh, look, { solid: false, always: true, layers: [layer] })) };
+  return { looks: [look], entities: skyLayers().map((layer) => show(mesh, look, { parent, solid: false, always: true, layers: [layer] })) };
 }
 
 // The light comes from where the sun, or the moon, is in the sky, but from higher up, or the shadows would cross the whole road.
@@ -55,20 +56,28 @@ function sunlight({ around, lightUp: up }) {
   return new pc.Vec3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
 }
 
-// Karts shine with the sky of their track.
-let sun;
-function lightUp(picture, light, place) {
+// Karts shine with the sky of their track. This turns its picture into what the engine reads, a part per `yield`.
+function* createReflection(picture) {
   const WIDTH = 1024, HEIGHT = 512, turned = document.createElement('canvas'), x = turned.getContext('2d');
   turned.width = WIDTH; turned.height = HEIGHT;
   // The engine goes the other way around the sky and starts at +z.
   x.scale(-1, 1);
   for (const shift of [-1.75, -0.75, 0.25]) x.drawImage(picture, shift * WIDTH, 0, WIDTH, HEIGHT);
+  yield;
   const around = new pc.Texture(device, { width: WIDTH, height: HEIGHT, format: pc.PIXELFORMAT_SRGBA8, mipmaps: false, flipY: false, projection: pc.TEXTUREPROJECTION_EQUIRECT, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_CLAMP_TO_EDGE });
   around.setSource(turned);
-  const source = pc.EnvLighting.generateLightingSource(around), before = app.scene.envAtlas;
-  app.scene.envAtlas = pc.EnvLighting.generateAtlas(source);
+  yield;
+  const source = pc.EnvLighting.generateLightingSource(around);
+  yield;
+  const atlas = pc.EnvLighting.generateAtlas(source);
+  around.destroy();
+  source.destroy();
+  return atlas;
+}
+let sun;
+function lightUp(atlas, light, place) {
+  app.scene.envAtlas = atlas;
   app.scene.skyboxIntensity = light.sky;
-  for (const texture of [around, source, before]) texture?.destroy();
   if (!sun) {
     sun = new pc.Entity('sun');
     sun.addComponent('light', { type: 'directional', layers: litLayers(), castShadows: true, shadowResolution: SHADOW.size, shadowDistance: SHADOW.far, numCascades: 1, shadowType: pc.SHADOW_PCF3_32F, normalOffsetBias: 0.04, shadowBias: 0.15, shadowIntensity: SHADOW.darkness });
@@ -80,7 +89,7 @@ function lightUp(picture, light, place) {
 
 // The road ignores lights, so shadows fall on a clear layer just above it, in pieces to draw only the near ones.
 const ROWS = 25, HALF_WIDTH = 23, REACH = 85; // Meters.
-function createShadowLayer({ pos, right }) {
+function* createShadowLayer({ pos, right }, parent) {
   const dark = new pc.StandardMaterial(), pieces = [];
   Object.assign(dark, { useSkybox: false, useFog: false, shadowCatcher: true, blendType: pc.BLEND_MULTIPLICATIVE, depthWrite: false });
   dark.update();
@@ -92,58 +101,111 @@ function createShadowLayer({ pos, right }) {
       if (i < ROWS) { const k = i * 2; indices.push(k, k + 1, k + 3, k, k + 3, k + 2); }
     }
     mesh.setPositions(spots); mesh.setNormals(pc.calculateNormals(spots, indices)); mesh.setIndices(indices); mesh.update();
-    const e = show(mesh, dark);
+    const e = show(mesh, dark, { parent });
     e.render.castShadows = false;
     pieces.push({ e, middle: pos[at(ROWS >> 1)] });
+    yield;
   }
   return { pieces, looks: [dark] };
 }
 
+// Building a world takes many frames of work. It is done a little per frame, out of sight, so that the menu and the music never stop.
+const WORK = 4; // Milliseconds per frame.
+const nextFrame = () => new Promise((done) => { requestAnimationFrame(done); });
+// Runs a generator to its end, and gives what it returns, or nothing if `stopped` says so on the way. A 'drawn' waits for the next picture.
+async function slowly(work, stopped = () => false) {
+  let since = performance.now();
+  for (;;) {
+    const { done, value } = work.next();
+    if (done) return value;
+    if (value !== 'drawn' && performance.now() - since < WORK) continue;
+    await nextFrame();
+    if (stopped()) return undefined;
+    since = performance.now();
+  }
+}
+
 let grains, shown = null, next = null;
-// Puts a downloaded world on the screen.
-function build(i, { lap, sky, reflection, ...files }, kept) {
+// Builds a downloaded world inside an entity that is still off. What must leave the memory with it goes on the list `made`.
+function* build({ i, root, made }, { lap, sky, reflection, ...files }) {
   const { light, air, furnish } = WORLDS[TRACKS[i].id], place = suns[TRACKS[i].id];
   grains ??= textureOf(grain(), { repeats: true });
   // Blender halves the light so that the strong one fits.
   const ground = flat({ emissiveMap: grains, emissiveVertexColor: true, emissiveIntensity: 2, cull: pc.CULLFACE_NONE });
-  const land = Object.values(lap).map(({ mesh }) => show(mesh, ground, { solid: false })), heavens = createSky(sky), shadows = createShadowLayer(trackLayout(i)), things = createThings(files);
-  const life = furnish(things, files);
-  lightUp(reflection, light, place);
-  setAir(air);
-  return {
-    i, heavens, shadows, things, move: life?.move,
-    remove() {
-      life?.remove();
-      things.remove();
-      for (const e of [...land, ...heavens.entities, ...shadows.pieces.map((piece) => piece.e)]) e.destroy();
-      for (const look of [ground, ...heavens.looks, ...shadows.looks]) look.destroy();
-      for (const free of kept) free();
-    },
-  };
+  made.push(() => ground.destroy());
+  for (const { mesh } of Object.values(lap)) { show(mesh, ground, { parent: root, solid: false }); yield; }
+  const heavens = createSky(sky, root);
+  made.push(() => { for (const look of heavens.looks) look.destroy(); });
+  yield;
+  const shadows = yield* createShadowLayer(trackLayout(i), root);
+  made.push(() => { for (const look of shadows.looks) look.destroy(); });
+  const things = createThings(files, root);
+  made.push(things.free);
+  const life = yield* furnish(things, files, root);
+  if (life) made.push(life.free);
+  const atlas = yield* createReflection(reflection);
+  made.push(() => atlas.destroy());
+  yield* rehearse(root);
+  return { heavens, shadows, things, move: life?.move, appear() { lightUp(atlas, light, place); setAir(air); root.enabled = true; } };
+}
+// The graphics chip prepares each kind of material the first time it is drawn. So everything is drawn once with no size, a few things
+// per picture. The first world needs none of this, because the whole game rehearses with it (draw/rehearsal.js).
+const TOGETHER = 6;
+function* rehearse(root) {
+  if (!shown) return;
+  const parts = root.findComponents('render').map((render) => ({ e: render.entity, items: render.meshInstances.map((mi) => ({ mi, cull: mi.cull, count: mi.instancingCount })) }));
+  for (const { e } of parts) e.enabled = false;
+  root.setLocalScale(0, 0, 0);
+  root.enabled = true;
+  for (let first = 0; first < parts.length; first += TOGETHER) {
+    const now = parts.slice(first, first + TOGETHER);
+    for (const { e, items } of now) {
+      for (const { mi, count } of items) { mi.cull = false; if (count) mi.instancingCount = 1; }
+      e.enabled = true;
+    }
+    yield 'drawn';
+    for (const { e, items } of now) {
+      for (const { mi, cull, count } of items) { mi.cull = cull; if (count) mi.instancingCount = count; }
+      e.enabled = false;
+    }
+  }
+  root.enabled = false;
+  root.setLocalScale(1, 1, 1);
+  for (const { e } of parts) e.enabled = true;
+}
+function* clear({ root, made, kept }) {
+  root.destroy();
+  for (const free of [...made, ...kept]) { yield; free(); }
 }
 function change() {
-  const { i, files, kept } = next, before = shown;
+  const before = shown;
+  shown = next;
   next = null;
-  shown = build(i, files, kept);
-  before?.remove();
-  useTrack(i);
+  if (before) before.root.enabled = false;
+  shown.world.appear();
+  useTrack(shown.i);
+  if (before) slowly(clear(before));
 }
 
-// Downloads a world, unless it is already here. Another choice takes the place of a download in progress.
+// Downloads and builds a world, unless it is already here. Another choice takes the place of one in progress.
 function bring(i) {
   if (next?.i === i) return next.arrival;
   forget();
-  const mine = next = { i, kept: [] };
-  mine.arrival = WORLDS[TRACKS[i].id].load(mine.kept).then((files) => {
-    if (next !== mine) return free(mine);
-    mine.files = files;
-    if (mine.wanted) change();
-  });
+  const mine = next = { i, kept: [], made: [], root: new pc.Entity('world') };
+  mine.root.enabled = false;
+  app.root.addChild(mine.root);
+  mine.arrival = arrive(mine);
   return mine.arrival;
 }
-const free = ({ kept }) => { for (const release of kept) release(); };
+async function arrive(mine) {
+  const stopped = () => next !== mine, files = await WORLDS[TRACKS[mine.i].id].load(mine.kept);
+  if (!stopped()) mine.world = await slowly(build(mine, files), stopped);
+  if (stopped()) return slowly(clear(mine));
+  if (mine.wanted) change();
+}
 function forget() {
-  if (next?.files) free(next);
+  const { world } = next ?? {};
+  if (world) slowly(clear(next)); // One still in progress clears itself.
   next = null;
 }
 
@@ -157,21 +219,21 @@ export async function loadWorld() {
 export function worldReady(i) {
   if (shown?.i === i) { forget(); return true; }
   bring(i);
-  return Boolean(next.files);
+  return Boolean(next.world);
 }
 // Changes the world now, or as soon as it arrives.
 export function showTrack(i) {
   if (shown?.i === i) return forget();
   bring(i);
   next.wanted = true;
-  if (next.files) change();
+  if (next.world) change();
 }
 // The track on the screen, or the one about to take its place.
 export const chosenTrack = () => (next?.wanted ? next.i : current);
 
 // Before each picture: where the views are and the point that each one looks at.
 export function lookAtWorld(cameras) {
-  const { things, heavens, shadows, move } = shown, places = cameras.map(({ from }) => from);
+  const { things, heavens, shadows, move } = shown.world, places = cameras.map(({ from }) => from);
   move?.(race.clock);
   things.show(cameras);
   places.forEach((place, j) => moveTo(heavens.entities[j], place));

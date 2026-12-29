@@ -6,18 +6,28 @@ const REVERB = 1.5; // Seconds.
 const samples = new Map(); // The samples of each instrument, kept even if the browser needs a new audio context.
 const missing = (name) => (samples.get(name)?.length ?? 0) < (INSTRUMENTS[name].keys?.length ?? 1);
 
-function drawNext(ctx, name) {
+let artist, drawing = false, wanted = [];
+function drawNext() {
+  const name = wanted.find(missing);
+  if (drawing || !name) return;
+  if (!artist) {
+    artist = new Worker(new URL('./artist.js', import.meta.url));
+    artist.onmessage = ({ data: sample }) => { keep(sample); drawing = false; drawNext(); };
+  }
+  drawing = true;
+  artist.postMessage({ name, key: (INSTRUMENTS[name].keys ?? [60])[samples.get(name)?.length ?? 0] });
+}
+function keep({ name, key, data, loop }) {
+  const buffer = new AudioBuffer({ length: data.length, sampleRate: RATE });
+  buffer.copyToChannel(data, 0);
   if (!samples.has(name)) samples.set(name, []);
-  const drawn = samples.get(name), { make, keys = [60] } = INSTRUMENTS[name], key = keys[drawn.length], { data, loop } = make(key);
-  const buffer = ctx.createBuffer(1, data.length, RATE);
-  buffer.getChannelData(0).set(data);
-  drawn.push({ key, buffer, loop });
+  samples.get(name).push({ key, buffer, loop });
 }
 export const hasInstruments = (names) => !names.some(missing);
-// Draws at most one missing sample per call, so that the screen never freezes. Returns whether all of them are ready.
-export function prepareInstruments(ctx, names) {
-  const name = names.find(missing);
-  if (name) drawNext(ctx, name);
+// Asks for the samples that are missing, before those of any earlier call. Returns whether all of them are ready.
+export function prepareInstruments(names) {
+  wanted = names;
+  drawNext();
   return hasInstruments(names);
 }
 
@@ -50,6 +60,7 @@ export function createBand(ctx, exit) {
     channels.set(name, input);
     return input;
   }
+  // Plays a note, and returns what cancels it before it starts.
   return function play(name, key, t, seconds, volume) {
     const { keys, release } = INSTRUMENTS[name], drawn = samples.get(name), source = ctx.createBufferSource(), gain = ctx.createGain();
     const sample = drawn.reduce((best, s) => (Math.abs(s.key - key) < Math.abs(best.key - key) ? s : best));
@@ -59,9 +70,11 @@ export function createBand(ctx, exit) {
     if (sample.loop) [source.loop, source.loopStart, source.loopEnd] = [true, ...sample.loop];
     source.connect(gain).connect(channel(name));
     source.start(t);
-    if (!release) return; // Drums ring until they fade by themselves.
-    gain.gain.setValueAtTime(volume, t + seconds);
-    gain.gain.setTargetAtTime(0, t + seconds, release / 3);
-    source.stop(t + seconds + release * 2.2);
+    if (release) { // Drums ring until they fade by themselves.
+      gain.gain.setValueAtTime(volume, t + seconds);
+      gain.gain.setTargetAtTime(0, t + seconds, release / 3);
+      source.stop(t + seconds + release * 2.2);
+    }
+    return () => source.stop();
   };
 }

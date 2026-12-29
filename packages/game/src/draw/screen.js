@@ -1,6 +1,7 @@
 // The canvas, the engine that draws on it and the views, one per player.
 import * as pc from 'playcanvas';
 import { $ } from '../util.js';
+import { readPictures } from './pictures.js';
 
 export const screen = $('screen');
 export let device, app;
@@ -17,6 +18,7 @@ export async function openScreen() {
   Object.assign(options, { graphicsDevice: device, componentSystems: [pc.RenderComponentSystem, pc.CameraComponentSystem, pc.LightComponentSystem], resourceHandlers: [pc.TextureHandler, pc.ContainerHandler] });
   app = new pc.AppBase(screen);
   app.init(options);
+  readPictures(app.loader.getHandler('texture'));
   app.autoRender = false; // The game asks for each picture, because a paused race needs few of them.
   app.setCanvasFillMode(pc.FILLMODE_NONE);
   app.start();

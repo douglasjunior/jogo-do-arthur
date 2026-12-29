@@ -2,7 +2,7 @@
 // Every pose comes straight from the clock of the race, which may stop, jump or start again.
 import * as pc from 'playcanvas';
 import * as THREE from 'three';
-import { app, device } from '../draw/screen.js';
+import { device } from '../draw/screen.js';
 import { ball, toy } from '../draw/materials.js';
 
 const FORWARD = new THREE.Vector3(0, 0, 1), UP = new THREE.Vector3(0, 1, 0), { clamp, smoothstep } = THREE.MathUtils;
@@ -173,7 +173,7 @@ function createCruiser(things) {
 // ---------- Smoke ----------
 // Chunky puffs that rise from the fires, swell and shrink away: first the color of the fire, then dark, then dusty.
 const PUFFS = 16, RISE_TIME = 11, AGES = [[0.1, 0xff8a3a], [0.24, 0x6e4a44], [0.62, 0x574c55], [1, 0x8b7470]];
-function createSmoke(columns) {
+function createSmoke(columns, root) {
   const most = columns.length * PUFFS, entity = new pc.Entity('smoke');
   const groups = AGES.map(([until, color]) => {
     const places = new Float32Array(most * 16), mi = new pc.MeshInstance(ball(0.5, 12), toy(color, 0.1));
@@ -183,7 +183,7 @@ function createSmoke(columns) {
     return { until, places, mi, buffer, count: 0 };
   });
   entity.addComponent('render', { meshInstances: groups.map(({ mi }) => mi), castShadows: false, receiveShadows: false });
-  app.root.addChild(entity);
+  root.addChild(entity);
   return {
     move(time) {
       for (const g of groups) g.count = 0;
@@ -201,17 +201,22 @@ function createSmoke(columns) {
       });
       for (const { mi, buffer, places, count } of groups) { buffer.setData(places.buffer); mi.instancingCount = count; mi.visible = count > 0; }
     },
-    remove() { entity.destroy(); for (const { buffer } of groups) buffer.destroy(); },
+    free() { for (const { buffer } of groups) buffer.destroy(); },
   };
 }
 
-// Puts everything in place, and returns what moves it to a moment of the clock and what takes away what is not one of the things.
-export function createBattle(things, { places: { ledge, post, radarDish, beacon, ...still } }) {
-  things.stand(still);
+// Puts everything in place, a part per `yield`, and returns what moves it to a moment of the clock and what frees the smoke.
+export function* createBattle(things, { places: { ledge, post, radarDish, beacon, ...still } }, root) {
+  yield* things.stand(still);
   const beacons = things.actors('beacon', beacon.length);
   const dishes = things.actors('radarDish', radarDish.length);
-  const smoke = createSmoke([...still.fire.map(([x, y, z, size]) => ({ x, y, z, wide: size * 1.3, tall: 34 })), ...still.wreck.map(([x, y, z]) => ({ x, y: y + 1, z, wide: 1.4, tall: 20 }))]);
-  const parts = [createSquads(things, ledge, post), createChase(things), createGuns(things, still.guns), createCruiser(things), smoke.move];
+  const smoke = createSmoke([...still.fire.map(([x, y, z, size]) => ({ x, y, z, wide: size * 1.3, tall: 34 })), ...still.wreck.map(([x, y, z]) => ({ x, y: y + 1, z, wide: 1.4, tall: 20 }))], root);
+  yield;
+  const parts = [smoke.move];
+  for (const create of [() => createSquads(things, ledge, post), () => createChase(things), () => createGuns(things, still.guns), () => createCruiser(things)]) {
+    parts.push(create());
+    yield;
+  }
   return {
     move(time) {
       for (const part of parts) part(time);
@@ -230,6 +235,6 @@ export function createBattle(things, { places: { ledge, post, radarDish, beacon,
         beacons[i](pose());
       });
     },
-    remove: smoke.remove,
+    free: smoke.free,
   };
 }

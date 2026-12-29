@@ -174,12 +174,12 @@ export function playLanding(elapsed) {
   music.playJingle('opening', elapsed);
   return true;
 }
-// Draws one instrument per call for the first music, and returns whether there is nothing left to draw.
+// Prepares the instruments of the first music, and returns whether all of them are ready.
 export const prepareOpening = () => !ctx || music.prepareOpening();
 // Stop the music if there is no theme. A `busy` screen puts off drawing the instruments of the other songs.
 export function playMusic(theme, tempo = 1, busy = false) {
   if (!ctx || ctx.state !== 'running') return;
   if (!busy) music.prepare(theme);
-  if (theme) music.play(ctx.currentTime + 0.15, tempo, theme);
+  if (theme) music.play(tempo, theme);
   else music.stopPlaying();
 }

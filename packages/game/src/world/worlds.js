@@ -21,7 +21,7 @@ export const WORLDS = {
       const [ground, things] = await Promise.all([loadGround('candy', kept), loadThings('sweets', 'candy-sweets', kept)]);
       return { ...ground, ...things };
     },
-    furnish(things, { places }) { things.stand(places); },
+    * furnish(things, { places }) { yield* things.stand(places); },
   },
   stars: {
     light: { color: new pc.Color(1, 0.84, 0.64), sun: 3.4, sky: 2.1 },

@@ -18,12 +18,13 @@ const bar = (name, note) => `<span>${name}</span><i role="img" aria-label="${t('
 // Player two's HTML IDs end in 2, such as prev2 and hero-name2.
 const finished = (j) => (j ? '2' : '');
 // In duo, each player's half of the screen only shows their own kart.
-// The place stays empty while the hero downloads.
+// While the hero downloads, a wheel turns in its place.
 const nobody = () => ({ group: new pc.Entity(), flag() {}, remove() {} });
 function putInShowcase(j) {
   const hero = chosenHero(j), here = heroIsHere(hero), place = here ? createKart(hero, { layers: [viewLayer(j)] }) : nobody();
   race.showcases[j]?.remove();
   race.showcases[j] = place;
+  $(`hero-loading${finished(j)}`).classList.toggle('show', !here);
   if (!here) loadHero(hero).then(() => { if (race.showcases[j] === place) putInShowcase(j); });
 }
 function showHero(j) {

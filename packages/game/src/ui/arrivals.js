@@ -3,6 +3,7 @@
 import { CHARACTERS } from '../heroes.js';
 import { heroIsHere, loadHero } from '../kart/kart.js';
 import { $ } from '../util.js';
+import { race } from '../race/state.js';
 import { buildPortrait, hasPortrait } from './portrait.js';
 
 const curtain = $('race-loading'), bar = curtain.querySelector('.loading-bar');
@@ -13,8 +14,10 @@ function drawPortrait(heroes) {
   if (hero) buildPortrait(hero);
 }
 
-// Runs on each frame of the menu.
-export const drawArrivals = () => drawPortrait(CHARACTERS);
+// Runs on each frame of the menu. Only a room shows faces there, and taking the photo makes a tablet wait for its graphics chip.
+export function drawArrivals() {
+  if (race.inRoom) drawPortrait(CHARACTERS);
+}
 
 // Runs on each frame before a race, which only starts when it returns true. It downloads the missing heroes
 // behind a bar that covers the screen.

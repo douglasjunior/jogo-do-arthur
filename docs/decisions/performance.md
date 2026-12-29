@@ -13,6 +13,11 @@ The goal is 60 frames per second on an iPad 11 and on a mid-range phone in batte
 - **Scenery has a detailed version near the player and a simple one far away.** The change happens at 100 m. At 60 m the player could see it.
 - **The light of the ground is worked out in Blender** and kept in its colors, with the shade of the scenery. While the game runs, the scenery casts no shadow. Karts and items do, on a clear layer over the road, up to 62 m away.
 - **Tablets and phones draw at most 1.6 million pixels**, and the browser enlarges the picture. Buttons and texts stay sharp. More pixels cost more than anything else in the scene.
+- **A new track is built a little per frame, out of sight.** Building it at once stopped the menu and the music. Its materials are also drawn there first, with no size, for the same reason as the ones below.
+- **Pictures go to the graphics chip one per frame.** The seven of a kart went together, and the engine sent each one twice. That was the pause when the hero changed.
+- **A worker draws the instruments of the music.** One sample of the piano takes several frames, and they were drawn during the first seconds of the menu.
+- **The band is always 0.6 s ahead.** With 0.15 s, any short pause of the screen could be heard. When the music changes, the notes that did not start yet are taken back.
+- **Photos of the faces are taken only in a room or before a race.** Reading a photo back from the graphics chip makes the screen wait for it.
 - **Every material is drawn once behind the loading screen.** The graphics chip prepares a material the first time it appears, which froze the start of the first race.
 
 ## Time
