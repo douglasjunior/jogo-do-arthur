@@ -131,6 +131,29 @@ def loft(rings, material=None, around=48, smooth_rings=True):
     return from_bmesh(bm, material, 'loft')
 
 
+def smooth_line(points, between=6):
+    """More points along a curve through the given ones."""
+    pts, out = [Vector(p) for p in points], []
+    for i in range(len(pts) - 1):
+        a, b, c, d = (pts[max(0, min(len(pts) - 1, i + k))] for k in (-1, 0, 1, 2))
+        for s in range(between):
+            t = s / between
+            out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return out + [pts[-1]]
+
+
+def slab(outline, x0, x1, material=None, r=0.04, steps=3):
+    """A board cut along an outline of (depth, height) points, from x0 to x1, with round edges."""
+    bm = bmesh.new()
+    a, b = ([bm.verts.new((x, y, z)) for z, y in outline] for x in (x0, x1))
+    faces = [bm.faces.new(a), bm.faces.new(b[::-1])]
+    for i in range(len(a)):
+        j = (i + 1) % len(a)
+        bm.faces.new((a[j], a[i], b[i], b[j]))
+    bmesh.ops.bevel(bm, geom=list({e for f in faces for e in f.edges}), offset=r, segments=steps, profile=0.5, affect='EDGES', clamp_overlap=True)
+    return modify(from_bmesh(bm, material, 'slab'), 'WEIGHTED_NORMAL')  # Keeps the large faces flat.
+
+
 def curve_through(rings, between=6):
     flat = [[*c, w, h, s] for c, w, h, s in rings]
     out = []
@@ -231,6 +254,14 @@ def fuse(parts, material, grain=0.02, soften=6, name='clay'):
     modify(o, 'REMESH', mode='VOXEL', voxel_size=grain, use_smooth_shade=True)
     if soften:
         modify(o, 'SMOOTH', factor=0.5, iterations=soften)
+    return o
+
+
+def ruffle(o, size, depth):
+    """Uneven bumps, as on fur or cloth."""
+    moved = [v.co + v.normal * noise.noise(v.co / size) * depth for v in o.data.vertices]
+    o.data.vertices.foreach_set('co', [c for p in moved for c in p])
+    o.data.update()
     return o
 
 

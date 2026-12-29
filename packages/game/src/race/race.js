@@ -20,6 +20,7 @@ import { assignRivalSkills } from './rivals.js';
 import { prepareCountdown, stepCountdown } from './start-line.js';
 import { newCamera, resizeViewports } from './camera.js';
 import { countRace } from '../analytics.js';
+import { gridIsHere } from '../ui/arrivals.js';
 
 const ARRIVAL_DURATION = 5; // Seconds watching the kart after the race ends, before the results.
 const RESULTS_DURATION = 12; // Seconds to show the results if no one presses anything.
@@ -58,6 +59,18 @@ onLanguageChange(() => {
   $('live-ranking')?.setAttribute('aria-label', t('race.ranking'));
 });
 
+// Offline, the race waits here for the heroes of its grid.
+let waitingGrid = null;
+export function prepareRace() {
+  waitingGrid = localGrid();
+  race.state = 'loading';
+  startWhenReady();
+}
+export function startWhenReady() {
+  if (race.state === 'loading' && heroesAreHere(waitingGrid)) startRace(waitingGrid);
+}
+export const heroesAreHere = (grid) => gridIsHere(grid.map(({ character }) => CHARACTERS[character]));
+
 // The grid lists the karts by id. The driver of each is as in newKart, and people have a seat on their device.
 export function startRace(grid) {
   if (race.hasUpdate && !race.inRoom) return location.reload();
@@ -67,7 +80,7 @@ export function startRace(grid) {
   race.showcases = [];
   reset();
   $('huds').replaceChildren();
-  for (const { id, character, bot, seat, number, driver = 'bot' } of grid ?? localGrid()) {
+  for (const { id, character, bot, seat, number, driver = 'bot' } of grid) {
     const local = driver === 'local', k = newKart(CHARACTERS[character], id, { human: !bot, local, driver });
     race.karts.push(k);
     if (number !== undefined) k.number = number;
@@ -182,7 +195,7 @@ export function finishOnline() {
 }
 
 export function step(dt, roomHost = false) {
-  if (race.state === 'paused') return;
+  if (race.state === 'paused' || race.state === 'loading') return;
   race.clock += dt;
   const countdownStep = race.online ? onlineCountdownStep() : dt;
   if (['countdown', 'racing'].includes(race.state) && countdownStep !== null && stepCountdown(countdownStep)) { race.state = 'racing'; race.greenLightAt = race.clock; }

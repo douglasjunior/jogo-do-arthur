@@ -58,7 +58,8 @@ function copy(name, width, height) {
 
 const FILES = {
   'dinoboy.glb': () => packModel('dinoboy'),
-  'dinoboy-paint.webp': () => copy('body-color', 1024, 1024), // The other heroes repaint it until they have a model.
+  'santaClaus.glb': () => packModel('santaClaus'),
+  'dinoboy-paint.webp': () => copy('dinoboy-body-color', 1024, 1024), // The other heroes repaint it until they have a model.
   'items.glb': () => packModel('items'),
   'candy-lap.glb': () => packModel('candy-lap'),
   'sweets-atlas.ktx2': () => pack('sweets-atlas', 'color'),

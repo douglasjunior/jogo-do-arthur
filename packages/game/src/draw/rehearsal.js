@@ -3,7 +3,6 @@
 import * as pc from 'playcanvas';
 import * as THREE from 'three';
 import * as P from '../world/track.js';
-import { HEROES } from '../heroes.js';
 import { createKart } from '../kart/kart.js';
 import { flagColor } from '../kart/flag.js';
 import { lookAtWorld } from '../world/scenery.js';
@@ -15,6 +14,7 @@ import { createMissile } from '../powers/effects/missile.js';
 import { createBoomerang } from '../powers/effects/boomerang.js';
 import { createRocket } from '../powers/effects/rocket.js';
 import { createBubble } from '../powers/effects/shield.js';
+import { chosenHero } from '../ui/chosen.js';
 import { buildPortrait } from '../ui/portrait.js';
 import { createNameTag, removeNameTag, scaleNameTag } from '../ui/name-tag.js';
 import { closePodium, openPodium, podiumCamera } from '../ui/podium.js';
@@ -28,7 +28,7 @@ async function settle() {
 }
 
 export async function rehearse(progress) {
-  const [hero] = HEROES, q = P.frame(20, P.newFrame()), eye = P.frame(6, P.newFrame()).p.clone(), color = flagColor(hero);
+  const hero = chosenHero(0), q = P.frame(20, P.newFrame()), eye = P.frame(6, P.newFrame()).p.clone(), color = flagColor(hero);
   const place = q.p.clone(), root = new pc.Entity('rehearsal'), camera = { from: eye.setY(eye.y + 5), to: place, fov: 60 };
   app.root.addChild(root);
   resizeScreen(innerWidth, innerHeight, 0.5);
@@ -49,7 +49,7 @@ export async function rehearse(progress) {
       return () => removeNameTag(k);
     },
   ];
-  const steps = scenes.length + 2 + HEROES.length;
+  const steps = scenes.length + 2;
   let step = 0;
   const next = async () => { await settle(); progress(++step / steps); };
   lookAtWorld([eye, eye]);
@@ -63,13 +63,14 @@ export async function rehearse(progress) {
     clear?.();
   }
   showViews(1);
-  openPodium(HEROES.slice(0, 3).map((h) => ({ hero: h })), [1], true);
+  openPodium([{ hero }, { hero }, { hero }], [1], true);
   const seen = podiumCamera(0, innerWidth / innerHeight);
   lookAtWorld([seen.from]);
   aim(0, seen);
   drawScreen();
   await next();
   closePodium();
-  for (const h of HEROES) { buildPortrait(h); await next(); }
+  buildPortrait(hero);
+  await next();
   root.destroy();
 }

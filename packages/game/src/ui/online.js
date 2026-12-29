@@ -6,7 +6,7 @@ import * as P from '../world/track.js';
 import { TRACKS } from '../world/tracks.js';
 import { showTrack, worldReady } from '../world/scenery.js';
 import { race } from '../race/state.js';
-import { startRace, finishOnline, openRacePodium, pause } from '../race/race.js';
+import { startRace, heroesAreHere, finishOnline, openRacePodium, pause } from '../race/race.js';
 import { DEFAULT_KARTS, buildGrid } from '../race/grid.js';
 import { GAME_VERSION } from '../version.js';
 import { createSession } from '../net/session.js';
@@ -20,7 +20,7 @@ import { decodeEvent, encodeEvent } from '../net/race-events.js';
 import { acceptRoomScreen, roomPlayers, roomScreenAction } from '../net/room-screen.js';
 import { createPing, updatePing } from './ping.js';
 import { renderPlayerList } from './player-list.js';
-import { buildPortrait, createPortrait, hasPortrait } from './portrait.js';
+import { createPortrait } from './portrait.js';
 import { giveWay, resolveCharacters } from '../net/host.js';
 import { finishTimes } from './results.js';
 import { clearReady, goToMenu, readyPlayers, replaceHeroes, showPlayersButton } from './menu.js';
@@ -441,7 +441,7 @@ const explainPenalty = () => showHint('online.penalty');
 
 function buildPending() {
   const { start, online } = pending;
-  if (!worldReady(pending.track)) return;
+  if (!worldReady(pending.track) || !heroesAreHere(start.grid)) return;
   ownChoices = { track: P.current, laps: LAPS };
   if (P.current !== pending.track) showTrack(pending.track);
   setLaps(start.laps);
@@ -521,10 +521,6 @@ export function updateOnline(frameTime) {
     const { device, self, seat } = player;
     return { self, device, hero: CHARACTERS[(self ? own : characters.get(device))?.[seat]], ready: isPlayerReady(player) };
   });
-  if (race.state === 'menu') {
-    const unseen = people.find(({ hero }) => hero && !hasPortrait(hero));
-    if (unseen) buildPortrait(unseen.hero);
-  }
   const list = $('room-heroes');
   if (race.state === 'menu' && !tracksOpen() && !onlineOpen()) {
     renderPlayerList(list, people, false, ({ device }) => pings.get(device) ?? null);

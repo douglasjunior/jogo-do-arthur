@@ -1,6 +1,6 @@
 // Shared race state.
 export const race = {
-  state: 'menu',
+  state: 'menu', // Then 'loading', 'countdown', 'racing', 'paused', 'finished' and 'podium'.
   before: 'racing',
   karts: [],
   locals: [],

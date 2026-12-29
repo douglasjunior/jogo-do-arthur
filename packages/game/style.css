@@ -335,10 +335,11 @@ body:not(.in-menu) #top :is(#b-laps, #b-karts), body.duo #top #b-touch { display
 #tracks-loading[data-track="motherboard"] { background: radial-gradient(circle at 50% 25%, #35b185 0, #392365 64%); }
 
 /* The opening covers everything from the first moment, before the scripts arrive. The logo of the screen behind shows when the flying one lands on it. */
-#opening { position: fixed; inset: 0; z-index: 40; background: radial-gradient(circle farthest-corner, #d8f1ff 4%, #7fd0ff 45%, #2f8fe6); }
+#opening, #race-loading { position: fixed; inset: 0; background: radial-gradient(circle farthest-corner, #d8f1ff 4%, #7fd0ff 45%, #2f8fe6); }
+#opening { z-index: 40; } #race-loading { z-index: 30; }
 #opening :is(canvas, svg) { position: absolute; inset: 0; width: 100%; height: 100%; }
 #opening p { position: absolute; left: 50%; bottom: calc(max(13vh, 48px) + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 22px; border-radius: 22px; background: var(--cream); box-shadow: 0 0 0 3px var(--ink); font-size: clamp(16px, 4.2vmin, 28px); white-space: nowrap; }
-#loading { position: absolute; left: 50%; top: 50%; width: min(60vw, 420px); height: 26px; transform: translate(-50%, -50%); box-sizing: border-box; border-radius: 13px; background: linear-gradient(var(--fire) 0 0) no-repeat left / calc(var(--loaded, 0) * 100%) 100%, var(--cream); box-shadow: 0 0 0 4px var(--ink); }
+.loading-bar { position: absolute; left: 50%; top: 50%; width: min(60vw, 420px); height: 26px; transform: translate(-50%, -50%); box-sizing: border-box; border-radius: 13px; background: linear-gradient(var(--fire) 0 0) no-repeat left / calc(var(--loaded, 0) * 100%) 100%, var(--cream); box-shadow: 0 0 0 4px var(--ink); }
 #opening.revealing { background: none; } #opening.open { pointer-events: none; }
 .opening .logo { visibility: hidden; }
 

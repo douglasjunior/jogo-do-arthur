@@ -1,43 +1,37 @@
 import { onLanguageChange, t } from '../i18n/i18n.js';
-import { HEROES, CHARACTERS } from '../heroes.js';
-import { createKart } from '../kart/kart.js';
+import * as pc from 'playcanvas';
+import { CHARACTERS } from '../heroes.js';
+import { createKart, heroIsHere, loadHero } from '../kart/kart.js';
 import { $, PLAYERS } from '../util.js';
 import { duo, solo, needsController } from '../controls.js';
 import { viewLayer } from '../draw/screen.js';
 import { race } from '../race/state.js';
 import { sounds } from '../sound/sound.js';
 import { reset } from '../race/race.js';
+import { hideRaceLoading } from './arrivals.js';
+import { chosenHero, saveSelection } from './chosen.js';
 
-// Save 'h' for hero or 'b' for bot together with the index so the choice survives
-// renamed characters or newly added heroes.
-const SLOTS = ['hero', 'hero2'], T = CHARACTERS.length;
-function saveSelection(j) {
-  const n = race.chosen[j];
-  localStorage.setItem(SLOTS[j], n < HEROES.length ? `h${n}` : `b${n - HEROES.length}`);
-}
-function savedHero(j) {
-  const [, kind, n] = /^([hb]?)(\d+)$/.exec(localStorage.getItem(SLOTS[j]) ?? '') ?? [];
-  const i = Number(n) + (kind === 'b' ? HEROES.length : 0);
-  return CHARACTERS[i] ? i : j;
-}
-race.chosen = [savedHero(0), savedHero(1)];
-
+const T = CHARACTERS.length;
 // Rating bars from 1 to 5.
 const bar = (name, note) => `<span>${name}</span><i role="img" aria-label="${t('menu.rating', { rating: note })}">${[1, 2, 3, 4, 5].map((n) => `<b class="${n <= note ? 'full' : ''}"></b>`).join('')}</i>`;
 
 // Player two's HTML IDs end in 2, such as prev2 and hero-name2.
 const finished = (j) => (j ? '2' : '');
 // In duo, each player's half of the screen only shows their own kart.
+// The place stays empty while the hero downloads.
+const nobody = () => ({ group: new pc.Entity(), flag() {}, remove() {} });
 function putInShowcase(j) {
+  const hero = chosenHero(j), here = heroIsHere(hero), place = here ? createKart(hero, { layers: [viewLayer(j)] }) : nobody();
   race.showcases[j]?.remove();
-  race.showcases[j] = createKart(CHARACTERS[race.chosen[j]], { layers: [viewLayer(j)] });
+  race.showcases[j] = place;
+  if (!here) loadHero(hero).then(() => { if (race.showcases[j] === place) putInShowcase(j); });
 }
 function showHero(j) {
   putInShowcase(j);
   showHeroText(j);
 }
 function showHeroText(j) {
-  const h = CHARACTERS[race.chosen[j]];
+  const h = chosenHero(j);
   $(`hero-name${finished(j)}`).textContent = t(`heroes.${h.id}`);
   $(`ratings${finished(j)}`).innerHTML = bar(t('menu.speed'), h.speed) + bar(t('menu.acceleration'), h.acceleration);
 }
@@ -105,6 +99,7 @@ export function showShowcase() {
 export function goToMenu() {
   if (race.hasUpdate && !race.inRoom) return location.reload();
   race.state = 'menu';
+  hideRaceLoading();
   solo.controller = null; // At the main menu, any controller can navigate and join.
   document.body.classList.remove('racing');
   document.body.classList.add('in-menu');

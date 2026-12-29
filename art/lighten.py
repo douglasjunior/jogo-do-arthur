@@ -1,6 +1,6 @@
 """Makes the version that the game draws: few triangles, with the detail of the model kept in textures.
 blender -b -P art/lighten.py -- folder model triangles"""
-import sys, os, time
+import itertools, sys, os, time
 sys.path.append(os.path.dirname(__file__))
 from toolbox import *
 
@@ -179,7 +179,7 @@ def bake(sources, light, size, folder, reach=0.03):
     a[0::4] = b[0::4]
     images['shine'].pixels.foreach_set(a)
     for name, image in images.items():
-        image.filepath_raw, image.file_format = f'{folder}/{light.name}-{name}.png', 'PNG'
+        image.filepath_raw, image.file_format = f'{folder}/{model}-{light.name}-{name}.png', 'PNG'
         image.save()
     dress(paper, target, images)
 
@@ -232,8 +232,9 @@ if __name__ == '__main__':
     others = [o for o, m in spinning.items() if abs(m.x) > 0.9 and o not in wheel]
     body = [o for o in pieces if o not in wheel and o not in others]
     names, results = number_parts(body), []
+    rolls = bool(wheel)  # A sleigh has skis, which are part of the kart.
     STILL = [n for n in names if n in ('kart', 'body')]
-    for name, sources, share, size in (('body', body, budget - 4 * 1500, 2048), ('wheel', wheel, 1500, 512)):
+    for name, sources, share, size in (('body', body, budget - 4 * 1500 * rolls, 2048), ('wheel', wheel, 1500, 512))[:1 + rolls]:
         light = light_copy(sources, share, name)
         if name == 'body':
             drop_hidden(light, names, STILL)
@@ -248,21 +249,21 @@ if __name__ == '__main__':
         bake([whole], light, size, folder)
         whole.hide_render = True
         results.append(light)
-    results[1].data.transform(Matrix.Translation((-1.3, -1.15, -0.6)))
+    if rolls:
+        results[1].data.transform(Matrix.Translation((-1.3, -1.15, -0.6)))
     parts = split(results[0], names, PIVOTS)
     results[0].hide_render = True
-    export([*parts, results[1]], f'{folder}/{model}.glb')
+    export([*parts, *results[1:]], f'{folder}/{model}.glb')
     # The game shows the raised arm only in celebrations.
     next(o for o in parts if o.name == 'raised').hide_render = True
     # Four wheels for the photo.
     for x, z, r in ((1.25, 1.15, 0.5), (1.3, -1.15, 0.6)):
-        for side in (-1, 1):
-            c = copy(results[1])
+        for side, wheel in itertools.product((-1, 1), results[1:]):
+            c = copy(wheel)
             c.data.transform(Matrix.Translation((side * x, -z, r)) @ Matrix.Rotation(0 if side > 0 else math.pi, 4, 'Z') @ Matrix.Diagonal((1, r / 0.6, r / 0.6, 1)))
-    results[1].hide_render = True
     for o in bpy.data.objects:
         o.hide_render = o in pieces or o.name.endswith(' whole') or o in results or o.name == 'raised'
     bpy.context.scene.render.engine = 'BLENDER_EEVEE'
     for name, view in {'menu': ((-4.6, 3.6, 7.2), (0, 1.75, 0.1), 55), 'back': ((-1.6, 4.4, -8), (0, 1.75, 0), 50), 'face': ((-1.3, 2.7, 4.6), (0, 2.45, 0.2), 60)}.items():
-        photo(f'{folder}/light-{name}.png', *view)
+        photo(f'{folder}/{model}-light-{name}.png', *view)
     say('done', os.path.getsize(f'{folder}/{model}.glb') // 1024, 'KB')

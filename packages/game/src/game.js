@@ -17,7 +17,7 @@ import { giveTurbo } from './race/steering.js';
 import { driftOf } from './race/drift.js';
 import { SPIN, burnoutOf } from './race/burnout.js';
 import { updateRumble } from './rumble.js';
-import { startRace, pause, isPaused, step, showPodium } from './race/race.js';
+import { prepareRace, startWhenReady, pause, isPaused, step, showPodium } from './race/race.js';
 import { resizeViewports, draw } from './race/camera.js';
 import { goToMenu, changeHero, showPlayersButton, showShowcase, markReady, updateReadyPlayers } from './ui/menu.js';
 import { initHelp, openHelp, closeHelp, helpOpen, updateHelp } from './ui/help.js';
@@ -28,6 +28,7 @@ import { initTouchToggle, showTouch } from './ui/touch.js';
 import { initTopBar } from './ui/top-bar.js';
 import { initLanguagePicker } from './ui/language.js';
 import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
+import { bringHeroes } from './ui/arrivals.js';
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
 import { cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveOnlineFocus, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, startOnlineRace, updateOnline } from './ui/online.js';
 import { changeMode, confirmMode, dismissEntry, entryOpen, initEntry, openFirstEntry } from './ui/entry.js';
@@ -67,7 +68,7 @@ function checkControllers() {
 // When a controller is missing, the main menu lets players reconnect or switch to solo.
 function runRace() {
   if (race.inRoom) return startOnlineRace();
-  if (C.playerWithoutController() < 0) return startRace();
+  if (C.playerWithoutController() < 0) return prepareRace();
   goToMenu();
 }
 // Solo goes straight to track selection. In duo, each player confirms on their own device.
@@ -128,6 +129,8 @@ function gameLoop(frameTime) {
   updateReadyPlayers();
   if (tracksOpen()) updateTrackSelection();
   updateOnline(frameTime);
+  if (race.state === 'menu') bringHeroes();
+  startWhenReady();
   const roomHost = race.inRoom && !roomGuest();
   const frozen = race.online?.frozen;
   if (!frozen && race.state !== 'paused') for (let r = dt; r > 0; r -= 1 / 60) {
@@ -138,7 +141,7 @@ function gameLoop(frameTime) {
   race.online?.share(dt);
   if (race.inRoom) shareRoomScreen(frameTime);
   // A paused scene stays still, so rendering it occasionally saves battery.
-  const hidden = openingPhase() === 'arriving';
+  const hidden = openingPhase() === 'arriving' || race.state === 'loading';
   if (!frozen && !hidden && (race.state !== 'paused' || frameTime - lastDrawAt > PAUSED_RENDER_INTERVAL)) { draw(dt); lastDrawAt = frameTime; countFrame(frameTime); }
   updateOpening(dt, true, !$('tilt').hidden || !$('no-sensor').hidden);
   // During the countdown the player can hear and rev the engine while stationary.

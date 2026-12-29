@@ -8,7 +8,7 @@ const pictures = new Map();
 
 export function buildPortrait(hero) {
   if (pictures.has(hero)) return;
-  const head = createHead(hero, { layers: [studioLayer()] }), { center: to, halfExtents: half } = headBox();
+  const head = createHead(hero, { layers: [studioLayer()] }), { center: to, halfExtents: half } = headBox(hero);
   const distance = (Math.max(half.x, half.y) * 1.02) / Math.tan((FOV * Math.PI) / 360) + half.z;
   const picture = photograph(SIZE, { from: { x: to.x + distance * 0.22, y: to.y + distance * 0.06, z: to.z + distance }, to, fov: FOV, color: colorOf(hero.colors.kart) });
   head.destroy();

@@ -6,6 +6,8 @@ import { painted, show, textureOf, toy } from './materials.js';
 // The bundler puts a hash of the content in each address, so a device never keeps an old model.
 const files = import.meta.webpackContext('../models', { regExp: /\.(glb|ktx2|webp)$/ });
 const address = (file) => files(`./${file}`);
+export const hasModel = (file) => files.keys().includes(`./${file}`);
+const RETRY = 2000; // Milliseconds until a download that failed starts again.
 
 // What reads the compact formats: the shapes (Draco) and the pictures (Basis), which stay compressed in the memory of the device.
 const url = (address) => address.href;
@@ -21,15 +23,20 @@ pc.basisInitialize({
   rgbPriority: ['astc', 'etc2', 'etc1', 'dxt'], // ASTC keeps the relief cleanest.
 });
 
-function load(file, kind, data) {
-  return new Promise((done, fail) => {
-    const asset = new pc.Asset(file, kind, { url: address(file), filename: file }, data);
-    asset.once('load', () => done(asset.resource));
-    asset.once('error', (e) => fail(new Error(`${file}: ${e}`)));
-    app.assets.add(asset);
-    app.assets.load(asset);
-  });
+// A connection that drops for a moment must not stop the game.
+async function insist(file, get) {
+  for (;;) {
+    try { return await get(); } catch (e) { console.warn(`${file}: ${e}`); }
+    await new Promise((done) => { setTimeout(done, RETRY); });
+  }
 }
+const load = (file, kind, data) => insist(file, () => new Promise((done, fail) => {
+  const asset = new pc.Asset(file, kind, { url: address(file), filename: file }, data);
+  asset.once('load', () => done(asset.resource));
+  asset.once('error', (e) => { app.assets.remove(asset); fail(e); });
+  app.assets.add(asset);
+  app.assets.load(asset);
+}));
 
 // Gives the shapes of a file by name, each with its material and its place.
 export async function loadModel(file) {
@@ -39,7 +46,7 @@ export async function loadModel(file) {
 }
 export const loadTexture = (file) => load(file, 'texture', { srgb: true, addressu: 'clamp', addressv: 'clamp', anisotropy: 4 });
 // A picture to draw on a canvas.
-export const loadPicture = async (file) => createImageBitmap(await (await fetch(address(file))).blob(), { premultiplyAlpha: 'none' });
+export const loadPicture = (file) => insist(file, async () => createImageBitmap(await (await fetch(address(file))).blob(), { premultiplyAlpha: 'none' }));
 
 let items = {};
 export async function loadItems() {

@@ -1,8 +1,7 @@
 """Dinoboy: a boy in a T. rex costume, driving the egg he came from. Run with Blender: blender -b -P art/dinoboy.py -- photos folder"""
-import sys, os, math, random, time
+import sys, os, random
 sys.path.append(os.path.dirname(__file__))
-from toolbox import *
-import toolbox as tb
+from hero import *
 
 GREEN, DEEP, DARK, BELLY, SKIN = 0x4FC24A, 0x37A83C, 0x1F7A35, 0xE3F3A6, 0xFFCFA6
 SHELL, SHELL_SHADE, SPECK, CRACK, IVORY, MOUTH, NIGHT, VIOLET = 0xF7ECD2, 0xEADBB8, 0xB08D62, 0x6B5038, 0xFFF1D0, 0x8F2238, 0x23263A, 0xA63DFF
@@ -204,13 +203,6 @@ def wheels():
 
 
 # ---------- The boy and his costume ----------
-# The builders of the pieces that move together in the game.
-PARTS = {'kart': 'kart', 'socket': 'kart', 'wheels': 'wheels', 'costume_head': 'head', 'boy': 'head', 'body': 'body', 'raised_arm': 'raised'}
-AWAY = -12  # Meters to the side.
-HEAD = Vector((0, 2.5, -0.28))
-h = lambda x, y, z: (HEAD.x + x, HEAD.y + y, HEAD.z + z)
-
-
 def costume_head():
     parts = [
         ball(h(0, 0.06, -0.08), (0.9, 0.88, 0.86), detail=48),
@@ -327,12 +319,6 @@ def boy():
     fuse(locks, hair, 0.012, 2, 'locks')
 
 
-def belongs(o, part):
-    """Parts that move by themselves in the game."""
-    o['part'] = part
-    return o
-
-
 def body():
     parts = [loft([], None) if False else ball((0, 1.42, -0.34), (0.56, 0.62, 0.44), detail=48), ball((0, 1.75, -0.3), (0.44, 0.3, 0.36)), ball((0, 1.08, -0.2), (0.6, 0.3, 0.52))]
     # The right arm is a part of its own, because it leaves the wheel to celebrate.
@@ -355,32 +341,14 @@ def body():
     for a, b in zip(ring_, ring_[1:]):
         if a and b and (a - b).length < 0.2:
             tube([a.lerp(b, 0.15), a.lerp(b, 0.75)], 0.011, thread, around=6, steps=2)
-    # The wheel and two hands around it.
-    center, tilt = Vector((0, 1.44, 0.6)), Matrix.Rotation(0.42, 3, 'X')
-    spot = lambda a, r=0.42, out=0.0: center + tilt @ Vector((r * math.cos(a), r * math.sin(a), out))
-    belongs(tube([spot(2 * math.pi * k / 24) for k in range(24)], 0.052, dark, closed=True, around=16, steps=3), 'steering')
-    for a in (math.radians(d) for d in (0, 180, 270)):
-        belongs(tube([spot(a, 0.08, -0.03), spot(a, 0.4)], 0.042, metal, around=12), 'steering')
-    belongs(ball(center + tilt @ Vector((0, 0, -0.02)), (0.12, 0.12, 0.07), plastic, rot=(-0.42, 0, 0)), 'steering')
-    belongs(tube([center, (0, 1.16, 0.82)], 0.055, dark), 'kart')
+    steering_wheel(dark, metal, plastic)
     for s in (-1, 1):
-        a = 0.22 if s > 0 else math.pi - 0.22
-        grip = spot(a)
-        across = tilt @ Vector((math.cos(a), math.sin(a), 0))
-        along = tilt @ Vector((-math.sin(a), math.cos(a), 0))
-        out = tilt @ Vector((0, 0, 1))
-        hand = [ball(grip - out * 0.12 + across * 0.02, (0.15, 0.16, 0.12)), tube([(s * 0.47, 1.45, 0.4), grip - out * 0.12], 0.135, around=16)]
-        tips = []
-        for k in (-0.5, 0.5):
-            p = grip + along * k * 0.17
-            hand.append(tube([p - out * 0.1 + across * 0.08, p + across * 0.115 + out * 0.03, p + out * 0.1 + across * 0.02, p + out * 0.075 - across * 0.075], 0.068, None, lambda t: 1.1 - 0.25 * t, around=14))
-            tips.append(tooth(p + out * 0.075 - across * 0.085, 0.13, 0.042, ivory, -across - out * 0.55))
-        for o in (fuse(hand, limbs, 0.014, 5, 'hand'), *tips):
-            belongs(o, 'body' if s > 0 else 'arm')
+        for tip, way in hand(s, limbs):
+            belongs(tooth(tip, 0.13, 0.042, ivory, way), side(s))
 
 
 def raised_arm():
-    # It hangs from the shoulder, far from the kart so that neither shades the other. The game brings it back and swings it.
+    # It hangs from the shoulder. The game brings it to the kart and swings it.
     at = lambda x, y, z: (AWAY + x, y, z)
     paint(fuse([ball(at(0, 0, 0), (0.2, 0.2, 0.2)), tube([at(0, 0, 0), at(-0.03, -0.36, 0.02), at(0, -0.7, 0.05)], 0.165, None, lambda t: 1.05 - 0.25 * t, around=20)], costume, 0.022, 9, 'raised sleeve'), lambda p, n: linear(GREEN))
     hand = [ball(at(0, -0.8, 0.06), (0.17, 0.18, 0.15)), tube([at(0, -0.6, 0.04), at(0, -0.8, 0.06)], 0.135, around=16)]
@@ -391,33 +359,8 @@ def raised_arm():
 
 
 def socket():
-    # The flag pole, which the game bends, stands here behind the spoiler.
-    block((0.98, 0.72, -1.94), (0.2, 0.18, 0.74), dark, r=0.06)
-
-
-def build():
-    fresh()
-    materials()
-    for part in (kart, wheels, costume_head, boy, body, raised_arm, socket):
-        began, before = time.time(), set(bpy.data.objects)
-        part()
-        for o in set(bpy.data.objects) - before:
-            o['part'] = o.get('part', PARTS[part.__name__])
-        print(part.__name__, round(time.time() - began, 1), 's', flush=True)
-    bpy.context.view_layer.update()
+    flag_socket(dark)
 
 
 if __name__ == '__main__':
-    out = sys.argv[sys.argv.index('--') + 1]
-    only = sys.argv[sys.argv.index('--') + 2:] or ['menu', 'back', 'side', 'face']
-    if only[0] == 'saved':
-        bpy.ops.wm.open_mainfile(filepath=f'{out}/dinoboy.blend')
-        only = only[1:]
-    else:
-        build()
-        studio()
-        bpy.ops.wm.save_as_mainfile(filepath=f'{out}/dinoboy.blend')
-    print('TRIANGLES', sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == 'MESH' for p in o.data.polygons), flush=True)
-    VIEWS = {'menu': ((-4.6, 3.6, 7.2), (0, 1.75, 0.1), 55), 'front': ((0, 2.9, 8.6), (0, 1.75, 0), 55), 'back': ((-1.6, 4.4, -8), (0, 1.75, 0), 50), 'side': ((9, 2.4, 0.4), (0, 1.8, 0), 50), 'face': ((-1.3, 2.7, 4.6), (0, 2.45, 0.2), 60)}
-    for name in only:
-        photo(f'{out}/{name}.png', *VIEWS[name])
+    run('dinoboy', materials, [(kart, 'kart'), (wheels, 'wheels'), (costume_head, 'head'), (boy, 'head'), (body, 'body'), (raised_arm, 'raised'), (socket, 'kart')])

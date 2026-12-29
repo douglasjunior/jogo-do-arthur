@@ -1,11 +1,10 @@
-// Puts a kart together from the parts that Blender models separately (art/dinoboy.py and art/lighten.py), so that they can move.
+// Puts a kart together from the parts that Blender models separately (art/hero.py and art/lighten.py), so that they can move.
 import * as pc from 'playcanvas';
 import * as THREE from 'three';
 import { app } from '../draw/screen.js';
 import { hue, show, textureOf } from '../draw/materials.js';
-import { loadModel, loadPicture } from '../draw/models.js';
+import { hasModel, loadModel, loadPicture } from '../draw/models.js';
 import { turn } from '../draw/turns.js';
-import { CHARACTERS } from '../heroes.js';
 import { createFlag, flagColor, FLAG_HEIGHT } from './flag.js';
 
 const WHEELS = [[-1.25, 1.15, 0.5], [1.25, 1.15, 0.5], [-1.3, -1.15, 0.6], [1.3, -1.15, 0.6]]; // Side, front and radius.
@@ -13,11 +12,9 @@ const WHEEL_RADIUS = 0.6; // Of the model.
 const SHOULDER = [-0.47, 1.68, -0.28], RAISED = 2.6; // The arm that celebrates, and its rotation at the top of the swing.
 const PAINT_SIZE = 1024; // Pixels.
 
-let parts, looks;
-
-// Until each hero has a model, everyone drives the kart of the Dinoboy, painted with the hero's own color.
+// Until each hero has a model, everyone else drives the kart of the Dinoboy, painted with the hero's own color.
+const STAND_IN = 'dinoboy', fileOf = (id) => `${id}.glb`;
 function paintFor(hero, own, paint) {
-  if (hero.id === 'dinoboy') return own;
   const c = document.createElement('canvas'), x = c.getContext('2d'), look = own.clone();
   c.width = c.height = PAINT_SIZE;
   x.drawImage(paint, 0, 0, PAINT_SIZE, PAINT_SIZE);
@@ -28,16 +25,30 @@ function paintFor(hero, own, paint) {
   look.update();
   return look;
 }
-export async function loadKarts() {
-  const [model, paint] = await Promise.all([loadModel('dinoboy.glb'), loadPicture('dinoboy-paint.webp')]);
-  parts = model;
-  looks = new Map(CHARACTERS.map((hero) => [hero, paintFor(hero, parts.kart.material, paint)]));
+
+const models = new Map(), coming = new Map(), here = new Map(); // The files by name, and what arrives and has arrived for each hero.
+function once(from, key, make) {
+  if (!from.has(key)) from.set(key, make());
+  return from.get(key);
 }
+const modelOf = (id) => once(models, id, () => loadModel(fileOf(id)));
+async function bring(hero) {
+  if (hasModel(fileOf(hero.id))) {
+    const parts = await modelOf(hero.id);
+    here.set(hero, { parts, look: parts.kart.material });
+    return;
+  }
+  const [parts, paint] = await Promise.all([modelOf(STAND_IN), once(models, 'paint', () => loadPicture('dinoboy-paint.webp'))]);
+  here.set(hero, { parts, look: paintFor(hero, parts.kart.material, paint) });
+}
+// Each hero is downloaded once, the first time that someone asks for it.
+export const loadHero = (hero) => once(coming, hero, () => bring(hero));
+export const heroIsHere = (hero) => here.has(hero);
 
 // `layers` limits the kart to some of the views.
 export function createKart(hero, { layers } = {}) {
   const group = new pc.Entity(hero.id), body = new pc.Entity('body'), driver = new pc.Entity('driver');
-  const look = looks.get(hero).clone(), own = look.emissiveMap; // Each kart has its own copy, because a comet makes it glow.
+  const { parts, look: paintwork } = here.get(hero), look = paintwork.clone(), own = look.emissiveMap; // Each kart has its own copy, because a comet makes it glow.
   app.root.addChild(group);
   group.addChild(body);
   body.addChild(driver);
@@ -47,10 +58,12 @@ export function createKart(hero, { layers } = {}) {
   raised.enabled = false;
 
   const wheels = WHEELS.map(([x, z, r]) => {
-    const hub = new pc.Entity('hub'), wheel = show(parts.wheel.mesh, parts.wheel.material, { parent: hub });
+    const hub = new pc.Entity('hub');
     hub.setLocalPosition(x, r, z);
-    wheel.setLocalScale(1, r / WHEEL_RADIUS, r / WHEEL_RADIUS);
     group.addChild(hub);
+    // The sleigh has skis instead of wheels, but the webs still hold it by the same places.
+    const wheel = parts.wheel && show(parts.wheel.mesh, parts.wheel.material, { parent: hub });
+    wheel?.setLocalScale(1, r / WHEEL_RADIUS, r / WHEEL_RADIUS);
     return { wheel, hub, x, y: r, z, front: z > 0, turned: 0 };
   });
   let headTurn = 0, headTilt = 0;
@@ -62,10 +75,10 @@ export function createKart(hero, { layers } = {}) {
     group, body, position: new THREE.Vector3(), flag: wave,
     wheels: wheels.map(({ x, y, z, front }) => ({ x, y, z, front })),
     // What must stay above the ground in a tumble: each part with its box.
-    solids: [...[kart, torso, head, ...wheels.map(({ wheel }) => wheel)].map(solid), { e: pole, center: new pc.Vec3(0, FLAG_HEIGHT / 2, 0), half: new pc.Vec3(0.09, FLAG_HEIGHT / 2, 0.09) }],
+    solids: [...[kart, torso, head, ...wheels.flatMap(({ wheel }) => wheel ?? [])].map(solid), { e: pole, center: new pc.Vec3(0, FLAG_HEIGHT / 2, 0), half: new pc.Vec3(0.09, FLAG_HEIGHT / 2, 0.09) }],
     // `turns` gives how much each wheel rolled since the last picture, in radians.
     roll(turns) {
-      wheels.forEach((w) => { w.turned += turns(w); turn(w.wheel, Math.sign(w.x) * w.turned); });
+      wheels.forEach((w) => { w.turned += turns(w); if (w.wheel) turn(w.wheel, Math.sign(w.x) * w.turned); });
     },
     steer(steering) {
       headTurn = -steering * 0.4;
@@ -97,5 +110,5 @@ export function createKart(hero, { layers } = {}) {
   return made;
 }
 // The head alone, for the cockpit of the rocket and for the portraits.
-export const headBox = () => parts.head.mesh.aabb;
-export const createHead = (hero, options) => show(parts.head.mesh, looks.get(hero), options);
+export const headBox = (hero) => here.get(hero).parts.head.mesh.aabb;
+export const createHead = (hero, options) => show(here.get(hero).parts.head.mesh, here.get(hero).look, options);
