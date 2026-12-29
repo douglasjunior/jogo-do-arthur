@@ -1,6 +1,6 @@
 import { RACE_FIELDS, KART_FIELDS } from '../race/snapshot.js';
 import { KART_COUNTS } from '../race/grid.js';
-import { TYPES, MULTI_USE, isOrbitPower } from '../powers/types.js';
+import { TYPES, isOrbitPower } from '../powers/types.js';
 
 const SNAPSHOT = 3; // The first byte, different from the session's ping and pong and from the kinds in motion-codec.js.
 const STATES = ['menu', 'countdown', 'racing', 'paused', 'finished', 'podium'];
@@ -231,9 +231,13 @@ export function readFields(io, fields, base, clock) {
 }
 
 export function validateKart(k, powersTime) {
-  require(Object.hasOwn(MULTI_USE, k.power) ? k.uses > 0 : k.uses === 0);
-  const start = k.orbitStartedAt;
-  require(start === undefined || (isOrbitPower(k.power) && start >= 0 && start <= powersTime));
+  require(!k.power || !k.drawUntil);
+  if (isOrbitPower(k.power)) require(k.uses === 3);
+  else require(k.power === 'turbo3' ? k.uses > 0 : k.uses === 0);
+  if (k.orbitCount) {
+    require(k.orbit === 'boomerang' || k.orbit === 'missile');
+    require(k.orbitStartedAt >= 0 && k.orbitStartedAt <= powersTime);
+  } else require(k.orbit === '' && k.orbitStartedAt === undefined);
   require(!(k.tumble > 0) || (k.jump !== 0 && k.tumbleStartHeight !== undefined));
   require(!(k.distracted > 0) || k.mistakeSide !== undefined);
   require(!(k.shield > 0) || k.shieldStartedAt !== undefined);

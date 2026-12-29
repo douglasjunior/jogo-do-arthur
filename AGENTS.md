@@ -134,7 +134,7 @@ The first window (`src/ui/entry.js`) asks whether to play alone, as a duo or onl
 - The race host runs all 13 powers, including draws, item collisions and hits between two remote karts. Only karts it drives as bots use powers automatically. A paused guest's bot just drives.
 - The host sends power state (inner kind 19, `power-codec.js`) on `state` at 10 Hz and on the next share after a rule event. Reliable `power` events carry the same notifications used by the local effects. The race ignores power messages after results or cancellation.
 - Each device detects its own box contacts. A guest shows the pickup immediately and sends `pick`. The host checks ownership, control, availability and distance (35 m along the track and 12 m sideways to allow for delay). Without confirmation the box reappears after one second.
-- A guest sends `use` with the kart's control number, aim and a sequence from 1 to 255. It keeps its held power and waits for the host to echo the sequence or for two seconds to pass. Only turbos start locally on the press. The guest plays predicted effects once.
+- A guest sends `use` with the kart's control number, aim and a sequence from 1 to 255. It keeps its held power and orbit and waits for the host to echo the sequence or for two seconds to pass. Only turbos start locally on the press. The guest plays predicted effects once.
 - `remote-motion.js` predicts the other karts between packets and fades corrections. A device settles only its own half of a collision.
 - All times are in the host's clock. Finishers are ordered by when they crossed the line, not by when the news arrived. The race ends when every person finishes or 30 s after the first one.
 - After 1 s without news from a device, the host drives its karts with a bot and raises their control number. The device sees the higher number, continues from the host's position, and gets the kart back (`control.js`).
@@ -176,7 +176,7 @@ On a guest, `race.powers` follows the latest host sample until reset. It predict
 
 A comet raises top speed by 30% and a giant by 15%. With turbo, speed is capped at the rocket's top speed. A comet holds its position and knocks down other karts, including giants. A shield absorbs the hit, and rockets and comets are immune.
 
-Triple boomerangs and missiles deploy on the first press. Further presses launch one item at a time. The orbit spends items on kart contacts and to intercept enemy projectiles and barriers. Contacts between karts are decided together. Finishing, tumbling, or being squashed ends the orbit. Its angle follows the powers clock from the held power's `orbitStartedAt` timestamp.
+Deploying triple boomerangs or missiles frees the slot for another draw. Each press launches one orbiting item, even during a draw. The held power waits until the press after the orbit ends. The screen shows only the held power, because the orbit is already visible around the kart. The touch button shows one orbiting item while there is no other power. The orbit spends items on kart contacts and to intercept enemy projectiles and barriers. Contacts between karts are decided together. Finishing, tumbling, or being squashed ends the orbit. Its angle follows the powers clock from `orbitStartedAt`. A hit that takes the held power also removes the orbit with one `lost` event.
 
 Boomerangs and barriers thrown forward fly straight in the world, whatever the road does. A barrier that meets the wall falls there. A boomerang bounces off the wall's real direction, and a hit of less than 10 degrees does not count as a bounce.
 

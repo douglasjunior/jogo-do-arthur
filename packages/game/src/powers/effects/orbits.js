@@ -2,7 +2,7 @@ import * as pc from 'playcanvas';
 import { smooth } from '../../util.js';
 import { flagColor } from '../../kart/flag.js';
 import { resize, turn } from '../../draw/turns.js';
-import { hasOrbit, MULTI_USE } from '../types.js';
+import { hasOrbit } from '../types.js';
 import { createBoomerang, spinBoomerang } from './boomerang.js';
 import { createMissile } from './missile.js';
 
@@ -22,20 +22,20 @@ export function createOrbitEffects() {
   function update(k, time, dt) {
     if (!hasOrbit(k)) { remove(k); return; }
     let orbit = orbits.get(k);
-    if (orbit?.started !== k.orbitStartedAt || orbit?.power !== k.power) {
+    if (orbit?.started !== k.orbitStartedAt || orbit?.power !== k.orbit) {
       remove(k);
       const group = new pc.Entity('orbit');
       // Parenting to the kart gives the orbit the same scale, tilt and visibility.
       k.m.group.addChild(group);
-      orbit = { group, started: k.orbitStartedAt, power: k.power, items: [] };
+      orbit = { group, started: k.orbitStartedAt, power: k.orbit, items: [] };
       orbits.set(k, orbit);
     }
     const { group, items } = orbit;
-    while (items.length > k.uses) items.pop().mesh.destroy();
-    while (items.length < k.uses) {
-      const item = build[MULTI_USE[k.power]](flagColor(k.hero), group);
-      item.offset = TURN * items.length / k.uses;
-      resize(item.mesh, SIZE[MULTI_USE[k.power]]);
+    while (items.length > k.orbitCount) items.pop().mesh.destroy();
+    while (items.length < k.orbitCount) {
+      const item = build[k.orbit](flagColor(k.hero), group);
+      item.offset = TURN * items.length / k.orbitCount;
+      resize(item.mesh, SIZE[k.orbit]);
       items.push(item);
     }
     const phase = (time - orbit.started) * TURN;

@@ -3,7 +3,7 @@ import { createOnlineRace, START_DELAY_MS } from '../src/net/online-race.js';
 import { KIND_POWERS, decodePowers, encodePowers } from '../src/net/power-codec.js';
 import { decodeEvent, encodeEvent } from '../src/net/race-events.js';
 import { readState, writeState } from '../src/net/messages.js';
-import { takeSnapshot } from '../src/race/snapshot.js';
+import { applySnapshot, takeSnapshot } from '../src/race/snapshot.js';
 import { decodeMotion } from '../src/net/motion-codec.js';
 import { BIG_JUMP, recoveryScale } from '../src/powers/transformations.js';
 import { TYPES, powerWeight } from '../src/powers/types.js';
@@ -79,8 +79,10 @@ describe('power packets', () => {
     for (const bad of [null, new Uint8Array([19]), bytes.slice(1), bytes.slice(0, -1), new Uint8Array([...bytes, 0])])
       expect(decodePowers(bad)).toBeNull();
     const invalid = () => expect(decodePowers(encodePowers(packet()))).toBeNull();
-    for (const patch of [{ power: 'boomerang3' }, { power: 'missile3', uses: 2, orbitStartedAt: 1 },
-      { power: 'boomerang3', uses: 2, orbitStartedAt: -1 }, { power: 'turbo3', uses: 2, orbitStartedAt: 0 },
+    for (const patch of [{ power: 'boomerang3' }, { orbit: 'missile', orbitCount: 2, orbitStartedAt: 1 },
+      { orbit: 'boomerang', orbitCount: 2, orbitStartedAt: -1 }, { orbitStartedAt: 0 },
+      { orbit: 'missile' }, { orbitCount: 1, orbitStartedAt: 0 }, { orbit: 'missile', orbitCount: 1 },
+      { orbit: 'web', orbitCount: 2, orbitStartedAt: 0 }, { orbit: 'missile', orbitCount: 4, orbitStartedAt: 0 },
       { power: 'missile', uses: 1 }, { shield: 1 }, { squashed: 1 }, { tumble: 1, jump: BIG_JUMP }, { giant: 12 },
       { protectedUntil: Infinity }, { power: 'turbo3' }, { rocket: 3, rocketStartedAt: 5 }]) {
       const saved = { ...host.kart };
@@ -461,17 +463,19 @@ it('preserves the six places’ weights and interpolates from first to last with
 });
 
 it.each(['missile3', 'boomerang3'])('copies the %s launch timestamp in packets and full backups', (kind) => {
-  const { host, packet } = room();
+  const { host, guest, packet } = room();
   host.powers.step(2.25, false);
   host.powers.grant(host.kart, kind);
   host.powers.use(host.kart);
   host.powers.use(host.kart, -1);
   host.powers.step(1, false);
+  host.powers.grant(host.kart, 'turbo3');
   const state = takeSnapshot(raceWorld(host.karts, host.powers));
-  const held = { power: kind, uses: 2, orbitStartedAt: 2.25 };
-  expect(decodePowers(encodePowers(packet())).karts[1]).toMatchObject(held);
-  expect(readState(writeState(state), 6).karts[1]).toMatchObject(held);
-  state.karts[1].power = 'turbo3';
+  const inventory = { power: 'turbo3', uses: 3, orbit: kind.slice(0, -1), orbitCount: 2, orbitStartedAt: 2.25 };
+  expect(decodePowers(encodePowers(packet())).karts[1]).toMatchObject(inventory);
+  applySnapshot(readState(writeState(state), 6), raceWorld(guest.karts, guest.powers));
+  expect(guest.kart).toMatchObject(inventory);
+  state.karts[1].orbitCount = 0;
   expect(readState(writeState(state), 6)).toBeNull();
 });
 
@@ -486,11 +490,11 @@ it('echoes an orbit deployment, reverse launch and loss to the guest', () => {
   guest.deliver(host);
   share();
   expect(guest.kart.orbitStartedAt).toBeCloseTo(2.25);
-  expect(guest.kart.uses).toBe(3);
+  expect(guest.kart.orbitCount).toBe(3);
   guest.step(0.01);
   guest.deliver(host);
   share();
-  expect(guest.kart.uses).toBe(2);
+  expect(guest.kart.orbitCount).toBe(2);
   expect(guest.powers.missiles[0].heading).toBe(-1);
   host.karts[0].comet = 5;
   host.powers.runOver(host.karts[0], host.kart);
@@ -498,4 +502,39 @@ it('echoes an orbit deployment, reverse launch and loss to the guest', () => {
   expect(guest.kart).toMatchObject({ power: '', uses: 0, tumble: 1 });
   expect(guest.kart.orbitStartedAt).toBeUndefined();
   expect(guest.events).toEqual(host.events);
+});
+
+it('launches during a guest draw and waits for the orbit before predicting a turbo', () => {
+  const { host, guest, share, packet, advance } = room();
+  host.powers.grant(host.kart, 'boomerang3');
+  host.powers.use(host.kart);
+  host.kart.drawUntil = 0.8;
+  share();
+  expect(guest.kart.drawUntil).toBeCloseTo(0.8);
+  guest.kart.powerPressed = true;
+  guest.step(0.01);
+  guest.deliver(host);
+  share();
+  expect(guest.kart.orbitCount).toBe(2);
+  host.powers.grant(host.kart, 'turbo');
+  share();
+  advance(0.01);
+  const late = encodePowers(packet());
+  guest.step(0.01);
+  expect(guest.kart.turbo).toBe(0);
+  const pending = packet();
+  pending.karts = host.karts.map((k) => k === host.kart ? { ...k, orbitCount: 1, power: '' } : k);
+  guest.receive('host', 'state', encodePowers(pending));
+  expect(guest.kart).toMatchObject({ orbitCount: 2, power: 'turbo' });
+  guest.deliver(host);
+  share();
+  expect(guest.kart.orbitCount).toBe(1);
+  guest.receive('host', 'state', late);
+  expect(guest.kart.orbitCount).toBe(1);
+  guest.step(0.01);
+  guest.deliver(host);
+  share();
+  expect(guest.kart).toMatchObject({ orbit: '', orbitCount: 0, power: 'turbo', turbo: 0 });
+  guest.step(0.01);
+  expect(guest.kart.turbo).toBeGreaterThan(0);
 });

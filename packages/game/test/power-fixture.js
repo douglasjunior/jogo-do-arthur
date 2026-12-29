@@ -10,7 +10,7 @@ export async function loadPowerRules() {
 
 export function initialPowers() {
   return {
-    power: '', drawUntil: 0, uses: 0, goldenTurboUntil: 0, protectedUntil: 0,
+    power: '', orbit: '', orbitCount: 0, drawUntil: 0, uses: 0, goldenTurboUntil: 0, protectedUntil: 0,
     stuck: 0, tumble: 0, giant: 0, squashed: 0, recoveryTimer: 0, comet: 0, rocket: 0, shield: 0, celebration: 0,
   };
 }

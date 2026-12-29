@@ -103,8 +103,8 @@ function updateNearbySounds() {
   // Players hear their own giant and rocket in their engine, and their own comet in the music.
   S.updateNearbySounds({
     boomerang: closest(race.powers.boomerangs), missile: closest(race.powers.missiles),
-    boomerang3: closest(karts.filter((k) => k.power === 'boomerang3' && hasOrbit(k))),
-    missile3: closest(karts.filter((k) => k.power === 'missile3' && hasOrbit(k))),
+    boomerang3: closest(karts.filter((k) => k.orbit === 'boomerang' && hasOrbit(k))),
+    missile3: closest(karts.filter((k) => k.orbit === 'missile' && hasOrbit(k))),
     shield: closest(karts.filter((k) => k.shield > 0)), comet: closest(rivals.filter((k) => k.comet > 0)),
   }, karts.map((k) => ({
     // The accelerator of a kart from another device is not known, so a moving one counts as accelerating.

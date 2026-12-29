@@ -31,7 +31,7 @@ export function newKart(hero, id, { human, local, driver }) {
   const m = createKart(hero);
   // The driver marks who controls the kart: 'local', 'bot', or 'remote'.
   return { hero, m, id, human, local, driver, ...startPosition(id, P.ROAD_HALF_WIDTH), a: 0, steering: 0, v: 0, h: 0, turbo: 0, dizzy: 0, place: id + 1, finished: 0, time: 0, lap: 1, phase: id * 1.7,
-    power: '', drawUntil: 0, useDeadline: Infinity, uses: 0, goldenTurboUntil: 0, stuck: 0, tumble: 0, protectedUntil: 0,
+    power: '', orbit: '', orbitCount: 0, drawUntil: 0, useDeadline: Infinity, uses: 0, goldenTurboUntil: 0, stuck: 0, tumble: 0, protectedUntil: 0,
     giant: 0, squashed: 0, recoveryTimer: 0, comet: 0, rocket: 0, shield: 0, celebration: 0, knockback: 0, collisions: new Map() };
 }
 

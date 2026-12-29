@@ -83,9 +83,9 @@ export function updateCamera(k, dt) {
 function orbitKart(k, g, dt) {
   const arrived = hasArrived(k);
   k.arrival = arrived ? (k.arrival ?? 0) + (1 - (k.arrival ?? 0)) * smooth(1.8, dt) : 0;
-  k.orbit = arrived ? (k.orbit ?? 0) + ORBIT_SPEED * k.arrival * dt : 0;
+  k.cameraOrbit = arrived ? (k.cameraOrbit ?? 0) + ORBIT_SPEED * k.arrival * dt : 0;
   if (!arrived) return;
-  const angle = k.view.yaw + Math.PI + k.orbit, distance = ORBIT_DISTANCE + 5 * k.extra;
+  const angle = k.view.yaw + Math.PI + k.cameraOrbit, distance = ORBIT_DISTANCE + 5 * k.extra;
   orbit.set(Math.sin(angle) * distance, 0, Math.cos(angle) * distance);
   // Beside a wall there is no room to stay as far, so the view rises instead of crossing it.
   const along = orbit.dot(q.t), side = k.d + orbit.dot(q.r), inside = P.onTrack(k.s + along, side), missing = Math.abs(side - inside);

@@ -1,4 +1,4 @@
-import { followStatus, heldPower } from './status.js';
+import { followStatus, applyInventory } from './status.js';
 
 export function createFollower(karts, lists, clock, advance, simulated) {
   const burst = new Set(), hits = karts.map(() => ({ tumble: 0, squashed: 0 }));
@@ -39,7 +39,7 @@ export function createFollower(karts, lists, clock, advance, simulated) {
     latest = packet;
     for (const k of karts) {
       const status = packet.karts[k.id];
-      if (!pending(k.id, status.seq)) heldPower(k, status);
+      if (!pending(k.id, status.seq)) applyInventory(k, status);
       for (const key of ['useDeadline', 'jump', 'tumbleStartHeight', 'giantStartScale', 'squashedBy', 'protectedUntil', 'rocketStartedAt', 'shieldStartedAt'])
         k[key] = status[key];
     }

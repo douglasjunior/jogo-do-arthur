@@ -23,11 +23,16 @@ export function powerWeight(kind, place, size) {
 
 export const MULTI_USE = { turbo3: 'turbo', boomerang3: 'boomerang', missile3: 'missile' };
 export const isOrbitPower = (kind) => kind === 'boomerang3' || kind === 'missile3';
-export const orbitInterrupted = (k) => k.finished || k.tumble > 0 || k.squashed > 0;
-export const hasOrbit = (k) => k.orbitStartedAt !== undefined && !orbitInterrupted(k);
+const orbitInterrupted = (k) => k.finished || k.tumble > 0 || k.squashed > 0;
+export const hasOrbit = (k) => k.orbitCount > 0 && !orbitInterrupted(k);
+export const nextPower = (k) => hasOrbit(k) ? k.orbit : k.power;
+export function canUse(k) {
+  if (k.finished || k.tumble > 0 || k.rocket > 0) return false;
+  return hasOrbit(k) || (!!k.power && !k.drawUntil && !(k.squashed > 0 && isOrbitPower(k.power)));
+}
 
 // Powers that can launch either way and their default directions.
-export const DEFAULT_AIM = { missile: 1, missile3: 1, boomerang: 1, boomerang3: 1, web: -1, trap: -1 };
+export const DEFAULT_AIM = { missile: 1, boomerang: 1, web: -1, trap: -1 };
 
 // This order is part of the online byte format.
 export const TYPES = [

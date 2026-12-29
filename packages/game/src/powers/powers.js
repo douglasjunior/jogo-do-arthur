@@ -1,7 +1,7 @@
 import { createFollower } from './follower.js';
 import * as P from '../world/track.js';
-import { TYPES, DEFAULT_AIM, MULTI_USE, hasOrbit, isOrbitPower, orbitInterrupted, powerWeight } from './types.js';
-import { TRANSFORMATION_DURATION, CELEBRATION_DURATION, giantProgress, giantScale, immune, knockDown, HOP, BIG_JUMP, clearHeldPower, createTransformations } from './transformations.js';
+import { TYPES, DEFAULT_AIM, MULTI_USE, hasOrbit, isOrbitPower, nextPower, canUse, powerWeight } from './types.js';
+import { TRANSFORMATION_DURATION, CELEBRATION_DURATION, giantProgress, giantScale, immune, knockDown, HOP, BIG_JUMP, clearHeldPower, clearOrbit, createTransformations } from './transformations.js';
 import { createBoxSystem } from './boxes.js';
 import { createWebSystem } from './web.js';
 import { createMissileSystem } from './missile.js';
@@ -46,7 +46,7 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
   const transformationSystem = createTransformations(ctx);
   const rocketSystem = createRocketSystem(ctx);
   const shieldSystem = createShieldSystem(ctx);
-  const orbits = createOrbits(ctx);
+  const orbits = createOrbits(ctx, spendItem);
   const { boxes, traps } = boxSystem;
   const { webs } = webSystem;
   const { missiles } = missileSystem;
@@ -131,7 +131,7 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
     for (const k of karts()) {
       k.giant = k.comet = k.squashed = k.recoveryTimer = k.rocket = k.shield = 0;
       delete k.rocketStartedAt;
-      if (isOrbitPower(k.power)) clearHeldPower(k);
+      clearOrbit(k);
     }
     time = number = 0;
   }
@@ -143,16 +143,29 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
     if (!karts().includes(k) || k.finished || !TYPES.includes(kind)) return false;
     k.power = kind;
     k.uses = Object.hasOwn(MULTI_USE, kind) ? 3 : 0;
-    delete k.orbitStartedAt;
     k.goldenTurboUntil = 0;
     k.drawUntil = 0;
-    k.useDeadline = time + 0.8 + (1 - k.skill) * 3 + Math.random() * 1.5; // Skilled rivals use the power promptly.
-    if (kind === 'shield') k.useDeadline += 3 + Math.random() * 6; // A rival holds the power briefly in case a missile comes.
+    if (!hasOrbit(k)) schedulePower(k);
     return true;
   }
+
+  function schedulePower(k) {
+    k.useDeadline = time + 0.8 + (1 - k.skill) * 3 + Math.random() * 1.5; // Skilled rivals use the power promptly.
+    if (k.power === 'shield') k.useDeadline += 3 + Math.random() * 6; // A rival holds the power briefly in case a missile comes.
+  }
+
+  function endOrbit(k) {
+    clearOrbit(k);
+    if (k.power && k.driver === 'bot') schedulePower(k);
+  }
+
+  function spendItem(k) {
+    if (--k.orbitCount === 0) endOrbit(k);
+  }
+
   // Skilled rivals defend against missiles with a shield, web, or trap.
   function defend(k) {
-    if (!['shield', 'web', 'trap'].includes(k.power)) return false;
+    if (hasOrbit(k) || !['shield', 'web', 'trap'].includes(k.power)) return false;
     const m = missileSystem.homing(k);
     if (!m) return false;
     m.defensive ??= Math.random() < 0.75 * k.skill;
@@ -168,55 +181,55 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
   // Aim with 1 forward and -1 backward. With no aim, the power uses its default direction.
   function use(k, aim = 0) {
     if (follower) return false;
-    if (!raceActive() || !karts().includes(k) || k.finished || !k.power || k.drawUntil || k.tumble > 0 || k.rocket > 0) return false;
-    const orbit = isOrbitPower(k.power);
-    if (orbit && k.squashed > 0) return false;
-    const direction = aim || DEFAULT_AIM[k.power];
-    if (orbit && !hasOrbit(k)) {
+    if (!raceActive() || !karts().includes(k) || !canUse(k)) return false;
+    const kind = nextPower(k);
+    const direction = aim || DEFAULT_AIM[kind];
+    if (isOrbitPower(kind)) {
+      k.orbit = MULTI_USE[kind];
+      k.orbitCount = k.uses;
       k.orbitStartedAt = time;
+      clearHeldPower(k);
       k.useDeadline = nextOrbitLaunch(time);
-      ctx.notify({ kind: 'activated', who: k.id, withPower: k.power });
+      ctx.notify({ kind: 'activated', who: k.id, withPower: kind });
       return true;
     }
-    const kind = orbit ? MULTI_USE[k.power] : k.power;
-    if (k.power === 'giant' || k.power === 'comet') {
-      if (k.power === 'giant') k.giantStartScale = giantProgress(k);
+    if (kind === 'giant' || kind === 'comet') {
+      if (kind === 'giant') k.giantStartScale = giantProgress(k);
       else k.knockback = 0;
-      k[k.power] = TRANSFORMATION_DURATION;
+      k[kind] = TRANSFORMATION_DURATION;
       k.dizzy = k.stuck = k.squashed = k.recoveryTimer = 0;
-      ctx.notify({ kind: 'activated', who: k.id, withPower: k.power });
-    } else if (k.power === 'rocket') {
+      ctx.notify({ kind: 'activated', who: k.id, withPower: kind });
+    } else if (kind === 'rocket') {
       rocketSystem.launch(k, time);
     } else if (kind === 'missile') {
       const target = missileSystem.findTarget(k, karts(), direction);
       if (!missileSystem.canLaunch(k, target, time)) {
-        if (orbit && k.driver === 'bot') k.useDeadline = nextOrbitLaunch(time);
+        if (hasOrbit(k) && k.driver === 'bot') k.useDeadline = nextOrbitLaunch(time);
         return false;
       }
       missileSystem.launch(k, target, direction, time);
-    } else if (k.power === 'web' || k.power === 'trap') {
+    } else if (kind === 'web' || kind === 'trap') {
       dropBarrier(k, direction);
     } else if (kind === 'boomerang') {
       boomerangSystem.launch(k, direction, time);
-    } else if (k.power === 'shield') {
+    } else if (kind === 'shield') {
       shieldSystem.enable(k, time);
     } else {
       if (!boost(k)) return false;
-      if (k.power === 'goldenTurbo') {
+      if (kind === 'goldenTurbo') {
         k.goldenTurboUntil ||= time + GOLDEN_TURBO_DURATION;
         k.useDeadline = time + 0.8;
         return true;
       }
-      if (k.power === 'turbo3' && --k.uses > 0) {
+      if (kind === 'turbo3' && --k.uses > 0) {
         k.useDeadline = time + 1.5 + Math.random() * 1.5;
         return true;
       }
     }
-    if (orbit && --k.uses > 0) {
-      k.useDeadline = nextOrbitLaunch(time);
-      return true;
-    }
-    clearHeldPower(k);
+    if (hasOrbit(k)) {
+      spendItem(k);
+      if (k.orbitCount) k.useDeadline = nextOrbitLaunch(time);
+    } else clearHeldPower(k);
     return true;
   }
   function dodge(k, target) {
@@ -251,7 +264,7 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
   function step(dt, inMotion) {
     if (follower) time = follower.step(dt);
     for (const k of karts()) {
-      if (k.orbitStartedAt !== undefined && orbitInterrupted(k)) clearHeldPower(k);
+      if (k.orbitCount && !hasOrbit(k)) endOrbit(k);
     }
     if (follower) return;
     time += dt;
@@ -271,7 +284,7 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
       if (k.driver === 'local') {
         if (k.powerPressed) use(k, k.aim);
       } else if (k.driver === 'bot' && (k.useDeadline <= time || defend(k))) {
-        use(k, (k.power === 'boomerang' || (k.power === 'boomerang3' && hasOrbit(k))) ? boomerangSystem.rivalAim(k, activeKarts) : 0);
+        use(k, nextPower(k) === 'boomerang' ? boomerangSystem.rivalAim(k, activeKarts) : 0);
       }
       if (k.driver === 'remote') continue;
       for (const c of boxes)
