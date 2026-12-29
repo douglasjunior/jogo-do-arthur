@@ -6,7 +6,6 @@ import { painted, show, textureOf, toy } from './materials.js';
 // The bundler puts a hash of the content in each address, so a device never keeps an old model.
 const files = import.meta.webpackContext('../models', { regExp: /\.(glb|ktx2|webp)$/ });
 const address = (file) => files(`./${file}`);
-export const hasModel = (file) => files.keys().includes(`./${file}`);
 const RETRY = 2000; // Milliseconds until a download that failed starts again.
 
 // What reads the compact formats: the shapes (Draco) and the pictures (Basis), which stay compressed in the memory of the device.

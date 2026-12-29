@@ -2,8 +2,8 @@
 import * as pc from 'playcanvas';
 import * as THREE from 'three';
 import { app } from '../draw/screen.js';
-import { hue, show, textureOf } from '../draw/materials.js';
-import { hasModel, loadModel, loadPicture } from '../draw/models.js';
+import { hue, show } from '../draw/materials.js';
+import { loadModel } from '../draw/models.js';
 import { turn } from '../draw/turns.js';
 import { createFlag, flagColor } from './flag.js';
 import { addHeadlights } from './headlights.js';
@@ -11,45 +11,22 @@ import { addHeadlights } from './headlights.js';
 const WHEELS = [[-1.25, 1.15, 0.5], [1.25, 1.15, 0.5], [-1.3, -1.15, 0.6], [1.3, -1.15, 0.6]]; // Side, front and radius.
 const WHEEL_RADIUS = 0.6; // Of the model.
 const SHOULDER = [-0.47, 1.68, -0.28], RAISED = 2.6; // The arm that celebrates, and its rotation at the top of the swing.
-const PAINT_SIZE = 1024; // Pixels.
 
-// Until each hero has a model, everyone else drives the kart of the Dinoboy, painted with the hero's own color.
-const STAND_IN = 'dinoboy', fileOf = (id) => `${id}.glb`;
-function paintFor(hero, own, paint) {
-  const c = document.createElement('canvas'), x = c.getContext('2d'), look = own.clone();
-  c.width = c.height = PAINT_SIZE;
-  x.drawImage(paint, 0, 0, PAINT_SIZE, PAINT_SIZE);
-  x.globalCompositeOperation = 'hue';
-  x.fillStyle = `#${hero.colors.kart.toString(16).padStart(6, '0')}`;
-  x.fillRect(0, 0, PAINT_SIZE, PAINT_SIZE);
-  look.diffuseMap = textureOf(c);
-  look.update();
-  return look;
-}
-
-const models = new Map(), coming = new Map(), here = new Map(); // The files by name, and what arrives and has arrived for each hero.
-function once(from, key, make) {
-  if (!from.has(key)) from.set(key, make());
-  return from.get(key);
-}
-const modelOf = (id) => once(models, id, () => loadModel(fileOf(id)));
+const coming = new Map(), here = new Map(); // The parts of each hero, on the way and already here.
 async function bring(hero) {
-  if (hasModel(fileOf(hero.id))) {
-    const parts = await modelOf(hero.id);
-    here.set(hero, { parts, look: parts.kart.material });
-    return;
-  }
-  const [parts, paint] = await Promise.all([modelOf(STAND_IN), once(models, 'paint', () => loadPicture('dinoboy-paint.webp'))]);
-  here.set(hero, { parts, look: paintFor(hero, parts.kart.material, paint) });
+  here.set(hero, await loadModel(`${hero.id}.glb`));
 }
 // Each hero is downloaded once, the first time that someone asks for it.
-export const loadHero = (hero) => once(coming, hero, () => bring(hero));
+export function loadHero(hero) {
+  if (!coming.has(hero)) coming.set(hero, bring(hero));
+  return coming.get(hero);
+}
 export const heroIsHere = (hero) => here.has(hero);
 
 // `layers` limits the kart to some of the views.
 export function createKart(hero, { layers } = {}) {
   const group = new pc.Entity(hero.id), body = new pc.Entity('body'), driver = new pc.Entity('driver');
-  const { parts, look: paintwork } = here.get(hero), look = paintwork.clone(), own = look.emissiveMap; // Each kart has its own copy, because a comet makes it glow.
+  const parts = here.get(hero), look = parts.kart.material.clone(), own = look.emissiveMap; // Each kart has its own copy, because a comet makes it glow.
   app.root.addChild(group);
   group.addChild(body);
   body.addChild(driver);
@@ -123,5 +100,5 @@ export function createKart(hero, { layers } = {}) {
   return made;
 }
 // The head alone, for the cockpit of the rocket and for the portraits.
-export const headBox = (hero) => here.get(hero).parts.head.mesh.aabb;
-export const createHead = (hero, options) => show(here.get(hero).parts.head.mesh, here.get(hero).look, options);
+export const headBox = (hero) => here.get(hero).head.mesh.aabb;
+export const createHead = (hero, options) => show(here.get(hero).head.mesh, here.get(hero).head.material, options);
