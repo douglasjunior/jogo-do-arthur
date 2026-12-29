@@ -4,7 +4,7 @@ sys.path.append(os.path.dirname(__file__))
 from hero import *
 from mathutils.bvhtree import BVHTree
 
-SKIN, BLUSH, LIP = 0xF8C39B, 0xF0967C, 0xE58A80
+SKIN, BLUSH, LIP = 0xF8C39B, 0xF0967C, 0xEBA08A
 HAIR, LOCK, BROW = 0x5C3517, 0x74461F, 0x86603F
 WHITE, COLLAR, BLUE, SUN, INK = 0xF6F8FD, 0xDFE5F2, 0x1F5FE0, 0xE8332A, 0x17171D
 BAMBOO, KNOT, LIME = 0xC9D45A, 0x7F9A2C, 0xC6FF1A
@@ -204,6 +204,9 @@ FACE = [(648, 12, 168, 190), (643, 56, 132, 235), (631, 88, 118, 275), (612, 115
 # Soft hills and valleys of each half of the face: across, height, how wide, how tall and how far out.
 RELIEF = [(112, 512, 56, 46, 20), (0, 562, 72, 40, 13), (84, 422, 50, 40, -8)]  # Cheeks, the mouth and the eyes.
 
+# The smile: half its width, how much the corners rise, how far it opens, the height of the teeth, and how thick the lips are.
+SMILE = (0.185, 0.045, 0.052, 0.03, 0.007, 0.02)
+
 
 def shell(rows, material, name):
     """A closed skin over rings of points."""
@@ -242,7 +245,7 @@ def ear(s, tone, blush):
         o.data.flip_normals()
 
 
-def patch(at, top, bottom, half, material, out, columns=40, rows=8):
+def patch(at, top, bottom, half, material, out, columns=72, rows=8):
     """A thin plate that lies on the face, between two lines. It is solid, so that no tool takes its back for its front."""
     rings = []
     for i in range(columns + 1):
@@ -275,19 +278,20 @@ def head():
     paint(face, color)
     paint(tube([(0, 1.62, -0.31), (0, 1.8, -0.31), (0, 2.1, -0.36)], 0.235, skin, None, around=40, steps=4), lambda p, n: tone)
 
-    # A wide smile that curls up at the ends, with the upper teeth as one soft band.
+    # The lips are nearly the color of the skin, or they would look painted.
     at = lambda x, y, out=0.0: smooth.front(x, y, out)
-    half = 0.185
-    high = lambda u: up(557) + 0.045 * abs(u) ** 2.2
-    low = lambda u: high(u) - 0.07 * (1 - u * u) ** 0.8
+    half, curl, tall, teeth, upper, lower = SMILE
+    high = lambda u: up(560) + curl * abs(u) ** 2
+    low = lambda u: high(u) - tall * (1 - u * u) ** 0.7
     # The teeth and the throat meet, but never overlap, or the two would mix in the light model.
-    bite = lambda u: max(low(u) + 0.001, high(u) - 0.04 * (1 - u * u) ** 0.5)
-    for o in (patch(at, bite, low, half, throat, 0.002), patch(at, high, bite, half * 0.97, enamel, 0.005)):
+    # The teeth stop before the corners, and each one has a round edge.
+    bite = lambda u: max(low(u) + 0.001, high(u) - 0.001 - teeth * max(0, 1 - (u / 0.86) ** 2) ** 0.5 * (0.8 + 0.2 * abs(math.cos(math.pi * u * half / 0.046)) ** 0.5))
+    for o in (patch(at, bite, low, half, throat, 0.002), patch(at, lambda u: high(u * 0.86), lambda u: bite(u * 0.86), half * 0.86, enamel, 0.004)):
         o['fine'] = 3
-    ends = lambda t: 0.25 + 0.75 * math.sin(math.pi * t) ** 0.7
+    ends = lambda t: 0.3 + 0.7 * math.sin(math.pi * t) ** 0.8
     us = [i / 6 - 1 for i in range(13)]
-    for line, thick in ((lambda u: high(u) + 0.007, 0.013), (lambda u: low(u) - 0.008, 0.023)):
-        tube([at(u * (half + 0.005), line(u), -0.002) for u in us], thick, lips, ends, around=14, steps=4)['fine'] = 3
+    for line, thick in ((lambda u: high(u) + upper * 0.5, upper), (lambda u: low(u) - lower * 0.35, lower)):
+        tube([at(u * (half + 0.004), line(u), -thick * 0.35) for u in us], thick, lips, ends, around=14, steps=4)['fine'] = 3
     for s in (-1, 1):
         ear(s, tone, blush)
         at = lambda x, y, out=0.0: smooth.front(s * x, y, out)
