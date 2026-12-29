@@ -6,7 +6,7 @@ sys.path.append(os.path.dirname(__file__))
 import lighten
 from lighten import *
 
-# Triangles of each thing, in the near version and in the far one.
+# Triangles of each thing, in the near version and in the far one. A thing that is always far away is only in the far one.
 BUDGETS = {
     'sweets': {
         'near': {'lollipop': 5600, 'chocolate': 3000, 'wrapped': 4000, 'cane': 3000, 'donut': 4000, 'iceCream': 8000, 'cotton': 4500, 'cupcake': 6500, 'gumdrop': 900, 'pebble': 560, 'post': 6000, 'brick': 600},
@@ -21,8 +21,8 @@ BUDGETS = {
         'far': {'blueCan': 600, 'redCan': 500, 'wineCap': 600, 'navyCap': 500, 'powerSink': 1500, 'redMemory': 700, 'blueBank': 700, 'aquaBank': 700, 'choke': 250, 'transistor': 350, 'brain': 800, 'blueSink': 550, 'sata': 550, 'header': 400, 'ceramics': 300, 'resistor': 160, 'greenLamp': 90, 'amberLamp': 90, 'limeJack': 450, 'pinkJack': 450, 'processor': 4000, 'graphicsCard': 2800, 'backPanel': 3000, 'battery': 900, 'arch': 2200, 'rotor': 800, 'gateTower': 700, 'latch': 70, 'brick': 44},
     },
     'village': {
-        'near': {'house': 9000, 'pine': 3600, 'greatTree': 11000, 'reindeer': 6000, 'snowman': 5000, 'sleigh': 7000, 'flyer': 2600, 'bank': 700, 'peak': 2600, 'bulb': 90, 'canePost': 4500, 'brick': 600},
-        'far': {'house': 1900, 'pine': 800, 'greatTree': 3000, 'reindeer': 1100, 'snowman': 900, 'sleigh': 2600, 'flyer': 900, 'bank': 130, 'peak': 2600, 'bulb': 24, 'canePost': 1200, 'brick': 44},
+        'near': {'house': 9000, 'pine': 3600, 'greatTree': 11000, 'reindeer': 6000, 'snowman': 5000, 'bank': 700, 'peak': 2600, 'bulb': 90, 'canePost': 4500, 'brick': 600},
+        'far': {'house': 1900, 'pine': 800, 'greatTree': 3000, 'reindeer': 1100, 'snowman': 900, 'sleigh': 9000, 'flyer': 1500, 'leg': 140, 'bank': 130, 'peak': 2600, 'bulb': 24, 'canePost': 1200, 'brick': 44},
     },
 }
 SIZES = {'near': 4096, 'far': 2048}  # Of the picture.
@@ -30,14 +30,14 @@ SIZES = {'near': 4096, 'far': 2048}  # Of the picture.
 SHARES = {'gumdrop0': 6, 'pebble0': 2.5, 'cruiser': 0.32, 'raider0': 0.7, 'raider1': 0.7, 'hangar': 0.8, 'soldier0': 3, 'soldier1': 3, 'thigh': 3, 'shin0': 3, 'shin1': 3, 'boot': 3, 'cover': 1.6, 'crate': 1.4, 'boulder0': 1.8, 'boulder1': 1.8, 'boulder2': 1.8, 'bollard': 1.6,
           'processor': 0.26, 'graphicsCard': 0.3, 'backPanel': 0.2, 'battery': 0.35, 'arch': 0.36, 'blueBank': 0.42, 'aquaBank': 0.42, 'redMemory': 0.5, 'powerSink': 0.4, 'rotor': 0.9,
           'blueCan': 1.6, 'redCan': 1.7, 'wineCap': 1.6, 'navyCap': 1.7, 'choke': 1.6, 'gateTower': 1.6, 'latch': 1.6, 'limeJack': 1.3, 'pinkJack': 1.3,
-          'house0': 0.75, 'house1': 0.75, 'house2': 0.75, 'greatTree': 0.42, 'pine0': 0.9, 'pine1': 0.9, 'peak0': 5, 'peak1': 5, 'peak2': 5, 'bank': 1.4, 'canePost': 0.6}
+          'house0': 0.75, 'house1': 0.75, 'house2': 0.75, 'greatTree': 0.42, 'pine0': 0.9, 'pine1': 0.9, 'peak0': 5, 'peak1': 5, 'peak2': 5, 'bank': 1.4, 'canePost': 0.6, 'sleigh': 0.9, 'leg': 1.6}
 
 folder, name, version = sys.argv[sys.argv.index('--') + 1:][:3]
 budget, size = BUDGETS[name][version], SIZES[version]
 bpy.ops.wm.open_mainfile(filepath=f'{folder}/{name}.blend')
 s = bpy.context.scene
 prints = {o.name.removesuffix('-print'): o for o in bpy.data.objects if o.name.endswith('-print')}  # Only the detailed version has them.
-things = [o for o in bpy.data.objects if o.type == 'MESH' and o not in prints.values()]
+things = [o for o in bpy.data.objects if o.type == 'MESH' and o not in prints.values() and o.name.rstrip('0123456789') in budget]
 lights = []
 for i, o in enumerate(sorted(things, key=lambda o: o.name)):
     big = SHARES.get(o.name, 1)

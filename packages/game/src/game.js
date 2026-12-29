@@ -298,6 +298,6 @@ import.meta.webpackHot?.addStatusHandler((status) => {
 // Development only: lets the browser console look at a race and change it.
 if (import.meta.env.DEV) {
   const { grant, use, missiles, boomerangs, webs, traps, boxes } = race.powers;
-  globalThis.game = { get state() { return race.state; }, get karts() { return race.karts; }, get showcase() { return race.showcases[0]; }, step, draw, app, lookAtWorld,
+  globalThis.game = { get state() { return race.state; }, get clock() { return race.clock; }, get karts() { return race.karts; }, get showcase() { return race.showcases[0]; }, step, draw, app, lookAtWorld,
     powers: { grant, use, missiles, boomerangs, webs, traps, boxes } };
 }

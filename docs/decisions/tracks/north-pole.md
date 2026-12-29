@@ -28,6 +28,8 @@ Arthur drew the three loops, and the road passes over itself in each one. The vi
 
 ## The sleigh
 
-- **It is Santa Claus of the game,** with his sleigh and his presents, so that there are not two different ones. Only the garland is simpler, because its needles would be lost in a light version.
+- **It has one model, made to be seen from far away.** The first one was the detailed Santa of the race made light. Squeezing 730 thousand triangles into two thousand left black stains where the garland was and swallowed the reins. A few large shapes, each one a plain color, look better with less work.
 - **Four reindeer, not six.** The team already reads as Santa's from far away, and a longer one cost more without looking better.
+- **The legs gallop and the bodies hardly move.** With still legs, the reindeer had to bounce to look alive, and that looked like shaking.
+- **It flies far out as well as high.** Higher but close, it left the top of the screen, because the camera looks at the road.
 - **It crosses in front of the karts at the start,** when everyone is looking ahead with nothing else to do.

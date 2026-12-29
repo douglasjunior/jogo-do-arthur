@@ -146,13 +146,14 @@ function createSnow(tunnels, luck, root) {
 
 // ---------- The sleigh ----------
 // Santa Claus goes around the sky above the track, pulled by four reindeer that gallop in turns. The one with the red nose leads.
-const ROUND_TIME = 48, SLEIGH_SIZE = 2.7, ROUND = { x: 20, z: 0, wide: 135, long: 150, high: 46, wave: 6, from: 3.74 }; // It crosses in front of the karts at the start.
+const ROUND_TIME = 70, SLEIGH_SIZE = 3.4, ROUND = { x: 20, z: 0, wide: 200, long: 240, high: 72, wave: 4, from: 4.3 }; // It crosses in front of the karts at the start.
 const ASIDE = 1.8, AHEAD = [7.6, 12.8]; // Meters from the sleigh to the reindeer. The reins in art/village.py have the same.
-const GALLOP = 7, ROCK = 0.13, HOP = 0.28;
+const GALLOP = 7, HOP = 0.07, ROCK = 0.03, STRIDE = 0.6, REACH = 0.5; // The front legs reach forward and the back ones backward.
+const HIPS = [-1, 1].flatMap((side) => [{ x: side * 0.38, z: 0.65, rest: -REACH, beat: side * 0.25 }, { x: side * 0.38, z: -0.85, rest: REACH, beat: Math.PI + side * 0.25 }]);
 function createSleigh(things) {
-  const [sleigh] = things.actors('sleigh', 1), [nose] = things.actors('redNose', 1);
-  const team = things.actors('flyer', 4).map((move, i) => ({ move, x: i % 2 ? ASIDE : -ASIDE, z: AHEAD[i >> 1], beat: i * 1.9 }));
-  const o = new THREE.Object3D(), deer = new THREE.Object3D(), here = new THREE.Vector3(), next = new THREE.Vector3();
+  const far = { fog: false }, [sleigh] = things.actors('sleigh', 1, far), [nose] = things.actors('redNose', 1, far), legs = things.actors('leg', 4 * HIPS.length, far);
+  const team = things.actors('flyer', 4, far).map((move, i) => ({ move, x: i % 2 ? ASIDE : -ASIDE, z: AHEAD[i >> 1], beat: i * 1.9, legs: legs.slice(i * HIPS.length, (i + 1) * HIPS.length) }));
+  const o = new THREE.Object3D(), deer = new THREE.Object3D(), leg = new THREE.Object3D(), here = new THREE.Vector3(), next = new THREE.Vector3();
   o.rotation.order = 'YXZ';
   const spot = (a, v) => v.set(ROUND.x + Math.cos(a) * ROUND.wide, ROUND.high + ROUND.wave * Math.sin(a * 3), ROUND.z + Math.sin(a) * ROUND.long);
   return (time) => {
@@ -164,13 +165,20 @@ function createSleigh(things) {
     o.scale.setScalar(SLEIGH_SIZE);
     o.updateMatrix();
     sleigh(o.matrix);
-    team.forEach(({ move, x, z, beat }, i) => {
-      deer.position.set(x, HOP * Math.sin(time * GALLOP + beat), z);
-      deer.rotation.x = ROCK * Math.cos(time * GALLOP + beat);
+    team.forEach(({ move, x, z, beat, legs }, i) => {
+      const stride = time * GALLOP + beat;
+      deer.position.set(x, HOP * Math.sin(stride), z);
+      deer.rotation.x = ROCK * Math.cos(stride);
       deer.updateMatrix();
       deer.matrix.premultiply(o.matrix);
       move(deer.matrix);
       if (i === 3) nose(deer.matrix);
+      HIPS.forEach((hip, k) => {
+        leg.position.set(hip.x, 1.5, hip.z);
+        leg.rotation.x = hip.rest + STRIDE * Math.sin(stride + hip.beat);
+        leg.updateMatrix();
+        legs[k](leg.matrix.premultiply(deer.matrix));
+      });
     });
   };
 }

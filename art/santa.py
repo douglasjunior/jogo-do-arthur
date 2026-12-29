@@ -108,7 +108,7 @@ def gift(at, size, box, ribbon, rot):
         o.data.transform(m)
 
 
-def sleigh(garland=garland):
+def sleigh():
     hull = slab(flat([*KEEL, (-1.2, 1.24)]) + flat([(-1.0, 1.24), (0.7, 1.2), (1.3, 1.22), (1.9, 1.12)])[:-1], -1.02, 1.02, lacquer, 0.05)
     cabin = block((0, 1.5, -0.12), (1.6, 1.36, 1.72), r=0.14)
     carve(hull, [cabin])
@@ -276,7 +276,7 @@ def head():
     ruffle(fuse([ball(h(0.94, 0.6, -0.3), 0.2)], fur, 0.014, 1, 'pompom'), 0.1, 0.045)
 
 
-def body(wheel=True):
+def body():
     trunk = [ball((0, 1.4, -0.34), (0.68, 0.64, 0.52), detail=48), ball((0, 1.74, -0.3), (0.5, 0.3, 0.38)), ball((0, 1.08, -0.2), (0.66, 0.3, 0.56))]
     sleeve = lambda s: [ball((s * 0.52, 1.68, -0.28), (0.22, 0.22, 0.22)), tube([(s * 0.5, 1.68, -0.28), (s * 0.78, 1.43, -0.1), (s * 0.7, 1.36, 0.14), (s * 0.49, 1.45, 0.36)], 0.19, None, lambda t: 1.05 - 0.15 * t, around=20)]
     for s in (-1, 1):
@@ -299,8 +299,7 @@ def body(wheel=True):
         cuff = [ball((s * 0.485 + 0.15 * math.cos(a), 1.45 + 0.15 * math.sin(a), 0.36), (0.085, 0.085, 0.1), detail=16) for a in (2 * math.pi * k / 10 for k in range(10))]
         belongs(ruffle(fuse(cuff, fur, 0.014, 2, 'cuff'), 0.1, 0.025), side(s))
         hand(s, glove, (-0.8, 0, 0.8), 0.07, 0.15)
-    if wheel:
-        steering_wheel(dark, metal, brass)
+    steering_wheel(dark, metal, brass)
 
 
 def raised_arm():

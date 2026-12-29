@@ -34,15 +34,15 @@ function createCrowd(mesh, look, most, parent, shared = false) {
 
 const turn = (axis, angle) => new pc.Quat().setFromAxisAngle(axis, angle * pc.math.RAD_TO_DEG);
 // `versions` has the shapes and the picture of the near version and of the far one. `lamps` has the shapes that shine, and `lights`
-// draws all of them where they move together. Everything goes inside the entity `root`.
+// draws all of them where they move together. What is always far away has only the far version. Everything goes inside the entity `root`.
 export function createThings({ versions, lamps = {}, lights }, root) {
   const things = [], crowds = [];
   // Room for `most` copies of a thing. `look` changes how its lamps are drawn, and `fog` says whether the air covers it.
   function group(name, most, { tint = 0xffffff, fog = true, look = {} } = {}) {
-    const lamp = lamps[`${name}-lamps`] ?? lamps[name], solid = versions[0].shapes[name], { center, halfExtents } = (solid ?? lamp).mesh.aabb;
-    const [near, far] = solid ? versions.map(({ shapes, picture }) => createCrowd(shapes[name].mesh, matte(picture, colorOf(tint).mulScalar(SHADE), { useFog: fog }), most, root)) : [];
+    const lamp = lamps[`${name}-lamps`] ?? lamps[name], kinds = versions.filter(({ shapes }) => shapes[name]), solid = kinds[0]?.shapes[name], { center, halfExtents } = (solid ?? lamp).mesh.aabb;
+    const [far, near = far] = kinds.reverse().map(({ shapes, picture }) => createCrowd(shapes[name].mesh, matte(picture, colorOf(tint).mulScalar(SHADE), { useFog: fog }), most, root));
     const light = lamp && createCrowd(lamp.mesh, lights?.lamp ?? flat({ emissiveVertexColor: true, emissive: colorOf(tint), useFog: fog, ...look }), most, root, Boolean(lights));
-    crowds.push(...[near, far, light].filter(Boolean));
+    crowds.push(...new Set([near, far, light].filter(Boolean)));
     const reach = center.length() + halfExtents.length();
     return (i, size) => {
       const thing = { i, x: 0, y: 0, z: 0, matrix: null, near, far, light, reach, radius: reach * size, fog, moves: false };
