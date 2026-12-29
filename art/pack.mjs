@@ -105,6 +105,15 @@ const FILES = {
   'motherboard-room.ktx2': () => pack('motherboard-room', 'smooth'),
   'motherboard-sky.ktx2': () => pack('motherboard-sky', 'smooth'),
   'motherboard-reflection.webp': () => copy('motherboard-mirror', 1024, 512),
+  'northPole-lap.glb': () => packModel('northPole-lap'),
+  'northPole-things.json': () => readFileSync(join(folder, 'northPole-things.json')),
+  'village-near.glb': () => packModel('village-near'),
+  'village-near.ktx2': () => pack('village-near', 'color'),
+  'village-far.glb': () => packModel('village-far'),
+  'village-far.ktx2': () => pack('village-far', 'color'),
+  'village-lamps.glb': () => packModel('village-lamps'),
+  'northPole-sky.ktx2': () => pack('northPole-sky', 'smooth'),
+  'northPole-reflection.webp': () => copy('northPole-mirror', 1024, 512),
 };
 for (const [file, make] of Object.entries(FILES)) {
   if (only.length && !only.some((name) => file.startsWith(name))) continue;

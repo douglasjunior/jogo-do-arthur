@@ -56,7 +56,7 @@ class Lap:
         self.pos, self.right, self.width = np.array(lap['pos']), np.array(lap['right']), {-1: np.array(lap['left']), 1: np.array(lap['rightWidth'])}
         self.n = len(self.pos)
         self.step = self.length / self.n
-        self.ground, self.paint, self.scenery, self.standing, self.parts, self.shining = Pile(), Pile(), Pile(), {}, {}, {}
+        self.ground, self.paint, self.scenery, self.standing, self.parts, self.shining, self.lamps = Pile(), Pile(), Pile(), {}, {}, {}, []
 
     def around(self, x, z):
         """Meters to the nearest edge of the track, negative inside it, and where along the lap that is."""
@@ -176,6 +176,10 @@ class Lap:
         size = np.broadcast_to(size, 3)
         self.standing.setdefault(name, []).append([round(float(v), 3) for v in (x, y, z, *size, yaw % (2 * math.pi), *lean)] + [tint])
 
+    def lamp(self, at, color, power, size=0.6):
+        """A lamp that lights what is around it. It only exists in the light that Blender works out."""
+        self.lamps.append((at, color, power, size))
+
     def gate(self, post, brick, light, dark):
         """Two posts and a checkered banner over the line."""
         i = 2
@@ -190,9 +194,10 @@ class Lap:
             self.put(brick, *(np.array([(k % 14 - 6.5) * cell, 11.6 + (k // 14) * 1.3, 0]) @ spin.T + self.pos[i]), (cell / 3.7, 1, 1), yaw, tint=light if (k % 14 + k // 14) % 2 else dark)
 
     # ---------- Light ----------
-    def finish(self, places, sky, strength, sun_color, energy, upright=False, darkest=0):
+    def finish(self, places, sky, strength, sun_color, energy, upright=False, darkest=0, calm=None):
         """Works out the light and writes the pieces and the places. `upright` lays the grain on the walls too, instead of only from above.
-        `darkest` is the least light of the land, as a share of the usual: its points are far apart, so the dark under a thing spreads around it."""
+        `darkest` is the least light of the land, as a share of the usual: its points are far apart, so the dark under a thing spreads around it.
+        `calm(points)` says which points take the light of the ones beside them too, which clears stains."""
         json.dump(self.standing, open(f'{self.folder}/{places}.json', 'w'), separators=(',', ':'))
         A, B = self.scenery.mesh('scenery lap'), self.ground.mesh('ground lap')
         baked = [(B, self.ground)]
@@ -224,7 +229,11 @@ class Lap:
         sun.data.energy, sun.data.angle, sun.data.color = energy, math.radians(3), sun_color
         shine_from(sun, sun_of(self.name)[1])
         s.collection.objects.link(sun)
-        s.render.engine, s.cycles.samples, s.cycles.max_bounces, s.cycles.diffuse_bounces = 'CYCLES', 64, 2, 2
+        for (x, y, z), color, power, size in self.lamps:
+            o = bpy.data.objects.new('lamp', bpy.data.lights.new('lamp', 'POINT'))
+            o.data.energy, o.data.color, o.data.shadow_soft_size, o.location = power, linear(color), size, (x, -z, y)
+            s.collection.objects.link(o)
+        s.render.engine, s.cycles.samples, s.cycles.max_bounces, s.cycles.diffuse_bounces = 'CYCLES', int(os.environ.get('SAMPLES', 64)), 2, 2  # Fewer are enough for a draft.
         s.cycles.device = 'CPU'
         bake = s.render.bake
         bake.target, bake.use_pass_direct, bake.use_pass_indirect, bake.use_pass_color = 'VERTEX_COLORS', True, True, False
@@ -240,7 +249,15 @@ class Lap:
             total, times = np.zeros((len(o.data.vertices), 3)), np.bincount(ids, minlength=len(o.data.vertices))[:, None]
             for c in range(3):
                 total[:, c] = np.bincount(ids, light[:, c], len(o.data.vertices))
-            light = (total / np.maximum(times, 1))[ids]
+            each = total / np.maximum(times, 1)
+            if calm:
+                chosen, faces = calm(np.concatenate(pile.points)), ids.reshape(-1, 3)
+                a, b = faces.ravel(), faces[:, [1, 2, 0]].ravel()
+                for _ in range(10):
+                    around = sum(np.stack([np.bincount(p, each[q, c], len(each)) for c in range(3)], 1) for p, q in ((a, b), (b, a)))
+                    beside = np.bincount(a, minlength=len(each)) + np.bincount(b, minlength=len(each))
+                    each[chosen] = (each * 0.4 + 0.6 * around / np.maximum(beside, 1)[:, None])[chosen]
+            light = each[ids]
             # The far floor starts under the near one, in the dark, so it takes the usual light of open ground.
             if HORIZON in pile.chunk:
                 light[np.repeat(pile.chunk == HORIZON, 3)] = np.median(light[np.repeat(pile.chunk >= 100, 3)], 0)

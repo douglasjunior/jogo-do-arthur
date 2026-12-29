@@ -234,7 +234,7 @@ export const chosenTrack = () => (next?.wanted ? next.i : current);
 // Before each picture: where the views are and the point that each one looks at.
 export function lookAtWorld(cameras) {
   const { things, heavens, shadows, move } = shown.world, places = cameras.map(({ from }) => from);
-  move?.(race.clock);
+  move?.(race.clock, places);
   things.show(cameras);
   places.forEach((place, j) => moveTo(heavens.entities[j], place));
   for (const { e, middle } of shadows.pieces) e.enabled = places.some(({ x, z }) => Math.hypot(middle.x - x, middle.z - z) < REACH);

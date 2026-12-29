@@ -15,7 +15,7 @@ def glass():
     return finish('glass', 0x22405F, 0.08, coat=1)
 
 
-# How a lamp shines: rows of the picture that the game moves over the lamps (src/world/computer.js), from the bottom.
+# How a lamp shines: rows of the picture that the game moves over the lamps (src/world/lamps.js), from the bottom.
 STEADY, RAINBOW, BLINK, PULSE = ((row + 0.5) / 4 for row in range(4))
 
 
@@ -156,7 +156,7 @@ def make(file, things):
             o.select_set(True)
         bpy.context.view_layer.objects.active = o
         bpy.ops.object.transform_apply(rotation=True)
-        bpy.ops.export_scene.gltf(filepath=f'{folder}/{file}-lamps.glb', export_format='GLB', export_draco_mesh_compression_enable=True, export_draco_position_quantization=14, use_selection=True, export_materials='NONE', export_normals=False, export_texcoords=file == 'computer', export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True, export_animations=False)
+        bpy.ops.export_scene.gltf(filepath=f'{folder}/{file}-lamps.glb', export_format='GLB', export_draco_mesh_compression_enable=True, export_draco_position_quantization=14, use_selection=True, export_materials='NONE', export_normals=False, export_texcoords=file in ('computer', 'village'), export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True, export_animations=False)
         for o in lamps.values():
             bpy.data.objects.remove(o)
         bpy.ops.wm.save_as_mainfile(filepath=f'{folder}/{file}.blend')

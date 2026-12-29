@@ -1,6 +1,6 @@
 """Two light versions of the scenery of a track: one to see up close and one to see from far away. The things of each version share one
 picture that already holds their shine and small shadows.
-blender -b -P art/lighten_scenery.py -- folder sweets|outpost|computer near|far"""
+blender -b -P art/lighten_scenery.py -- folder sweets|outpost|computer|village near|far"""
 import sys, os, time
 sys.path.append(os.path.dirname(__file__))
 import lighten
@@ -20,12 +20,17 @@ BUDGETS = {
         'near': {'blueCan': 2600, 'redCan': 2400, 'wineCap': 2600, 'navyCap': 2400, 'powerSink': 7000, 'redMemory': 2800, 'blueBank': 2800, 'aquaBank': 2800, 'choke': 1100, 'transistor': 1700, 'brain': 5200, 'blueSink': 2200, 'sata': 2800, 'header': 1700, 'ceramics': 1500, 'resistor': 900, 'greenLamp': 500, 'amberLamp': 500, 'limeJack': 2200, 'pinkJack': 2200, 'processor': 16000, 'graphicsCard': 11000, 'backPanel': 12000, 'battery': 3000, 'arch': 7000, 'rotor': 3000, 'gateTower': 2600, 'latch': 300, 'brick': 600},
         'far': {'blueCan': 600, 'redCan': 500, 'wineCap': 600, 'navyCap': 500, 'powerSink': 1500, 'redMemory': 700, 'blueBank': 700, 'aquaBank': 700, 'choke': 250, 'transistor': 350, 'brain': 800, 'blueSink': 550, 'sata': 550, 'header': 400, 'ceramics': 300, 'resistor': 160, 'greenLamp': 90, 'amberLamp': 90, 'limeJack': 450, 'pinkJack': 450, 'processor': 4000, 'graphicsCard': 2800, 'backPanel': 3000, 'battery': 900, 'arch': 2200, 'rotor': 800, 'gateTower': 700, 'latch': 70, 'brick': 44},
     },
+    'village': {
+        'near': {'house': 9000, 'pine': 3600, 'greatTree': 11000, 'reindeer': 6000, 'snowman': 5000, 'bank': 700, 'peak': 2600, 'bulb': 90, 'canePost': 4500, 'brick': 600},
+        'far': {'house': 1900, 'pine': 800, 'greatTree': 3000, 'reindeer': 1100, 'snowman': 900, 'bank': 130, 'peak': 2600, 'bulb': 24, 'canePost': 1200, 'brick': 44},
+    },
 }
 SIZES = {'near': 4096, 'far': 2048}  # Of the picture.
 # The share of the picture that a thing takes, when it appears larger or smaller than the others of its size.
 SHARES = {'gumdrop0': 6, 'pebble0': 2.5, 'cruiser': 0.32, 'raider0': 0.7, 'raider1': 0.7, 'hangar': 0.8, 'soldier0': 3, 'soldier1': 3, 'thigh': 3, 'shin0': 3, 'shin1': 3, 'boot': 3, 'cover': 1.6, 'crate': 1.4, 'boulder0': 1.8, 'boulder1': 1.8, 'boulder2': 1.8, 'bollard': 1.6,
           'processor': 0.26, 'graphicsCard': 0.3, 'backPanel': 0.2, 'battery': 0.35, 'arch': 0.36, 'blueBank': 0.42, 'aquaBank': 0.42, 'redMemory': 0.5, 'powerSink': 0.4, 'rotor': 0.9,
-          'blueCan': 1.6, 'redCan': 1.7, 'wineCap': 1.6, 'navyCap': 1.7, 'choke': 1.6, 'gateTower': 1.6, 'latch': 1.6, 'limeJack': 1.3, 'pinkJack': 1.3}
+          'blueCan': 1.6, 'redCan': 1.7, 'wineCap': 1.6, 'navyCap': 1.7, 'choke': 1.6, 'gateTower': 1.6, 'latch': 1.6, 'limeJack': 1.3, 'pinkJack': 1.3,
+          'house0': 0.75, 'house1': 0.75, 'house2': 0.75, 'greatTree': 0.42, 'pine0': 0.9, 'pine1': 0.9, 'peak0': 5, 'peak1': 5, 'peak2': 5, 'bank': 1.4, 'canePost': 0.6}
 
 folder, name, version = sys.argv[sys.argv.index('--') + 1:][:3]
 budget, size = BUDGETS[name][version], SIZES[version]
