@@ -366,13 +366,12 @@ def processor():
     steel, dark = metal(0xC4C9CE), epoxy(0x22262C)
     silk_box(92, 92)
     block((0, 1.2, 0), (68, 2.4, 68), dark, r=0.6)
-    for s in BOTH:  # The steel frame that presses the processor, with its lever.
+    for s in BOTH:  # The steel frame that presses the processor, with its lever. Bars that overlap at the corners would get dark stains.
         block((s * 26.5, 3.4, 0), (9, 1.8, 60), steel, r=0.6)
-        block((0, 3.4, s * 26.5), (60, 1.8, 9), steel, r=0.6)
+        block((0, 3.4, s * 26.5), (44, 1.8, 9), steel, r=0.6)
         block((s * 26.5, 4.4, 0), (3, 0.8, 40), steel, r=0.35)
     block((0, 4.4, 0), (46, 2.6, 46), plastic(BOARD), r=0.4)
     block((0, 6.6, 0), (39, 3.4, 39), steel, r=1.0)
-    engraved('KARTHUR X-10', (0, 6.7, 19.55), 2.2, wide=30)
     for i in range(16):
         for s in BOTH:
             can(((i - 7.5) * 3.9, 2.5, s * 32.6), 0.75, 0.9, metal(GOLD), edge=0.25, around=16)
@@ -602,53 +601,7 @@ def brick():
     block((0, 0, 0), (3.7, 1.3, 1.1), finish('brick', 0xFFFFFF, 0.35, coat=0.3), r=0.16, steps=4)
 
 
-# ---------- The sun of this world: a great fan on the wall of the case ----------
-# It only shines, so its shade is painted. Its radius is 1, and the ring of the wall has a radius of 1 too.
-
-def relief(low=0.55, up=0.45):
-    return lambda p, n: low + up * max(0, n.y * 0.7 + n.x * -0.3 + n.z * 0.35)
-
-
-def flat_ring(r0, r1, z, parts=96, rows=1):
-    bm = bmesh.new()
-    loops = [[bm.verts.new((math.cos(a) * r, math.sin(a) * r, z)) for r in (r0 + (r1 - r0) * k / rows for k in range(rows + 1))] for a in (2 * math.pi * i / parts for i in range(parts))]
-    for i in range(parts):
-        for k in range(rows):
-            bm.faces.new((loops[i][k], loops[i][k + 1], loops[(i + 1) % parts][k + 1], loops[(i + 1) % parts][k]))
-    return from_bmesh(bm, None, 'ring')
-
-
-def sun_fan():
-    dark, edge = 0x1C2836, 0x3A5068
-    frame = block((0, 0, -0.1), (2.2, 2.2, 0.2), None, r=0.09)
-    carve(frame, [turn([(-1, 0), (-1, 0.99), (1, 0.99), (1, 0)], None, (0, 0, 0), 'z', 96)])
-    lamp(frame, edge, share=relief(0.35, 0.9))
-    # Behind the blades the light goes from almost white to the colors of the ring.
-    cut_seam(lamp(flat_ring(0.02, 1, -0.16, rows=6), 0xFFF7DC, lambda p: STEADY + (RAINBOW - STEADY) * smoothstep(0.3, 1.0, math.hypot(p.x, p.y)) * 0.6, turned_by))
-    cut_seam(lamp(turn([(0.045 * math.sin(a), 0.935 + 0.07 * math.cos(a)) for a in (k * math.pi / 5 for k in range(11))], None, (0, 0, 0.0), 'z', 96), WHITE, RAINBOW, turned_by, relief(0.8, 0.3)))
-    lamp(flat_ring(0.92, 0.95, 0.055), WHITE)
-    for x in BOTH:
-        for y in BOTH:
-            lamp(can((x * 0.93, y * 0.93, 0.01), 0.09, 0.05, None, 'z', 0.02, 28), 0xB9C8D2, share=relief(0.45, 0.8))
-            lamp(block((x * 0.93, y * 0.93, 0.04), (0.12, 0.028, 0.02), None, r=0.005, rot=(0, 0, 0.6), steps=1), dark)
-
-
-def sun_rotor():
-    for i in range(9):
-        o = blade(1, None, 0.5, 0.62, 0.1)
-        o.data.transform(Matrix.Translation((0, 0, -0.07)) @ Matrix.Rotation(i * 2 * math.pi / 9, 4, 'Z'))
-        cut_seam(lamp(o, WHITE, lambda p: STEADY + (RAINBOW - STEADY) * 0.72, turned_by, lambda p, n: 0.42 + 0.62 * max(0, n.y * 0.25 + n.x * -0.25 + n.z * 0.6)))
-    lamp(can((0, 0, -0.03), 0.27, 0.14, None, 'z', 0.05, 48), 0x2B3B4D, share=relief(0.35, 0.9))
-    cut_seam(lamp(flat_ring(0.215, 0.25, 0.043, 48), WHITE, RAINBOW, turned_by))
-    lamp(star((0, 0, 0.045), 0.165, GOLD, 0.03), 0xFFDB47, share=relief(0.75, 0.35))
-
-
-def sun_glow():
-    """Soft rays of color that open behind the fan. The game adds them to the sky."""
-    ray = lambda p: 0.55 + 0.45 * math.sin(math.atan2(p.y, p.x) * 9)
-    cut_seam(lamp(flat_ring(0.7, 4.2, 0, 144, 10), WHITE, lambda p: RAINBOW - 0.09, turned_by, lambda p, n: 0.3 * math.exp(-max(0, math.hypot(p.x, p.y) - 1) * 0.95) * ray(p) * smoothstep(4.2, 2.6, math.hypot(p.x, p.y))))
-
-
+# ---------- The line of light around the walls ----------
 def wall_light():
     """The line of light around the foot of the walls, with a soft edge. Two rainbows fit in a turn."""
     rows, parts, bm = ((-0.035, 0), (-0.013, 0.05), (-0.0045, 0.16), (-0.0024, 1), (0.0024, 1), (0.0045, 0.16), (0.013, 0.05), (0.035, 0)), 96, bmesh.new()
@@ -668,7 +621,7 @@ THINGS = {
     'choke': (choke,), 'transistor': (transistor,), 'brain': (brain,), 'blueSink': (heat_sink,), 'sata': (sata,), 'header': (header,), 'ceramics': (ceramics,),
     'resistor0': (resistor, '103'), 'resistor1': (resistor, '472'), 'greenLamp': (small_lamp, 0x63FF7D), 'amberLamp': (small_lamp, 0xFFB52E), 'limeJack': (audio_jack, 0x8FDB3C), 'pinkJack': (audio_jack, PINK),
     'processor': (processor,), 'graphicsCard': (graphics_card,), 'backPanel': (back_panel,), 'battery': (battery,), 'arch': (arch,), 'rotor': (rotor,), 'gateTower': (gate_tower,), 'latch': (latch,), 'brick': (brick,),
-    'sunFan': (sun_fan,), 'sunRotor': (sun_rotor,), 'sunGlow': (sun_glow,), 'wallLight': (wall_light,),
+    'wallLight': (wall_light,),
 }
 
 if __name__ == '__main__':

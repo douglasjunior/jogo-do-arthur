@@ -37,8 +37,8 @@ export const WORLDS = {
     light: { color: new pc.Color(1, 0.96, 0.88), sun: 3.2, sky: 1.9 },
     air: { color: new pc.Color(0.498, 0.89, 0.863), near: 170, far: 600 },
     async load(kept) {
-      const [ground, things, lamps, board] = await Promise.all([loadGround('motherboard', kept), loadThings('computer', 'motherboard-things', kept), loadModel('computer-lamps.glb', kept), loadTexture('motherboard-board.ktx2', kept, 'repeat')]);
-      const lights = createLights(board);
+      const [ground, things, lamps, board, room] = await Promise.all([loadGround('motherboard', kept), loadThings('computer', 'motherboard-things', kept), loadModel('computer-lamps.glb', kept), loadTexture('motherboard-board.ktx2', kept, 'repeat'), loadTexture('motherboard-room.ktx2', kept)]);
+      const lights = createLights(board, room);
       kept.push(lights.free);
       return { ...ground, ...things, lamps, lights };
     },

@@ -1,6 +1,6 @@
-"""The inside of the computer case as one picture of everything around: eight tall panels with rounded windows full of holes. The great
-fan and the line of light at the foot of the panels move, so the game draws them (art/computer.py). A second picture has the fan too, for
-what shines on the karts.
+"""The inside of the computer case as one picture of everything around: eight tall panels with rounded windows full of holes. The game
+puts the glass (art/motherboard_room.py) and the line of light in front of it. A second picture has the glass too, for what shines on the karts.
+Run art/motherboard_room.py before, in the same folder.
 blender -b -P art/motherboard_sky.py -- folder width"""
 import sys, os
 sys.path.append(os.path.dirname(__file__))
@@ -10,7 +10,7 @@ import numpy as np
 folder, WIDE = sys.argv[sys.argv.index('--') + 1], int(sys.argv[sys.argv.index('--') + 2])
 HIGH, PIXEL = WIDE // 2, 2 * math.pi / WIDE
 SUN, _ = sun_of('motherboard')
-FAN = 0.142  # The radius of the fan, as an angle. The same as in src/world/computer.js.
+TALL = 864 / 1536  # The glass is 1 meter wide for each meter away, and this high. The same as in src/world/computer.js.
 rgb = lambda c: np.array([(c >> s & 255) / 255 for s in (16, 8, 0)], 'f')
 HAZE, MIDDLE, HIGH_, TOP = rgb(0x7FE3DC), rgb(0x1FA6C4), rgb(0x0C5B8F), rgb(0x083A68)
 
@@ -57,9 +57,12 @@ grid = lambda a, b: np.minimum(*(np.hypot((a + 0.5 - shift) % 1 - 0.5, (b + 0.5 
 inside = ink(window + 0.022, soft) * shows
 sky += (np.array([0.16, 0.36, 0.4]) * (ink(grid(x * 26, (y + 0.0035) * 26), soft * 26) * inside * 0.55)[..., None]).astype('f')
 sky = mixed(sky, TOP * 0.55, ink(grid(x * 26, y * 26), soft * 26) * inside * 0.9)
-# A soft light around the fan, and the white heart of the line of light.
-to_sun = np.arccos(np.clip(X * SUN.x + Y * SUN.y + Z * SUN.z, -1, 1))
-sky += (np.array([0.42, 0.4, 0.34]) * (np.exp(-np.maximum(0, to_sun - FAN) * 4.4) * smooth(Y, -0.06, 0.05))[..., None]).astype('f')
+# Where each direction meets the plane of the glass, and the warm light that spreads from it over the wall.
+flat_ = np.hypot(SUN.x, SUN.z)
+ahead = (X * SUN.x + Z * SUN.z) / flat_
+gx, gy = ((v / np.maximum(1e-3, ahead)) for v in ((Z * SUN.x - X * SUN.z) / flat_, Y))
+out = np.where(ahead > 0.05, np.hypot(np.maximum(0, np.abs(gx) - 0.5), np.maximum(0, np.abs(gy - TALL / 2) - TALL / 2)), 9)
+sky += (np.array([0.40, 0.31, 0.14]) * (np.exp(-out * 5) * smooth(Y, -0.06, 0.05))[..., None]).astype('f')
 sky = mixed(sky, np.ones(3), np.exp(-np.abs(y - 0.245) * 160) * 0.2)
 sky = mixed(sky, HAZE, 1 - smooth(Y, -0.02, 0.012))  # The ground ends in the color of the air.
 
@@ -72,15 +75,12 @@ def save(name, colors):
 
 
 save('motherboard-sky', sky)
-m = Vector(SUN).normalized()
-right = m.cross(Vector((0, 1, 0))).normalized()
-above = right.cross(m)
-u, v = (np.where(to_sun < 1, X * a.x + Y * a.y + Z * a.z, 9) / FAN for a in (right, above))
-r, angle = np.hypot(u, v), np.arctan2(v, u) / 2 / np.pi
-rainbow = np.clip(np.abs((angle[..., None] + np.array([0, 2 / 3, 1 / 3])) % 1 * 6 - 3) - 1, 0, 1)
-shine = sky + rainbow * (np.exp(-np.maximum(0, r - 1) * 0.9) * 0.4 * (r < 8))[..., None]
-shine = mixed(shine, rgb(0x1C2836), ink(rounded(u, v, 1.1, 1.1, 0.09), 0.02))
-shine = mixed(shine, mixed(np.broadcast_to(np.ones(3), sky.shape), rainbow, smooth(r, 0.3, 0.95) * 0.8), ink(r - 1, 0.02))
+room = bpy.data.images.load(f'{folder}/motherboard-room.png')
+w, h = room.size
+pixels = np.empty(w * h * 4, 'f')
+room.pixels.foreach_get(pixels)
+seen = pixels.reshape(h, w, 4)[np.clip(gy / TALL * h, 0, h - 1).astype(int), np.clip((gx + 0.5) * w, 0, w - 1).astype(int), :3]
+shine = np.where((out <= 0)[..., None], seen, sky)
 shine = mixed(shine, np.broadcast_to(shine.mean(-1, keepdims=True), shine.shape), 0.45)  # Paler, so that the karts keep their own colors.
 save('motherboard-mirror', shine)
 print('done sky')

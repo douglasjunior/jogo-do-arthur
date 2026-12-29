@@ -102,6 +102,7 @@ const FILES = {
   'computer-far.glb': () => packModel('computer-far'),
   'computer-far.ktx2': () => pack('computer-far', 'color'),
   'computer-lamps.glb': () => packModel('computer-lamps'),
+  'motherboard-room.ktx2': () => pack('motherboard-room', 'smooth'),
   'motherboard-sky.ktx2': () => pack('motherboard-sky', 'smooth'),
   'motherboard-reflection.webp': () => copy('motherboard-mirror', 1024, 512),
 };

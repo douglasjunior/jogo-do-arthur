@@ -4,7 +4,7 @@
 
 - **The track runs inside a computer case, on its motherboard.** Parts are as big as buildings. The road, the wall of memory slots, the arches of cable and every landmark stand where they stood in the first version.
 - **Nothing is written on the asphalt.** The first version had words on it, and they looked wrong.
-- **The sun is the great fan on the wall of the case.** It is 13.4 degrees above the horizon and its light comes from 44, for the reason given in [Candy Heart](candy-heart.md#light).
+- **The sun is a real one, in the window of the bedroom that shows through the glass on the side of the case.** A great fan with colored light used to be the sun, and it did not read as one. The bedroom also tells that the karts are tiny. It is one soft, still picture with few things in it, so that it does not compete with the road. The sun is 13.4 degrees above the horizon and its light comes from 44, for the reason given in [Candy Heart](candy-heart.md#light).
 
 ## Layout
 
