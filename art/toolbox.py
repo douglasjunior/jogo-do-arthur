@@ -1,5 +1,5 @@
 """Clay, cutters and finishes for the models. Coordinates are the game's: x right, y up, +z to the front, in meters."""
-import bpy, bmesh, math, random
+import bpy, bmesh, json, math, os, random
 from mathutils import Vector, Matrix, noise
 from mathutils.bvhtree import BVHTree
 
@@ -379,3 +379,20 @@ def photo(path, eye, to, lens=50):
     s.camera = camera
     s.render.filepath = path
     bpy.ops.render.render(write_still=True)
+
+
+def sun_of(track):
+    """Where the sun, or the moon, of a track is in the sky, and where its light comes from. The game reads the same file."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../packages/game/src/world/suns.json')
+    with open(path) as file:
+        sun = json.load(file)[track]
+
+    def towards(up):
+        a, e = math.radians(sun['around']), math.radians(up)
+        return Vector((math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e)))
+    return towards(sun['up']), towards(sun['lightUp'])
+
+
+def shine_from(lamp, towards):
+    """Turns a sun lamp of Blender, where z goes up, to a direction of the game."""
+    lamp.rotation_euler = Vector((towards.x, -towards.z, towards.y)).to_track_quat('Z', 'Y').to_euler()

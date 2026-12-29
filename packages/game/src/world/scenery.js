@@ -4,11 +4,12 @@ import { app, device, litLayers, setAir, skyLayers } from '../draw/screen.js';
 import { flat, show, textureOf } from '../draw/materials.js';
 import { loadModel, loadPicture, loadTexture } from '../draw/models.js';
 import { moveTo } from '../draw/turns.js';
+import suns from './suns.json';
 import { TRACKS } from './tracks.js';
 import { trackLayout, useTrack } from './track.js';
 import { createSweets, loadSweets } from './sweets.js';
 
-const LIGHT = { towards: [-15, 70, 42], color: new pc.Color(1, 0.967, 0.906), sun: 3.2, sky: 1.25 };
+const LIGHT = { color: new pc.Color(1, 0.967, 0.906), sun: 3.2, sky: 1.25 };
 const AIR = { color: new pc.Color(1, 0.863, 0.926), near: 150, far: 520 };
 const SHADOW = { darkness: 0.6, size: 2048, far: 62 };
 
@@ -48,6 +49,12 @@ function createSky(texture) {
   return skyLayers().map((layer) => show(mesh, look, { solid: false, always: true, layers: [layer] }));
 }
 
+// The light comes from where the sun, or the moon, is in the sky, but from higher up, or the shadows would cross the whole road.
+function sunlight({ around, lightUp: up }) {
+  const a = around * pc.math.DEG_TO_RAD, e = up * pc.math.DEG_TO_RAD;
+  return new pc.Vec3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
+}
+
 // Karts shine with the sky of their track.
 function lightUp(picture) {
   const WIDTH = 1024, HEIGHT = 512, turned = document.createElement('canvas'), x = turned.getContext('2d');
@@ -59,7 +66,7 @@ function lightUp(picture) {
   around.setSource(turned);
   app.scene.envAtlas = pc.EnvLighting.generateAtlas(pc.EnvLighting.generateLightingSource(around));
   app.scene.skyboxIntensity = LIGHT.sky;
-  const sun = new pc.Entity('sun'), towards = new pc.Vec3(...LIGHT.towards).normalize();
+  const sun = new pc.Entity('sun'), towards = sunlight(suns.candy);
   sun.addComponent('light', { type: 'directional', color: LIGHT.color, intensity: LIGHT.sun / Math.PI, layers: litLayers(), castShadows: true, shadowResolution: SHADOW.size, shadowDistance: SHADOW.far, numCascades: 1, shadowType: pc.SHADOW_PCF3_32F, normalOffsetBias: 0.04, shadowBias: 0.15, shadowIntensity: SHADOW.darkness });
   sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, -1, 0), towards.mulScalar(-1)));
   app.root.addChild(sun);

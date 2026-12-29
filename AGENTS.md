@@ -102,6 +102,7 @@ The game says what each thing is made of, and the look decides how that is drawn
 - **One table of finishes** (`FINISHES` in `toy.js`) holds every shine and texture: glossy plastic for karts, soft vinyl for heroes, and rubber, metal, gold, cloth, felt, cotton, stone and road. A hero or track picks from the table and never sets its own shine, texture or reflection.
 - **One grain** drawn by code gives every rough finish its texture, in meters, so it has the same size on every track.
 - **One light recipe.** Each track only says the colors of its sky and sun, and toys reflect that sky.
+- **The light comes from the sun of the track, or from its moon at night.** Shadows fall away from what the player sees in the sky. The light may come from higher up in the same direction, because a sun near the horizon would throw shadows across the whole road. `src/world/suns.json` holds both, and the Blender scripts and the game read it.
 - **One lens** (`lens.js`) for every screen: soft violet shadows where things touch, a small glow around strong lights, and vivid colors.
 
 Rules for code:
@@ -209,7 +210,7 @@ Track definitions live in `src/world/tracks.js`. Layout calculations live in `sr
 
 ## Decisions
 
-`docs/decisions/` has one file for each hero and one for each track. They tell why something is the way it is: what was tried, what went wrong and what the choice depends on. Never describe there what the code already shows. Read the file before changing a hero or a track, and add to it when a decision is made or changes.
+`docs/decisions/` has one file for each hero and one for each track. They tell why something is the way it is: what was tried, what went wrong and what the choice depends on. Never describe there what the code already shows. Read the file before changing a hero or a track, and add to it when a decision is made or changes. [`docs/decisions/performance.md`](docs/decisions/performance.md) does the same for what keeps the game light, on every hero and track.
 
 ## Adding a hero
 

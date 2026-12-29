@@ -293,7 +293,7 @@ world.node_tree.nodes['Background'].inputs[0].default_value = (0.86, 0.84, 1.0, 
 world.node_tree.nodes['Background'].inputs[1].default_value = 0.62
 sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
 sun.data.energy, sun.data.angle, sun.data.color = 2.5, math.radians(3), (1, 0.93, 0.8)
-sun.rotation_euler = Vector((-15, -42, 70)).to_track_quat('Z', 'Y').to_euler()
+shine_from(sun, sun_of('candy')[1])
 s.collection.objects.link(sun)
 s.render.engine, s.cycles.samples, s.cycles.max_bounces, s.cycles.diffuse_bounces = 'CYCLES', 64, 2, 2
 s.cycles.device = 'CPU'

@@ -24,8 +24,7 @@ def shining(name, painted=True, soft=0.0):
 plain = shining('plain')
 dome = ball((0, 0, 0), 2000, plain, detail=256)
 STOPS = [(-1, 0xFFDCEC), (0.0, 0xFFDCEC), (0.17, 0xFFA3D2), (0.4, 0xC3A0FF), (0.85, 0x78B4FF)]
-yaw, high = -2.53, 0.21
-SUN = Vector((math.sin(yaw) * math.cos(high), math.sin(high), math.cos(yaw) * math.cos(high)))
+SUN, LIGHT = sun_of('candy')
 
 
 def sky(p, n):
@@ -51,7 +50,8 @@ for color, shift in ((0xFFA60D, 0), (0xFFE886, math.pi)):
         pts.append((math.cos(g + shift) * r, math.sin(g + shift) * r, 0))
     tube(pts, 0.088, glossy(color), around=20, steps=5)
 tube([(math.cos(k / 60 * 2 * math.pi), math.sin(k / 60 * 2 * math.pi), 0) for k in range(60)], 0.1, glossy(0xFF9A1F), closed=True, around=20, steps=3)
-for o in set(bpy.data.objects) - before:
+lollipop = set(bpy.data.objects) - before
+for o in lollipop:
     o.data.transform(Matrix.Translation(SUN * 1000) @ face @ Matrix.Scale(128, 4))
 
 # Clouds of spun sugar.
@@ -80,10 +80,15 @@ s.world = bpy.data.worlds.new('air')
 s.world.use_nodes = True
 s.world.node_tree.nodes['Background'].inputs[0].default_value = (1, 0.93, 0.98, 1)
 s.world.node_tree.nodes['Background'].inputs[1].default_value = 0.6
-fill = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
-fill.data.energy, fill.data.angle = 2.3, math.radians(20)
-fill.rotation_euler = Vector((-15, -42, 70)).to_track_quat('Z', 'Y').to_euler()
-s.collection.objects.link(fill)
+# The clouds take the light of the sun. The sun itself needs one from the side of the track, or its face would be dark.
+for name, towards, lit in (('sun', LIGHT, set(bpy.data.objects) - lollipop), ('face', Vector((-0.18, 0.84, 0.51)), lollipop)):
+    lamp, only = bpy.data.objects.new(name, bpy.data.lights.new(name, 'SUN')), bpy.data.collections.new(name)
+    lamp.data.energy, lamp.data.angle = 2.3, math.radians(20)
+    shine_from(lamp, towards)
+    for o in lit:
+        only.objects.link(o)
+    lamp.light_linking.receiver_collection = only
+    s.collection.objects.link(lamp)
 camera = bpy.data.objects.new('eye', bpy.data.cameras.new('eye'))
 camera.data.type, camera.data.panorama_type = 'PANO', 'EQUIRECTANGULAR'
 camera.data.clip_end = 5000

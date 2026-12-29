@@ -12,6 +12,12 @@ What passes close to the player has to look good, and what is far away can be si
 - **The sweets take their light while the game draws them.** The light worked out in Blender depended on where each one stands, which would need a copy of each. The ground never moves or repeats, so it keeps the light from Blender.
 - **The sweets are a little darker than their colors.** Under the sun of this track, white ones lost their shape.
 
+## Light
+
+- **The light comes from the lollipop sun.** It used to come from almost the opposite side, to keep the faces on the podium bright, and the shadows fell toward the sun. The faces are still bright enough with the light of the sky.
+- **The sun is 12 degrees above the horizon and its light comes from 42.** At 12 degrees, the shadow of a kart would be almost five times its height.
+- **The face of the sun has a lamp of its own in the picture of the sky.** The light comes from behind it, so it would be dark.
+
 ## How many sweets
 
 - **The original game is the reference for the amount.** Spreading them 17 m apart left 176 and the track looked poor. With the original places, only those that grew into each other are left out: 251 of 294 remain.
