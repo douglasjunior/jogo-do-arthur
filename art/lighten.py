@@ -1,5 +1,7 @@
 """Makes the version that the game draws: few triangles, with the detail of the model kept in textures.
-blender -b -P art/lighten.py -- folder model triangles"""
+blender -b -P art/lighten.py -- folder model triangles [reach]
+reach is how far from the surface, in meters, it looks for the detail. A face with fine features needs a short one,
+or the search starts inside the nose."""
 import itertools, sys, os, time
 sys.path.append(os.path.dirname(__file__))
 from toolbox import *
@@ -20,8 +22,9 @@ def triangles(o):
 
 
 def light_copy(sources, budget, name):
-    """Larger parts get more triangles, but not in full proportion, so that small ones keep their shape."""
-    area = {o: sum(p.area for p in o.data.polygons) ** 0.6 for o in sources}
+    """Larger parts get more triangles, but not in full proportion, so that small ones keep their shape.
+    A part with a "fine" value gets that many times more, as a face with delicate features needs."""
+    area = {o: sum(p.area for p in o.data.polygons) ** 0.6 * o.get('fine', 1) for o in sources}
     total, copies = sum(area.values()), []
     for o in sources:
         c = copy(o)
@@ -203,6 +206,7 @@ def bake(sources, light, size, folder, names=(), reach=0.03):
     shoot('EMIT', 'shine', 1, True, shine)
     shoot('NORMAL', 'relief', 4)
     raise_driver(HOP - AWAY)  # Near enough for the kart to shade the driver.
+    light.visible_diffuse = light.visible_shadow = False  # Or it would shade the model wherever it lies just outside.
     shoot('AO', 'shade', 24)
     raise_driver(-HOP)
     if any(m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value > 0 and m.name in ('violet',) for m in used):
@@ -257,8 +261,8 @@ def export(objects, path):
 
 
 if __name__ == '__main__':
-    folder, model, budget = sys.argv[sys.argv.index('--') + 1:][:3]
-    budget = int(budget)
+    folder, model, budget, *reach = sys.argv[sys.argv.index('--') + 1:]
+    budget, reach = int(budget), float(reach[0]) if reach else 0.03
     bpy.ops.wm.open_mainfile(filepath=f'{folder}/{model}.blend')
     bpy.context.view_layer.update()
     pieces = [o for o in bpy.data.objects if o.type == 'MESH' and 'part' in o and o['part'] != 'flag']  # The game waves the flag itself.
@@ -281,7 +285,7 @@ if __name__ == '__main__':
         whole = join([copy(o) for o in sources], None, f'{name} whole')
         for o in bpy.data.objects:  # Two copies in the same place would shade each other.
             o.hide_render = o.type == 'MESH' and o not in (whole, light)
-        bake([whole], light, size, folder, names if name == 'body' else ())
+        bake([whole], light, size, folder, names if name == 'body' else (), reach)
         whole.hide_render = True
         results.append(light)
     if rolls:

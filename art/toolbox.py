@@ -55,6 +55,27 @@ def finish(name, color, rough=0.35, metal=0.0, coat=0.0, bump=None, glow=0.0, fu
             links.new(place.outputs['Object'], cells.inputs['Vector'])
             links.new(cells.outputs['Distance'], ramp.inputs['Value'])
             links.new(ramp.outputs['Result'], hill.inputs['Height'])
+        elif kind == 'mesh':  # Crossed wires over dark holes, as on the head of a microphone, for a part that lies along x.
+            def sum_(how, a, c, clamp=False):
+                n = nodes.new('ShaderNodeMath')
+                n.operation, n.use_clamp = how, clamp
+                for i, v in enumerate((a, c)):
+                    if isinstance(v, (int, float)):
+                        n.inputs[i].default_value = v
+                    else:
+                        links.new(v, n.inputs[i])
+                return n.outputs[0]
+            axes = nodes.new('ShaderNodeSeparateXYZ')
+            links.new(place.outputs['Object'], axes.inputs[0])
+            x, up = axes.outputs[0], sum_('SUBTRACT', axes.outputs[1], axes.outputs[2])
+            waves = [sum_('ABSOLUTE', sum_('SINE', sum_('MULTIPLY', sum_(way, x, up), math.pi / size), 0), 0) for way in ('ADD', 'SUBTRACT')]
+            wire = sum_('SUBTRACT', 1.35, sum_('MULTIPLY', sum_('MINIMUM', *waves), 1.9), True)
+            links.new(wire, hill.inputs['Height'])
+            tint = nodes.new('ShaderNodeMix')
+            tint.data_type = 'RGBA'
+            tint.inputs['A'].default_value, tint.inputs['B'].default_value = (0.012, 0.012, 0.018, 1), (*linear(color), 1)
+            links.new(wire, tint.inputs['Factor'])
+            links.new(tint.outputs['Result'], b.inputs['Base Color'])
         else:
             grit = nodes.new('ShaderNodeTexNoise')
             grit.inputs['Scale'].default_value = 1 / size
