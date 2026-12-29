@@ -5,7 +5,7 @@ import { app } from '../draw/screen.js';
 import { hue, show, textureOf } from '../draw/materials.js';
 import { hasModel, loadModel, loadPicture } from '../draw/models.js';
 import { turn } from '../draw/turns.js';
-import { createFlag, flagColor, FLAG_HEIGHT } from './flag.js';
+import { createFlag, flagColor } from './flag.js';
 
 const WHEELS = [[-1.25, 1.15, 0.5], [1.25, 1.15, 0.5], [-1.3, -1.15, 0.6], [1.3, -1.15, 0.6]]; // Side, front and radius.
 const WHEEL_RADIUS = 0.6; // Of the model.
@@ -68,15 +68,15 @@ export function createKart(hero, { layers } = {}) {
     return { wheel, hub, x, y: r, z, front: z > 0, turned: 0 };
   });
   let headTurn = 0, headTilt = 0, flying = 0, cheer = 0;
-  const { pole, wave } = createFlag(body, flagColor(hero));
+  const { tip, wave } = createFlag(body, flagColor(hero));
   const solid = (e) => { const { center, halfExtents: half } = e.render.meshInstances[0].mesh.aabb; return { e, center, half }; };
   if (layers) for (const r of group.findComponents('render')) r.layers = layers;
 
   const made = {
     group, body, position: new THREE.Vector3(),
     wheels: wheels.map(({ x, y, z, front }) => ({ x, y, z, front })),
-    // What must stay above the ground in a tumble: each part with its box.
-    solids: [...[kart, torso, head, ...wheels.flatMap(({ wheel }) => wheel ?? [])].map(solid), { e: pole, center: new pc.Vec3(0, FLAG_HEIGHT / 2, 0), half: new pc.Vec3(0.09, FLAG_HEIGHT / 2, 0.09) }],
+    // What must stay above the ground in a tumble: each part with its box, and the tip of the flag pole.
+    solids: [...[kart, torso, head, ...wheels.flatMap(({ wheel }) => wheel ?? [])], tip].map(solid),
     // What moves in the wind: the flag, and the wings, which flap gently.
     flag(dt, ...wind) {
       wave(dt, ...wind);

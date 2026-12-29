@@ -154,7 +154,7 @@ def between(rows, z):
 def head():
     clay = [
         ball(g(0, 0.14, -0.03), sized(0.41, 0.43, 0.47), detail=48), sliced(SNOUT), sliced(JAW),
-        tube([g(0, -0.8, -0.08), g(0, -0.45, -0.15), g(0, 0.02, -0.08)], 0.45 * SIZE, None, lambda t: 1 - 0.14 * t, around=36),
+        tube([g(0, -0.8, 0), g(0, -0.45, 0), g(0, 0.02, -0.04)], 0.41 * SIZE, None, lambda t: 1 - 0.14 * t, around=36),
     ]
     for s in (-1, 1):
         clay += [
@@ -229,8 +229,8 @@ def head():
         tube([eye + Vector((-s * 0.15, -0.07, 0.1)), eye + Vector((-s * 0.02, -0.165, 0.085)), eye + Vector((s * 0.13, -0.1, 0.03))], 0.034, limbs, lambda t: 0.5 + 0.6 * math.sin(math.pi * t), around=12)
 
 
-# Spines of the sail: height and depth of the root, and of the tip.
-SPINES = [(1.02, -0.3, 1.9, -0.6), (1.06, -0.4, 2.75, -0.8), (1.1, -0.52, 3.32, -1.12), (1.12, -0.66, 3.42, -1.54), (1.13, -0.8, 3.08, -1.98), (1.14, -0.92, 2.4, -2.26), (1.14, -1, 1.6, -2.22)]
+# Spines of the sail: height and depth of the root, and of the tip. They stay clear of the neck, which turns with the head.
+SPINES = [(1.02, -0.43, 1.9, -0.74), (1.06, -0.5, 2.75, -0.92), (1.1, -0.57, 3.32, -1.18), (1.12, -0.66, 3.42, -1.54), (1.13, -0.8, 3.08, -1.98), (1.14, -0.92, 2.4, -2.26), (1.14, -1, 1.6, -2.22)]
 FOLD = 0.2  # They lean to one side and the other, so that the sail has a shape when seen from behind.
 
 

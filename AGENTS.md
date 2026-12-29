@@ -86,6 +86,7 @@ What makes each one unique:
 Limits:
 
 - **Every kart collides the same way.** `collisions.js` uses one size for all, so a kart stays close to the shared outline (3.3 m wide) and its wheels keep the shared radius and width. Only light parts such as wings, tails and flags reach beyond it.
+- **The flag pole bends like a fishing rod**: firm at the foot, soft at the tip. It leans back and stands behind the spoiler (`SOCKET` in `src/kart/flag.js`), so keep that spot free on every kart.
 - A kart has about 25,000 to 35,000 triangles and up to 30 draw calls. Plain parts of the same color merge, so prefer a color to a new texture.
 - Tracks follow the same rules: chunky shapes, vivid colors, a road whose color contrasts with the karts, a continuous barrier, and landmarks spread along the lap so that no stretch looks empty.
 

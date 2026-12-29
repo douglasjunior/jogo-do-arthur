@@ -8,3 +8,4 @@
 - **The right shoulder belongs to the arm.** A shoulder left on the body stays hidden under the arm at the wheel, comes out dark, and showed as a black stain when he celebrated.
 - **The kart repeats the driver.** Small sails on the hood and on the spoiler, fins on the sides, and studs on the wheels, as on a swimming reptile. Yellow makes the teal of the driver stand out.
 - **The tail belongs to the kart, and does not hop with him.** It comes out through the bodywork, so a tail that hopped cut through it and left a dark mark there.
+- **The sail stays clear of the neck.** The neck turns with the head, and spines that went into it left a hole there in every curve.
