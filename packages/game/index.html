@@ -128,19 +128,13 @@
 
 <section id="online" class="panel window" hidden>
   <header><button id="b-online-close" class="back icon" data-controller="Y" data-keyboard="Esc" data-t-label="common.back"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2 id="online-title"></h2></header>
-  <div id="online-entry" class="slots">
-    <div class="slot">
-      <h3 class="label" data-t="online.newRoom"></h3>
-      <button id="b-online-karts" data-t-title="top.changeKarts"></button>
-      <button id="b-online-create" class="primary" data-controller="A" data-t-keyboard="keys.enter" data-t="online.create"></button>
-    </div>
-    <div class="slot">
-      <h3 class="label" data-t="online.haveCode"></h3>
-      <div id="online-join">
-        <input id="online-code-input" maxlength="6" data-t-placeholder="online.code" data-t-label="online.roomCode" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false">
-        <button id="b-online-join" data-t="online.join"></button>
-      </div>
-    </div>
+  <div id="online-list">
+    <ul id="rooms"></ul>
+    <p id="rooms-note" role="status"></p>
+  </div>
+  <div id="online-join" hidden>
+    <input id="online-code-input" maxlength="6" data-t-placeholder="online.code" data-t-label="online.roomCode" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false">
+    <button id="b-online-join" class="primary" data-t="online.join"></button>
   </div>
   <div id="online-room" class="slots" hidden>
     <div class="slot">
@@ -157,6 +151,11 @@
   <p id="online-status" role="status"></p>
   <p id="online-brave" hidden data-t="online.braveNotice"></p>
   <div class="buttons">
+    <span id="online-new">
+      <button id="b-online-create" class="primary" data-controller="A" data-t-keyboard="keys.enter" data-t="online.create"></button>
+      <button id="b-online-karts" data-t-title="top.changeKarts"></button>
+    </span>
+    <button id="b-online-code" data-t="online.haveCode"></button>
     <button id="b-online-invite" class="large" data-controller="A" data-t-keyboard="keys.enter" hidden data-t="online.join"></button>
     <button id="b-online-ok" class="large" data-controller="A" data-t-keyboard="keys.enter" hidden data-t="online.chooseHero"></button>
     <button id="b-online-leave" hidden data-t="common.leaveRoom"></button>

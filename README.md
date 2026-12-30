@@ -95,7 +95,7 @@ Pick up the boxes on the track to get a power. Players further behind get the st
 Up to 10 people, each on their own device or two sharing one.
 
 1. Tap **Play with friends**, **Online**, and **Create room**.
-2. Send the link to your friends.
+2. Send the link to your friends, or let them pick your room in the list of open rooms.
 3. When everyone has tapped **Ready!**, the person who created the room chooses the track.
 
 ## Two players

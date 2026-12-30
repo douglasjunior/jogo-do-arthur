@@ -35,6 +35,9 @@ const peerReportSchema = z.object({
 
 const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({
+    type: z.literal('rooms.watch'),
+  }),
+  z.object({
     type: z.literal('room.create'),
     karts: kartCountSchema,
     version: positiveIntSchema,
@@ -102,6 +105,13 @@ export type RoomDeviceSummary = {
   readonly version: number;
 };
 
+export type RoomSummary = {
+  readonly code: string;
+  readonly karts: KartCount;
+  /** Seats taken, the ones held for a device that dropped included. */
+  readonly players: number;
+};
+
 export type ErrorCode =
   | 'room-full'
   | 'room-not-found'
@@ -113,6 +123,10 @@ export type ErrorCode =
   | 'peer-unavailable';
 
 export type ServerMessage =
+  | {
+    readonly type: 'rooms.list';
+    readonly rooms: readonly RoomSummary[];
+  }
   | {
     readonly type: 'room.joined';
     readonly code: string;

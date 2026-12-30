@@ -5,6 +5,7 @@ import { parseClientMessage } from './room-message.model.js';
 
 describe('parseClientMessage', () => {
   it.each([
+    { type: 'rooms.watch' },
     { type: 'room.create', karts: 6, version: 1, seats: 1 },
     { type: 'room.create', karts: 6, version: 2, seats: 2 },
     { type: 'room.join', version: 1, code: 'bcdfgh', seats: 1 },

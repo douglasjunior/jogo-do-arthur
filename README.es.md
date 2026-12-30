@@ -95,7 +95,7 @@ Coge las cajas de la pista para conseguir un poder. Los que van detrás consigue
 Hasta 10 personas, cada una en su dispositivo o en pareja.
 
 1. Toca **Jugar con amigos**, **En línea** y **Crear sala**.
-2. Envía el enlace a tus amigos.
+2. Envía el enlace a tus amigos, o deja que elijan tu sala en la lista de salas abiertas.
 3. Cuando todos hayan tocado **¡Listo!**, quien creó la sala elige la pista.
 
 ## Jugar en pareja

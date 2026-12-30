@@ -95,7 +95,7 @@ Pegue as caixas na pista para ganhar um poder. Quem está atrás ganha os mais f
 Até 10 pessoas, cada uma no seu aparelho ou em dupla.
 
 1. Toque em **Jogar com amigos**, **Online** e **Criar sala**.
-2. Mande o link para os amigos.
+2. Mande o link para os amigos, ou deixe que escolham sua sala na lista de salas abertas.
 3. Quando todos tocarem em **Pronto!**, quem criou a sala escolhe a pista.
 
 ## Jogar em dupla

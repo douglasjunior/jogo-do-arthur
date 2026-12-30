@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 
-import type { RoomDeviceSummary, KartCount, Seats, ServerMessage } from '../models/room-message.model.js';
+import type { KartCount, RoomDeviceSummary, RoomSummary, Seats, ServerMessage } from '../models/room-message.model.js';
 import type { Room, RoomDevice, SocketMembership } from '../models/room.model.js';
 import { IRoomStorePort, type StoredDevice, type StoredRoom } from '../ports/room-store.port.js';
 import type { IRoomSocket } from '../ports/room-transport.port.js';
@@ -11,7 +11,8 @@ import { HostElectionService } from './host-election.service.js';
 
 const CODE_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ';
 const CODE_LENGTH = 6;
-const MAX_ROOMS = 500;
+/** 100 full rooms of 10 are 1,000 players. About 20% of them need the TURN relay, which was tested with 200. */
+const MAX_ROOMS = 100;
 const RATE_WINDOW_MS = 60_000;
 const MAX_CREATIONS_PER_WINDOW = 10;
 const MAX_FAILED_JOINS_PER_WINDOW = 10;
@@ -59,6 +60,7 @@ class SlidingWindow {
 export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RoomRegistryService.name);
   private readonly rooms = new Map<string, Room>();
+  private readonly changeListeners = new Set<() => void>();
   private readonly membershipBySocket = new Map<IRoomSocket, SocketMembership>();
   private readonly creationsByAddress = new Map<string, SlidingWindow>();
   private readonly failedJoinsByAddress = new Map<string, SlidingWindow>();
@@ -116,6 +118,18 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
 
   room(code: string): Room | undefined {
     return this.rooms.get(code.trim().toUpperCase());
+  }
+
+  /** The rooms with someone connected. */
+  openRooms(): RoomSummary[] {
+    return [...this.rooms.values()]
+      .filter(room => this.onlineDevices(room).length > 0)
+      .map(room => ({ code: room.code, karts: room.karts, players: this.seatCount(room) }));
+  }
+
+  onRoomsChange(listener: () => void): () => void {
+    this.changeListeners.add(listener);
+    return () => this.changeListeners.delete(listener);
   }
 
   roomCount(): number {
@@ -251,8 +265,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
     }
 
     if (room.devices.length === 0) {
-      this.rooms.delete(room.code);
-      this.persist(() => this.store.remove(room.code));
+      this.forgetRoom(room);
       return;
     }
 
@@ -293,6 +306,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
     for (const device of room.devices) {
       device.socket?.send(message);
     }
+    this.changeListeners.forEach(listener => listener());
   }
 
   /** The open rooms live in memory, so a failing disk only costs their recovery after a restart. */
@@ -341,8 +355,13 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
         device.disconnectTimer = null;
       }
     }
+    this.forgetRoom(room);
+  }
+
+  private forgetRoom(room: Room): void {
     this.rooms.delete(room.code);
     this.persist(() => this.store.remove(room.code));
+    this.changeListeners.forEach(listener => listener());
   }
 
   private createDevice(

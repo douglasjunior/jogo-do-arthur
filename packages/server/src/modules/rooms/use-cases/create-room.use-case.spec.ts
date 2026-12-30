@@ -54,7 +54,7 @@ describe('CreateRoomUseCase', () => {
     expect(useCase.execute(new FakeRoomSocket(), { type: 'room.create', karts: 6, version, seats: 1 })).toBe(true);
   });
 
-  it('should return server-full when 500 rooms are open', () => {
+  it('should return server-full when the server has no place for another room', () => {
     rs.spyOn(registry, 'isServerFull').mockReturnValue(true);
     const socket = new FakeRoomSocket();
 

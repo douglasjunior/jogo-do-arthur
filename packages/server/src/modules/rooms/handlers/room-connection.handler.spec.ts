@@ -10,6 +10,7 @@ import { IRoomStorePort } from '../ports/room-store.port.js';
 import { IRoomTransportPort } from '../ports/room-transport.port.js';
 import { HostElectionService } from '../services/host-election.service.js';
 import { IceServersService } from '../services/ice-servers.service.js';
+import { RoomListService } from '../services/room-list.service.js';
 import { RoomRegistryService } from '../services/room-registry.service.js';
 import { FakeHandshakeReporter } from '../testing/fake-handshake-reporter.js';
 import { FakePublishedGame } from '../testing/fake-published-game.js';
@@ -25,6 +26,7 @@ import { RelaySignalUseCase } from '../use-cases/relay-signal.use-case.js';
 import { ReportHostMissingUseCase } from '../use-cases/report-host-missing.use-case.js';
 import { ReportPeersUseCase } from '../use-cases/report-peers.use-case.js';
 import { RequestTurnUseCase } from '../use-cases/request-turn.use-case.js';
+import { WatchRoomsUseCase } from '../use-cases/watch-rooms.use-case.js';
 
 import { RoomConnectionHandler } from './room-connection.handler.js';
 
@@ -45,6 +47,7 @@ describe('RoomConnectionHandler', () => {
         IceServersService,
         HostElectionService,
         RoomRegistryService,
+        RoomListService,
         CreateRoomUseCase,
         JoinRoomUseCase,
         RejoinRoomUseCase,
@@ -55,6 +58,7 @@ describe('RoomConnectionHandler', () => {
         ReportHostMissingUseCase,
         HandoverHostUseCase,
         RequestTurnUseCase,
+        WatchRoomsUseCase,
         RoomConnectionHandler,
       ],
     }).compile();
@@ -101,7 +105,7 @@ describe('RoomConnectionHandler', () => {
     const s3 = transport.connect();
     s3.receive({ type: 'room.create', karts: 6, version: 1, seats: 1 });
     s3.receive({ type: 'room.create', karts: 6, version: 1, seats: 1 });
-    expect(s3.closed).toEqual({ code: 1008, reason: 'already joined' });
+    expect(s3.closed).toEqual({ code: 1008, reason: 'already in use' });
   });
 
   it('should dispatch every room message type and handle disconnect and rejoin', () => {
@@ -168,5 +172,30 @@ describe('RoomConnectionHandler', () => {
 
     transport.connect().receive({ type: 'room.rejoin', version: 1, code, deviceId, token, reloaded: true });
     expect(host.sent.at(-1)).toMatchObject({ devices: [{ page: 1 }, { id: deviceId, online: true, page: 2 }] });
+  });
+
+  it('should send the open rooms to a watcher for as long as it stays, and take no room message from it', () => {
+    rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const watcher = transport.connect();
+    watcher.receive({ type: 'rooms.watch' });
+    expect(watcher.sent).toEqual([{ type: 'rooms.list', rooms: [] }]);
+    rs.advanceTimersByTime(10_000);
+    expect(watcher.closed).toBeUndefined();
+
+    watcher.receive({ type: 'room.create', karts: 6, version: 1, seats: 1 });
+    expect(watcher.closed).toEqual({ code: 1008, reason: 'already in use' });
+    expect(moduleRef.get(RoomRegistryService).roomCount()).toBe(0);
+  });
+
+  it('should free the seat of a device that is closed for a message out of place', () => {
+    const host = transport.connect();
+    host.receive({ type: 'room.create', karts: 6, version: 1, seats: 1 });
+    const { code } = host.sent[0] as Extract<ServerMessage, { type: 'room.joined' }>;
+    const guest = transport.connect();
+    guest.receive({ type: 'room.join', version: 1, code, seats: 1 });
+
+    guest.receive({ type: 'nonsense' });
+    guest.emitClose();
+    expect(host.sent.at(-1)).toMatchObject({ devices: [{ online: true }, { online: false }] });
   });
 });

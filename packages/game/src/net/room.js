@@ -37,7 +37,7 @@ function isPrivateHost(host) {
   return /^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(host);
 }
 
-function resolveUrl(win) {
+export function resolveUrl(win) {
   const host = win?.location?.hostname ?? '';
   if (!isPrivateHost(host)) return PRODUCTION_URL;
   const formatted = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;

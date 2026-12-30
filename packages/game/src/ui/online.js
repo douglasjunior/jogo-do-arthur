@@ -10,6 +10,7 @@ import { startRace, heroesAreHere, finishOnline, openRacePodium, pause } from '.
 import { DEFAULT_KARTS, buildGrid } from '../race/grid.js';
 import { GAME_VERSION } from '../version.js';
 import { createSession } from '../net/session.js';
+import { watchRooms } from '../net/room-list.js';
 import { buildRoomLink, readRoomCode } from '../net/room-link.js';
 import { forgetSeat, readSeat, saveSeat } from '../net/room-seat.js';
 import { forgetUpdate, planUpdate } from '../net/game-update.js';
@@ -30,11 +31,13 @@ import { closeDuo, duoOpen } from './duo.js';
 import { showHint } from './fullscreen.js';
 
 const REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_SILENCE_MS = 5000; // Milliseconds.
-const ENTRY_BUTTONS = ['b-online-karts', 'b-online-create', 'b-online-join', 'b-online-invite'];
+const ENTRY_BUTTONS = ['b-online-karts', 'b-online-create', 'b-online-code', 'b-online-join', 'b-online-invite'];
 const BRAVE_NOTICE_KEY = 'online-brave-notice';
 const ERROR_CODES = new Set(['room-full', 'room-not-found', 'version-mismatch', 'rejoin-refused', 'too-many-attempts', 'server-full']);
 
 let session = null, seats = 1, refreshedAt = 0;
+let rooms = null, roomsLost = false, stopWatchingRooms = null; // The open rooms, while the player chooses one.
+let enteringCode = false; // The window asks for the code of a room.
 let inviteCode = null, braveNoticeSeen = false, copyTimer = null;
 let pending = null; // The race waiting for this device to build the track.
 let ownChoices = null; // This device's track and laps, back after a race with the host's.
@@ -81,8 +84,10 @@ function hideOnline() {
   showCodeBar(false);
   $('online').hidden = true;
   document.body.classList.remove('choosing-online');
+  followRooms();
 }
 export function closeOnline() {
+  if (enteringCode) return askCode(false);
   hideOnline();
   $('online-brave').hidden = true;
   if (!session) {
@@ -135,15 +140,76 @@ function showWaiting(key) {
   $('online-waiting').hidden = !text;
 }
 
+// The list is only followed while it is on the screen.
+function followRooms() {
+  const wanted = onlineOpen() && !race.inRoom && !inviteCode;
+  if (wanted === !!stopWatchingRooms) return;
+  if (!wanted) {
+    stopWatchingRooms();
+    stopWatchingRooms = rooms = null;
+    roomsLost = false;
+    return;
+  }
+  stopWatchingRooms = watchRooms({
+    onRooms: (list) => { rooms = list; roomsLost = false; showRooms(); },
+    onLost: () => { rooms = null; roomsLost = true; showRooms(); },
+  });
+}
+function showRooms() {
+  const list = $('rooms'), rows = new Map([...list.children].map((row) => [row.dataset.code, row]));
+  for (const room of rooms ?? []) {
+    const row = rows.get(room.code) ?? createRoomRow(room);
+    rows.delete(room.code);
+    updateRoomRow(row, room);
+    if (!row.parentNode) list.append(row);
+  }
+  for (const row of rows.values()) row.remove();
+  $('rooms-note').textContent = roomsLost ? t('online.roomsLost') : !rooms ? t('online.lookingForRooms') : rooms.length ? '' : t('online.noRooms');
+}
+// A row stays the same element while its room is open, so that a list that arrives during a press does not undo it.
+function createRoomRow({ code, karts }) {
+  const row = document.createElement('li'), button = document.createElement('button');
+  const name = document.createElement('b'), places = document.createElement('span'), count = document.createElement('span');
+  row.dataset.code = name.textContent = code;
+  places.className = 'places';
+  places.append(...Array.from({ length: karts }, () => document.createElement('i')));
+  count.className = 'count';
+  button.append(name, places, count);
+  button.onclick = () => join(code);
+  row.append(button);
+  return row;
+}
+function updateRoomRow(row, { code, karts, players }) {
+  const button = row.firstChild, full = players + PLAYERS > karts;
+  button.disabled = full || !!session;
+  button.classList.toggle('full', full);
+  button.setAttribute('aria-label', t('online.roomSummary', { code, players, karts }));
+  [...button.children[1].children].forEach((place, i) => place.classList.toggle('taken', i < players));
+  button.lastChild.textContent = players === karts ? t('online.roomFull') : t('online.roomPlayers', { players, karts });
+}
+function askCode(on) {
+  if (session) leaveRoom();
+  enteringCode = on;
+  say('');
+  showRoom();
+  if (on) $('online-code-input').focus();
+}
+
 const send = (device, channel, bytes) => session?.sendTo(device, channel, bytes);
 
 function showRoom() {
   race.inRoom = !!session?.code;
   document.body.classList.toggle('in-room', race.inRoom);
+  if (race.inRoom) enteringCode = false;
+  followRooms();
+  showRooms();
   updateRoomControls();
-  $('online-title').textContent = race.inRoom ? t('online.room') : inviteCode ? t('online.inviteTitle', { code: inviteCode }) : t('online.title');
+  $('online-title').textContent = race.inRoom ? t('online.room') : inviteCode ? t('online.inviteTitle', { code: inviteCode }) : t(enteringCode ? 'online.haveCode' : 'online.title');
   showPlayersButton();
-  $('online-entry').hidden = race.inRoom || !!inviteCode;
+  const choosing = !race.inRoom && !inviteCode;
+  $('online').classList.toggle('choosing-room', choosing && !enteringCode);
+  $('online-list').hidden = $('online-new').hidden = $('b-online-code').hidden = !choosing || enteringCode;
+  $('online-join').hidden = !choosing || !enteringCode;
   $('b-online-invite').hidden = race.inRoom || !inviteCode;
   $('online-room').hidden = $('b-online-ok').hidden = $('b-online-leave').hidden = !race.inRoom;
   $('b-online-close').hidden = race.inRoom;
@@ -574,6 +640,7 @@ async function enter(action, code) {
     onLost: (reason) => { if (session === entering) leaveRoom(reason === 'replaced' ? 'online.replaced' : activeRace ? 'online.hostLost' : 'online.roomLost'); },
   });
   for (const id of ENTRY_BUTTONS) $(id).disabled = true;
+  showRooms();
   say('online.connecting');
   try {
     await action(entering);
@@ -619,17 +686,16 @@ function returnToRoom(seat) {
     return entering.join(seat.code);
   }), seat.code);
 }
-function join() {
-  const input = $('online-code-input');
-  const code = inviteCode ?? input.value.trim().toUpperCase();
-  input.blur(); // Without the keyboard, the whole window is back to show how it went.
+function join(code) {
+  $('online-code-input').blur(); // Without the keyboard, the whole window is back to show how it went.
   startSound();
   return enter((entering) => entering.join(code), code);
 }
+const joinTyped = () => join($('online-code-input').value.trim().toUpperCase());
 function primaryOnlineButton() {
   if (race.inRoom) return $('b-online-ok');
   if (inviteCode) return $('b-online-invite');
-  return $(typingCode() ? 'b-online-join' : 'b-online-create');
+  return $(enteringCode ? 'b-online-join' : 'b-online-create');
 }
 export function moveOnlineFocus(side) {
   const buttons = [...$('online').querySelectorAll('button:enabled')].filter((button) => button.getClientRects().length);
@@ -654,7 +720,7 @@ export function initOnline(back) {
   }
   $('online-link').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOnline(); });
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !$('b-online-join').disabled) join();
+    if (e.key === 'Enter' && !$('b-online-join').disabled) joinTyped();
     else if (e.key === 'Escape') closeOnline();
   });
   $('b-karts').onclick = $('b-online-karts').onclick = (event) => {
@@ -674,7 +740,9 @@ export function initOnline(back) {
   $('online').addEventListener('mousedown', (e) => { if (typingCode() && e.target !== input) e.preventDefault(); });
   for (const type of ['resize', 'scroll']) window.visualViewport?.addEventListener(type, followKeyboard);
   $('b-online-create').onclick = create;
-  $('b-online-join').onclick = $('b-online-invite').onclick = join;
+  $('b-online-code').onclick = () => askCode(true);
+  $('b-online-join').onclick = joinTyped;
+  $('b-online-invite').onclick = () => join(inviteCode);
   $('b-online-leave').onclick = () => leaveRoom();
   $('b-online-share').onclick = shareRoomLink;
   labelShareButton();

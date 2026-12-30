@@ -11,6 +11,7 @@ import { IRoomStorePort } from './ports/room-store.port.js';
 import { IRoomTransportPort } from './ports/room-transport.port.js';
 import { HostElectionService } from './services/host-election.service.js';
 import { IceServersService } from './services/ice-servers.service.js';
+import { RoomListService } from './services/room-list.service.js';
 import { RoomRegistryService } from './services/room-registry.service.js';
 import { CreateRoomUseCase } from './use-cases/create-room.use-case.js';
 import { DisconnectDeviceUseCase } from './use-cases/disconnect-device.use-case.js';
@@ -22,6 +23,7 @@ import { RelaySignalUseCase } from './use-cases/relay-signal.use-case.js';
 import { ReportHostMissingUseCase } from './use-cases/report-host-missing.use-case.js';
 import { ReportPeersUseCase } from './use-cases/report-peers.use-case.js';
 import { RequestTurnUseCase } from './use-cases/request-turn.use-case.js';
+import { WatchRoomsUseCase } from './use-cases/watch-rooms.use-case.js';
 
 
 @Module({
@@ -33,6 +35,7 @@ import { RequestTurnUseCase } from './use-cases/request-turn.use-case.js';
     IceServersService,
     HostElectionService,
     RoomRegistryService,
+    RoomListService,
     CreateRoomUseCase,
     JoinRoomUseCase,
     RejoinRoomUseCase,
@@ -43,6 +46,7 @@ import { RequestTurnUseCase } from './use-cases/request-turn.use-case.js';
     ReportHostMissingUseCase,
     HandoverHostUseCase,
     RequestTurnUseCase,
+    WatchRoomsUseCase,
     RoomConnectionHandler,
   ],
 })

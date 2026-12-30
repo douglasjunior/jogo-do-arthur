@@ -149,8 +149,8 @@ describe('RoomRegistryService', () => {
     expect(fired).not.toHaveBeenCalled();
   });
 
-  it('should report server full at 500 open rooms', () => {
-    for (let i = 0; i < 500; i += 1) {
+  it('should report server full at 100 open rooms', () => {
+    for (let i = 0; i < 100; i += 1) {
       registry.createRoom(1, 6, 1, new FakeRoomSocket());
     }
     expect(registry.isServerFull()).toBe(true);

@@ -12,6 +12,7 @@ import { RelaySignalUseCase } from '../use-cases/relay-signal.use-case.js';
 import { ReportHostMissingUseCase } from '../use-cases/report-host-missing.use-case.js';
 import { ReportPeersUseCase } from '../use-cases/report-peers.use-case.js';
 import { RequestTurnUseCase } from '../use-cases/request-turn.use-case.js';
+import { WatchRoomsUseCase } from '../use-cases/watch-rooms.use-case.js';
 
 
 const FIRST_MESSAGE_TIMEOUT_MS = 10_000;
@@ -36,6 +37,7 @@ export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
     private readonly reportHostMissing: ReportHostMissingUseCase,
     private readonly handoverHost: HandoverHostUseCase,
     private readonly requestTurn: RequestTurnUseCase,
+    private readonly watchRooms: WatchRoomsUseCase,
   ) {}
 
   onModuleInit(): void {
@@ -52,7 +54,7 @@ export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
   }
 
   private handleConnection(socket: IRoomSocket): void {
-    let state: 'new' | 'joined' | 'closed' = 'new';
+    let state: 'new' | 'watching' | 'joined' | 'closed' = 'new';
     const timer = setTimeout(() => {
       this.pendingTimers.delete(timer);
       state = 'closed';
@@ -76,10 +78,21 @@ export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
         return;
       }
       const message = parsed.value;
-      if (message.type === 'room.create' || message.type === 'room.join' || message.type === 'room.rejoin') {
+      if (
+        message.type === 'rooms.watch'
+        || message.type === 'room.create'
+        || message.type === 'room.join'
+        || message.type === 'room.rejoin'
+      ) {
         if (state !== 'new') {
           state = 'closed';
-          this.reject(socket, 'already joined');
+          this.reject(socket, 'already in use');
+          return;
+        }
+        if (message.type === 'rooms.watch') {
+          state = 'watching';
+          clearTimer();
+          this.watchRooms.execute(socket);
           return;
         }
         const ok = message.type === 'room.create'
@@ -130,10 +143,8 @@ export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
 
     socket.onClose(() => {
       clearTimer();
-      if (state === 'joined') {
-        state = 'closed';
-        this.disconnectDevice.execute(socket);
-      }
+      state = 'closed';
+      this.disconnectDevice.execute(socket);
     });
   }
 
