@@ -114,6 +114,15 @@ const FILES = {
   'village-lamps.glb': () => packModel('village-lamps'),
   'northPole-sky.ktx2': () => pack('northPole-sky', 'smooth'),
   'northPole-reflection.webp': () => copy('northPole-mirror', 1024, 512),
+  'clouds-lap.glb': () => packModel('clouds-lap'),
+  'clouds-things.json': () => readFileSync(join(folder, 'clouds-things.json')),
+  'kingdom-near.glb': () => packModel('kingdom-near'),
+  'kingdom-near.ktx2': () => pack('kingdom-near', 'color'),
+  'kingdom-far.glb': () => packModel('kingdom-far'),
+  'kingdom-far.ktx2': () => pack('kingdom-far', 'color'),
+  'kingdom-lamps.glb': () => packModel('kingdom-lamps'),
+  'clouds-sky.ktx2': () => pack('clouds-sky', 'smooth'),
+  'clouds-reflection.webp': () => copy('clouds-sky', 1024, 512),
 };
 for (const [file, make] of Object.entries(FILES)) {
   if (only.length && !only.some((name) => file.startsWith(name))) continue;

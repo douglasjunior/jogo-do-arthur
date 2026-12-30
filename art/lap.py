@@ -185,24 +185,25 @@ class Lap:
         self.lamps.append((at, color, power, size))
 
     def gate(self, post, brick, light, dark):
-        """Two posts and a checkered banner over the line."""
+        """Two posts and a checkered banner over the line. `post` names both, or one for each side."""
         i = 2
         wide = min(self.width[-1][i], self.width[1][i]) - 1.8
         t = self.pos[i + 1] - self.pos[i - 1]
         yaw = math.atan2(t[0], t[2])
         spin = np.array(Matrix.Rotation(yaw, 3, 'Y'))
-        for s in (-1, 1):
-            self.put(post, *(np.array([s * wide, 0, 0]) @ spin.T + self.pos[i]), yaw=yaw)
+        for s, name in zip((-1, 1), (post, post) if isinstance(post, str) else post):
+            self.put(name, *(np.array([s * wide, 0, 0]) @ spin.T + self.pos[i]), yaw=yaw)
         cell = (wide * 2 + 1.7) / 14
         for k in range(28):
             self.put(brick, *(np.array([(k % 14 - 6.5) * cell, 11.6 + (k // 14) * 1.3, 0]) @ spin.T + self.pos[i]), (cell / 3.7, 1, 1), yaw, tint=light if (k % 14 + k // 14) % 2 else dark)
 
     # ---------- Light ----------
-    def finish(self, places, sky, strength, sun_color, energy, upright=False, darkest=0, calm=None, buried=0):
+    def finish(self, places, sky, strength, sun_color, energy, upright=False, darkest=0, calm=None, buried=0, bounce=None):
         """Works out the light and writes the pieces and the places. `upright` lays the grain on the walls too, instead of only from above.
         `darkest` is the least light of the land, as a share of the usual: its points are far apart, so the dark under a thing spreads around it.
         `calm(points)` says which points take the light of the ones beside them too, which clears stains.
-        A point with less light than `buried` is inside something, and takes the light of the ones beside it, or its dark would reach what the player sees."""
+        A point with less light than `buried` is inside something, and takes the light of the ones beside it, or its dark would reach what the player sees.
+        `bounce` is the color and the strength of the light that comes back from far below, for a track that floats."""
         json.dump(self.standing, open(f'{self.folder}/{places}.json', 'w'), separators=(',', ':'))
         A, B = self.scenery.mesh('scenery lap'), self.ground.mesh('ground lap')
         baked = [(B, self.ground)]
@@ -234,6 +235,11 @@ class Lap:
         sun.data.energy, sun.data.angle, sun.data.color = energy, math.radians(3), sun_color
         shine_from(sun, sun_of(self.name)[1])
         s.collection.objects.link(sun)
+        if bounce:
+            back = bpy.data.objects.new('bounce', bpy.data.lights.new('bounce', 'SUN'))
+            back.data.color, back.data.energy, back.data.angle = bounce[0], bounce[1], math.radians(120)
+            shine_from(back, Vector((0, -1, 0)))
+            s.collection.objects.link(back)
         for (x, y, z), color, power, size in self.lamps:
             o = bpy.data.objects.new('lamp', bpy.data.lights.new('lamp', 'POINT'))
             o.data.energy, o.data.color, o.data.shadow_soft_size, o.location = power, linear(color), size, (x, -z, y)

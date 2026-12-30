@@ -1,10 +1,11 @@
 """Two light versions of the scenery of a track: one to see up close and one to see from far away. The things of each version share one
 picture that already holds their shine and small shadows.
-blender -b -P art/lighten_scenery.py -- folder sweets|outpost|computer|village near|far"""
+blender -b -P art/lighten_scenery.py -- folder sweets|outpost|computer|village|kingdom near|far"""
 import sys, os, time
 sys.path.append(os.path.dirname(__file__))
 import lighten
 from lighten import *
+import numpy as np
 
 # Triangles of each thing, in the near version and in the far one. A thing that is always far away is only in the far one.
 BUDGETS = {
@@ -24,13 +25,18 @@ BUDGETS = {
         'near': {'house': 9000, 'pine': 3600, 'greatTree': 11000, 'reindeer': 6000, 'snowman': 5000, 'bank': 700, 'peak': 2600, 'bulb': 90, 'canePost': 4500, 'brick': 600},
         'far': {'house': 1900, 'pine': 800, 'greatTree': 3000, 'reindeer': 1100, 'snowman': 900, 'sleigh': 9000, 'flyer': 1500, 'leg': 140, 'bank': 130, 'peak': 2600, 'bulb': 24, 'canePost': 1200, 'brick': 44},
     },
+    'kingdom': {
+        'near': {'castle': 46000, 'cloud': 3400, 'tree': 4200, 'balloon': 4600, 'bank': 720, 'skirt': 900, 'bead': 320, 'pillar': 4500, 'brick': 600, 'flag': 500},
+        'far': {'castle': 15000, 'cloud': 700, 'tree': 800, 'balloon': 1000, 'bank': 140, 'skirt': 220, 'bead': 60, 'pillar': 900, 'brick': 44, 'flag': 120},
+    },
 }
 SIZES = {'near': 4096, 'far': 2048}  # Of the picture.
 # The share of the picture that a thing takes, when it appears larger or smaller than the others of its size.
 SHARES = {'gumdrop0': 6, 'pebble0': 2.5, 'cruiser': 0.32, 'raider0': 0.7, 'raider1': 0.7, 'hangar': 0.8, 'soldier0': 3, 'soldier1': 3, 'thigh': 3, 'shin0': 3, 'shin1': 3, 'boot': 3, 'cover': 1.6, 'crate': 1.4, 'boulder0': 1.8, 'boulder1': 1.8, 'boulder2': 1.8, 'bollard': 1.6,
           'processor': 0.26, 'graphicsCard': 0.3, 'backPanel': 0.2, 'battery': 0.35, 'arch': 0.36, 'blueBank': 0.42, 'aquaBank': 0.42, 'redMemory': 0.5, 'powerSink': 0.4, 'rotor': 0.9,
           'blueCan': 1.6, 'redCan': 1.7, 'wineCap': 1.6, 'navyCap': 1.7, 'choke': 1.6, 'gateTower': 1.6, 'latch': 1.6, 'limeJack': 1.3, 'pinkJack': 1.3,
-          'house0': 0.75, 'house1': 0.75, 'house2': 0.75, 'greatTree': 0.42, 'pine0': 0.9, 'pine1': 0.9, 'peak0': 5, 'peak1': 5, 'peak2': 5, 'bank': 1.4, 'canePost': 0.6, 'sleigh': 0.9, 'leg': 1.6}
+          'house0': 0.75, 'house1': 0.75, 'house2': 0.75, 'greatTree': 0.42, 'pine0': 0.9, 'pine1': 0.9, 'peak0': 5, 'peak1': 5, 'peak2': 5, 'bank': 1.4, 'canePost': 0.6, 'sleigh': 0.9, 'leg': 1.6,
+          'castle': 0.8, 'cloud0': 0.62, 'cloud1': 0.62, 'cloud2': 0.62, 'bank0': 1.8, 'bank1': 1.8, 'bead': 2.5, 'pillar0': 0.8, 'pillar1': 0.8, 'flag': 1.5}
 
 folder, name, version = sys.argv[sys.argv.index('--') + 1:][:3]
 budget, size = BUDGETS[name][version], SIZES[version]
@@ -49,7 +55,8 @@ for i, o in enumerate(sorted(things, key=lambda o: o.name)):
     want = budget[o.name.rstrip('0123456789')]
     modify(c, 'DECIMATE', ratio=min(1, want / triangles(o)))
     modify(c, 'TRIANGULATE')
-    drop_hidden(c, tries=24)
+    if o.name != 'castle':  # Some of its walls show only through the gap between two towers, and there is only one castle.
+        drop_hidden(c, tries=24)
     # The light follows the round shape of the model instead of the flat triangles.
     modify(c, 'DATA_TRANSFER', object=o, use_loop_data=True, data_types_loops={'CUSTOM_NORMAL'}, loop_mapping='POLYINTERP_NEAREST')
     mark = c.data.attributes.new('thing', 'INT', 'FACE')
@@ -112,6 +119,23 @@ light.select_set(True)
 bpy.context.view_layer.objects.active = light
 bpy.ops.object.bake(type='COMBINED')
 say('baked')
+if name == 'kingdom':
+    # Nothing here is black. Where the light shape is a little inside the detailed one, the picture takes the color of what is beside it.
+    pixels = np.empty(size * size * 4, 'f')
+    target.image.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(size, size, 4)
+    dark = pixels[..., :3].max(-1) < 0.2
+    say('dark', round(float(dark.mean()) * 100, 1), '%')
+    for _ in range(48):
+        total, times = np.zeros((size, size, 3), 'f'), np.zeros((size, size, 1), 'f')
+        for shift, axis in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
+            good = np.roll(~dark, shift, axis)[..., None]
+            total += np.roll(pixels[..., :3], shift, axis) * good
+            times += good
+        found = dark & (times[..., 0] > 0)
+        pixels[found, :3] = total[found] / times[found]
+        dark &= ~found
+    target.image.pixels.foreach_set(pixels.ravel())
 target.image.filepath_raw, target.image.file_format = f'{folder}/{name}-{version}.png', 'PNG'
 target.image.save()
 bpy.data.objects.remove(whole)

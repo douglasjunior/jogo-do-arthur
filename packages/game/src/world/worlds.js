@@ -3,6 +3,7 @@ import * as pc from 'playcanvas';
 import { loadModel, loadPicture, loadPlaces, loadTexture } from '../draw/models.js';
 import { createBattle } from './battle.js';
 import { createComputer, createLights } from './computer.js';
+import { createMorning } from './morning.js';
 import { createStrings, createWinter } from './winter.js';
 
 // Every file goes on the list `kept`, so that the track can leave the memory.
@@ -16,6 +17,15 @@ async function loadGround(track, kept) {
 }
 
 export const WORLDS = {
+  clouds: {
+    light: { color: new pc.Color(1, 0.96, 0.88), sun: 3.3, sky: 1.35 },
+    air: { color: new pc.Color(0.812, 0.918, 1), near: 150, far: 560 },
+    async load(kept) {
+      const [ground, things, lamps] = await Promise.all([loadGround('clouds', kept), loadThings('kingdom', 'clouds-things', kept), loadModel('kingdom-lamps.glb', kept)]);
+      return { ...ground, ...things, lamps };
+    },
+    furnish: createMorning,
+  },
   candy: {
     light: { color: new pc.Color(1, 0.967, 0.906), sun: 3.2, sky: 1.25 },
     air: { color: new pc.Color(1, 0.863, 0.926), near: 150, far: 520 },

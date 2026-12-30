@@ -6,8 +6,8 @@ sys.path.append(os.path.dirname(__file__))
 from scenery import *
 import numpy as np
 
-IVORY, ROSE, GOLD, LILAC = 0xFFF1E2, 0xFFB3CB, 0xFFC93F, 0xB9A4F5
-TOP, SIDE, HOLLOW, BELOW = (linear(c) for c in (0xFFFFFF, 0xF6EDFB, 0xB9A2EC, 0xFFB3AE))
+IVORY, ROSE, GOLD = 0xFFF1E2, 0xFFB3CB, 0xFFC93F
+TOP, SIDE, HOLLOW, BELOW = (linear(c) for c in (0xFFFFFF, 0xF6EDFB, 0xB9A2EC, 0xF4B9D2))
 LIT = 0xFFDC8A
 
 
@@ -224,7 +224,7 @@ def lit(at, wide, high, yaw):
     lamp(light, LIT)
     # A cross in front of the light.
     turn_ = Matrix.Translation(at) @ Matrix.Rotation(yaw, 4, 'Y')
-    for size, y in (((0.13, high, 0.14), high / 2), ((wide, 0.13, 0.14), high * 0.52)):
+    for size, y in (((0.18, high, 0.2), high / 2), ((wide, 0.18, 0.2), high * 0.52)):
         block((0, y, 0.42), size, finish('rose', ROSE), r=0.04).data.transform(turn_)
     block((0, -0.4, 0.34), (wide + 0.9, 0.3, 0.75), finish('ivory', IVORY), r=0.12).data.transform(turn_)
 
@@ -306,7 +306,96 @@ def castle():
             o.data.transform(place)
 
 
+# ---------- Edge of the track ----------
+def bank(seed):
+    """A piece of the soft wall, 4.6 m along z. Its ends go into the next ones."""
+    luck, puffs = random.Random(seed), [ball((0, 0.1, 0), (0.62, 0.62, 2.5), detail=20)]
+    for z, r in ((-1.75, 0.8), (-0.55, 1.0), (0.7, 0.86), (1.8, 0.96)):
+        puffs.append(ball((luck.uniform(-0.12, 0.12), r * 0.32, z), (r * 0.98, r, r * 0.98), detail=20))
+    for i in range(12):
+        side, z = (-1 if i % 2 else 1), -2.1 + i * 0.38
+        puffs.append(ball((side * luck.uniform(0.5, 0.75), luck.uniform(-0.05, 0.75), z), luck.uniform(0.34, 0.52), detail=16))
+    fluffy(puffs, 0.05, 0.6, -0.6, 0.3, 'bank', soften=5)
+
+
+def skirt(seed):
+    """What hangs under the edge of the track, 13 m along z. The near half of it goes under the road."""
+    luck, puffs = random.Random(seed), [ball((0, 0, 0), (2.6, 1.7, 6.6), detail=24)]
+    for i in range(20):
+        z, a = -6 + i * 0.63, luck.uniform(-0.9, 0.35)
+        r = luck.uniform(1.0, 1.75)
+        puffs.append(ball((1.9 * math.cos(a), 1.5 * math.sin(a) - 0.3, z), (r, r * 0.9, r), detail=18))
+    fluffy(puffs, 0.13, 1.5, -2.6, 0.4, 'skirt', soften=6)
+
+
+def bead():
+    """The colored balls on the wall. The game gives the color."""
+    ball((0, 0, 0), (0.86, 0.8, 0.86), coat(0xFFFFFF, 0.3), detail=40)
+
+
+TOYS = (0xFF7FB5, 0xFFC145, 0x5CCB8F, 0x8E7BFF, 0x3FB4F0)
+
+
+def pillar(first):
+    """A leg of the start gate, 13 m tall: balls, one on top of the other, between two small clouds."""
+    for i in range(6):
+        color = TOYS[(i + first) % 5]
+        ball((0, 1.3 + i * 2.05, 0), (1.42, 1.18, 1.42), coat(color, 0.3), detail=40)
+        if i:
+            can((0, 0.28 + i * 2.05, 0), 0.92, 0.3, finish('gold', GOLD, 0.25, metal=0.3, coat=0.6), edge=0.12)
+    for y, k, seed in ((0.1, 1, 4), (12.7, 0.74, 9)):
+        luck, puffs = random.Random(seed), [ball((0, y, 0), (1.7 * k, 0.6 * k, 1.5 * k), detail=20)]
+        for i in range(13):
+            a, r = i * 2.399, luck.uniform(0.6, 0.95) * k
+            puffs.append(ball((math.cos(a) * 1.55 * k, y + luck.uniform(-0.15, 0.35) * k, math.sin(a) * 1.35 * k), r, detail=16))
+        fluffy(puffs, 0.07, 0.8, y - 0.8 * k, y + 0.3 * k, 'foot', soften=4)
+
+
+def brick():
+    block((0, 0, 0), (3.7, 1.3, 0.7), coat(0xFFFFFF, 0.4), r=0.12)
+
+
+def flag():
+    """A cloth with two tails that leaves its pole along +x. The game gives the color and moves it."""
+    bm, rows, across, up = bmesh.new(), [], 22, 8
+    for face in (-1, 1):
+        for i in range(across + 1):
+            u, row = i / across, []
+            for j in range(up + 1):
+                v = j / up * 2 - 1
+                tail = 1 - 0.3 * (1 - abs(v)) * smoothstep(0.5, 1, u)
+                x = 3.3 * u * tail
+                edge = min(1, (1 - abs(v)) * 6 + 0.15, (1 - u) * 14 + 0.15)
+                row.append(bm.verts.new((x, v * (0.78 - 0.16 * u), 0.3 * math.sin(u * 5.2) * u + face * 0.07 * edge)))
+            rows.append(row)
+    half = across + 1
+    for f in (0, half):
+        for i in range(across):
+            for j in range(up):
+                bm.faces.new((rows[f + i][j], rows[f + i + 1][j], rows[f + i + 1][j + 1], rows[f + i][j + 1]))
+    for i in range(across):
+        for j in (0, up):
+            bm.faces.new((rows[i][j], rows[i + 1][j], rows[half + i + 1][j], rows[half + i][j]))
+    for j in range(up):
+        for i in (0, across):
+            bm.faces.new((rows[i][j], rows[i][j + 1], rows[half + i][j + 1], rows[half + i][j]))
+    from_bmesh(bm, finish('flag', 0xFFFFFF, 0.7, fuzz=0.2), 'flag')
+
+
+RAINBOW_COLORS = (0x9B6AEB, 0x489CF5, 0x4ED593, 0xFFDF63, 0xFFA54B, 0xFF638A)
+
+
+def rainbow():
+    """Six soft ropes of light over the road, which goes along z. It shines by itself, a little darker at the sides."""
+    for i, color in enumerate(RAINBOW_COLORS):
+        r = 29.1 + 1.2 * i
+        o = tube([(math.cos(a) * r, math.sin(a) * r * 0.91 - 1.5, 0) for a in (math.pi * (k / 40 * 1.06 - 0.03) for k in range(41))], 0.68, None, around=14, steps=2)
+        o.data.transform(Matrix.Scale(1.25, 4, (0, 0, 1)))
+        lamp(o, color, share=lambda p, n: 0.86 + 0.14 * n.y)
+
+
 THINGS = {
+    'bank0': (bank, 2), 'bank1': (bank, 6), 'skirt0': (skirt, 5), 'skirt1': (skirt, 8), 'bead': (bead,), 'pillar0': (pillar, 0), 'pillar1': (pillar, 2), 'brick': (brick,), 'flag': (flag,), 'rainbow': (rainbow,),
     'castle': (castle,),
     'cloud0': (cloud, 9, 3.4, 6, 3), 'cloud1': (cloud, 8, 3.8, 6.4, 11), 'cloud2': (cloud, 10.4, 3.2, 5.6, 20),
     'tree0': (tree, 0, CANOPIES[0], 1), 'tree1': (tree, 2, CANOPIES[1], 2), 'tree2': (tree, 0, CANOPIES[2], 3), 'tree3': (tree, 1, CANOPIES[3], 4), 'tree4': (tree, 2, CANOPIES[4], 5),
