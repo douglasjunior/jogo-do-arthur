@@ -13,4 +13,5 @@
 - **The rules send one event for every hit, `struck`.** Before it, each power told its hits in its own way, and the boomerang and the giant never said who was hit. It also reaches the other devices of a room.
 - **Nutella barks.** She is a dog, and a first version that meowed came from not reading her file.
 - **The dinosaurs have a call each**: hoarse barks and throat clicks for Velocicar, a mocking croak for Kartodactyl, and a hollow honk with wet clicks for Spinokart. A generic roar made all of them sound like a lion or a bear.
-- **Arthur and Astrocar have no voice yet**, so they stay quiet.
+- **The voice of Arthur is invented for now.** The family will record the real one later, and it takes the place of these files.
+- **Astrocar has no voice yet**, so he stays quiet.
