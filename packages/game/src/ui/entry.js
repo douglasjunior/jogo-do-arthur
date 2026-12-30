@@ -5,22 +5,17 @@ import { chooseSolo, openDuo } from './duo.js';
 import { openOnline } from './online.js';
 import { race } from '../race/state.js';
 
-const MODES = ['b-mode-solo', 'b-mode-duo', 'b-mode-online'];
 const SEEN = 'mode-chosen';
-let selected = 0;
 // Once a mode was chosen, the players can also just go back to the heroes.
 let dismissable = !!localStorage.getItem(SEEN);
 
 export const entryOpen = () => !$('entry').hidden;
-function select(index) {
-  selected = index;
-  MODES.forEach((id, i) => $(id).classList.toggle('selected', i === index));
-}
+export const entryMain = () => $(PLAYERS === 2 ? 'b-mode-duo' : 'b-mode-solo');
 export function openFirstEntry() {
   if (!dismissable) openEntry();
 }
 function openEntry() {
-  select(PLAYERS === 2 ? 1 : 0); // After a reload, the players of the last visit are the likely ones.
+  entryMain().classList.add('entry-main');
   $('entry').hidden = false;
   document.body.classList.add('choosing-mode');
 }
@@ -28,13 +23,12 @@ function closeEntry() {
   dismissable = true;
   localStorage.setItem(SEEN, '1');
   $('entry').hidden = true;
+  $('entry').querySelector('.entry-main')?.classList.remove('entry-main');
   document.body.classList.remove('choosing-mode');
 }
 export function dismissEntry() {
   if (dismissable) closeEntry();
 }
-export const changeMode = (side) => select((selected + side + MODES.length) % MODES.length);
-export const confirmMode = () => $(MODES[selected]).click();
 
 export function initEntry() {
   $('b-mode-solo').onclick = () => {

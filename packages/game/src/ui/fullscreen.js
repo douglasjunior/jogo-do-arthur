@@ -6,33 +6,54 @@ import { $, isApple } from '../util.js';
 const doc = document, root = doc.documentElement;
 const request = root.requestFullscreen ?? root.webkitRequestFullscreen;
 const leave = doc.exitFullscreen ?? doc.webkitExitFullscreen;
-const fullscreen = () => !!(doc.fullscreenElement ?? doc.webkitFullscreenElement);
+export const fullscreen = () => !!(doc.fullscreenElement ?? doc.webkitFullscreenElement);
 
-let hideHint = 0, hintKey, hintValues;
+let hintTimer = 0, hintKey, hintValues;
 const showInstructions = () => showHint(isApple ? 'fullscreen.appleHint' : 'fullscreen.browserHint');
 function renderHint() {
   const values = typeof hintValues === 'function' ? hintValues() : hintValues;
   $('screen-hint').textContent = t(hintKey, values);
 }
+export const hideHint = () => { $('screen-hint').hidden = true; };
 export function showHint(key, values) {
   hintKey = key;
   hintValues = values;
   const d = $('screen-hint');
   renderHint();
   d.hidden = false;
-  clearTimeout(hideHint);
-  hideHint = setTimeout(() => { d.hidden = true; }, 9000);
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(hideHint, 9000);
 }
 
-async function toggleFullscreen() {
-  if (!request) return showInstructions();
+export async function toggleFullscreen(fromOptions = false) {
+  const entering = !fullscreen(), action = entering ? request : leave;
+  const refused = () => fromOptions && action ? showHint('fullscreen.gestureHint') : showInstructions();
+  if (!action) return refused();
   try {
-    if (fullscreen()) return await leave.call(doc);
-    await request.call(root);
-    $('screen-hint').hidden = true;
-    // Where supported, Esc still pauses and holding Esc exits fullscreen.
-    await navigator.keyboard?.lock?.(['Escape']);
-  } catch { if (!fullscreen()) showInstructions(); }
+    const result = action.call(entering ? root : doc);
+    if (result) await result;
+    else await waitForFullscreen(entering);
+    if (fullscreen() !== entering) return refused();
+  } catch {
+    return refused();
+  }
+  hideHint();
+  // Where supported, Esc still pauses and holding Esc exits fullscreen.
+  if (entering) navigator.keyboard?.lock?.(['Escape'])?.catch(() => {});
+}
+
+function waitForFullscreen(entering) {
+  if (fullscreen() === entering) return;
+  return new Promise((resolve) => {
+    const events = ['webkitfullscreenchange', 'webkitfullscreenerror'];
+    const done = () => {
+      clearTimeout(timer);
+      for (const event of events) doc.removeEventListener(event, done);
+      resolve();
+    };
+    const timer = setTimeout(done, 1000);
+    for (const event of events) doc.addEventListener(event, done);
+  });
 }
 function update() {
   const b = $('b-fullscreen');
@@ -47,8 +68,8 @@ onLanguageChange(() => {
 export function initFullscreen() {
   const isStandalone = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
   $('b-fullscreen').hidden = !!isStandalone;
-  $('b-fullscreen').onclick = toggleFullscreen;
-  $('screen-hint').onclick = () => { $('screen-hint').hidden = true; };
+  $('b-fullscreen').onclick = () => toggleFullscreen();
+  $('screen-hint').onclick = hideHint;
   for (const t of ['fullscreenchange', 'webkitfullscreenchange']) doc.addEventListener(t, update);
   update();
 }

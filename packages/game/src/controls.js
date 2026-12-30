@@ -9,9 +9,9 @@ const mouse = { active: false, x: 0 };
 const touches = new Map(); // Maps each finger ID to an action.
 const newTouches = new Set();
 const thumb = { finger: null, side: 0 }; // The on-screen stick.
-const previousButtons = new Map();
+const previousButtons = new Map(), previousSticks = new Map();
 // Tracks whether someone used the keyboard or a controller.
-export const events = { confirm: () => {}, pause: () => {}, used: () => {}, moved: () => {}, choose: () => {}, leave: () => {}, replay: () => {}, help: () => {}, disconnected: () => {} };
+export const events = { confirm: () => {}, pause: () => {}, used: () => {}, moved: () => {}, choose: () => {}, back: () => {}, shoulder: () => {}, directionContext: () => null, fastRepeat: () => false, replay: () => {}, help: () => {}, disconnected: () => {} };
 
 // In duo, owners identifies each player's device as 'keyboard' or a controller number. In solo it is null.
 export const duo = { owners: null };
@@ -35,8 +35,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') events.confirm('keyboard', 'keyboard');
   if (e.code === 'Escape') events.pause();
   if (e.code === 'KeyR') events.replay();
-  if (e.code === 'ArrowLeft' || e.code === 'KeyA') events.choose(-1, 'keyboard');
-  if (e.code === 'ArrowRight' || e.code === 'KeyD') events.choose(1, 'keyboard');
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') events.choose('left', 'keyboard');
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') events.choose('right', 'keyboard');
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 
@@ -181,17 +181,37 @@ export function heldButtons() {
   return r;
 }
 
-// The stick and directional buttons move through menus and repeat while held.
-const menuRepeat = new Map(); // Maps a controller to { side, next }.
-function readMenuInput(g) {
-  const b = (i) => g.buttons[i]?.pressed, x = g.axes[0] ?? 0;
-  const side = b(14) || b(4) || x < -0.6 ? -1 : b(15) || b(5) || x > 0.6 ? 1 : 0;
-  const before = menuRepeat.get(g.index), inputTime = performance.now();
-  if (!side) menuRepeat.delete(g.index);
-  else if (before?.side !== side || inputTime >= before.next) {
-    menuRepeat.set(g.index, { side, next: inputTime + (before?.side === side ? 350 : 600) });
-    events.choose(side, g.index, before?.side === side);
+const menuRepeat = new Map();
+addEventListener('gamepaddisconnected', ({ gamepad }) => {
+  previousButtons.delete(gamepad.index);
+  previousSticks.delete(gamepad.index);
+  menuRepeat.delete(gamepad.index);
+});
+
+function readMenuInput(g, hasAction) {
+  const b = (i) => g.buttons[i]?.pressed, [x = 0, y = 0] = g.axes;
+  const side = Number(!!b(15)) - Number(!!b(14));
+  const height = Number(!!b(13)) - Number(!!b(12));
+  const horizontal = side || height ? side : x;
+  const vertical = side || height ? height : y;
+  const direction = Math.abs(horizontal) >= Math.abs(vertical)
+    ? (horizontal < -0.6 ? 'left' : horizontal > 0.6 ? 'right' : null)
+    : (vertical < -0.6 ? 'up' : vertical > 0.6 ? 'down' : null);
+  if (!direction && !stick(g)) { menuRepeat.delete(g.index); return; }
+
+  const before = menuRepeat.get(g.index), context = events.directionContext();
+  const repeated = before?.direction === direction;
+  // Steering held while a window opens must return to neutral before it can choose anything.
+  const blocked = before?.blocked || (!!before && before.context !== context);
+  const now = performance.now();
+  if (blocked || !direction || !context) {
+    menuRepeat.set(g.index, { direction, context, blocked, next: 0 });
+    return;
   }
+  if (repeated && now < before.next) return;
+  const delay = events.fastRepeat(direction) ? 120 : repeated ? 350 : 600;
+  menuRepeat.set(g.index, { direction, context, blocked: false, next: now + delay });
+  if (!hasAction) events.choose(direction, g.index);
 }
 
 // Reads controllers once per frame. Any controller can navigate the menu.
@@ -210,13 +230,22 @@ export function pollControllers(inMenu) {
     previousButtons.set(g.index, pressedButtons);
     if (!duo.owners && !inMenu && solo.controller === null && newPresses.get(g.index).includes(true)) solo.controller = g.index;
     if (!counts(g)) continue;
-    if (pressedButtons.includes(true) || stick(g)) { lastInput.at = performance.now(); events.used('controller'); events.moved(g.index); }
+    const pushed = stick(g), wasPushed = previousSticks.get(g.index);
+    previousSticks.set(g.index, pushed);
     const justPressed = newPresses.get(g.index);
-    readMenuInput(g);
+    if (pressedButtons.includes(true) || pushed) {
+      lastInput.at = performance.now();
+      if (justPressed.includes(true) || (pushed && !wasPushed)) events.used('controller');
+      events.moved(g.index);
+    }
+    const action = justPressed[9] || justPressed[0] || justPressed[1] || justPressed[8];
+    readMenuInput(g, action);
     if (justPressed[9]) events.pause('controller', g.index);
     else if (justPressed[0]) events.confirm('controller', g.index);
-    else if (justPressed[3]) events.leave();
+    else if (justPressed[1]) events.back();
+    else if (justPressed[2]) events.replay('controller');
     else if (justPressed[8]) events.help();
+    else if (justPressed[4] || justPressed[5]) events.shoulder(justPressed[4] ? 'left' : 'right');
   }
 }
 export function endFrame() {

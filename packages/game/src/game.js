@@ -21,18 +21,20 @@ import { updateRumble } from './rumble.js';
 import { prepareRace, startWhenReady, pause, isPaused, step, showPodium } from './race/race.js';
 import { resizeViewports, draw } from './race/camera.js';
 import { goToMenu, changeHero, showPlayersButton, showShowcase, allReady, markReady, updateReadyPlayers, updateShowcases } from './ui/menu.js';
-import { initHelp, openHelp, closeHelp, helpOpen, updateHelp } from './ui/help.js';
+import { initHelp, openHelp, closeHelp, helpOpen, isUsingController, updateHelp, useController } from './ui/help.js';
 import { resultsOpen, canCloseResults } from './ui/results.js';
 import { onUserGesture, keepScreenAwake } from './ui/keep-awake.js';
-import { initFullscreen } from './ui/fullscreen.js';
+import { initFullscreen, showHint } from './ui/fullscreen.js';
 import { initTouchToggle, showTouch } from './ui/touch.js';
 import { initTopBar } from './ui/top-bar.js';
-import { initLanguagePicker } from './ui/language.js';
-import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
+import { cycleLanguage, initLanguagePicker } from './ui/language.js';
+import { closeOptions, initOptions, optionsMain, optionsOpen, showOptions } from './ui/options.js';
+import { clearSelection, selectButton, walkButtons } from './ui/navigation.js';
+import { initDuo, openDuo, closeDuo, duoOpen, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
 import { drawArrivals, raceLoading } from './ui/arrivals.js';
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
-import { cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveOnlineFocus, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, startOnlineRace, updateOnline } from './ui/online.js';
-import { changeMode, confirmMode, dismissEntry, entryOpen, initEntry, openFirstEntry } from './ui/entry.js';
+import { cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveCodeSlot, onlineMain, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, startOnlineRace, updateOnline, updateOnlineInput } from './ui/online.js';
+import { dismissEntry, entryMain, entryOpen, initEntry, openFirstEntry } from './ui/entry.js';
 import { initOpening, openingCovers, openingPhase, pressOpening, updateOpening } from './ui/opening.js';
 import { podiumTheme, canLeavePodium } from './ui/podium.js';
 import { initAnalytics } from './analytics.js';
@@ -80,7 +82,7 @@ function confirmHero(device) {
 }
 // The track selection waits for the heroes to celebrate, and for any window opened meanwhile.
 function openTracksWhenReady() {
-  if (race.state === 'menu' && !race.inRoom && allReady() && !(tracksOpen() || helpOpen() || entryOpen() || duoOpen() || onlineOpen())) openTracks();
+  if (race.state === 'menu' && !race.inRoom && allReady() && !(tracksOpen() || helpOpen() || entryOpen() || duoOpen() || onlineOpen() || optionsOpen())) openTracks();
 }
 // In solo, the device that confirms the track is the one used for the race.
 function raceOnTrack(device) {
@@ -130,7 +132,10 @@ function update(elapsed) {
   if (waited < MIN_FRAME) return;
   const dt = waited, frameTime = performance.now();
   waited = 0;
-  if (!openingCovers()) C.pollControllers(race.state === 'menu');
+  if (!openingCovers()) {
+    updateControllerFocus();
+    C.pollControllers(race.state === 'menu');
+  }
   else pressOpening([...C.heldButtons()].some((button) => button !== 'axis'));
   updateHelp();
   updateDuo();
@@ -143,6 +148,8 @@ function update(elapsed) {
   updateOnline(frameTime);
   if (race.state === 'menu') drawArrivals();
   startWhenReady();
+  if (pausePanelOpen()) labelPause();
+  updateControllerFocus();
   const roomHost = race.inRoom && !roomGuest();
   const frozen = race.online?.frozen;
   // The engine only has fixed steps for its own physics, so the karts take theirs here. They keep the speed the same at any frame rate.
@@ -172,7 +179,22 @@ function update(elapsed) {
 }
 
 // ---------- Buttons ----------
-$('b-sound').onclick = () => { S.startSound(); $('b-sound').setAttribute('aria-pressed', S.toggleSound()); };
+const soundButtons = [$('b-sound'), ...document.querySelectorAll('[data-sound]')];
+function labelSound() {
+  for (const button of soundButtons) {
+    button.setAttribute('aria-pressed', S.on);
+    if (button.hasAttribute('data-sound')) button.textContent = t(S.on ? 'options.soundOn' : 'options.soundOff');
+  }
+}
+let soundChange = 0;
+for (const button of soundButtons) button.onclick = async () => {
+  const change = ++soundChange;
+  S.toggleSound();
+  labelSound();
+  if (S.on && !await S.tryStartSound() && change === soundChange) showHint('options.soundHint');
+};
+labelSound();
+onLanguageChange(labelSound);
 initLanguagePicker();
 const showLaps = () => { $('b-laps').textContent = t('top.laps', { count: LAPS }); };
 $('b-laps').onclick = () => { if (!roomGuest()) { changeLaps(); showLaps(); } };
@@ -198,82 +220,160 @@ $('b-podium-leave').onclick = () => { if (roomGuest()) leaveRoom(); };
     else markReady(j);
   };
 });
-const toggleHelp = () => {
-  if (race.online?.frozen) return;
-  if (helpOpen()) return closeHelp();
-  if (entryOpen() || duoOpen() || onlineOpen()) return;
-  pause(true);
-  openHelp();
-};
-$('b-help').onclick = C.events.help = toggleHelp;
-$('b-help-ok').onclick = closeHelp;
+const pausePanelOpen = () => !$('pause').hidden;
+// Online, the race itself names this button for the host and the guests.
+function labelPause() {
+  const label = t('pause.endRace');
+  if (!race.online && $('b-menu').textContent !== label) $('b-menu').textContent = label;
+}
+
 const isOnPodium = () => race.state === 'podium' && canLeavePodium();
 const canAdvancePodium = () => isOnPodium() && !roomGuest();
-// Leaving takes a choice and a confirmation, because any button can be pressed by accident during a race.
-const pausePanelOpen = () => !$('pause').hidden;
-C.events.pause = (origin, device) => {
+
+function toggleHelp(fromController = false, fromOptions = false) {
+  if (race.online?.frozen) return;
+  if (helpOpen()) return closeHelp();
+  if (!fromController && !fromOptions && (entryOpen() || duoOpen() || onlineOpen())) return;
+  pause(true);
+  if (fromController) useController();
+  openHelp();
+}
+$('b-help').onclick = () => toggleHelp();
+$('b-help-ok').onclick = closeHelp;
+$('b-pause-help').onclick = () => toggleHelp();
+C.events.help = () => toggleHelp(true);
+
+function optionsRoomAction() {
+  if (race.state !== 'menu' || tracksOpen() || entryOpen() || duoOpen() || onlineOpen() || helpOpen()) return null;
+  return race.inRoom ? 'online.room' : 'menu.playWithFriends';
+}
+
+function toggleOptions() {
+  if (raceLoading() || openingCovers() || helpOpen() || pausePanelOpen()) return;
+  if (optionsOpen()) closeOptions();
+  else if (race.state === 'menu' || race.state === 'podium' || resultsOpen()) showOptions(optionsRoomAction());
+}
+
+const duoActions = '#b-duo-ok, #b-solo';
+const duoMain = () => !$('b-duo-ok').hidden ? $('b-duo-ok') : $('b-solo');
+
+function controllerWindow() {
+  if (helpOpen()) return ['help', $('b-help-ok')];
+  if (optionsOpen()) return ['options', optionsMain()];
+  if (pausePanelOpen()) return ['pause', $(race.online?.frozen ? 'b-leave-room' : 'b-resume')];
+  if (resultsOpen()) return ['results', $('b-podium')];
+  if (entryOpen()) return ['entry', entryMain()];
+  if (duoOpen()) return ['duo', duoMain(), duoActions];
+  if (onlineOpen()) return ['online', onlineMain()];
+}
+
+function updateControllerFocus() {
+  const scope = isUsingController() && !raceLoading() && !openingCovers() && controllerWindow();
+  if (!scope) {
+    if (isUsingController()) clearSelection();
+    return;
+  }
+  const [id, main, selector] = scope;
+  return selectButton($(id), main, selector);
+}
+
+C.events.directionContext = () => {
+  if (!isUsingController() || raceLoading() || openingCovers()) return null;
+  return controllerWindow()?.[1] ?? (race.state === 'menu' ? $(tracksOpen() ? 'tracks' : 'menu') : null);
+};
+C.events.fastRepeat = (direction) => (direction === 'up' || direction === 'down') && onlineOpen() &&
+  !optionsOpen() && !helpOpen() && document.activeElement === $('b-code-slots');
+
+C.events.pause = (origin) => {
   if (helpOpen()) closeHelp();
-  else if (entryOpen()) { if (origin === 'controller') confirmMode(); else dismissEntry(); }
-  else if (duoOpen()) { if (origin === 'controller') confirmDuo(); else closeDuo(); }
+  else if (optionsOpen()) closeOptions();
+  else if (origin === 'controller') {
+    if (pausePanelOpen() || (!resultsOpen() && (race.state === 'racing' || race.state === 'countdown'))) {
+      pause();
+      if (pausePanelOpen()) useController();
+    } else toggleOptions();
+  } else if (entryOpen()) dismissEntry();
+  else if (duoOpen()) closeDuo();
   else if (onlineOpen()) closeOnline();
-  else if (resultsOpen()) { if (!roomGuest() && canCloseResults()) showPodium(); }
-  else if (tracksOpen()) { if (origin === 'controller') raceOnTrack(device); else returnFromTracks(); }
-  // Outside a race, the controller's menu button also starts the game.
-  else if (origin === 'controller' && race.state === 'menu') confirmHero(device);
-  else if (origin === 'controller' && canAdvancePodium()) returnFromPodium();
+  else if (resultsOpen()) { if (canCloseResults()) $('b-podium').click(); }
+  else if (tracksOpen()) returnFromTracks();
   else {
-    document.activeElement.blur(); // The panel always opens with nothing chosen.
+    document.activeElement.blur();
     pause();
   }
 };
-// In duo, each device only changes its owner's character.
-C.events.choose = (side, device, repeated) => {
-  // The stick may still be steering when the panel opens, so only a new push moves.
-  if (pausePanelOpen()) { if (!repeated) moveFocus($('pause'), $('b-resume'), side); return; }
-  if (race.state !== 'menu' || helpOpen()) return;
-  if (entryOpen()) return changeMode(side);
-  if (onlineOpen()) return moveOnlineFocus(side);
+
+C.events.choose = (direction, device) => {
+  const side = direction === 'left' ? -1 : direction === 'right' ? 1 : 0;
+  if (helpOpen()) return;
+  const scope = controllerWindow();
+  if (device !== 'keyboard' && scope) {
+    const [id, , selector] = scope, chosen = updateControllerFocus();
+    if (id === 'duo' && side) return moveDevice(device, side);
+    if (id === 'options' && side && chosen === $('b-options-language')) return cycleLanguage(side);
+    if (id === 'online' && chosen === $('b-code-slots') && moveCodeSlot(direction)) return;
+    return walkButtons(direction, selector);
+  }
+  if (!side || optionsOpen()) return;
+  if (pausePanelOpen()) return moveFocus($('pause'), $('b-resume'), side);
+  if (race.state !== 'menu') return;
+  if (entryOpen()) return moveFocus($('entry'), entryMain(), side);
+  if (onlineOpen()) return moveFocus($('online'), onlineMain(), side);
   if (duoOpen()) return moveDevice(device, side);
-  if (tracksOpen()) return changeTrack(side); // Either player can choose the track.
+  if (tracksOpen()) return changeTrack(side);
   const j = C.duo.owners ? C.duo.owners.indexOf(device) : 0;
   if (j >= 0) changeHero(side, j);
 };
-// Replays the same track with the same characters.
-C.events.replay = () => { if (canAdvancePodium() && !helpOpen()) runRace(); };
-C.events.leave = () => {
-  if (entryOpen()) return dismissEntry();
-  if (duoOpen()) closeDuo();
+
+C.events.shoulder = (side) => {
+  if (tracksOpen() && !controllerWindow()) $(side === 'left' ? 'b-karts' : 'b-laps').click();
+};
+C.events.replay = (origin) => {
+  if (helpOpen() || optionsOpen() || !isOnPodium()) return;
+  if (!roomGuest()) runRace();
+  else if (origin === 'controller') leaveRoom();
+};
+C.events.back = () => {
+  if (helpOpen()) return;
+  if (optionsOpen()) closeOptions();
+  else if (pausePanelOpen()) { if (isPaused()) pause(); }
+  else if (entryOpen()) dismissEntry();
+  else if (duoOpen()) closeDuo();
   else if (onlineOpen()) closeOnline();
-  else if (helpOpen()) return;
   else if (tracksOpen()) returnFromTracks();
-  else if (isOnPodium() && roomGuest()) leaveRoom();
-  else C.events.replay(); // On the podium, the secondary button replays the race.
+  else if (canAdvancePodium()) returnFromPodium();
 };
 C.events.confirm = (origin, device) => {
   // When help is open, pressing A on the controller only lights up the diagram.
   if (helpOpen()) { if (origin !== 'controller') closeHelp(); return; }
-  if (entryOpen()) confirmMode();
-  else if (duoOpen()) confirmDuo();
+  if (!optionsOpen() && resultsOpen() && !canCloseResults()) return;
+  if (origin === 'controller' && controllerWindow()) return updateControllerFocus()?.click();
+  if (optionsOpen()) optionsMain().click();
+  else if (entryOpen()) entryMain().click();
+  else if (duoOpen()) $('b-duo-ok').click();
   else if (onlineOpen()) confirmOnline();
-  else if (resultsOpen()) { if (!roomGuest() && canCloseResults()) showPodium(); }
+  else if (resultsOpen()) $('b-podium').click();
   else if (tracksOpen()) raceOnTrack(device);
   else if (race.state === 'menu') confirmHero(device);
-  else if (canAdvancePodium()) returnFromPodium(); // Confirming on the podium takes players back to character selection.
+  else if (canAdvancePodium()) returnFromPodium();
   else if (pausePanelOpen()) {
     if ($('pause').contains(document.activeElement)) document.activeElement.click();
     else if (isPaused()) pause();
   }
 };
 // Nobody presses what the loading screen hides.
-for (const name of ['pause', 'help', 'choose', 'replay', 'leave', 'confirm']) {
+for (const name of ['pause', 'help', 'choose', 'replay', 'back', 'confirm', 'shoulder']) {
   const act = C.events[name];
   C.events[name] = (...args) => { if (!raceLoading()) act(...args); };
 }
 // The browser needs a tap or keypress to enable audio. A controller press may not count.
 S.openSound();
 for (const t of ['pointerup', 'keydown']) { addEventListener(t, S.startSound); addEventListener(t, onUserGesture); }
-// A click clears focus so Space fires the power instead of pressing the same button again.
-document.addEventListener('click', (e) => e.target.closest('button')?.blur());
+// Space fires the power, so only a controller's chosen window button keeps focus after a click.
+document.addEventListener('click', (e) => {
+  const button = e.target.closest('button');
+  if (!button?.classList.contains('pad-focus')) button?.blur();
+});
 function backgroundRace() {
   race.online?.hide();
   if (race.online?.frozen) race.online.pause(true);
@@ -289,8 +389,14 @@ C.enableMouse(screen);
 C.enableTouch();
 initFullscreen();
 initTopBar();
+initOptions(toggleOptions, () => toggleHelp(false, true), optionsRoomAction);
 initTouchToggle(() => pause(true));
-initHelp(() => { C.releaseTouches(); showTouch(); });
+initHelp(() => {
+  if (!isUsingController()) clearSelection();
+  C.releaseTouches();
+  showTouch();
+  updateOnlineInput();
+});
 initDuo((owners) => {
   C.duo.owners = owners;
   setPlayers(owners ? 2 : 1);

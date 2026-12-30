@@ -19,9 +19,9 @@ rs.mock('../src/ui/podium.js', () => ({ closePodium() {} }));
 rs.mock('../src/ui/name-tag.js', () => ({ removeNameTag() {} }));
 rs.mock('../src/ui/top-bar.js', () => ({}));
 rs.mock('../src/ui/map.js', () => ({ drawTrackOutline: (parent) => parent }));
-rs.mock('../src/ui/help.js', () => ({ helpOpen: () => false }));
+rs.mock('../src/ui/help.js', () => ({ helpOpen: () => false, isUsingController: () => false }));
 rs.mock('../src/ui/duo.js', () => ({ duoOpen: () => false }));
-rs.mock('../src/ui/fullscreen.js', () => ({ showHint() {} }));
+rs.mock('../src/ui/fullscreen.js', () => ({ showHint() {}, hideHint() {} }));
 rs.mock('../src/world/scenery.js', () => ({ chosenTrack: rs.fn(() => 0), showTrack() {}, worldReady: rs.fn(() => true) }));
 rs.mock('../src/kart/kart.js', () => ({
   createKart: () => ({ remove() {}, celebrate: rs.fn() }),
@@ -43,13 +43,14 @@ function get(id) {
   if (!nodes.has(id)) nodes.set(id, element());
   return nodes.get(id);
 }
-let online, menu, tracks, scenery, kart, physics, road, sounds, sockets, peers;
+let online, menu, tracks, scenery, kart, physics, road, sounds, sockets, peers, arrivals;
 beforeAll(async () => {
   rs.stubGlobal('document', { body: element(), getElementById: get, createElement: element });
   rs.stubGlobal('localStorage', { getItem: () => null, setItem() {} });
   rs.stubGlobal('matchMedia', () => ({}));
   rs.stubGlobal('ResizeObserver', class { observe() {} });
   online = await import('../src/ui/online.js');
+  arrivals = await import('../src/ui/arrivals.js');
   menu = await import('../src/ui/menu.js');
   tracks = await import('../src/ui/tracks.js');
   scenery = await import('../src/world/scenery.js');
@@ -85,6 +86,13 @@ afterEach(() => {
   scenery.chosenTrack.mockReturnValue(0);
   rs.clearAllMocks();
   rs.useRealTimers();
+});
+
+it('closes options even when the loading curtain lifts immediately', () => {
+  get('options').hidden = false;
+  arrivals.showRaceLoading(1);
+  arrivals.hideRaceLoading();
+  expect(get('options').hidden).toBe(true);
 });
 
 it('keeps the room code and reloads when joining with an old version', async () => {

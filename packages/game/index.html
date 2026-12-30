@@ -66,8 +66,8 @@
       <button class="icon" lang="es" aria-label="Español"><svg viewBox="0 0 36 24" aria-hidden="true"><use href="#flag-es"/></svg></button>
     </div>
   </div>
-  <button id="b-laps"></button>
-  <button id="b-karts" data-t-title="top.changeKarts"></button>
+  <button id="b-laps" data-controller="RB"></button>
+  <button id="b-karts" data-controller="LB" data-t-title="top.changeKarts"></button>
   <button id="b-players" class="icon"><svg aria-hidden="true"><use/></svg><span></span></button>
   <button id="b-touch" class="icon" aria-pressed="false"></button>
   <button id="b-help" hidden></button>
@@ -75,6 +75,7 @@
   <button id="b-fullscreen" class="icon" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path class="enter" d="M5 12V5h7m8 0h7v7m0 8v7h-7m-8 0H5v-7"/><path class="exit" d="M12 5v7H5m22 0h-7V5m0 22v-7h7M5 20h7v7"/></svg></button>
   <button id="b-pause" class="icon" data-t-label="top.pause"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="filled" d="M8 6h4v20H8zm12 0h4v20h-4z"/></svg></button>
   <button id="b-more" class="icon" aria-expanded="false" data-t-label="top.more"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9h22M5 16h22M5 23h22"/></svg></button>
+  <button id="b-options" class="icon" data-controller="Start" aria-controls="options" aria-expanded="false" data-t-label="options.title"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9h22M5 16h22M5 23h22"/></svg></button>
 </div>
 
 <div id="touch">
@@ -128,17 +129,18 @@
 </section>
 
 <section id="online" class="panel window" hidden>
-  <header><button id="b-online-close" class="back icon" data-controller="Y" data-keyboard="Esc" data-t-label="common.back"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2 id="online-title"></h2></header>
+  <header><button id="b-online-close" class="back icon" data-controller="B" data-keyboard="Esc" data-t-label="common.back"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2 id="online-title"></h2></header>
   <div id="online-list">
     <ul id="rooms"></ul>
     <p id="rooms-note" role="status"></p>
   </div>
   <div id="online-kind" hidden>
-    <button id="b-online-public" class="card" data-controller="A"><svg aria-hidden="true"><use href="#icon-globe"/></svg><b data-t="online.publicRoom"></b><small data-t="online.publicHelp"></small></button>
+    <button id="b-online-public" class="card"><svg aria-hidden="true"><use href="#icon-globe"/></svg><b data-t="online.publicRoom"></b><small data-t="online.publicHelp"></small></button>
     <button id="b-online-private" class="card"><svg aria-hidden="true"><use href="#icon-lock"/></svg><b data-t="online.privateRoom"></b><small data-t="online.privateHelp"></small></button>
   </div>
   <div id="online-join" hidden>
     <input id="online-code-input" maxlength="6" data-t-placeholder="online.code" data-t-label="online.roomCode" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false">
+    <button id="b-code-slots" type="button" data-t-label="online.roomCode" hidden></button>
     <button id="b-online-join" class="primary" data-t="online.join"></button>
   </div>
   <div id="online-room" class="slots" hidden>
@@ -156,11 +158,11 @@
   <p id="online-status" role="status"></p>
   <p id="online-brave" hidden data-t="online.braveNotice"></p>
   <div class="buttons">
-    <button id="b-online-create" class="primary" data-controller="A" data-t-keyboard="keys.enter" data-t="online.create"></button>
+    <button id="b-online-create" class="primary" data-t-keyboard="keys.enter" data-t="online.create"></button>
     <button id="b-online-karts" data-t-title="top.changeKarts" hidden></button>
     <button id="b-online-code" data-t="online.haveCode"></button>
-    <button id="b-online-invite" class="large" data-controller="A" data-t-keyboard="keys.enter" hidden data-t="online.join"></button>
-    <button id="b-online-ok" class="large" data-controller="A" data-t-keyboard="keys.enter" hidden data-t="online.chooseHero"></button>
+    <button id="b-online-invite" class="large" data-t-keyboard="keys.enter" hidden data-t="online.join"></button>
+    <button id="b-online-ok" class="large" data-t-keyboard="keys.enter" hidden data-t="online.chooseHero"></button>
     <button id="b-online-leave" hidden data-t="common.leaveRoom"></button>
   </div>
 </section>
@@ -168,7 +170,7 @@
 
 <section id="tracks" class="panel" hidden>
   <div id="tracks-loading" aria-hidden="true"></div>
-  <button id="b-track-back" class="back icon" data-controller="Y" data-keyboard="Esc" data-t-label="common.back"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button>
+  <button id="b-track-back" class="back icon" data-controller="B" data-keyboard="Esc" data-t-label="common.back"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button>
   <h2 id="tracks-title" role="status"></h2>
   <div id="track-list"></div>
   <div class="buttons">
@@ -180,9 +182,22 @@
   <header><h2 data-t="pause.title"></h2><h2 id="reconnecting" role="status" data-t="pause.reconnecting"></h2></header>
   <p id="pause-warning" class="notice" role="alert" hidden></p>
   <div class="buttons">
-    <button id="b-resume" class="large" data-controller="A" data-t-keyboard="keys.enter"></button>
+    <button id="b-resume" class="large" data-controller="B" data-t-keyboard="keys.enter" data-t="pause.backToRace"></button>
+    <button id="b-pause-sound" class="controller-only" data-sound></button>
+    <button id="b-pause-help" class="controller-only" data-t="options.controls"></button>
     <button id="b-menu"></button>
     <button id="b-leave-room" hidden data-t="common.leaveRoom"></button>
+  </div>
+</section>
+
+<section id="options" class="panel window" hidden>
+  <header><button id="b-options-back" class="back icon" data-controller="B" data-keyboard="Esc" data-t-label="common.back"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2 data-t="options.title"></h2></header>
+  <div class="buttons">
+    <button id="b-options-players"></button>
+    <button id="b-options-language"><span aria-hidden="true">◀</span><svg viewBox="0 0 36 24" aria-hidden="true"><use/></svg><span id="options-language-name"></span><span aria-hidden="true">▶</span></button>
+    <button id="b-options-sound" data-sound></button>
+    <button id="b-options-fullscreen"></button>
+    <button id="b-options-help" data-t="options.controls"></button>
   </div>
 </section>
 
@@ -190,11 +205,11 @@
   <header><h2 id="help-title"></h2></header>
   <p data-t="help.tryControls"></p>
   <div id="help-diagram"></div>
-  <div class="buttons"><button id="b-help-ok" class="large" data-controller="☰" data-t-keyboard="keys.enter" data-t="help.ok"></button></div>
+  <div class="buttons"><button id="b-help-ok" class="large" data-controller="Start" data-t-keyboard="keys.enter" data-t="help.ok"></button></div>
 </section>
 
 <section id="duo" class="panel window" hidden>
-  <header><button id="b-duo-close" class="back icon" data-controller="Y" data-keyboard="Esc" data-t-label="common.back"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2 data-t="duo.title"></h2></header>
+  <header><button id="b-duo-close" class="back icon" data-controller="B" data-keyboard="Esc" data-t-label="common.back"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2 data-t="duo.title"></h2></header>
   <p id="duo-warning" class="notice" role="alert" data-t="duo.requirements"></p>
   <div id="duo-slots" class="slots">
     <div class="slot"><h3 class="label" data-t="common.player" data-values='{"player":1}'></h3><div id="slot-1"></div></div>
@@ -203,7 +218,7 @@
   <div id="duo-reserve"></div>
   <p id="duo-hint" data-t="duo.swapHint"></p>
   <div class="buttons">
-    <button id="b-duo-ok" class="large" data-controller="A" data-t-keyboard="keys.enter" data-t="menu.ready"></button>
+    <button id="b-duo-ok" class="large" data-t-keyboard="keys.enter" data-t="menu.ready"></button>
     <button id="b-solo" data-t="duo.playSolo"></button>
   </div>
 </section>
@@ -234,8 +249,8 @@
   <p id="finish-text"></p>
   <div id="finish-buttons" class="buttons" hidden>
     <button id="b-menu2" class="large" data-controller="A" data-t-keyboard="keys.enter" data-t="results.backHome"></button>
-    <button id="b-podium-leave" data-controller="Y" hidden data-t="common.leaveRoom"></button>
-    <button id="b-retry-race" data-controller="Y" data-keyboard="R" data-t="results.replay"></button>
+    <button id="b-podium-leave" data-controller="X" hidden data-t="common.leaveRoom"></button>
+    <button id="b-retry-race" data-controller="X" data-keyboard="R" data-t="results.replay"></button>
   </div>
 </section>
 </body>

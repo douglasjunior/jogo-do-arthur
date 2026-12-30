@@ -5,6 +5,8 @@ import { heroIsHere, loadHero } from '../kart/kart.js';
 import { $, showLoaded } from '../util.js';
 import { race } from '../race/state.js';
 import { buildPortrait, hasPortrait } from './portrait.js';
+import { closeHelp, helpOpen } from './help.js';
+import { closeOptions, optionsOpen } from './options.js';
 
 const curtain = $('race-loading');
 
@@ -28,6 +30,10 @@ export function loadGrid(heroes) {
 
 // The bar covers the screen until the race can start, and no button works behind it.
 export function showRaceLoading(part) {
+  if (optionsOpen()) {
+    closeOptions();
+    if (helpOpen()) closeHelp();
+  }
   curtain.hidden = false;
   showLoaded(curtain, part);
 }

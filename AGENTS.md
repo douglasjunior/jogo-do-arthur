@@ -11,6 +11,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 - A character has a name, an appearance, and a kart. Heroes have speed and acceleration ratings from 1 to 5 that add up to 8.
 - The game should run well on iPad, phones, and computers, with touch, keyboard, mouse, or controller, in solo and two-player split screen.
 - Touch players can steer with an on-screen analog stick or tilt the device like a steering wheel. Phones play only in landscape, menus included, and tilt steering needs landscape on tablets too. In portrait, the game pauses and asks the player to rotate the device.
+- Outside the race, the controller's stick and directional pad choose, A confirms, B goes back, Start opens options, and Select opens the controls. Heroes and tracks only change left or right. LB changes the kart count and RB changes laps on the track screen when those choices are available. Start and B resume a paused race. Start or Select closes the control diagram. On the podium, X replays or leaves the room for a guest.
 - The game supports Brazilian Portuguese, US English, and Spanish from Spain. The flag on the home screen opens the three flags (`src/ui/language.js`), which close by themselves after 5 seconds, and the choice is saved on the device. Before a choice, the game uses the first supported browser language or falls back to English. Keep all three versions short and easy for a child to understand.
 
 ## Code
@@ -60,10 +61,11 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/ui/menu.js` | The hero menu. With one player on the device, the kart fills the empty `#stage` element between the arrows, and `frameOnStage` in `src/race/camera.js` aims the camera at it, so the layout in `style.css` alone decides where the hero appears and how large. Confirmation waits for the selected hero to download. Changing heroes cancels it. A confirmed hero turns to the player and celebrates with voice and arm, and only counts as ready when that ends (`readyPlayers`), alone, as a duo and in a room. Choices lock when an online start is committed or an offline race is loading. Removing the showcases ends celebrations. In a room, the list of players takes the right side |
 | `src/ui/tracks.js` | The track screen. Its cards keep their size and scroll sideways, with no scroll bar, to keep the chosen one in the middle |
 | `src/ui/opening.js` | The opening. The wheel of the logo arrives and leaves the letters behind, a circle opens the menu and the logo flies to its place there. It plays each time the game opens, except when a reload returns to a room, and it takes two presses to skip it: the first one lets the sound out, where the browser was holding it, and shows how to skip |
+| `src/ui/options.js`, `src/ui/navigation.js`, `src/ui/code-slots.js` | Controller options, directional button selection, and the six slots for typing a room code with a controller |
 | `src/ui/entry.js` | The first window, which asks whether to play alone, as a duo or online |
 | `src/ui/top-bar.js` | The single button that opens the sound, screen, help and pause buttons during a race |
 | `src/ui/fps.js` | A frame counter for testing on real devices, shown with `?fps` in the address: now, and the average and the slowest half second of the race |
-| `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames |
+| `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames, with a white flash that makes it the same on every track |
 | `src/ui/podium.js` | The podium, which stands on the race's own track just past the start line, with the gate behind it. Every track has its own model, with the same shape (see [the decisions](docs/decisions/podium.md)) |
 | `src/ui/arrivals.js` | The loading screen before a race. Like the first one of the game, it shows the logo over a bar with the percentage. The logo of the first one stands where the opening will bring its wheel |
 

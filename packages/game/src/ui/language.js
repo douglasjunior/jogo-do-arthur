@@ -1,6 +1,6 @@
 // On the home screen, the flag of the current language opens the other flags below it.
 import { $ } from '../util.js';
-import { changeLanguage, language, onLanguageChange } from '../i18n/i18n.js';
+import { changeLanguage, language, onLanguageChange, t } from '../i18n/i18n.js';
 
 const OPEN_TIME = 5000; // Milliseconds before the flags close by themselves.
 let closing = 0;
@@ -31,4 +31,16 @@ export function initLanguagePicker() {
   addEventListener('pointerdown', (e) => { if (!e.target.closest('#language')) open(false); });
   onLanguageChange(markCurrent);
   markCurrent();
+}
+
+export function cycleLanguage(step) {
+  const languages = [...$('languages').children].map((option) => option.lang);
+  changeLanguage(languages[(languages.indexOf(language) + step + languages.length) % languages.length]);
+}
+
+export function showLanguage(button, name) {
+  button.querySelector('use').setAttribute('href', `#flag-${language}`);
+  name.textContent = $('languages').querySelector(`[lang="${language}"]`).getAttribute('aria-label');
+  name.lang = language;
+  button.setAttribute('aria-label', t('languageButton'));
 }

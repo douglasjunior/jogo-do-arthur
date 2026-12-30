@@ -1,6 +1,6 @@
 // The room window connects devices when a player creates or joins a room.
 import { onLanguageChange, t } from '../i18n/i18n.js';
-import { $, KARTS, LAPS, PLAYERS, STEERING_RATE, changeKarts, moveFocus, setLaps, poweredTopSpeed } from '../util.js';
+import { $, KARTS, LAPS, PLAYERS, STEERING_RATE, changeKarts, setLaps, poweredTopSpeed } from '../util.js';
 import { HEROES } from '../heroes.js';
 import * as P from '../world/track.js';
 import { TRACKS } from '../world/tracks.js';
@@ -27,12 +27,15 @@ import { giveWay, resolveCharacters } from '../net/host.js';
 import { finishTimes } from './results.js';
 import { clearReady, goToMenu, readyPlayers, replaceHeroes, showPlayersButton } from './menu.js';
 import { closeTracks, openTracks, selectedTrack, tracksOpen, watchTracks, watchingTracks } from './tracks.js';
-import { closeHelp, helpOpen } from './help.js';
+import { closeHelp, helpOpen, isUsingController } from './help.js';
 import { closeDuo, duoOpen } from './duo.js';
 import { showHint } from './fullscreen.js';
+import { optionsOpen } from './options.js';
+import { changeCodeLetter, codeSlots, nextEmptySlot } from './code-slots.js';
+import { chooseButton, usableButton } from './navigation.js';
 
 const REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_SILENCE_MS = 5000; // Milliseconds.
-const ENTRY_BUTTONS = ['b-online-karts', 'b-online-create', 'b-online-public', 'b-online-private', 'b-online-code', 'b-online-join', 'b-online-invite'];
+const ENTRY_BUTTONS = ['b-online-karts', 'b-online-create', 'b-online-public', 'b-online-private', 'b-online-code', 'b-online-join', 'b-code-slots', 'b-online-invite'];
 const BRAVE_NOTICE_KEY = 'online-brave-notice';
 const ERROR_CODES = new Set(['room-full', 'room-not-found', 'version-mismatch', 'rejoin-refused', 'too-many-attempts', 'server-full']);
 
@@ -40,6 +43,7 @@ let session = null, seats = 1, refreshedAt = 0;
 let rooms = null, roomsLost = false, stopWatchingRooms = null; // The open rooms, while the player chooses one.
 let calledToRace = false; // The host already chose the track, and this guest waits for the start.
 let step = 'list'; // Before a room, the window shows the 'list', asks for a 'code' or asks what 'kind' of room to create.
+let codeSlot = 0;
 let inviteCode = null, braveNoticeSeen = false, copyTimer = null;
 let ownChoices = null; // This device's track and laps, back after a race with the host's.
 let lastNumber = 0;
@@ -191,9 +195,10 @@ function updateRoomRow(row, { code, karts, players }) {
 function goToStep(next) {
   if (session) leaveRoom();
   step = next;
+  codeSlot = 0;
   say('');
   showRoom();
-  if (step === 'code') $('online-code-input').focus();
+  if (step === 'code' && !isUsingController()) $('online-code-input').focus();
 }
 
 const send = (device, channel, bytes) => session?.sendTo(device, channel, bytes);
@@ -214,11 +219,10 @@ function showRoom() {
   $('online-list').hidden = $('b-online-create').hidden = $('b-online-code').hidden = showing !== 'list';
   $('online-kind').hidden = $('b-online-karts').hidden = showing !== 'kind';
   $('online-join').hidden = showing !== 'code';
+  updateOnlineInput();
   $('b-online-invite').hidden = race.inRoom || !inviteCode;
   $('online-room').hidden = $('b-online-ok').hidden = $('b-online-leave').hidden = !race.inRoom;
   $('b-online-close').hidden = race.inRoom;
-  $('b-resume').textContent = race.inRoom ? t('pause.backToRace') : t('common.continue');
-  $('b-menu').textContent = race.inRoom ? t('common.leaveRoom') : t('common.leaveRace');
   $('b-leave-room').hidden = true;
   if (!race.inRoom || !session.state) return;
   showCodeBar(false);
@@ -255,7 +259,8 @@ function createPlace(hero, note = '', device = null) {
 async function shareRoomLink() {
   const current = session;
   const url = buildRoomLink(location.href, current.code);
-  if (navigator.maxTouchPoints > 0 && navigator.share) {
+  const controller = isUsingController();
+  if (!controller && navigator.maxTouchPoints > 0 && navigator.share) {
     try {
       await navigator.share({ url });
       return;
@@ -278,6 +283,7 @@ async function shareRoomLink() {
     }
   }
   if (session !== current || !onlineOpen()) return;
+  if (controller) return showHint('online.copyHint', { code: current.code });
   const field = $('online-link');
   field.value = url;
   field.hidden = false; // Takes the button's place, ready to be copied by hand.
@@ -335,7 +341,7 @@ function missingPlayers(devices) {
   return roomPlayers(devices).filter((player) => present.has(player.device) && !isPlayerReady(player));
 }
 function openTracksWhenReady(devices) {
-  if (race.state !== 'menu' || tracksOpen() || invitation || race.pending || onlineOpen() || helpOpen() || duoOpen()) return;
+  if (race.state !== 'menu' || tracksOpen() || invitation || race.pending || onlineOpen() || helpOpen() || duoOpen() || optionsOpen()) return;
   if (devices.some(({ updating }) => updating)) return;
   if (!missingPlayers(devices).length) openTracks();
 }
@@ -344,7 +350,7 @@ function followTracks() {
   const choosing = race.state === 'menu' && !race.pending && roomScreen?.epoch === session.state.epoch && roomScreen.screen === 'tracks' && readyPlayers().every(Boolean);
   if (!choosing) {
     if (tracksOpen()) closeTracks();
-  } else if (watchingTracks() || !(onlineOpen() || helpOpen() || duoOpen())) watchTracks(roomScreen.track);
+  } else if (watchingTracks() || !(onlineOpen() || helpOpen() || duoOpen() || optionsOpen())) watchTracks(roomScreen.track);
 }
 // Someone can still arrive or change heroes while the host chooses the track.
 export function checkRoomReady(devices = session.info()) {
@@ -709,17 +715,62 @@ function join(code) {
   return enter((entering) => entering.join(code), code);
 }
 const joinTyped = () => join($('online-code-input').value.trim().toUpperCase());
-function primaryOnlineButton() {
+export function onlineMain() {
   if (race.inRoom) return $('b-online-ok');
   if (inviteCode) return $('b-online-invite');
-  return $({ list: 'b-online-create', kind: 'b-online-public', code: 'b-online-join' }[step]);
+  return $({ list: 'b-online-create', kind: 'b-online-public', code: isUsingController() ? 'b-code-slots' : 'b-online-join' }[step]);
 }
-export const moveOnlineFocus = (side) => moveFocus($('online'), primaryOnlineButton(), side);
-// The main button of the window, also pressed from a controller or the keyboard.
+
+function renderCodeSlots() {
+  const slots = codeSlots($('online-code-input').value);
+  $('b-code-slots').replaceChildren(...slots.map((letter, index) => {
+    const cell = document.createElement('span');
+    cell.textContent = letter;
+    cell.classList.toggle('current', index === codeSlot);
+    return cell;
+  }));
+}
+
+export function updateOnlineInput() {
+  const controller = isUsingController(), input = $('online-code-input');
+  input.hidden = controller;
+  $('b-code-slots').hidden = !controller;
+  if (controller) {
+    input.blur();
+    if (typingCode()) showCodeBar(false);
+    if (!$('online-link').hidden) {
+      $('online-link').hidden = true;
+      $('b-online-share').hidden = false;
+    }
+    if (step === 'code') renderCodeSlots();
+  }
+}
+
+export function moveCodeSlot(direction) {
+  const input = $('online-code-input');
+  if (direction === 'up' || direction === 'down') {
+    input.value = changeCodeLetter(input.value, codeSlot, direction === 'up' ? 1 : -1);
+  } else {
+    const next = codeSlot + (direction === 'left' ? -1 : 1);
+    if (next < 0 || next >= codeSlots(input.value).length) return false;
+    codeSlot = next;
+  }
+  renderCodeSlots();
+  return true;
+}
+
+function confirmCodeSlot() {
+  const input = $('online-code-input'), empty = nextEmptySlot(input.value, codeSlot);
+  if (empty < 0) return join(codeSlots(input.value).join(''));
+  codeSlot = empty;
+  renderCodeSlots();
+  chooseButton($('b-code-slots'));
+}
+
 export function confirmOnline() {
   const active = document.activeElement;
-  if (active.matches('#online button') && active.getClientRects().length) active.click();
-  else if (!active.matches('#online input')) primaryOnlineButton().click();
+  if ($('online').contains(active) && usableButton(active)) active.click();
+  else if (!active.matches('#online input')) onlineMain().click();
 }
 
 // Returns true when the address leads to a room. Otherwise, or when the player gives up on it, the first window opens.
@@ -754,7 +805,8 @@ export function initOnline(back) {
   $('b-online-public').onclick = () => create(true);
   $('b-online-private').onclick = () => create(false);
   $('b-online-code').onclick = () => goToStep('code');
-  $('b-online-join').onclick = joinTyped;
+  $('b-online-join').onclick = () => isUsingController() ? confirmCodeSlot() : joinTyped();
+  $('b-code-slots').onclick = confirmCodeSlot;
   $('b-online-invite').onclick = () => join(inviteCode);
   $('b-online-leave').onclick = () => leaveRoom();
   $('b-online-share').onclick = shareRoomLink;

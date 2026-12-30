@@ -42,11 +42,11 @@ let dragOffset = { at: 0, until: 0 }, silentSince = 0, lastAttempt = 0;
 function rebuildAudio() {
   ctx.close().catch(() => {});
   buildSound();
-  resumeAudio();
+  return resumeAudio();
 }
 function resumeAudio() {
   lastAttempt = performance.now();
-  if (ctx.state !== 'running') ctx.resume().catch(() => {}); // The browser may reject this without a touch.
+  if (ctx.state !== 'running') return ctx.resume().catch(() => {});
 }
 // Runs when the game opens. The browser lets an installed game play right away, which matters to someone holding only a controller.
 // Elsewhere the sound waits for `startSound`.
@@ -59,9 +59,18 @@ export function startSound() {
   if (!ctx) return;
   if (ctx.state === 'running') { silentSince = 0; return; }
   const wallTime = performance.now();
-  if (silentSince && wallTime - silentSince > TRY_AGAIN) { silentSince = 0; rebuildAudio(); return; }
+  if (silentSince && wallTime - silentSince > TRY_AGAIN) { silentSince = 0; return rebuildAudio(); }
   silentSince ||= wallTime;
-  resumeAudio();
+  return resumeAudio();
+}
+export async function tryStartSound() {
+  const resume = startSound();
+  if (!resume) return ctx?.state === 'running';
+  // A browser can keep resume() pending until the next real interaction.
+  let timeout;
+  await Promise.race([resume, new Promise((resolve) => { timeout = setTimeout(resolve, 1000); })]);
+  clearTimeout(timeout);
+  return ctx?.state === 'running';
 }
 const allowed = () => navigator.userActivation?.hasBeenActive ?? true;
 // Runs each frame while the page is visible and revives stopped audio automatically.

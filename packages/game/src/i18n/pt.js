@@ -8,7 +8,6 @@ export default {
     you: "você",
     choosing: "Escolhendo…",
     leaveRoom: "Sair da sala",
-    leaveRace: "Sair da corrida",
   },
   top: {
     sound: "Som",
@@ -28,6 +27,15 @@ export default {
     },
     unknownLaps: "Voltas…",
     unknownKarts: "Karts…",
+  },
+  options: {
+    title: "Opções",
+    soundOn: "Som ligado",
+    soundOff: "Som desligado",
+    fullscreenOn: "Tela cheia ligada",
+    fullscreenOff: "Tela cheia desligada",
+    controls: "Controles",
+    soundHint: "O navegador só liga o som depois de um toque, clique ou tecla.",
   },
   entry: {
     title: "Como vocês vão jogar?",
@@ -106,6 +114,7 @@ export default {
     unavailable: "Este aparelho não tem o sensor de virar",
   },
   fullscreen: {
+    gestureHint: "O navegador só muda a tela cheia com toque, mouse ou teclado.",
     enter: "Tela inteira",
     exit: "Sair da tela inteira",
     appleHint: "Para jogar em tela inteira: abra no Safari, toque em Compartilhar e em “Adicionar à Tela de Início”. Depois abra o jogo pelo ícone.",
@@ -152,6 +161,7 @@ export default {
     controller: "Aperte A para pular",
   },
   online: {
+    copyHint: "Não deu para copiar. Seu amigo pode digitar {code}.",
     title: "Jogar online",
     room: "Sala",
     inviteTitle: "Sala {code}",

@@ -41,7 +41,7 @@ export const limit = (v, a, b) => Math.max(a, Math.min(b, v));
 export const smooth = (rate, dt) => 1 - Math.exp(-rate * dt);
 export const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-// Moves between the buttons of a window with the stick or the arrow keys, starting from its main button.
+// Keyboard arrows cycle through a window in tab order, starting from its main button.
 export function moveFocus(panel, main, side) {
   const buttons = [...panel.querySelectorAll('button:enabled')].filter((button) => button.getClientRects().length);
   if (!buttons.length) return;

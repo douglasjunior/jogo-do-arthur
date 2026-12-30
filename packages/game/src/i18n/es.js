@@ -8,7 +8,6 @@ export default {
     you: "tú",
     choosing: "Eligiendo…",
     leaveRoom: "Salir de la sala",
-    leaveRace: "Salir de la carrera",
   },
   top: {
     sound: "Sonido",
@@ -28,6 +27,15 @@ export default {
     },
     unknownLaps: "Vueltas…",
     unknownKarts: "Karts…",
+  },
+  options: {
+    title: "Opciones",
+    soundOn: "Sonido activado",
+    soundOff: "Sonido desactivado",
+    fullscreenOn: "Pantalla completa activada",
+    fullscreenOff: "Pantalla completa desactivada",
+    controls: "Controles",
+    soundHint: "El navegador solo activa el sonido tras un toque, un clic o una tecla.",
   },
   entry: {
     title: "¿Cómo queréis jugar?",
@@ -106,6 +114,7 @@ export default {
     unavailable: "Este dispositivo no tiene sensor de movimiento",
   },
   fullscreen: {
+    gestureHint: "El navegador solo cambia la pantalla completa con un toque, el ratón o el teclado.",
     enter: "Pantalla completa",
     exit: "Salir de pantalla completa",
     appleHint: "Para jugar a pantalla completa, abre el juego en Safari. Toca Compartir y «Añadir a pantalla de inicio». Luego abre el juego desde su icono.",
@@ -152,6 +161,7 @@ export default {
     controller: "Pulsa A para saltar",
   },
   online: {
+    copyHint: "No se pudo copiar. Tu amigo puede escribir {code}.",
     title: "Jugar en línea",
     room: "Sala",
     inviteTitle: "Sala {code}",

@@ -3,7 +3,7 @@
 import { language, onLanguageChange, t } from '../i18n/i18n.js';
 import * as C from '../controls.js';
 import { $ } from '../util.js';
-import { ICONS } from './help.js';
+import { ICONS, isUsingController } from './help.js';
 
 const SLOT = 'duo', WAIT = 4000; // How many milliseconds a missing controller is tolerated before returning to solo.
 const PULSE = 350; // How many milliseconds the card stays lit after a press.
@@ -60,6 +60,7 @@ function card({ id, kind, name }) {
 // Runs each frame and refreshes the screen only when something changes.
 export function updateDuo() {
   if (!duoOpen() || dragging) return;
+  $('b-solo').hidden = !C.duo.owners && !isUsingController();
   const devices = C.devices();
   refreshAssignments(devices);
   const viewKey = JSON.stringify([language, devices, places]);
@@ -84,7 +85,6 @@ export function openDuo(closed = null) {
   onClosed = closed;
   if (C.duo.owners) places = [...C.duo.owners];
   lastRendered = '';
-  $('b-solo').hidden = !C.duo.owners;
   $('duo').hidden = false;
   document.body.classList.add('choosing-duo');
   updateDuo();
@@ -96,7 +96,7 @@ export function closeDuo(decided = false) {
   onClosed = null;
   closed?.(decided);
 }
-export function confirmDuo() {
+function confirmDuo() {
   refreshAssignments(C.devices());
   if (!duoReady()) return;
   choose([...places]);

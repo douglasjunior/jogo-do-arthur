@@ -64,12 +64,16 @@ const drawKeyboardDiagram = () => `<div class="keyboards">
 
 let mode = 'touch', onChange = () => {};
 export const isUsingTouch = () => mode === 'touch';
+export const isUsingController = () => mode === 'controller';
+const inRace = () => document.body.classList.contains('racing') && $('results').hidden;
 export const helpOpen = () => !$('help').hidden;
 
-function setInputMode(nextMode) {
+export const useController = () => setInputMode('controller', true);
+
+function setInputMode(nextMode, force = false) {
   if (nextMode === mode) return;
   // Keep the display steady in duo when one player uses a controller and the other uses a keyboard.
-  if (C.duo.owners && document.body.classList.contains('racing') && $('pause').hidden) return;
+  if (!force && C.duo.owners && inRace() && $('pause').hidden) return;
   mode = nextMode;
   localStorage.setItem('mode', mode);
   // On-screen buttons show their controller or keyboard shortcuts using data-controller and data-keyboard.
@@ -106,10 +110,23 @@ export function initHelp(changed) {
   const last = localStorage.getItem('mode');
   if (last in ICONS) setInputMode(last);
   C.events.used = setInputMode;
-  // On-screen taps do not switch input method because controller players also tap help.
-  addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'touch' && (!e.target.closest('button, .panel') || (mode === 'controller' && !C.hasController()))) setInputMode('touch');
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) setInputMode('keyboard', true);
   });
+  let optionsPointer;
+  addEventListener('pointerdown', (e) => {
+    optionsPointer = e.target.closest('#b-options') ? e.pointerType : null;
+    if (optionsPointer) return;
+    if (e.pointerType === 'mouse') setInputMode('keyboard', true);
+    if (e.pointerType !== 'touch') return;
+    if (!inRace() || !e.target.closest('button, .panel') || (mode === 'controller' && !C.hasController())) setInputMode('touch');
+  });
+  // Keep the icon under the pointer until its click opens the window.
+  addEventListener('click', (e) => {
+    if (e.isTrusted && optionsPointer === 'mouse' && e.target.closest('#b-options')) setInputMode('keyboard', true);
+    optionsPointer = null;
+  });
+  addEventListener('pointercancel', () => { optionsPointer = null; });
   addEventListener('gamepadconnected', () => setInputMode('controller'));
   addEventListener('gamepaddisconnected', () => { if (mode === 'controller' && !C.hasController()) setInputMode('touch'); });
 }

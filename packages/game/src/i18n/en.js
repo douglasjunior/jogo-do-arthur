@@ -8,7 +8,6 @@ export default {
     you: "you",
     choosing: "Choosing…",
     leaveRoom: "Leave room",
-    leaveRace: "Leave race",
   },
   top: {
     sound: "Sound",
@@ -26,6 +25,15 @@ export default {
     },
     unknownLaps: "Laps…",
     unknownKarts: "Karts…",
+  },
+  options: {
+    title: "Options",
+    soundOn: "Sound is on",
+    soundOff: "Sound is off",
+    fullscreenOn: "Full screen is on",
+    fullscreenOff: "Full screen is off",
+    controls: "Controls",
+    soundHint: "The browser only turns on sound after a tap, click, or key press.",
   },
   entry: {
     title: "How do you want to play?",
@@ -104,6 +112,7 @@ export default {
     unavailable: "This device has no motion sensor",
   },
   fullscreen: {
+    gestureHint: "The browser only changes full screen with a touch, mouse, or keyboard.",
     enter: "Full screen",
     exit: "Exit full screen",
     appleHint: "To play full screen, open the game in Safari. Tap Share, then “Add to Home Screen.” Open the game from its icon.",
@@ -150,6 +159,7 @@ export default {
     controller: "Press A to skip",
   },
   online: {
+    copyHint: "Couldn’t copy the link. Your friend can type {code}.",
     title: "Play online",
     room: "Room",
     inviteTitle: "Room {code}",
