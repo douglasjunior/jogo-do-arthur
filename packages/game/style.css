@@ -353,7 +353,7 @@ body:not(.in-menu) #top :is(#b-laps, #b-karts), body.duo #top #b-touch { display
 #loading { position: absolute; inset: 0; }
 .loading > * { position: absolute; left: 50%; transform: translate(-50%, -50%); }
 .loading img { top: calc(50% - min(1.04vw, 1.85vh)); width: min(64.6vw, 114.8vh); height: auto; }
-.loading i { top: calc(50% + min(14vw, 25vh)); width: min(60vw, 420px); height: 26px; box-sizing: border-box; border-radius: 13px; background: linear-gradient(var(--fire) 0 0) no-repeat left / calc(var(--loaded, 0) * 100%) 100%, var(--cream); box-shadow: 0 0 0 4px var(--ink); }
+.loading i { top: calc(50% + min(14vw, 25vh)); width: min(60vw, 420px); height: 26px; box-sizing: border-box; border-radius: 13px; font-size: 16px; font-style: normal; font-weight: 800; line-height: 26px; text-align: center; background: linear-gradient(var(--fire) 0 0) no-repeat left / calc(var(--loaded, 0) * 100%) 100%, var(--cream); box-shadow: 0 0 0 4px var(--ink); }
 #opening.revealing { background: none; } #opening.open { pointer-events: none; }
 .opening .logo { visibility: hidden; }
 

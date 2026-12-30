@@ -2,7 +2,7 @@
 // A portrait draws the hero for the first time, so whoever has one appears in a race without a hitch.
 import { HEROES } from '../heroes.js';
 import { heroIsHere, loadHero } from '../kart/kart.js';
-import { $ } from '../util.js';
+import { $, showLoaded } from '../util.js';
 import { race } from '../race/state.js';
 import { buildPortrait, hasPortrait } from './portrait.js';
 
@@ -26,7 +26,7 @@ export function gridIsHere(heroes) {
   drawPortrait(heroes);
   const ready = heroes.filter(hasPortrait).length;
   curtain.hidden = ready === heroes.length;
-  curtain.style.setProperty('--loaded', ready / heroes.length);
+  showLoaded(curtain, ready / heroes.length);
   return curtain.hidden;
 }
 export const hideRaceLoading = () => { curtain.hidden = true; };

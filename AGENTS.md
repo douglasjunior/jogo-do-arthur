@@ -65,7 +65,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/ui/fps.js` | A frame counter for testing on real devices, shown with `?fps` in the address: now, and the average and the slowest half second of the race |
 | `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames |
 | `src/ui/podium.js` | The podium, which stands on the race's own track just past the start line, with the gate behind it. Every track has its own model, with the same shape (see [the decisions](docs/decisions/podium.md)) |
-| `src/ui/arrivals.js` | The loading screen before a race. Like the first one of the game, it shows the logo over a bar. The logo of the first one stands where the opening will bring its wheel |
+| `src/ui/arrivals.js` | The loading screen before a race. Like the first one of the game, it shows the logo over a bar with the percentage. The logo of the first one stands where the opening will bring its wheel |
 
 ## Visual identity
 

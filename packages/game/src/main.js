@@ -7,10 +7,10 @@ import { loadItems } from './draw/models.js';
 import { loadWorld } from './world/scenery.js';
 import { loadHero } from './kart/kart.js';
 import { chosenHero } from './ui/chosen.js';
-import { $ } from './util.js';
+import { $, showLoaded } from './util.js';
 
 const LOADED = 0.5; // How much of the bar is the download. The rest is the rehearsal.
-const progress = (part) => $('loading').style.setProperty('--loaded', part);
+const progress = (part) => showLoaded($('loading'), part);
 
 async function start() {
   fillPage();
