@@ -108,6 +108,7 @@ const LAUNCH_ACTIONS = ['power', 'forward', 'backward'];
 export function enableTouch() {
   enableStick();
   const area = document.getElementById('touch'), over = new Map(); // Maps each finger ID to the button beneath it.
+  const launched = new Set(); // Fingers that already launched and have not gone back to a pedal.
   const paint = () => area.querySelectorAll('[data-action]').forEach((b) =>
     b.classList.toggle('pressed', [...touches.values(), ...over.values()].includes(b.dataset.action)));
   const actionAtPointer = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-action]')?.dataset.action;
@@ -115,9 +116,13 @@ export function enableTouch() {
     if (over.get(e.pointerId) === action) return;
     over.set(e.pointerId, action);
     if (action) {
-      newTouches.add(action);
+      const launches = LAUNCH_ACTIONS.includes(action);
+      // The launch buttons are side by side, and a finger that wobbles between them must launch a single item.
+      if (!launches || !launched.has(e.pointerId)) newTouches.add(action);
+      if (launches) launched.add(e.pointerId);
+      else launched.delete(e.pointerId);
       // Sliding from the pedals onto the power button fires without letting go of the pedal.
-      if (!LAUNCH_ACTIONS.includes(action) || !touches.has(e.pointerId)) touches.set(e.pointerId, action);
+      if (!launches || !touches.has(e.pointerId)) touches.set(e.pointerId, action);
     }
     paint();
   };
@@ -131,7 +136,7 @@ export function enableTouch() {
   });
   area.addEventListener('pointermove', (e) => { if (touches.has(e.pointerId)) updateTouchInput(e, actionAtPointer(e)); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
-    area.addEventListener(t, (e) => { touches.delete(e.pointerId); over.delete(e.pointerId); paint(); });
+    area.addEventListener(t, (e) => { touches.delete(e.pointerId); over.delete(e.pointerId); launched.delete(e.pointerId); paint(); });
 }
 
 // The browser reveals all controllers after the first button press.
