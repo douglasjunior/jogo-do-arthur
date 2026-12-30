@@ -213,6 +213,7 @@ describe('power events', () => {
       { kind: 'hit', withPower: 'web', who: 5, owner: 3, ...position, h: 0.6 },
       { kind: 'hit', withPower: 'rocket', who: 0, owner: 3 },
       { kind: 'hit', withPower: 'comet', who: 0, owner: 3 },
+      { kind: 'struck', who: 0, owner: 3 },
       { kind: 'blocked', who: 2, ...position, h: 1.6 },
       { kind: 'activated', who: 2, withPower: 'shield' },
       { kind: 'activated', who: 1, withPower: 'turbo' },

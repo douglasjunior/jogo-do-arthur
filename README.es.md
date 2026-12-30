@@ -133,7 +133,7 @@ pnpm dev:game
 
 Después, abre http://localhost:8080. La terminal también muestra la dirección para abrirlo en otros dispositivos de la misma red.
 
-Hecho con JavaScript puro y [Three.js](https://threejs.org). Los escenarios, los karts, la música y los sonidos están creados con código.
+Hecho con JavaScript puro y [Three.js](https://threejs.org). Los escenarios, los karts, la música y los efectos de sonido están creados con código. Las voces de los personajes se hicieron con inteligencia artificial.
 
 ## Licencia
 

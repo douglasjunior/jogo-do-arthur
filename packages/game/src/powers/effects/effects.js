@@ -32,7 +32,7 @@ export function createEffects(karts, powers, release, button, reverseLaunchButto
   }
 
   // Players hear what happens to them and to what they threw in full, and everything else when it is close.
-  const hear = (name, where, own) => (own ? sounds[name]() : playFrom(karts().filter((k) => k.local), where, name));
+  const hear = (name, where, own, ...details) => (own ? sounds[name](...details) : playFrom(karts().filter((k) => k.local), where, name, ...details));
   const ctx = { trackToWorld, place, release, point, hear };
   const boxes = createBoxes(ctx), strands = createWebStrands(ctx), sparkles = createCometGlow(ctx);
   const rockets = createRockets(ctx), bubbles = createBubbles(ctx), orbits = createOrbitEffects();
@@ -167,6 +167,12 @@ export function createEffects(karts, powers, release, button, reverseLaunchButto
           boxes.sparks(e.withPower === 'rocket' || e.withPower === 'comet' ? k.m.position : barrierPosition(e));
         }
         break;
+      case 'struck': {
+        const owner = kart(e.owner);
+        hear('voice', k, k.local, k, 'hurt');
+        if (owner && owner !== k) hear('voice', owner, owner.local, owner, 'win');
+        break;
+      }
       case 'blocked':
         bubbles.burst(k, e);
         break;

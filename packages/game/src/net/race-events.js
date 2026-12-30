@@ -182,6 +182,7 @@ const effects = {
   landed: [{ withPower: barrier, ...position, h: 0 }],
   recovered: [{ withPower: barrier, ...position, h: 0 }],
   hit: [{ who: id, owner: id, withPower: barrier, ...position }, { who: id, owner: id, withPower: (v) => v === 'rocket' || v === 'comet' }],
+  struck: [{ who: id, owner: id }],
   blocked: [{ who: id, ...position, h: 1.6 }],
   activated: [
     { who: id, withPower: (v) => ['turbo', 'shield', 'giant', 'comet'].includes(v) || isOrbitPower(v) },

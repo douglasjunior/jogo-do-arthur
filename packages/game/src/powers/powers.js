@@ -37,8 +37,11 @@ export function createPowers(karts, raceActive, giveTurbo, notify) {
   const kart = (id) => karts().find((k) => k.id === id);
   const ctx = { notify(event) { notify(event); publish?.(event); }, kart, nextNumber: () => ++number, q: P.newFrame(), clampToSide, overlaps,
     block: (k) => shieldSystem.block(k, time),
-    // The driver who launched the power celebrates after hitting another kart.
-    hit: (owner, k) => { if (owner !== k.id) kart(owner).celebration = CELEBRATION_DURATION; } };
+    // Every power reports here the kart that it hurt. The driver who used it celebrates, unless it was their own kart.
+    hit(owner, k) {
+      if (owner !== k.id) kart(owner).celebration = CELEBRATION_DURATION;
+      ctx.notify({ kind: 'struck', who: k.id, owner });
+    } };
   const boxSystem = createBoxSystem(ctx);
   const webSystem = createWebSystem(ctx);
   const missileSystem = createMissileSystem(ctx);

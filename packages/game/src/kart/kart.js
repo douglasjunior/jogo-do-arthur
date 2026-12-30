@@ -5,6 +5,7 @@ import { app } from '../draw/screen.js';
 import { hue, show } from '../draw/materials.js';
 import { loadModel } from '../draw/models.js';
 import { turn } from '../draw/turns.js';
+import { loadVoice } from '../sound/voices.js';
 import { createFlag, flagColor } from './flag.js';
 import { addHeadlights } from './headlights.js';
 
@@ -14,6 +15,7 @@ const SHOULDER = [-0.47, 1.68, -0.28], RAISED = 2.6; // The arm that celebrates,
 
 const coming = new Map(), here = new Map(); // The parts of each hero, on the way and already here.
 async function bring(hero) {
+  loadVoice(hero);
   here.set(hero, await loadModel(`${hero.id}.glb`));
 }
 // Each hero is downloaded once, the first time that someone asks for it.

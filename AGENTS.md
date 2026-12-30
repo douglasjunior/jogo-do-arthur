@@ -19,7 +19,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 - The game uses plain JavaScript modules, bundled by Rsbuild (`packages/game/rsbuild.config.js`) for both development and publishing. Its only runtime dependency is Three.js. Prefer the tools of the `agent-remote-control` project when a new one is needed.
 - Use English throughout the repository. Player-facing text and accessibility labels live in the three dictionaries in `src/i18n/`. Only the README is translated: `README.md` is in English, with `README.pt.md` and `README.es.md` beside it, and a change to one goes into all three. Every other Markdown file is only in English. The page sharing metadata and the web app manifest stay in Brazilian Portuguese. Write commit messages in English using Conventional Commits.
 - Comments explain why and describe the code as it works today. Keep change history out of comments.
-- Code generates the models, paintwork, music, and sounds. The game loads no external image or audio files. The only image files are the logo and the app icons in `public/brand/`, also drawn by code, and the cover shown when the page is shared.
+- Code generates the models, paintwork, music, and sounds. The game loads no external image files, and its only audio files are the voices of the heroes. The only image files are the logo and the app icons in `public/brand/`, also drawn by code, and the cover shown when the page is shared.
 - **Download only what is needed, when it is needed.** The opening brings the last hero and the last track of the player. Choosing another one downloads it. Entering a race downloads only what that race still misses, behind the loading bar. Never download the others ahead of time, not even in the background. In a room, the heroes of the people in it also download, because the list shows their faces.
 - The pnpm monorepo has two packages: `packages/game` (the browser game) and `packages/server` (the online room server). The game paths below are relative to `packages/game`.
 - Run `pnpm dev` to start both the game (http://localhost:8080) and the room server (http://localhost:3200), or `pnpm dev:game` / `pnpm dev:server` individually. The menu reloads automatically when a game file changes.
@@ -51,6 +51,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/sound/` | Engine sounds, effects, and music |
 | `src/sound/band/`, `src/sound/tracks/`, `src/sound/themes.js` | The instruments, the player and the songs (see [Music](#music)) |
 | `src/sound/opening.js` | The sounds of the logo arriving when the game opens |
+| `src/sound/voices.js`, `src/sound/voices/` | What a hero shouts when they hit someone or get hit, with two sounds for each, named `<hero id>-win1.mp3` and `<hero id>-hurt1.mp3`. `art/voices.py` gives every file the same loudness. See [the decisions](docs/decisions/voices.md) |
 | `src/sound/releases.js` | The sounds of dropping a web or trap box, deploying an orbit, and turning into a giant or a comet |
 | `src/sound/ground.js` | The curb and the grass under the tires, and the squeal when they slip |
 | `src/sound/nearby.js`, `src/sound/rival-engines.js`, `src/sound/distance.js` | Sounds that powers make while they last, the engines of the other karts, and how loud each is from where the players are |
@@ -173,6 +174,7 @@ On a guest, `race.powers` follows the latest host sample until reset. It predict
 | `landed`, `recovered` | A barrier lands or its owner picks it back up |
 | `hit`, `blocked` | A web, fake box, rocket, or comet hits a kart, or a shield blocks a hit |
 | `activated`, `ended` | Turbo, shield, giant, comet, or rocket activates, a triple power deploys its orbit, or a flight or squash ends |
+| `struck` | Any power hurts a kart, whoever used it. The two heroes shout |
 | `lost` | A hit takes away the stored power before the HUD clears its icon |
 
 A comet raises top speed by 30% and a giant by 15%. With turbo, speed is capped at the rocket's top speed. A comet holds its position and knocks down other karts, including giants. A shield absorbs the hit, and rockets and comets are immune.
@@ -222,11 +224,11 @@ References from films and videos are only for listening and measuring. No piece 
 
 ## Decisions
 
-`docs/decisions/` has one file for each hero and one for each track. They tell why something is the way it is: what was tried, what went wrong and what the choice depends on. Never describe there what the code already shows. Read the file before changing a hero or a track, and add to it when a decision is made or changes. [`docs/decisions/performance.md`](docs/decisions/performance.md) does the same for what keeps the game light, on every hero and track.
+`docs/decisions/` has one file for each hero, one for each track and one for the voices. They tell why something is the way it is: what was tried, what went wrong and what the choice depends on. Never describe there what the code already shows. Read the file before changing a hero or a track, and add to it when a decision is made or changes. [`docs/decisions/performance.md`](docs/decisions/performance.md) does the same for what keeps the game light, on every hero and track.
 
 ## Adding a hero
 
-Give the hero a stable English camelCase `id` in `src/heroes.js`. Add its name under that ID in the `heroes` section of each dictionary in `src/i18n/`, even when the name is the same in all three languages. Keep the same roster order for online play.
+Give the hero a stable English camelCase `id` in `src/heroes.js`. Add its name under that ID in the `heroes` section of each dictionary in `src/i18n/`, even when the name is the same in all three languages. Its voice goes in `src/sound/voices/`, and a hero without one stays quiet. Keep the same roster order for online play.
 
 ## Adding a track
 

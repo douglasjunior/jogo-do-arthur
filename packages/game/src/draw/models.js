@@ -2,11 +2,11 @@
 import * as pc from 'playcanvas';
 import { app } from './screen.js';
 import { painted, show, textureOf, toy } from './materials.js';
+import { insist } from '../insist.js';
 
 // The bundler puts a hash of the content in each address, so a device never keeps an old model.
 const files = import.meta.webpackContext('../models', { regExp: /\.(glb|ktx2|webp)$/ });
 const address = (file) => files(`./${file}`);
-const RETRY = 2000; // Milliseconds until a download that failed starts again.
 
 // What reads the compact formats: the shapes (Draco) and the pictures (Basis), which stay compressed in the memory of the device.
 const url = (address) => address.href;
@@ -22,13 +22,6 @@ pc.basisInitialize({
   rgbPriority: ['astc', 'etc2', 'etc1', 'dxt'], // ASTC keeps the relief cleanest.
 });
 
-// A connection that drops for a moment must not stop the game.
-async function insist(file, get) {
-  for (;;) {
-    try { return await get(); } catch (e) { console.warn(`${file}: ${e}`); }
-    await new Promise((done) => { setTimeout(done, RETRY); });
-  }
-}
 // Gives what the file holds. A list in `kept` gets the function that frees its memory.
 const load = (file, kind, kept, data) => insist(file, () => new Promise((done, fail) => {
   const asset = new pc.Asset(file, kind, { url: address(file), filename: file }, data);

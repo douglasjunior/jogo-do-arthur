@@ -34,8 +34,9 @@ describe('comet contact', () => {
     powers.runOver(owner, rival);
     expect(rival).toMatchObject({ tumble: 1, jump: HOP, giant: 0, power: '' });
     expect(owner.celebration).toBe(CELEBRATION_DURATION);
-    expect(events.slice(-2)).toEqual([
+    expect(events.slice(-3)).toEqual([
       { kind: 'lost', who: rival.id },
+      { kind: 'struck', who: rival.id, owner: owner.id },
       { kind: 'hit', withPower: 'comet', who: rival.id, owner: owner.id },
     ]);
   });

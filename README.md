@@ -133,7 +133,7 @@ pnpm dev:game
 
 Then open http://localhost:8080. The terminal also shows the address for other devices on the same network.
 
-Made with plain JavaScript and [Three.js](https://threejs.org). The scenery, karts, music, and sounds are all created by code.
+Made with plain JavaScript and [Three.js](https://threejs.org). The scenery, karts, music, and sound effects are all created by code. The voices of the heroes were made with artificial intelligence.
 
 ## License
 

@@ -1,0 +1,15 @@
+# Voices of the heroes
+
+- **A hero speaks in two moments only: when they hit someone and when they get hit.** These are also the moments when the driver raises an arm or tumbles, so the sound explains what the player sees.
+- **There are no words.** The game has three languages, and a cheer or a cry works in all of them.
+- **Each moment has two sounds, which take turns.** A single one tires quickly in a race with many powers.
+- **The voices are audio files, the only ones of the game.** Voices drawn by code sounded like a machine.
+- **They download with the hero, but the hero does not wait for them.** A race can start without a voice, but not without a kart.
+- **Every file has the same loudness, and the game has one volume for all.** Loudness is measured above 350 Hz, because the speaker of a tablet plays little below that. `art/voices.py` does it for any new voice.
+- **In a race, a voice is 6 to 7 dB above the music and the engine.** At 4 dB the music covered it on the busiest parts. The rocket and the green light stay as loud as a voice.
+- **The bang comes first, then who got hit, then who hit them.** Together they were one confused noise.
+- **One mouth per kart.** A comet can hit four karts in a second, and four cheers over each other sound like a fault. Getting hit cuts a cheer short.
+- **The rules send one event for every hit, `struck`.** Before it, each power told its hits in its own way, and the boomerang and the giant never said who was hit. It also reaches the other devices of a room.
+- **Nutella barks.** She is a dog, and a first version that meowed came from not reading her file.
+- **The dinosaurs have a call each**: hoarse barks and throat clicks for Velocicar, a mocking croak for Kartodactyl, and a hollow honk with wet clicks for Spinokart. A generic roar made all of them sound like a lion or a bear.
+- **Arthur and Astrocar have no voice yet**, so they stay quiet.
