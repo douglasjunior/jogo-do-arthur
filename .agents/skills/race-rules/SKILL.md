@@ -1,0 +1,61 @@
+---
+name: race-rules
+description: >
+  Rules of a race and what the karts do: steering, drift, burnout, collisions, camera, rivals, start grid, vibration, kart roles, and the 13 powers with their items, events and effects. Use when changing `src/race/`, `src/powers/`, `src/kart/`, `src/rumble.js` or a snapshot field.
+---
+
+# Race rules
+
+Paths are relative to `packages/game`.
+
+- Choose 6 or 10 karts on the track screen when playing offline, or when creating an online room. The game draws the rivals and varies their driving on its own, with no difficulty setting.
+- Karts start in two staggered columns, as in Formula 1, and every track has the starting slots painted on the asphalt. `Lap.start` in `art/lap.py` paints them in the places that `startPosition` in `src/race/grid.js` gives.
+
+## Files
+
+| Path | Contents |
+|---|---|
+| `src/race/` | Start, steering, collisions, rivals, and camera |
+| `src/race/camera-follow.js` | How the view behind a kart follows it: only where the kart points, never the road, and slowly when it zigzags |
+| `src/race/camera.js` | What each player sees. Past the finish line the kart drives on by itself, the camera circles it inside the track limits, large loose letters show the place, and the touch controls leave once everyone on the device has arrived |
+| `src/race/drift.js` | When the tires slip, with smoke and a squeal: a hard turn held for a moment, above 70% of the top speed and on the asphalt. It never changes how the kart drives, and each device works it out for every kart |
+| `src/race/burnout.js` | Holding the accelerator before the green light spins the back wheels in place, with smoke, a squeal and vibration. It never moves the kart or changes the launch boost. Only people do it, and online everyone sees it |
+| `src/race/grid.js` | Kart counts, start positions and the draw of the rivals |
+| `src/race/snapshot.js` | Capturing and restoring race state |
+| `src/kart/` | `kart.js` puts a kart together from the parts of its model, so that they can move. The flag and the headlights are beside it |
+| `src/rumble.js` | Vibration, with every strength in one table: what happens to the kart (hits, bumps, the wall, powers, and strikes) and, softer, what lasts (curb, skid, grass, air, turbo, and the comet heartbeat). The curb is stronger than the grass. The controller in use vibrates, or the device itself when there is none. Safari never vibrates the device, and a shared screen does not vibrate because both players would feel it |
+| `src/powers/` | Power rules, draws, and track items |
+| `src/powers/effects/` | Meshes, sparks, sounds, icons, and power warnings |
+
+## Kart roles
+
+Each kart has an `id` from 0 to one less than the grid size and three roles. Choose the field based on the decision the code makes.
+
+- `human` marks a player-controlled kart for rules such as when to end a race. See `race.humans`.
+- `local` marks a kart played on this device for the camera, HUD, and sound. See `race.locals`.
+- `driver` identifies who is driving now. The values are `'local'`, `'bot'`, and `'remote'` for another device.
+
+## Powers
+
+`race.powers` holds the items and decides what happens. `race.effects` builds the scene from that state. **Every power has a sound that nearby players hear, whoever uses it.** Players hear in full what happens to them and what they throw, and `hear` in `effects.js` plays the rest by distance. Powers that last keep sounding through `updateNearbySounds` in `main.js`. Everything a rival does is heard by distance too: its engine, tires, skids, launch boost, bonus boxes, and hits against other rivals. The rules call `ctx.notify` for one-off events. At each step, the effects update meshes and trails from the state. Events carry only numbers, strings, and booleans. Karts use their `id`, items use an `n` unique within the race, and positions use `s`, `d`, and `h`.
+
+On a guest, `race.powers` follows the latest host sample until reset. It predicts projectile and barrier motion with the same functions as the host. Items keep their identity by `n`, and a burst prevents a delayed sample from reviving an item. Box positions are fixed, so only their hidden deadlines travel. Every power has weights for six reference places. The draw interpolates those weights across the grid. The guest derives powers time from the host clock, the step's remaining lag and the sample's clock offset. Timers use deadlines in powers time, including the end of a jump. The local driver applies the movement penalty once per hit. Tumble height and spin follow the jump on every device.
+
+| Event | When it fires |
+|---|---|
+| `picked` | A kart picks up a bonus box |
+| `launched`, `targeted` | A projectile launches, a barrier is dropped or thrown, or a missile acquires its target |
+| `bounced`, `burst` | A boomerang bounces, a projectile bursts, or an orbit spends an item |
+| `landed`, `recovered` | A barrier lands or its owner picks it back up |
+| `hit`, `blocked` | A web, fake box, rocket, or comet hits a kart, or a shield blocks a hit |
+| `activated`, `ended` | Turbo, shield, giant, comet, or rocket activates, a triple power deploys its orbit, or a flight or squash ends |
+| `struck` | Any power hurts a kart, whoever used it. The two heroes shout |
+| `lost` | A hit takes away the stored power before the HUD clears its icon |
+
+A comet raises top speed by 30% and a giant by 15%. With turbo, speed is capped at the rocket's top speed. A comet holds its position and knocks down other karts, including giants. A shield absorbs the hit, and rockets and comets are immune.
+
+Deploying triple boomerangs or missiles frees the slot for another draw. Each press launches one orbiting item, even during a draw. The held power waits until the press after the orbit ends. The screen shows only the held power, because the orbit is already visible around the kart. The touch button shows one orbiting item while there is no other power. The orbit spends items on kart contacts and to intercept enemy projectiles and barriers. Contacts between karts are decided together. Finishing, tumbling, or being squashed ends the orbit. Its angle follows the powers clock from `orbitStartedAt`. A hit that takes the held power also removes the orbit with one `lost` event.
+
+Boomerangs and barriers thrown forward fly straight in the world, whatever the road does. A barrier that meets the wall falls there. A boomerang bounces off the wall's real direction, and a hit of less than 10 degrees does not count as a bounce.
+
+When a rule uses a new kart or item field, include it in the snapshot schema and the byte format. The snapshot exports `RACE_FIELDS` and `KART_FIELDS`.

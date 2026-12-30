@@ -1,0 +1,68 @@
+---
+name: heroes-and-models
+description: >
+  How the game looks and how its models are made: visual identity of heroes and karts, materials and light, Blender scripts in `art/`, packing, and the steps to add a hero. Use when creating or changing a hero, a kart, an item, a podium, anything in `art/`, `src/models/`, `src/draw/` or `src/heroes.js`.
+---
+
+# Heroes and models
+
+Paths are relative to `packages/game`.
+
+| Path | Contents |
+|---|---|
+| `src/heroes.js` | Heroes and bots, including stable English IDs, ratings, and colors |
+| `src/models/` | The finished models, pictures and places of the scenery, written by `art/pack.mjs`. Never edit them by hand |
+| `src/draw/` | The engine, the views and what things are made of: `screen.js`, `models.js`, `materials.js`, and `rehearsal.js`, which draws everything once behind the loading screen (see the `heroes-and-models` skill) |
+
+## Visual identity
+
+**Each hero may come from a different universe. What makes them one cast is how they are made.** The Adventurer is all blocks, the Dinoboy wears a costume, and Arthur and Chester have detailed faces. These differences are wanted, so never flatten them to make everyone alike.
+
+What every hero and kart shares:
+
+- **Toy proportions.** The head is about half of a standing hero's height, and the hero sits high enough for the face to show over the wheel.
+- **Chunky parts.** Shapes are thick, with rounded edges (soft-edged cubes for the Adventurer). Nothing is paper-thin, and every part touches what holds it up.
+- **Clean, vivid colors.** Three or four main colors per hero. Skin and clothes stay plain, and patterns go on the kart. The hero stands out from the kart behind them.
+- **The same finish.** Same materials, same light and a similar amount of detail. A detail too small to see from the race camera is left out.
+- **Living eyes.** Eyes have a highlight, and the expression reads from a distance.
+
+What makes each one unique:
+
+- **The theme covers the whole kart**: bumper, hood, sides, wheels, exhausts and back. The base may change shape too, like the sleigh.
+- **The back matters most**, because it is what players see during a race. Each hero must be recognizable from behind.
+- **The flag color belongs to one hero.** It also marks the hero's items and lights, so compare a new color with all the others.
+- Two heroes of the same kind, such as the reptiles, need different silhouettes and different kart details.
+
+Limits:
+
+- **Every kart collides the same way.** `collisions.js` uses one size for all, so a kart stays close to the shared outline (3.3 m wide) and its wheels keep the shared radius and width. Only light parts such as wings, tails and flags reach beyond it.
+- **The flag pole bends like a fishing rod**: firm at the foot, soft at the tip. It leans back and stands behind the spoiler (`SOCKET` in `src/kart/flag.js`), so keep that spot free on every kart.
+- A kart has about 50,000 triangles and one material, and only what moves is a separate piece. See [the decisions about performance](../../../docs/decisions/performance.md).
+- Tracks follow the same rules: chunky shapes, vivid colors, a road whose color contrasts with the karts, a continuous barrier, and landmarks spread along the lap so that no stretch looks empty.
+
+To check a change, compare all the heroes side by side from the front, the side and the race camera, and look at them on more than one track.
+
+## The look
+
+**Everything is a handmade toy under one warm light.** It is never realistic, and never more realistic in one place than in another.
+
+- **Similar finishes in every model**: glossy plastic for karts, soft vinyl for heroes, and rubber, metal, cloth and others. `finish` in `art/toolbox.py` makes them. Compare a new one with the heroes that already exist.
+- **The light comes from the sun of the track, or from its moon at night.** Shadows fall away from what the player sees in the sky. The light may come from higher up in the same direction, because a sun near the horizon would throw shadows across the whole road. `src/world/suns.json` holds both, and the Blender scripts and the game read it.
+- **Karts reflect the sky of their track.**
+- What the game draws by itself, such as sparks, power effects and lights, takes its material from `src/draw/materials.js`.
+
+## Models
+
+`art/` has one script for each hero and, for each track, one for its scenery, one for its lap and one for its sky. The first lines of each script say how to run it. The scripts write to a folder outside the repository, which also keeps the `.blend` files.
+
+- **A hero**: `art/<hero>.py` makes the detailed model, `art/lighten.py` makes the light copy that the game draws, and `art/pack.mjs` writes it to `src/models/`.
+- **A track**: `art/layout.mjs` writes the road that the game works out, and the lap script builds the ground on it, with the light already worked out and the places of the scenery. `art/lighten_scenery.py` makes a near and a far version of the scenery.
+- **The podiums** come from `art/podium.py`, and the items of the powers and the trophy from `art/items.py`.
+- Changing a layout, a grass width or a sun in the game means running the scripts of that track again.
+- Run one Blender at a time, because it takes the whole computer.
+- `pack.mjs` needs `ktx`, from KTX-Software, and `cwebp`.
+- Look at every new model up close and from the race camera, inside the game, before calling it done.
+
+## Adding a hero
+
+Give the hero a stable English camelCase `id` in `src/heroes.js`. Add its name under that ID in the `heroes` section of each dictionary in `src/i18n/`, even when the name is the same in all three languages. Model it as in the `heroes-and-models` skill and give it a line in `art/pack.mjs`. Its voice goes in `src/sound/voices/`, and a hero without one stays quiet. Keep the same roster order for online play.
