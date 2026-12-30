@@ -28,10 +28,25 @@ A restarted server loads the rooms with every device away and gives them the usu
 ## Protocol (`WS /rooms`, JSON, max 64 KiB)
 
 - **Client -> server**: `rooms.watch` (from a connection that only follows the list), `room.create` (required `karts` of 6 or 10 and `isPublic`), `room.join`, `room.rejoin`, `room.leave`, `page.closing`, `signal.send` (`offer`, `answer`, `candidate`), `peers.report`, `race.sync` (boolean `synced`, per page), `host.missing`, `host.handover`, `turn.request`.
-- **Server -> client**: `rooms.list` (code, karts and players of each public room with someone connected, sent again up to twice per second when it changes), `room.joined` (with STUN-only `iceServers`), `room.state` (includes the fixed `karts` and `isPublic` and is broadcast on every membership or host change), `signal.received`, `turn.credentials`, `error` (`room-full`, `room-not-found`, `version-mismatch`, `rejoin-refused`, `too-many-attempts`, `server-full`, `turn-unavailable`, `peer-unavailable`).
-- **Rules**: up to 100 rooms, seats capped at the room’s kart count (1 or 2 seats per device), up to 9 peers per report, 6-letter consonant codes (`BCDFGHJKLMNPQRSTVWXZ`), `version` equal to or above the published game's to create a room (any version while the site has not answered) and to the room's to enter, 2-minute seat hold on drop (30 seconds when the page closes), constant-time token verification, monotonic host `epoch`, and 1008 closure on 10 s idle before join, invalid payloads, pre-join room messages, or double joins.
+- **Server -> client**: `rooms.list` (code, karts and players of each public room with someone connected, sent again up to twice per second when it changes), `room.joined` (with STUN-only `iceServers`), `room.state` (includes the fixed `karts` and `isPublic` and is broadcast on every membership or host change), `signal.received`, `turn.credentials`, `error` (`room-full`, `room-not-found`, `version-mismatch`, `rejoin-refused`, `too-many-attempts`, `too-many-rooms`, `server-full`, `turn-unavailable`, `peer-unavailable`).
+- **Rules**: up to 100 rooms, seats capped at the room’s kart count (1 or 2 seats per device), up to 9 peers per report, 6-letter consonant codes (`BCDFGHJKLMNPQRSTVWXZ`), `version` equal to the published game's to create a room and never above it to enter one, where it must also reach the room's (any version while the site has not answered), 2-minute seat hold on drop (30 seconds when the page closes), constant-time token verification, monotonic host `epoch`, and 1008 closure on 10 s idle before join, invalid payloads, pre-join room messages, or double joins.
 
 The limit of rooms comes from the TURN relay, which was tested with 200 people going through it at once. If they are about 20% of the players, it serves 1,000, or 100 full rooms of 10.
+
+## Limits against abuse
+
+The numbers are constants in `ws-room-transport.adapter.ts` and `room-registry.service.ts`, each with its reason. All of them are per address, because the server knows nobody.
+
+- **An address has at most 5 open rooms.** The sixth is refused with `too-many-rooms` and nobody is disconnected or blocked. Entering rooms keeps working.
+- **Who floods is disconnected, and the address cannot connect again for 10 minutes** (429). Flooding is passing the rate of messages or of bytes of one connection. The other connections that the address already has stay.
+- **Who does not read is disconnected but not blocked.** What piles up comes from other devices, who could otherwise get a slow one blocked on purpose.
+- **A version above the published one makes the server read the site again**, at most once every 5 s, since the player may have a version published seconds ago. Still above, it is refused, so nobody can raise the version of a room to one that does not exist.
+
+What these limits do not cover, accepted while the game is small:
+
+- An address may be many people: a house, a party, or customers of a mobile carrier. The block and the 5 rooms hold for all of them together.
+- Addresses are never saved, only written in the log when one is limited. After a restart nobody is blocked, and rooms opened before it count for nobody.
+- An attack from many addresses at once can still take the 100 rooms or the network. That needs a protection service in front of the server.
 
 ## Handshakes for the dashboard
 
@@ -49,7 +64,7 @@ A private dashboard, in the repository `webrtc-dashboard`, counts the WebRTC con
 | `TURN_URLS` | *(empty)* | Comma-separated TURN relay URLs |
 | `TURN_SECRET` | *(empty)* | Shared coturn `use-auth-secret` key for HMAC-SHA1 credentials |
 | `TURN_TTL_SECONDS` | `7200` | Lifetime of issued TURN credentials in seconds |
-| `GAME_VERSION_URL` | `https://karthurgame.com/version.json` (nothing outside `NODE_ENV=production`) | File with the version of the published game, read once a minute |
+| `GAME_VERSION_URL` | `https://karthurgame.com/version.json` (nothing outside `NODE_ENV=production`) | File with the version of the published game, read once a minute and when a device claims a version above it |
 | `DASHBOARD_ENABLED` | *(empty)* | `true` sends the handshakes to the dashboard. Any other value sends nothing |
 | `DASHBOARD_URL` | *(empty)* | Address of the dashboard's event port, such as `http://webrtc-dashboard:3301` |
 

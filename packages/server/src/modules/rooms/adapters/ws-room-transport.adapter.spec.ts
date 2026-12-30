@@ -103,6 +103,7 @@ describe('WsRoomTransportAdapter', () => {
     const socket = open('/rooms', 'https://douglasjunior.work');
     await outcome(socket);
     const roomSocket = accepted[0]!;
+    expect(roomSocket.isOpen).toBe(true);
     const received: unknown[] = [];
     const unsubMsg = roomSocket.onMessage(data => received.push(data));
     const unsubUnusedClose = roomSocket.onClose(() => undefined);
@@ -118,12 +119,19 @@ describe('WsRoomTransportAdapter', () => {
     await rs.waitFor(() => expect(received).toEqual([{ type: 'room.leave' }, 'not json']));
     unsubMsg();
     roomSocket.close(1000, 'bye');
+    expect(roomSocket.isOpen).toBe(false);
     await closed;
     roomSocket.send({ type: 'error', code: 'room-full' });
   });
 
-  it('should allow a burst of 100 messages and close with 1008 once 256 are exceeded, ignoring queued messages', async () => {
-    const burstSocket = open('/rooms', 'https://douglasjunior.work');
+  it('should allow a burst of 100 messages, close with 1008 once 512 are exceeded, block the address for 10 minutes, and keep other sockets open', async () => {
+    rs.useFakeTimers({ toFake: ['Date'] });
+    rs.setSystemTime(1_000_000);
+    rs.stubEnv('TRUSTED_PROXY_HOPS', '1');
+    await adapter.onModuleDestroy();
+    start();
+
+    const burstSocket = open('/rooms', 'https://douglasjunior.work', '198.51.100.1');
     await outcome(burstSocket);
     const burstReceived: unknown[] = [];
     accepted[0]!.onMessage(data => burstReceived.push(data));
@@ -133,19 +141,126 @@ describe('WsRoomTransportAdapter', () => {
     }
     await rs.waitFor(() => expect(burstReceived).toHaveLength(100));
 
-    const limitedSocket = open('/rooms', 'https://douglasjunior.work');
+    const limitedSocket = open('/rooms', 'https://douglasjunior.work', '198.51.100.1');
     await outcome(limitedSocket);
     const limitedReceived: unknown[] = [];
     accepted[1]!.onMessage(data => limitedReceived.push(data));
     const closeCode = new Promise<number>(done => limitedSocket.once('close', code => done(code)));
 
-    for (let i = 0; i < 270; i += 1) {
+    for (let i = 0; i < 530; i += 1) {
       limitedSocket.send('{"type":"turn.request"}');
     }
 
     expect(await closeCode).toBe(1008);
-    expect(limitedReceived).toHaveLength(256);
+    expect(limitedReceived).toHaveLength(512);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('room_rate_limited'));
+
+    // New connections from the abusive address get 429 during the block, while existing sockets and other addresses work.
+    expect(await outcome(open('/rooms', 'https://douglasjunior.work', '198.51.100.1'))).toBe('http-429');
+    expect(await outcome(open('/rooms', 'https://douglasjunior.work', '198.51.100.2'))).toBe('open');
+    burstSocket.send('{"type":"turn.request"}');
+    await rs.waitFor(() => expect(burstReceived).toHaveLength(101));
+
+    // The address stays blocked until the 10 minutes are over.
+    rs.setSystemTime(1_599_999);
+    expect(await outcome(open('/rooms', 'https://douglasjunior.work', '198.51.100.1'))).toBe('http-429');
+    rs.setSystemTime(1_600_000);
+    expect(await outcome(open('/rooms', 'https://douglasjunior.work', '198.51.100.1'))).toBe('open');
+  });
+
+  it('should enforce the per-connection byte rate (1 MB burst then 64 KB/s) and block the address when exceeded', async () => {
+    rs.useFakeTimers({ toFake: ['Date'] });
+    rs.setSystemTime(2_000_000);
+    await adapter.onModuleDestroy();
+    start();
+
+    const steady = open('/rooms', 'https://douglasjunior.work');
+    await outcome(steady);
+    const steadyReceived: unknown[] = [];
+    accepted[0]!.onMessage(data => steadyReceived.push(data));
+    const chunk60Kb = JSON.stringify({ type: 'turn.request', pad: 'a'.repeat(60 * 1024) });
+
+    // 16 frames (~960 KB) fit within the 1 MB burst; after 1 s (+64 KB), another 60 KB frame also fits.
+    for (let i = 0; i < 16; i += 1) {
+      steady.send(chunk60Kb);
+    }
+    await rs.waitFor(() => expect(steadyReceived).toHaveLength(16));
+    rs.setSystemTime(2_001_000);
+    steady.send(chunk60Kb);
+    await rs.waitFor(() => expect(steadyReceived).toHaveLength(17));
+
+    // Exceeding the 1 MB burst closes with 1008 and blocks the address while existing sockets stay open.
+    const flooder = open('/rooms', 'https://douglasjunior.work');
+    await outcome(flooder);
+    const flooderReceived: unknown[] = [];
+    accepted[1]!.onMessage(data => flooderReceived.push(data));
+    const closeCode = new Promise<number>(done => flooder.once('close', code => done(code)));
+
+    for (let i = 0; i < 18; i += 1) {
+      flooder.send(chunk60Kb);
+    }
+
+    expect(await closeCode).toBe(1008);
+    expect(flooderReceived).toHaveLength(17);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('reason=bytes'));
+    expect(await outcome(open('/rooms', 'https://douglasjunior.work'))).toBe('http-429');
+
+    steady.send('{"type":"turn.request"}');
+    await rs.waitFor(() => expect(steadyReceived).toHaveLength(18));
+  });
+
+  it('should terminate a slow consumer whose bufferedAmount exceeds 1 MB without blocking its address', async () => {
+    const healthy = open('/rooms', 'https://douglasjunior.work');
+    const slow = open('/rooms', 'https://douglasjunior.work');
+    await Promise.all([outcome(healthy), outcome(slow)]);
+    const healthyReceived: unknown[] = [];
+    accepted[0]!.onMessage(data => healthyReceived.push(data));
+    const slowClosed = new Promise<void>(done => accepted[1]!.onClose(done));
+
+    const { server } = adapter as unknown as { server: { clients: Set<WebSocket> } };
+    const slowServerSocket = [...server.clients][1]!;
+    rs.spyOn(slowServerSocket, 'bufferedAmount', 'get').mockReturnValue(1024 * 1024);
+    const terminateSpy = rs.spyOn(slowServerSocket, 'terminate');
+    const closeSpy = rs.spyOn(slowServerSocket, 'close');
+
+    accepted[1]!.send({ type: 'error', code: 'room-full' });
+    accepted[1]!.send({ type: 'error', code: 'room-full' });
+
+    await slowClosed;
+    expect(terminateSpy).toHaveBeenCalledTimes(1);
+    expect(closeSpy).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('room_slow_consumer'));
+    expect(await outcome(open('/rooms', 'https://douglasjunior.work'))).toBe('open');
+
+    healthy.send('{"type":"turn.request"}');
+    await rs.waitFor(() => expect(healthyReceived).toHaveLength(1));
+  });
+
+  it('should sweep expired address blocks and bound the block map size', async () => {
+    rs.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    rs.setSystemTime(3_000_000);
+    await adapter.onModuleDestroy();
+    start();
+
+    const internal = adapter as unknown as {
+      blockedUntil: Map<string, number>;
+      blockAddress: (address: string) => void;
+    };
+
+    internal.blockAddress('198.51.100.1');
+    rs.advanceTimersByTime(25_000);
+    expect(internal.blockedUntil.has('198.51.100.1')).toBe(true);
+
+    rs.advanceTimersByTime(10 * 60_000);
+    expect(internal.blockedUntil.has('198.51.100.1')).toBe(false);
+
+    // Filling past the cap evicts the oldest entries so memory never grows without limit.
+    for (let i = 0; i < 10_005; i += 1) {
+      internal.blockAddress(`10.0.${Math.floor(i / 256)}.${i % 256}`);
+    }
+    expect(internal.blockedUntil.size).toBe(10_000);
+    expect(internal.blockedUntil.has('10.0.0.0')).toBe(false);
+    expect(internal.blockedUntil.has('10.0.0.5')).toBe(true);
   });
 
   it('should keep sockets that answer pings, terminate silent ones, and sweep idle addresses', async () => {

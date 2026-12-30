@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 
 import { type ClientMessage } from '../models/room-message.model.js';
+import { IPublishedGamePort } from '../ports/published-game.port.js';
 import type { IRoomSocket } from '../ports/room-transport.port.js';
 import { IceServersService } from '../services/ice-servers.service.js';
 import { RoomRegistryService } from '../services/room-registry.service.js';
@@ -13,11 +14,23 @@ export class JoinRoomUseCase {
   constructor(
     private readonly registry: RoomRegistryService,
     private readonly iceServers: IceServersService,
+    @Inject(IPublishedGamePort) private readonly publishedGame: IPublishedGamePort,
   ) {}
 
-  execute(socket: IRoomSocket, message: JoinRoomMessage): boolean {
+  async execute(socket: IRoomSocket, message: JoinRoomMessage): Promise<boolean> {
     if (this.registry.isJoinRateLimited(socket.address)) {
       socket.send({ type: 'error', code: 'too-many-attempts' });
+      return false;
+    }
+    let published = this.publishedGame.version();
+    if (published !== null && message.version > published) {
+      published = await this.publishedGame.refresh();
+      if (!socket.isOpen) {
+        return false;
+      }
+    }
+    if (published !== null && message.version > published) {
+      socket.send({ type: 'error', code: 'version-mismatch' });
       return false;
     }
     const room = this.registry.room(message.code);

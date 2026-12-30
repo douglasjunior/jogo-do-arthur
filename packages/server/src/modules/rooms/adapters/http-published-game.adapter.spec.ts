@@ -10,7 +10,8 @@ describe('HttpPublishedGameAdapter', () => {
   let adapter: HttpPublishedGameAdapter | undefined;
 
   beforeEach(() => {
-    rs.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    rs.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    rs.setSystemTime(1_000_000);
     asked = [];
     answer = async () => Response.json({ version: 53 });
     rs.stubGlobal('fetch', async (url: string) => {
@@ -41,7 +42,8 @@ describe('HttpPublishedGameAdapter', () => {
     const game = await start('http://site.test/version.json');
 
     expect(game.version()).toBe(53);
-    expect(asked).toEqual(['http://site.test/version.json']);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toBe('http://site.test/version.json');
   });
 
   it('should follow a new publish within a minute', async () => {
@@ -51,18 +53,54 @@ describe('HttpPublishedGameAdapter', () => {
     await rs.advanceTimersByTimeAsync(60_000);
 
     expect(game.version()).toBe(54);
+    expect(asked).toHaveLength(2);
+  });
+
+  it('should share one in-flight refresh across callers and throttle refreshes to at most once every 5 seconds', async () => {
+    const game = await start('http://site.test/version.json');
+    expect(asked).toHaveLength(1);
+
+    // Within 5 s of the initial read, refresh returns the cached version without hitting the site.
+    answer = async () => Response.json({ version: 54 });
+    expect(await game.refresh()).toBe(53);
+    expect(asked).toHaveLength(1);
+
+    // After 5 s, concurrent callers share one in-flight request.
+    rs.setSystemTime(1_005_000);
+    let resolveFetch!: (response: Response) => void;
+    answer = () => new Promise<Response>((resolve) => {
+      resolveFetch = resolve;
+    });
+    const first = game.refresh();
+    const second = game.refresh();
+    expect(asked).toHaveLength(2);
+    resolveFetch(Response.json({ version: 54 }));
+    expect(await Promise.all([first, second])).toEqual([54, 54]);
+    expect(game.version()).toBe(54);
+
+    // Immediately after, another refresh is throttled until 5 s have passed.
+    answer = async () => Response.json({ version: 55 });
+    rs.setSystemTime(1_009_999);
+    expect(await game.refresh()).toBe(54);
+    expect(asked).toHaveLength(2);
+
+    rs.setSystemTime(1_010_000);
+    expect(await game.refresh()).toBe(55);
+    expect(asked).toHaveLength(3);
   });
 
   it('should ask the published site in production', async () => {
     await start('', 'production');
 
-    expect(asked).toEqual(['https://karthurgame.com/version.json']);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toBe('https://karthurgame.com/version.json');
   });
 
   it('should ask nothing outside production without an address', async () => {
     const game = await start('');
     await rs.advanceTimersByTimeAsync(60_000);
 
+    expect(await game.refresh()).toBeNull();
     expect(asked).toEqual([]);
     expect(game.version()).toBeNull();
   });

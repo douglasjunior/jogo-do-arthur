@@ -11,10 +11,25 @@ import type { IRoomSocket, IRoomTransportPort } from '../ports/room-transport.po
 
 /** Pings keep idle sockets alive through proxies, which drop a quiet connection after about a minute. */
 const HEARTBEAT_INTERVAL_MS = 25_000;
+/** Caps total live sockets well above 100 full rooms of 10 plus room-list watchers. */
 const MAX_SOCKETS = 2_000;
+/** Caps concurrent sockets from one address while leaving room for a family or party on shared Wi-Fi. */
 const MAX_SOCKETS_PER_ADDRESS = 20;
+/** Allows a burst of connections from a shared address and steady reconnects while blocking upgrade floods. */
 const UPGRADE_RATE: Rate = { capacity: 30, perSecond: 0.5 };
-const MESSAGE_RATE: Rate = { capacity: 256, perSecond: 32 };
+/**
+ * A device entering a room of 10 sends 9 offers and up to 24 candidates to each peer, about 225 messages. Twice that
+ * leaves room for connecting to everybody again right away, because exceeding it blocks a whole house.
+ */
+const MESSAGE_RATE: Rate = { capacity: 512, perSecond: 32 };
+/** 1 MB burst then 64 KB/s covers 9 offers (~6 KB each) plus candidates and reconnects while stopping byte floods. */
+const BYTE_RATE: Rate = { capacity: 1024 * 1024, perSecond: 64 * 1024 };
+/** Caps outbound bytes buffered per socket so a peer that stops reading cannot grow server memory without bound. */
+const MAX_BUFFERED_BYTES = 1024 * 1024;
+/** Refuses new connections from a flooding address while keeping the other sockets that a shared address already has. */
+const ABUSE_BLOCK_MS = 10 * 60_000;
+/** Bounds the abuse block map so rotating source addresses cannot grow memory without limit. */
+const MAX_BLOCKED_ADDRESSES = 10_000;
 const POLICY_VIOLATION = 1008;
 const DEFAULT_ALLOWED_ORIGINS = 'https://douglasjunior.work';
 
@@ -28,12 +43,12 @@ class TokenBucket {
     this.tokens = rate.capacity;
   }
 
-  take(): boolean {
+  take(cost = 1): boolean {
     this.refill();
-    if (this.tokens < 1) {
+    if (this.tokens < cost) {
       return false;
     }
-    this.tokens -= 1;
+    this.tokens -= cost;
     return true;
   }
 
@@ -60,17 +75,28 @@ class WsRoomSocket implements IRoomSocket {
   constructor(
     private readonly socket: WebSocket,
     readonly address: string,
-    rate: Rate,
-    logger: Logger,
+    messageRate: Rate,
+    byteRate: Rate,
+    private readonly logger: Logger,
     private readonly isShuttingDown: () => boolean,
+    private readonly onAbuse: (address: string) => void,
   ) {
-    const bucket = new TokenBucket(rate);
+    const messageBucket = new TokenBucket(messageRate);
+    const byteBucket = new TokenBucket(byteRate);
     socket.on('message', (raw: RawData) => {
       if (this.closing || this.isShuttingDown()) {
         return;
       }
-      if (!bucket.take()) {
-        logger.warn(`room_rate_limited: socket=${this.id}`);
+      if (!messageBucket.take()) {
+        this.logger.warn(`room_rate_limited: socket=${this.id} reason=messages`);
+        this.onAbuse(this.address);
+        this.close(POLICY_VIOLATION, 'rate limited');
+        return;
+      }
+      // ws uses the default nodebuffer binaryType, so every message arrives as a Buffer.
+      if (!byteBucket.take((raw as Buffer).byteLength)) {
+        this.logger.warn(`room_rate_limited: socket=${this.id} reason=bytes`);
+        this.onAbuse(this.address);
         this.close(POLICY_VIOLATION, 'rate limited');
         return;
       }
@@ -85,10 +111,22 @@ class WsRoomSocket implements IRoomSocket {
     });
   }
 
+  get isOpen(): boolean {
+    return !this.closing && !this.isShuttingDown() && this.socket.readyState === WebSocket.OPEN;
+  }
+
   send(message: ServerMessage): void {
-    if (this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify(message));
+    if (this.closing || this.socket.readyState !== WebSocket.OPEN) {
+      return;
     }
+    const payload = JSON.stringify(message);
+    if (this.socket.bufferedAmount + Buffer.byteLength(payload) > MAX_BUFFERED_BYTES) {
+      // Without a block: the bytes come from the other peers, who could get a slow but honest device blocked.
+      this.logger.warn(`room_slow_consumer: socket=${this.id}`);
+      this.terminate();
+      return;
+    }
+    this.socket.send(payload);
   }
 
   onMessage(listener: (data: unknown) => void): () => void {
@@ -104,6 +142,12 @@ class WsRoomSocket implements IRoomSocket {
   close(code?: number, reason?: string): void {
     this.closing = true;
     this.socket.close(code, reason);
+  }
+
+  /** Uses terminate rather than close because a peer that stopped reading will never complete a close handshake. */
+  private terminate(): void {
+    this.closing = true;
+    this.socket.terminate();
   }
 
   private parseJson(text: string): unknown {
@@ -125,6 +169,7 @@ export class WsRoomTransportAdapter implements IRoomTransportPort, OnModuleInit,
   private readonly connectionListeners = new Set<(socket: IRoomSocket) => void>();
   private readonly alive = new WeakSet<WebSocket>();
   private readonly addresses = new Map<string, AddressUsage>();
+  private readonly blockedUntil = new Map<string, number>();
   private heartbeat?: ReturnType<typeof setInterval>;
   private shuttingDown = false;
   private readonly onUpgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -168,6 +213,7 @@ export class WsRoomTransportAdapter implements IRoomTransportPort, OnModuleInit,
         this.addresses.delete(address);
       }
     }
+    this.pruneExpiredBlocks(Date.now());
   }
 
   private handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void {
@@ -185,16 +231,20 @@ export class WsRoomTransportAdapter implements IRoomTransportPort, OnModuleInit,
       return;
     }
     const address = this.clientAddress(request);
-    const usage = this.addresses.get(address) ?? {
-      sockets: 0,
-      upgrades: new TokenBucket(UPGRADE_RATE),
-    };
-    this.addresses.set(address, usage);
+    if (this.isAddressBlocked(address)) {
+      this.refuse(socket, '429 Too Many Requests');
+      return;
+    }
     if (this.server.clients.size >= MAX_SOCKETS) {
       this.logger.warn('room_capacity_reached');
       this.refuse(socket, '503 Service Unavailable');
       return;
     }
+    const usage = this.addresses.get(address) ?? {
+      sockets: 0,
+      upgrades: new TokenBucket(UPGRADE_RATE),
+    };
+    this.addresses.set(address, usage);
     if (usage.sockets >= MAX_SOCKETS_PER_ADDRESS || !usage.upgrades.take()) {
       this.logger.warn(`room_address_limited: address=${address}`);
       this.refuse(socket, '429 Too Many Requests');
@@ -219,9 +269,53 @@ export class WsRoomTransportAdapter implements IRoomTransportPort, OnModuleInit,
       });
       this.alive.add(webSocket);
       webSocket.on('pong', () => this.alive.add(webSocket));
-      const roomSocket = new WsRoomSocket(webSocket, address, MESSAGE_RATE, this.logger, () => this.shuttingDown);
+      const roomSocket = new WsRoomSocket(
+        webSocket,
+        address,
+        MESSAGE_RATE,
+        BYTE_RATE,
+        this.logger,
+        () => this.shuttingDown,
+        offender => this.blockAddress(offender),
+      );
       this.connectionListeners.forEach(listener => listener(roomSocket));
     });
+  }
+
+  private blockAddress(address: string): void {
+    const now = Date.now();
+    this.logger.warn(`room_address_blocked: address=${address}`);
+    // Re-inserting keeps Map iteration order aligned with expiration time so pruning and eviction stay O(1) amortized.
+    this.blockedUntil.delete(address);
+    this.blockedUntil.set(address, now + ABUSE_BLOCK_MS);
+    if (this.blockedUntil.size > MAX_BLOCKED_ADDRESSES) {
+      this.pruneExpiredBlocks(now);
+      while (this.blockedUntil.size > MAX_BLOCKED_ADDRESSES) {
+        const oldest = this.blockedUntil.keys().next().value!;
+        this.blockedUntil.delete(oldest);
+      }
+    }
+  }
+
+  private isAddressBlocked(address: string): boolean {
+    const expiresAt = this.blockedUntil.get(address);
+    if (expiresAt === undefined) {
+      return false;
+    }
+    if (expiresAt <= Date.now()) {
+      this.blockedUntil.delete(address);
+      return false;
+    }
+    return true;
+  }
+
+  private pruneExpiredBlocks(now: number): void {
+    for (const [address, expiresAt] of this.blockedUntil) {
+      if (expiresAt > now) {
+        break;
+      }
+      this.blockedUntil.delete(address);
+    }
   }
 
   private refuse(socket: Duplex, status: string): void {

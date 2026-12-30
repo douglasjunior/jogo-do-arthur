@@ -13,9 +13,15 @@ const CODE_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ';
 const CODE_LENGTH = 6;
 /** 100 full rooms of 10 are 1,000 players. About 20% of them need the TURN relay, which was tested with 200. */
 const MAX_ROOMS = 100;
+/** Caps open rooms per creator address so one address cannot fill the server while shared networks still have room for several games. */
+const MAX_ROOMS_PER_ADDRESS = 5;
+/** Sliding window shared by per-address room creation and failed-join limits. */
 const RATE_WINDOW_MS = 60_000;
+/** Limits rapid create/close churn from one address within a minute. */
 const MAX_CREATIONS_PER_WINDOW = 10;
+/** Slows room-code and rejoin-token guessing from one address. */
 const MAX_FAILED_JOINS_PER_WINDOW = 10;
+/** Lets a player whose network dropped return to their seat without losing the room. */
 const DISCONNECT_GRACE_MS = 2 * 60 * 1000;
 /** A closing page may only be reloading, which takes seconds. */
 const CLOSED_PAGE_GRACE_MS = 30 * 1000;
@@ -60,6 +66,7 @@ class SlidingWindow {
 export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RoomRegistryService.name);
   private readonly rooms = new Map<string, Room>();
+  private readonly creatorByRoom = new Map<string, string>();
   private readonly changeListeners = new Set<() => void>();
   private readonly membershipBySocket = new Map<IRoomSocket, SocketMembership>();
   private readonly creationsByAddress = new Map<string, SlidingWindow>();
@@ -115,6 +122,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
       }
     }
     this.rooms.clear();
+    this.creatorByRoom.clear();
     this.membershipBySocket.clear();
   }
 
@@ -140,6 +148,16 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
 
   isServerFull(): boolean {
     return this.rooms.size >= MAX_ROOMS;
+  }
+
+  hasMaxRooms(address: string): boolean {
+    let open = 0;
+    for (const creator of this.creatorByRoom.values()) {
+      if (creator === address) {
+        open += 1;
+      }
+    }
+    return open >= MAX_ROOMS_PER_ADDRESS;
   }
 
   takeRoomCreation(address: string): boolean {
@@ -203,6 +221,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
       hostMissingReports: new Map(),
     };
     this.rooms.set(code, room);
+    this.creatorByRoom.set(code, socket.address);
     this.attachSocket(socket, code, device.id);
     return { room, device, token };
   }
@@ -360,6 +379,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
 
   private forgetRoom(room: Room): void {
     this.rooms.delete(room.code);
+    this.creatorByRoom.delete(room.code);
     this.persist(() => this.store.remove(room.code));
     this.changeListeners.forEach(listener => listener());
   }

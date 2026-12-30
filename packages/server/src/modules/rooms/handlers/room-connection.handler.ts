@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 
-import { parseClientMessage } from '../models/room-message.model.js';
+import { type ClientMessage, parseClientMessage } from '../models/room-message.model.js';
 import { type IRoomSocket, IRoomTransportPort } from '../ports/room-transport.port.js';
 import { CreateRoomUseCase } from '../use-cases/create-room.use-case.js';
 import { DisconnectDeviceUseCase } from '../use-cases/disconnect-device.use-case.js';
@@ -19,6 +19,8 @@ import { WatchRoomsUseCase } from '../use-cases/watch-rooms.use-case.js';
 const FIRST_MESSAGE_TIMEOUT_MS = 10_000;
 const NORMAL_CLOSURE = 1000;
 const POLICY_VIOLATION = 1008;
+
+type EntryMessage = Extract<ClientMessage, { type: 'room.create' | 'room.join' | 'room.rejoin' }>;
 
 @Injectable()
 export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
@@ -56,7 +58,7 @@ export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
   }
 
   private handleConnection(socket: IRoomSocket): void {
-    let state: 'new' | 'watching' | 'joined' | 'closed' = 'new';
+    let state: 'new' | 'joining' | 'watching' | 'joined' | 'closed' = 'new';
     const timer = setTimeout(() => {
       this.pendingTimers.delete(timer);
       state = 'closed';
@@ -88,6 +90,7 @@ export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
       ) {
         if (state !== 'new') {
           state = 'closed';
+          clearTimer();
           this.reject(socket, 'already in use');
           return;
         }
@@ -97,15 +100,18 @@ export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
           this.watchRooms.execute(socket);
           return;
         }
-        const ok = message.type === 'room.create'
-          ? this.createRoom.execute(socket, message)
-          : message.type === 'room.join'
-            ? this.joinRoom.execute(socket, message)
-            : this.rejoinRoom.execute(socket, message);
-        if (ok) {
-          state = 'joined';
-          clearTimer();
-        }
+        state = 'joining';
+        void this.enterRoom(socket, message).then((ok) => {
+          if (state !== 'joining') {
+            return;
+          }
+          if (ok) {
+            state = 'joined';
+            clearTimer();
+          } else {
+            state = 'new';
+          }
+        });
         return;
       }
       if (state !== 'joined') {
@@ -151,6 +157,16 @@ export class RoomConnectionHandler implements OnModuleInit, OnModuleDestroy {
       state = 'closed';
       this.disconnectDevice.execute(socket);
     });
+  }
+
+  private enterRoom(socket: IRoomSocket, message: EntryMessage): Promise<boolean> {
+    if (message.type === 'room.create') {
+      return this.createRoom.execute(socket, message);
+    }
+    if (message.type === 'room.join') {
+      return this.joinRoom.execute(socket, message);
+    }
+    return this.rejoinRoom.execute(socket, message);
   }
 
   private reject(socket: IRoomSocket, reason: string): void {

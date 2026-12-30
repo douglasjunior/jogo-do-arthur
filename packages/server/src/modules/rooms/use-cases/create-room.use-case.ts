@@ -17,13 +17,24 @@ export class CreateRoomUseCase {
     @Inject(IPublishedGamePort) private readonly publishedGame: IPublishedGamePort,
   ) {}
 
-  execute(socket: IRoomSocket, message: CreateRoomMessage): boolean {
-    if (message.version < (this.publishedGame.version() ?? 0)) {
+  async execute(socket: IRoomSocket, message: CreateRoomMessage): Promise<boolean> {
+    let published = this.publishedGame.version();
+    if (published !== null && message.version > published) {
+      published = await this.publishedGame.refresh();
+      if (!socket.isOpen) {
+        return false;
+      }
+    }
+    if (published !== null && message.version !== published) {
       socket.send({ type: 'error', code: 'version-mismatch' });
       return false;
     }
     if (this.registry.isServerFull()) {
       socket.send({ type: 'error', code: 'server-full' });
+      return false;
+    }
+    if (this.registry.hasMaxRooms(socket.address)) {
+      socket.send({ type: 'error', code: 'too-many-rooms' });
       return false;
     }
     if (!this.registry.takeRoomCreation(socket.address)) {

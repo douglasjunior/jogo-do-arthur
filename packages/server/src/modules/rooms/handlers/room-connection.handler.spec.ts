@@ -35,16 +35,20 @@ import { RoomConnectionHandler } from './room-connection.handler.js';
 describe('RoomConnectionHandler', () => {
   let moduleRef: TestingModule;
   let transport: FakeRoomTransport;
+  let publishedGame: FakePublishedGame;
+
+  const settle = () => Promise.resolve();
 
   beforeEach(async () => {
     rs.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     transport = new FakeRoomTransport();
+    publishedGame = new FakePublishedGame();
     moduleRef = await createTestingModule({
       providers: [
         { provide: IRoomTransportPort, useValue: transport },
         { provide: IRoomStorePort, useValue: new FakeRoomStore() },
         { provide: IHandshakeReporterPort, useValue: new FakeHandshakeReporter() },
-        { provide: IPublishedGamePort, useValue: new FakePublishedGame() },
+        { provide: IPublishedGamePort, useValue: publishedGame },
         IceServersService,
         HostElectionService,
         RoomRegistryService,
@@ -88,7 +92,7 @@ describe('RoomConnectionHandler', () => {
     expect(socket.closed).toBeUndefined();
   });
 
-  it('should close with 1008 on invalid messages, room messages before join, or joining twice, and ignore further messages', () => {
+  it('should close with 1008 on invalid messages, room messages before join, or joining twice, and ignore further messages', async () => {
     const registry = moduleRef.get(RoomRegistryService);
 
     const s1 = transport.connect();
@@ -106,17 +110,20 @@ describe('RoomConnectionHandler', () => {
 
     const s3 = transport.connect();
     s3.receive({ type: 'room.create', karts: 6, isPublic: true, version: 1, seats: 1 });
+    await settle();
     s3.receive({ type: 'room.create', karts: 6, isPublic: true, version: 1, seats: 1 });
     expect(s3.closed).toEqual({ code: 1008, reason: 'already in use' });
   });
 
-  it('should dispatch every room message type and handle disconnect and rejoin', () => {
+  it('should dispatch every room message type and handle disconnect and rejoin', async () => {
     const s1 = transport.connect();
     s1.receive({ type: 'room.create', karts: 6, isPublic: true, version: 1, seats: 1 });
+    await settle();
     const joined1 = s1.sent[0] as Extract<ServerMessage, { type: 'room.joined' }>;
 
     const s2 = transport.connect();
     s2.receive({ type: 'room.join', version: 1, code: joined1.code, seats: 1 });
+    await settle();
     const joined2 = s2.sent[0] as Extract<ServerMessage, { type: 'room.joined' }>;
 
     s1.receive({ type: 'signal.send', to: joined2.deviceId, page: 1, signal: { kind: 'offer', sdp: 'v=0' } });
@@ -149,6 +156,7 @@ describe('RoomConnectionHandler', () => {
       token: joined2.token,
       reloaded: false,
     });
+    await settle();
     expect(s2Rejoin.sent[0]).toMatchObject({ type: 'room.joined', deviceId: joined2.deviceId });
 
     s2Rejoin.receive({ type: 'room.leave' });
@@ -161,12 +169,14 @@ describe('RoomConnectionHandler', () => {
     });
   });
 
-  it('should hold the seat of a page that closes so a reload can take it back', () => {
+  it('should hold the seat of a page that closes so a reload can take it back', async () => {
     const host = transport.connect();
     host.receive({ type: 'room.create', karts: 6, isPublic: true, version: 1, seats: 1 });
+    await settle();
     const { code } = host.sent[0] as Extract<ServerMessage, { type: 'room.joined' }>;
     const guest = transport.connect();
     guest.receive({ type: 'room.join', version: 1, code, seats: 1 });
+    await settle();
     const { deviceId, token } = guest.sent[0] as Extract<ServerMessage, { type: 'room.joined' }>;
 
     guest.receive({ type: 'page.closing' });
@@ -175,6 +185,7 @@ describe('RoomConnectionHandler', () => {
     expect(host.sent.at(-1)).toMatchObject({ devices: [{ online: true }, { id: deviceId, online: false }] });
 
     transport.connect().receive({ type: 'room.rejoin', version: 1, code, deviceId, token, reloaded: true });
+    await settle();
     expect(host.sent.at(-1)).toMatchObject({ devices: [{ page: 1 }, { id: deviceId, online: true, page: 2 }] });
   });
 
@@ -191,12 +202,70 @@ describe('RoomConnectionHandler', () => {
     expect(moduleRef.get(RoomRegistryService).roomCount()).toBe(0);
   });
 
-  it('should free the seat of a device that is closed for a message out of place', () => {
+  it('should handle close, pre-join messages, double joins, and failed retries while waiting for a version refresh', async () => {
+    const registry = moduleRef.get(RoomRegistryService);
+    publishedGame.current = 53;
+
+    // 1. Socket closes while refresh is in flight.
+    let resolveFirst!: (v: number) => void;
+    publishedGame.onRefresh = () => new Promise<number>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const closing = transport.connect();
+    closing.receive({ type: 'room.create', karts: 6, isPublic: true, version: 54, seats: 1 });
+    closing.emitClose();
+    resolveFirst(54);
+    await rs.waitFor(() => expect(publishedGame.current).toBe(54));
+    expect(registry.roomCount()).toBe(0);
+    expect(closing.sent).toEqual([]);
+
+    // 2. Socket sends a room message while refresh is in flight -> rejected with not in room.
+    publishedGame.current = 53;
+    let resolveSecond!: (v: number) => void;
+    publishedGame.onRefresh = () => new Promise<number>((resolve) => {
+      resolveSecond = resolve;
+    });
+    const earlyMsg = transport.connect();
+    earlyMsg.receive({ type: 'room.create', karts: 6, isPublic: true, version: 54, seats: 1 });
+    earlyMsg.receive({ type: 'room.leave' });
+    expect(earlyMsg.closed).toEqual({ code: 1008, reason: 'not in room' });
+    resolveSecond(54);
+    await rs.waitFor(() => expect(publishedGame.current).toBe(54));
+    expect(registry.roomCount()).toBe(0);
+
+    // 3. Socket sends a second join/create while refresh is in flight -> rejected with already in use.
+    publishedGame.current = 53;
+    let resolveThird!: (v: number) => void;
+    publishedGame.onRefresh = () => new Promise<number>((resolve) => {
+      resolveThird = resolve;
+    });
+    const doubleJoin = transport.connect();
+    doubleJoin.receive({ type: 'room.create', karts: 6, isPublic: true, version: 54, seats: 1 });
+    doubleJoin.receive({ type: 'room.create', karts: 6, isPublic: true, version: 54, seats: 1 });
+    expect(doubleJoin.closed).toEqual({ code: 1008, reason: 'already in use' });
+    resolveThird(54);
+    await rs.waitFor(() => expect(publishedGame.current).toBe(54));
+    expect(registry.roomCount()).toBe(0);
+
+    // 4. Failed version check returns socket to 'new' so a valid message succeeds next.
+    publishedGame.current = 53;
+    publishedGame.onRefresh = () => 53;
+    const retrying = transport.connect();
+    retrying.receive({ type: 'room.create', karts: 6, isPublic: true, version: 54, seats: 1 });
+    await rs.waitFor(() => expect(retrying.sent).toEqual([{ type: 'error', code: 'version-mismatch' }]));
+    retrying.receive({ type: 'room.create', karts: 6, isPublic: true, version: 53, seats: 1 });
+    await rs.waitFor(() => expect(retrying.sent[1]).toMatchObject({ type: 'room.joined' }));
+    expect(registry.roomCount()).toBe(1);
+  });
+
+  it('should free the seat of a device that is closed for a message out of place', async () => {
     const host = transport.connect();
     host.receive({ type: 'room.create', karts: 6, isPublic: true, version: 1, seats: 1 });
+    await settle();
     const { code } = host.sent[0] as Extract<ServerMessage, { type: 'room.joined' }>;
     const guest = transport.connect();
     guest.receive({ type: 'room.join', version: 1, code, seats: 1 });
+    await settle();
 
     guest.receive({ type: 'nonsense' });
     guest.emitClose();

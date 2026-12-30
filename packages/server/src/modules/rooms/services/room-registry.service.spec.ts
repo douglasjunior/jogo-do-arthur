@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 
+import { FakePublishedGame } from '../testing/fake-published-game.js';
 import { FakeRoomStore } from '../testing/fake-room-store.js';
 import { FakeRoomSocket } from '../testing/fake-room-transport.js';
 import { RejoinRoomUseCase } from '../use-cases/rejoin-room.use-case.js';
@@ -120,7 +121,7 @@ describe('RoomRegistryService', () => {
     expect(store.has(room.code)).toBe(false);
   });
 
-  it('should keep reserved seats after the host leaves and appoint the first returning device', () => {
+  it('should keep reserved seats after the host leaves and appoint the first returning device', async () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { room } = registry.createRoom(1, 6, true, 1, new FakeRoomSocket());
     const { device: first } = registry.addDevice(room, 1, 1, new FakeRoomSocket());
@@ -133,8 +134,8 @@ describe('RoomRegistryService', () => {
     registry.removeDevice(room, room.hostId);
     rs.advanceTimersByTime(119_999);
     expect(store.has(room.code)).toBe(true);
-    const rejoin = new RejoinRoomUseCase(registry, new IceServersService());
-    expect(rejoin.execute(new FakeRoomSocket(), {
+    const rejoin = new RejoinRoomUseCase(registry, new IceServersService(), new FakePublishedGame());
+    expect(await rejoin.execute(new FakeRoomSocket(), {
       type: 'room.rejoin', code: room.code, deviceId: device.id, token, version: 1, reloaded: false,
     })).toBe(true);
     expect(room.hostId).toBe(device.id);
@@ -169,7 +170,29 @@ describe('RoomRegistryService', () => {
     expect(registry.isServerFull()).toBe(true);
   });
 
-  it('should load stored rooms on init, delete empty ones, and let a device rejoin as host with the same epoch', () => {
+  it('should count open rooms per creator address, free slots when rooms close, and ignore restored rooms', () => {
+    const created = Array.from({ length: 5 }, () => registry.createRoom(1, 6, true, 1, new FakeRoomSocket('198.51.100.10')));
+    for (const { room } of created) {
+      registry.broadcastState(room);
+    }
+    expect(registry.hasMaxRooms('198.51.100.10')).toBe(true);
+    expect(registry.hasMaxRooms('198.51.100.11')).toBe(false);
+
+    // Rooms loaded after a restart count for nobody because addresses are never persisted.
+    const restarted = new RoomRegistryService(new HostElectionService(), store);
+    try {
+      restarted.onModuleInit();
+      expect(restarted.roomCount()).toBe(5);
+      expect(restarted.hasMaxRooms('198.51.100.10')).toBe(false);
+    } finally {
+      restarted.onModuleDestroy();
+    }
+
+    registry.removeDevice(created[0]!.room, created[0]!.device.id);
+    expect(registry.hasMaxRooms('198.51.100.10')).toBe(false);
+  });
+
+  it('should load stored rooms on init, delete empty ones, and let a device rejoin as host with the same epoch', async () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const s1 = new FakeRoomSocket();
     const { room, device, token } = registry.createRoom(3, 6, true, 2, s1);
@@ -196,9 +219,9 @@ describe('RoomRegistryService', () => {
       expect(loaded?.hostId).toBe(device.id);
       expect(loaded?.devices[0]?.socket).toBeNull();
 
-      const rejoin = new RejoinRoomUseCase(restarted, new IceServersService());
+      const rejoin = new RejoinRoomUseCase(restarted, new IceServersService(), new FakePublishedGame());
       const returning = new FakeRoomSocket();
-      expect(rejoin.execute(returning, {
+      expect(await rejoin.execute(returning, {
         type: 'room.rejoin',
         version: 3,
         code: room.code,

@@ -123,6 +123,7 @@ export type ErrorCode =
   | 'version-mismatch'
   | 'rejoin-refused'
   | 'too-many-attempts'
+  | 'too-many-rooms'
   | 'server-full'
   | 'turn-unavailable'
   | 'peer-unavailable';
