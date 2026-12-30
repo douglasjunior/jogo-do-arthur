@@ -77,8 +77,9 @@ function* createReflection(picture) {
     source?.destroy();
   }
 }
-let sun;
+let sun, relight = () => {};
 function lightUp(atlas, light, place) {
+  relight = () => lightUp(atlas, light, place);
   app.scene.envAtlas = atlas;
   app.scene.skyboxIntensity = light.sky;
   if (!sun) {
@@ -87,7 +88,20 @@ function lightUp(atlas, light, place) {
     app.root.addChild(sun);
   }
   Object.assign(sun.light, { color: light.color, intensity: light.sun / Math.PI });
-  sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, -1, 0), sunlight(place).mulScalar(-1)));
+  pointSun(sunlight(place));
+}
+const pointSun = (from) => sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, -1, 0), from.normalize().mulScalar(-1)));
+
+// Takes a photo in the same white light on every track, or the faces would be dark where the sun is behind them or it is night.
+// The sun itself becomes the flash, because another light would need shaders that the race does not use.
+const FLASH = { sun: 4, sky: 0.7 };
+export function withFlash({ x, y, z }, takePhoto) {
+  Object.assign(sun.light, { color: pc.Color.WHITE, intensity: FLASH.sun / Math.PI });
+  app.scene.skyboxIntensity = FLASH.sky;
+  pointSun(new pc.Vec3(x, y, z));
+  const photo = takePhoto();
+  relight();
+  return photo;
 }
 
 // The ground ignores lights, so shadows fall on a clear layer just above it, from wall to wall, in pieces to draw only the near ones.
