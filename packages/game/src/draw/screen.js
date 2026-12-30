@@ -1,0 +1,103 @@
+// The canvas, the engine that draws on it and the views, one per player.
+import * as pc from 'playcanvas';
+import { $ } from '../util.js';
+import { readPictures } from './pictures.js';
+
+export const screen = $('screen');
+export let device, app;
+
+const VIEWS = 2, NEAR = 0.3, FAR = 1200;
+const views = [];
+let studio;
+
+// WebGPU is the fastest way to draw, and the browser only offers it on a secure address. WebGL draws the same picture everywhere else.
+export async function openScreen() {
+  const kinds = new URLSearchParams(location.search).has('webgl') ? [pc.DEVICETYPE_WEBGL2] : [pc.DEVICETYPE_WEBGPU, pc.DEVICETYPE_WEBGL2];
+  device = await pc.createGraphicsDevice(screen, { deviceTypes: kinds, antialias: true, powerPreference: 'high-performance' });
+  const options = new pc.AppOptions();
+  Object.assign(options, { graphicsDevice: device, componentSystems: [pc.RenderComponentSystem, pc.CameraComponentSystem, pc.LightComponentSystem], resourceHandlers: [pc.TextureHandler, pc.ContainerHandler] });
+  app = new pc.AppBase(screen);
+  app.init(options);
+  readPictures(app.loader.getHandler('texture'));
+  app.autoRender = false; // The game asks for each picture, because a paused race needs few of them.
+  app.setCanvasFillMode(pc.FILLMODE_NONE);
+  app.start();
+  app.scene.ambientLight = pc.Color.BLACK;
+  app.scene.layers.getLayerById(pc.LAYERID_SKYBOX).enabled = false; // Each track shows its own sky.
+  for (let j = 0; j < VIEWS; j++) views.push(createView(j));
+  showViews(1);
+  const layer = new pc.Layer({ name: 'studio' });
+  app.scene.layers.push(layer);
+  studio = { layer: layer.id, eye: createEye('studio', [layer.id]) };
+  studio.eye.enabled = false;
+}
+
+function createEye(name, layers) {
+  const eye = new pc.Entity(name);
+  eye.addComponent('camera', { nearClip: NEAR, farClip: FAR, toneMapping: pc.TONEMAP_NONE, gammaCorrection: pc.GAMMA_SRGB, layers });
+  app.root.addChild(eye);
+  return eye;
+}
+// Each view has two layers that only it sees: its sky, behind everything, and what belongs to one player's part of the screen.
+function createView(j) {
+  const sky = new pc.Layer({ name: `sky ${j}` }), own = new pc.Layer({ name: `view ${j}` });
+  app.scene.layers.insert(sky, 0);
+  app.scene.layers.push(own);
+  return { eye: createEye(`view ${j}`, [sky.id, pc.LAYERID_WORLD, own.id]), sky: sky.id, layer: own.id };
+}
+export const viewLayer = (j) => views[j].layer;
+export const skyLayers = () => views.map((v) => v.sky);
+export const viewRotation = (j) => views[j].eye.getRotation();
+export const litLayers = () => [pc.LAYERID_WORLD, ...views.map((v) => v.layer), studio.layer];
+export const showViews = (count) => views.forEach(({ eye }, j) => { eye.enabled = j < count; });
+
+export function setAir({ color, near, far }) {
+  for (const { eye } of views) {
+    const fog = eye.camera.fog = new pc.FogParams();
+    Object.assign(fog, { type: pc.FOG_LINEAR, start: near, end: far });
+    fog.color.copy(color);
+    eye.camera.clearColor = color;
+  }
+}
+
+export function resizeScreen(width, height, ratio) {
+  app.setCanvasResolution(pc.RESOLUTION_FIXED, Math.round(width * ratio), Math.round(height * ratio));
+}
+
+// `box` is the place of the view on the screen: left, bottom, width and height, from 0 to 1.
+// `window` draws only a part of a larger picture, or more than it: the size of that picture, then the left, top, width and height of the part.
+const target = new pc.Vec3();
+export function aim(j, { from, to, fov, box = [0, 0, 1, 1], window: part }) {
+  const { eye } = views[j], { camera } = eye;
+  camera.fov = fov;
+  camera.rect = new pc.Vec4(...box);
+  eye.setPosition(from.x, from.y, from.z);
+  eye.lookAt(target.set(to.x, to.y, to.z));
+  camera.calculateProjection = part ? (matrix) => {
+    const [fullWidth, fullHeight, x, y, width, height] = part, high = 2 * NEAR * Math.tan((fov * Math.PI) / 360), wide = (high * fullWidth) / fullHeight;
+    const left = wide * (x / fullWidth - 0.5), top = high * (0.5 - y / fullHeight);
+    matrix.setFrustum(left, left + (wide * width) / fullWidth, top - (high * height) / fullHeight, top, NEAR, FAR);
+  } : null;
+}
+
+export const drawNextFrame = () => { app.renderNextFrame = true; };
+export const drawNow = () => app.render();
+
+// Takes a square photo of what is in the studio layer. It is drawn in a corner of the screen and the next picture covers it.
+export const studioLayer = () => studio.layer;
+export function photograph(size, { from, to, fov, color }) {
+  const { eye } = studio, open = views.filter((v) => v.eye.enabled), photo = document.createElement('canvas');
+  photo.width = photo.height = size;
+  for (const v of open) v.eye.enabled = false;
+  eye.enabled = true;
+  eye.camera.fov = fov;
+  eye.camera.clearColor = color;
+  eye.camera.rect = new pc.Vec4(0, 0, size / screen.width, size / screen.height);
+  eye.setPosition(from.x, from.y, from.z);
+  eye.lookAt(target.set(to.x, to.y, to.z));
+  app.render();
+  photo.getContext('2d').drawImage(screen, 0, screen.height - size, size, size, 0, 0, size, size);
+  eye.enabled = false;
+  for (const v of open) v.eye.enabled = true;
+  return photo;
+}

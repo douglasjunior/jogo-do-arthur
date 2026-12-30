@@ -1,12 +1,12 @@
 // The room window connects devices when a player creates or joins a room.
 import { onLanguageChange, t } from '../i18n/i18n.js';
 import { $, KARTS, LAPS, PLAYERS, STEERING_RATE, changeKarts, setLaps, poweredTopSpeed } from '../util.js';
-import { CHARACTERS } from '../heroes.js';
+import { HEROES } from '../heroes.js';
 import * as P from '../world/track.js';
 import { TRACKS } from '../world/tracks.js';
-import { showTrack } from '../world/scene.js';
+import { chosenTrack, showTrack, worldReady } from '../world/scenery.js';
 import { race } from '../race/state.js';
-import { startRace, finishOnline, openRacePodium, pause } from '../race/race.js';
+import { startRace, heroesAreHere, finishOnline, openRacePodium, pause } from '../race/race.js';
 import { DEFAULT_KARTS, buildGrid } from '../race/grid.js';
 import { GAME_VERSION } from '../version.js';
 import { createSession } from '../net/session.js';
@@ -20,7 +20,7 @@ import { decodeEvent, encodeEvent } from '../net/race-events.js';
 import { acceptRoomScreen, roomPlayers, roomScreenAction } from '../net/room-screen.js';
 import { createPing, updatePing } from './ping.js';
 import { renderPlayerList } from './player-list.js';
-import { buildPortrait, createPortrait, hasPortrait } from './portrait.js';
+import { createPortrait } from './portrait.js';
 import { giveWay, resolveCharacters } from '../net/host.js';
 import { finishTimes } from './results.js';
 import { clearReady, goToMenu, readyPlayers, replaceHeroes, showPlayersButton } from './menu.js';
@@ -28,9 +28,8 @@ import { closeTracks, openTracks, selectedTrack, tracksOpen, watchTracks, watchi
 import { closeHelp, helpOpen } from './help.js';
 import { closeDuo, duoOpen } from './duo.js';
 import { showHint } from './fullscreen.js';
-import { preloadWorld } from './preload.js';
 
-const LOADING_FRAME_BUDGET = 9, PORTRAIT_FRAME_BUDGET = 3, REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_SILENCE_MS = 5000; // Milliseconds.
+const REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_SILENCE_MS = 5000; // Milliseconds.
 const ENTRY_BUTTONS = ['b-online-karts', 'b-online-create', 'b-online-join', 'b-online-invite'];
 const BRAVE_NOTICE_KEY = 'online-brave-notice';
 const ERROR_CODES = new Set(['room-full', 'room-not-found', 'version-mismatch', 'rejoin-refused', 'too-many-attempts', 'server-full']);
@@ -157,7 +156,7 @@ function showRoom() {
   const places = session.info().flatMap((device) => {
     const chosen = device.self ? ownCharacters() : characters.get(device.id) ?? [];
     const note = device.self ? t('common.you') : device.updating ? t('online.updating') : !device.online ? t('online.disconnected') : device.state !== 'connected' ? t('online.joining') : '';
-    return Array.from({ length: device.seats }, (_, seat) => createPlace(CHARACTERS[chosen[seat]], note, device));
+    return Array.from({ length: device.seats }, (_, seat) => createPlace(HEROES[chosen[seat]], note, device));
   });
   const { karts } = session.state;
   while (places.length < karts) places.push(createPlace());
@@ -253,7 +252,7 @@ function avoidTakenCharacters(devices) {
   const self = devices.findIndex((device) => device.self), charactersOf = (list) => new Set(list.flatMap(({ id }) => characters.get(id) ?? []));
   race.taken = charactersOf(devices.filter((device) => !device.self));
   if (race.state !== 'menu' || (tracksOpen() && !watchingTracks()) || invitation || pending) return;
-  const own = ownCharacters(), chosen = giveWay(own, charactersOf(devices.slice(0, self)), race.taken, CHARACTERS.length);
+  const own = ownCharacters(), chosen = giveWay(own, charactersOf(devices.slice(0, self)), race.taken, HEROES.length);
   if (chosen.join() === own.join()) return;
   replaceHeroes(chosen);
   showHint('online.heroTaken');
@@ -285,7 +284,7 @@ export function checkRoomReady() {
     return false;
   }
   if (!missing.length) return true;
-  const heroes = missing.map(({ device, self, seat }) => CHARACTERS[(self ? ownCharacters() : characters.get(device))?.[seat]]);
+  const heroes = missing.map(({ device, self, seat }) => HEROES[(self ? ownCharacters() : characters.get(device))?.[seat]]);
   showHint('online.notReady', () => ({
     names: heroes.map((hero) => hero ? t(`heroes.${hero.id}`) : t('online.newArrival')).join(', '),
   }));
@@ -367,7 +366,7 @@ function endRace() {
   showWaiting('');
   if (!ownChoices) return;
   setLaps(ownChoices.laps);
-  if (P.current !== ownChoices.track) showTrack(ownChoices.track);
+  showTrack(ownChoices.track);
   ownChoices = null;
 }
 
@@ -386,10 +385,10 @@ function invite(devices) {
   const { track, laps } = invitation;
   const players = roomPlayers(devices);
   const people = resolveCharacters(devices.filter(canJoin)
-    .map(({ id, self }) => ({ id, chars: self ? ownCharacters() : characters.get(id) })), CHARACTERS.length);
+    .map(({ id, self }) => ({ id, chars: self ? ownCharacters() : characters.get(id) })), HEROES.length);
   const grid = buildGrid(people.map((entry) => ({
     ...entry, number: players.find(({ device, seat }) => device === entry.device && seat === entry.seat).number,
-  })), CHARACTERS.length, session.state.karts);
+  })), HEROES.length, session.state.karts);
   prepare({ type: 'start', race: (lastNumber % 65535) + 1, track: TRACKS[track].id, laps, grid }, session.deviceId);
 }
 
@@ -400,6 +399,7 @@ function prepare(start, host) {
   if (onlineOpen()) closeOnline();
   if (race.state !== 'menu' && race.state !== 'podium') goToMenu();
   endRace();
+  ownChoices = { track: chosenTrack(), laps: LAPS };
   lastNumber = start.race;
   previousStart = activeRace = { start, raceHost: host };
   const current = session;
@@ -441,11 +441,9 @@ function lostHost() {
 const explainPenalty = () => showHint('online.penalty');
 
 function buildPending() {
-  const { start, online } = pending, until = performance.now() + LOADING_FRAME_BUDGET;
-  if (!preloadWorld(pending.track, until)) return;
-  if (!start.grid.every(({ bot, character }) => bot || buildPortrait(CHARACTERS[character], until))) return;
-  ownChoices = { track: P.current, laps: LAPS };
-  if (P.current !== pending.track) showTrack(pending.track);
+  const { start, online } = pending;
+  if (!worldReady(pending.track) || !heroesAreHere(start.grid)) return;
+  showTrack(pending.track);
   setLaps(start.laps);
   raceDevices = start.grid.map(({ device }) => device);
   pending = null;
@@ -521,12 +519,8 @@ export function updateOnline(frameTime) {
   const own = ownCharacters();
   const people = roomPlayers(devices).map((player) => {
     const { device, self, seat } = player;
-    return { self, device, hero: CHARACTERS[(self ? own : characters.get(device))?.[seat]], ready: isPlayerReady(player) };
+    return { self, device, hero: HEROES[(self ? own : characters.get(device))?.[seat]], ready: isPlayerReady(player) };
   });
-  if (race.state === 'menu') {
-    const unseen = people.find(({ hero }) => hero && !hasPortrait(hero));
-    if (unseen) buildPortrait(unseen.hero, performance.now() + PORTRAIT_FRAME_BUDGET);
-  }
   const list = $('room-heroes');
   if (race.state === 'menu' && !tracksOpen() && !onlineOpen()) {
     renderPlayerList(list, people, false, ({ device }) => pings.get(device) ?? null);

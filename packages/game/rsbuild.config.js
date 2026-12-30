@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from '@rsbuild/core';
 
 // Devices share a room only when they run the same version, so each publish gets its own number.
@@ -10,10 +11,25 @@ const versionFile = {
   },
 };
 
+// The licenses of what the published game carries.
+const licensesFile = {
+  name: 'licenses-file',
+  setup(api) {
+    const text = ['playcanvas', 'three'].map((name) => `${name}\n\n${readFileSync(new URL(`./node_modules/${name}/LICENSE`, import.meta.url), 'utf8')}`);
+    text.push('Draco (Google) and Basis Universal (Binomial), which open the models and their pictures\n\nApache License 2.0: https://www.apache.org/licenses/LICENSE-2.0\n');
+    api.processAssets({ stage: 'additional' }, ({ compilation, sources }) => compilation.emitAsset('licenses.txt', new sources.RawSource(text.join('\n\n----\n\n'))));
+  },
+};
+
+// Browsers only offer WebGPU on a secure address. To test it on another device, give the folder with the key.pem and cert.pem of the computer.
+const { HTTPS_FOLDER: folder } = process.env;
+const https = folder ? { key: readFileSync(`${folder}/key.pem`), cert: readFileSync(`${folder}/cert.pem`) } : undefined;
+
 export default defineConfig({
-  plugins: [versionFile],
+  plugins: [versionFile, licensesFile],
   source: {
     entry: { index: './src/main.js' },
+    assetsInclude: /\.(glb|ktx2)$/, // The models.
     define: {
       'import.meta.env.GAME_VERSION': JSON.stringify(version),
       // Without the id, the game has no analytics.
@@ -27,7 +43,7 @@ export default defineConfig({
     meta: { charset: false, viewport: false },
   },
   // Listening on every address lets an iPad or phone of the home network open the game.
-  server: { host: '0.0.0.0', port: Number(process.env.PORT) || 8080, strictPort: true },
+  server: { host: '0.0.0.0', port: Number(process.env.PORT) || 8080, strictPort: true, https },
   // The game reloads itself when its code changes, because it waits for the race to end (src/main.js).
   dev: { liveReload: false },
 });

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 
-import { BOTS, HEROES } from '../src/heroes.js';
+import { HEROES } from '../src/heroes.js';
 import en from '../src/i18n/en.js';
 import es from '../src/i18n/es.js';
 import pt from '../src/i18n/pt.js';
@@ -74,11 +74,10 @@ describe('translation catalogs', () => {
     for (const key of keys) expect(Object.hasOwn(reference, key), key).toBe(true);
   });
 
-  it.each(languages)('names every hero, bot, track and power in %s', (language) => {
+  it.each(languages)('names every hero, track and power in %s', (language) => {
     const { t } = createTranslator(language);
-    const characters = [...HEROES, ...BOTS];
-    expect(new Set(characters.map(({ id }) => id)).size).toBe(characters.length);
-    for (const { id } of characters) {
+    expect(new Set(HEROES.map(({ id }) => id)).size).toBe(HEROES.length);
+    for (const { id } of HEROES) {
       expect(id).toMatch(/^[a-z][a-zA-Z0-9]*$/);
       expect(t(`heroes.${id}`)).toBeTruthy();
     }

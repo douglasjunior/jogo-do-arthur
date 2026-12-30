@@ -1,6 +1,6 @@
 import { onLanguageChange, t } from '../../i18n/i18n.js';
 import { sounds } from '../../sound/sound.js';
-import { DEFAULT_AIM } from '../types.js';
+import { DEFAULT_AIM, hasOrbit, nextPower } from '../types.js';
 import { GOLDEN_TURBO_DURATION, powersForPlace } from '../powers.js';
 import { comingFromBehind } from '../boomerang.js';
 import { showIcon } from './icons.js';
@@ -14,16 +14,16 @@ export function createHud(ctx, button, reverseLaunchButton, karts, powers) {
 
   // The HUD and button cycle through powers during the draw.
   function displayedPower(k, time) {
-    if (k.finished) return '';
+    if (!k || k.finished) return '';
     if (!k.drawUntil) return k.power;
     const frames = powersForPlace(k.place, karts().length);
     return frames[Math.floor(Math.max(0, 0.8 + time - k.drawUntil) / 0.1) % frames.length];
   }
+  const drawIcon = (el, k, time, kind, isButton) => showIcon(el, kind, k?.drawUntil ? 3 : k?.uses, goldenCharge(k, time), isButton);
   function updateHud(k, karts, state, dt) {
     if (!k.local) return;
     const { time, missiles, boomerangs } = state;
-    const kind = displayedPower(k, time);
-    showIcon(k.powerIcon, kind, k.drawUntil ? 3 : k.uses, goldenCharge(k, time));
+    drawIcon(k.powerIcon, k, time, displayedPower(k, time));
     pulses.set(k, updateThreatWarning(k, karts, missiles, comingFromBehind(k, boomerangs), dt, pulses.get(k) ?? 1));
   }
   // A lost power flies away from the kart and falls off the HUD.
@@ -44,11 +44,13 @@ export function createHud(ctx, button, reverseLaunchButton, karts, powers) {
   }
   function showTouch(k, active, time) {
     touchKart = k; touchActive = active; touchTime = time;
-    const kind = active && k?.driver === 'local' ? displayedPower(k, time) : '';
+    const driver = active && k?.driver === 'local' ? k : null;
+    // The items around the kart need the button to leave, so it shows one of them while there is no other power.
+    const kind = displayedPower(driver, time) || (driver && hasOrbit(driver) ? driver.orbit : '');
     button.hidden = !kind;
-    showIcon(button, kind, k?.drawUntil ? 3 : k?.uses, goldenCharge(k, time), true);
+    drawIcon(button, driver, time, kind, true);
     // A smaller adjacent button launches in the opposite direction from the default.
-    const normal = kind && !k.drawUntil && DEFAULT_AIM[kind];
+    const normal = kind && DEFAULT_AIM[nextPower(k)];
     reverseLaunchButton.hidden = !normal;
     button.classList.toggle('split', !!normal);
     if (!normal) return;
@@ -67,7 +69,7 @@ export function createHud(ctx, button, reverseLaunchButton, karts, powers) {
     const { time } = powers();
     for (const k of karts()) {
       if (!k.local) continue;
-      showIcon(k.powerIcon, displayedPower(k, time), k.drawUntil ? 3 : k.uses, goldenCharge(k, time));
+      drawIcon(k.powerIcon, k, time, displayedPower(k, time));
       labelThreat(k.danger);
     }
     showTouch(touchKart, touchActive, touchTime);

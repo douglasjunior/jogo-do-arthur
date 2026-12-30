@@ -1,6 +1,6 @@
 // Shared race state.
 export const race = {
-  state: 'menu',
+  state: 'menu', // Then 'loading', 'countdown', 'racing', 'paused', 'finished' and 'podium'.
   before: 'racing',
   karts: [],
   locals: [],
@@ -10,6 +10,7 @@ export const race = {
   chosen: [0, 1], // The characters chosen by players one and two.
   taken: new Set(), // The characters of the other devices in the room.
   showcases: [], // Karts rotating on the main menu, one per player.
+  showcaseTurns: [0, 0], // How far each one has rotated, in radians. At 0 it faces the player, a little to the side.
   trackFlyover: null, // Clock time when the track preview flyover started.
   finishCount: 0,
   greenLightAt: 0, // Clock time when the start lights turned green.

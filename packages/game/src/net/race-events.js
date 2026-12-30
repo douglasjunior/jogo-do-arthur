@@ -2,7 +2,7 @@
 // Prefixed with KIND_EVENT (>= 16) so session.js routes it as a game message.
 
 import { isOrbitPower } from '../powers/types.js';
-import { CHARACTERS } from '../heroes.js';
+import { HEROES } from '../heroes.js';
 import { TRACKS } from '../world/tracks.js';
 import { KART_COUNTS, MAX_KARTS } from '../race/grid.js';
 
@@ -37,7 +37,7 @@ function validateChars(raw) {
   if (!Array.isArray(raw.chars) || raw.chars.length < 1 || raw.chars.length > 2) return null;
   const chars = [];
   for (const character of raw.chars) {
-    if (!isIntInRange(character, 0, CHARACTERS.length - 1)) return null;
+    if (!isIntInRange(character, 0, HEROES.length - 1)) return null;
     chars.push(character);
   }
   const { ready } = raw;
@@ -59,7 +59,7 @@ function validateStart(raw, size) {
     const entry = raw.grid[i];
     if (!isPlainObject(entry)) return null;
     if (entry.id !== i) return null;
-    if (!isIntInRange(entry.character, 0, CHARACTERS.length - 1) || usedChars.has(entry.character)) return null;
+    if (!isIntInRange(entry.character, 0, HEROES.length - 1) || usedChars.has(entry.character)) return null;
     usedChars.add(entry.character);
 
     if (entry.bot === true) {
@@ -182,6 +182,7 @@ const effects = {
   landed: [{ withPower: barrier, ...position, h: 0 }],
   recovered: [{ withPower: barrier, ...position, h: 0 }],
   hit: [{ who: id, owner: id, withPower: barrier, ...position }, { who: id, owner: id, withPower: (v) => v === 'rocket' || v === 'comet' }],
+  struck: [{ who: id, owner: id }],
   blocked: [{ who: id, ...position, h: 1.6 }],
   activated: [
     { who: id, withPower: (v) => ['turbo', 'shield', 'giant', 'comet'].includes(v) || isOrbitPower(v) },

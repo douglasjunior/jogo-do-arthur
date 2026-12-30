@@ -11,6 +11,12 @@ export function poweredTopSpeed(k, turbo, rhythm = 1) {
   return Math.min(ROCKET_SPEED, speed * factor);
 }
 export const launchForce = (hero) => 0.41 + 0.085 * (hero.acceleration - 1);
+// Fills the bar of a loading screen. `part` goes from 0 to 1.
+export function showLoaded(screen, part) {
+  const bar = screen.querySelector('i');
+  bar.style.setProperty('--loaded', part);
+  bar.textContent = `${Math.round(part * 100)}%`;
+}
 // Lap count changes on the main menu and is saved on the device.
 const LAP_OPTIONS = [3, 6, 9];
 const savedLaps = Number(localStorage.getItem('laps'));

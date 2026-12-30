@@ -1,0 +1,49 @@
+# Performance: how the game stays light
+
+The goal is 60 frames per second on an iPad 11 and on a mid-range phone in battery saver, alone and in split screen, with 10 karts. The reasons for one hero or one track are in their own files.
+
+## Drawing
+
+- **The largest gain came from light models and from light worked out in advance.** With them, the iPad went from 33 frames per second to almost 60, with Three.js as much as with PlayCanvas.
+- **WebGPU covers the worst case.** With 10 karts in split screen, the iPad held 60 frames per second with WebGPU and 53 with WebGL and simpler shadows. Browsers without WebGPU use WebGL.
+- **The engine is PlayCanvas** because it brings the loop, the loading of compact files and WebGPU ready to use, and leaves room for the game to grow.
+- **WebGL stays only as a reserve for devices without WebGPU.** The engine handles it, so it costs almost no code. In August 2026 about 84% of page views had full WebGPU. Speed is measured and improved on WebGPU, and on WebGL it is enough that the game opens and plays. If WebGL ever stands in the way of something the game needs, remove it and show a notice to whoever has no WebGPU.
+- **Models have two versions.** Blender holds a detailed one, with hundreds of thousands of triangles. `lighten.py` makes a light copy and keeps the small details in pictures: color, relief and shine. A kart keeps about 50,000 triangles, because fewer looked like modeling clay.
+- **A kart is one material and a few moving pieces.** Each piece and each material costs a draw call, so everything that does not move is joined.
+- **Repeated scenery is drawn in groups.** The graphics chip keeps one gumdrop and draws all its copies in one call. What is behind the camera or hidden by the air is left out.
+- **Scenery has a detailed version near the player and a simple one far away.** The change happens at 100 m. At 60 m the player could see it.
+- **The light of the ground is worked out in Blender** and kept in its colors, with the shade of the scenery. While the game runs, the scenery casts no shadow. Karts and items do, on a clear layer over the road, up to 62 m away.
+- **Tablets and phones draw at most 1.6 million pixels**, and the browser enlarges the picture. Buttons and texts stay sharp. More pixels cost more than anything else in the scene.
+- **A new track is built a little per frame, out of sight.** Building it at once stopped the menu and the music. Its materials are also drawn there first, with no size, for the same reason as the ones below.
+- **Pictures go to the graphics chip one per frame.** The seven of a kart went together, and the engine sent each one twice. That was the pause when the hero changed.
+- **A worker draws the instruments of the music.** One sample of the piano takes several frames, and they were drawn during the first seconds of the menu.
+- **The band is always 0.6 s ahead.** With 0.15 s, any short pause of the screen could be heard. When the music changes, the notes that did not start yet are taken back.
+- **Photos of the faces are taken only in a room or before a race.** Reading a photo back from the graphics chip makes the screen wait for it.
+- **Every material is drawn once behind the loading screen.** The graphics chip prepares a material the first time it appears, which froze the start of the first race.
+
+## Time
+
+- **The loop is the one of the engine, limited to 60 frames per second** on faster screens, to save battery. A paused race draws 4 pictures per second.
+- **The karts move in fixed steps of 1/60 of a second**, so a slow device shows fewer pictures of the same race. Alone, the race slows down below 20 frames per second instead of jumping. Online, it keeps up with the others down to 4.
+
+## Download and memory
+
+- **Only what is chosen is downloaded, when it is chosen.** The rule is in the [project guide](../../AGENTS.md#code).
+- **Only one track stays in the memory.** The one before leaves when the new one appears, and a download is dropped when the player changes their mind.
+- **Pictures are KTX2 files, which stay compressed in the memory of the device.** A PNG or WebP is small only until it is opened.
+- **Each kind of picture has its own compression** (`KINDS` in `art/pack.mjs`). Colors take the smallest format. Relief and shine take the precise one, at a smaller size, because errors there show as stains of light. The sky takes the precise one too, because a long gradient shows steps.
+- **Shapes are compressed with Draco.** A whole kart is about 2 MB.
+
+## How to measure
+
+- **The real iPad decides.** Open the game with `?fps`, which shows the frames per second now, the average and the slowest half second of the race. An emulator borrows the power of the computer and proves nothing.
+- A computer is only good for comparing one version with another: triangles, draw calls and the time that a frame takes.
+- Open a race with 10 karts, alone and in split screen. Split screen draws the scene twice.
+- `?webgl` tests the older way of drawing, and `?pixels=2` changes the number of pixels, in millions.
+
+## Tried and not used
+
+- **Twice the picture size on the karts** looked the same and doubled the download.
+- **The tightest compression of the relief** left stripes on smooth skin.
+- **All the scenery joined in one light shape** was fast, but it was ugly up close and could not have two versions.
+- **A simpler version of the rival karts** is not needed so far. If 10 karts become too heavy, it can go in the same file, for about 0.2 MB per kart.

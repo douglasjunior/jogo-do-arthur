@@ -1,15 +1,14 @@
 import { onLanguageChange, t } from '../i18n/i18n.js';
 import { closeTopBar } from '../ui/top-bar.js';
 import * as THREE from 'three';
-import { CHARACTERS } from '../heroes.js';
+import { HEROES } from '../heroes.js';
 import * as P from '../world/track.js';
 import { createKart } from '../kart/kart.js';
 import * as C from '../controls.js';
 import * as S from '../sound/sound.js';
 import { $, KARTS, PLAYERS } from '../util.js';
-import { scene } from '../world/scene.js';
 import { release, clearPowerParticles } from '../world/particles.js';
-import { createNameTag, nameTagLayer, removeNameTag } from '../ui/name-tag.js';
+import { createNameTag, removeNameTag } from '../ui/name-tag.js';
 import { createMinimap } from '../ui/map.js';
 import { openPodium, closePodium } from '../ui/podium.js';
 import { openResults, closeResults, resultsOpen } from '../ui/results.js';
@@ -19,8 +18,9 @@ import { moveKart } from './steering.js';
 import { handleCollisions } from './collisions.js';
 import { assignRivalSkills } from './rivals.js';
 import { prepareCountdown, stepCountdown } from './start-line.js';
-import { resizeViewports } from './camera.js';
+import { newCamera, resizeViewports } from './camera.js';
 import { countRace } from '../analytics.js';
+import { gridIsHere } from '../ui/arrivals.js';
 
 const ARRIVAL_DURATION = 5; // Seconds watching the kart after the race ends, before the results.
 const RESULTS_DURATION = 12; // Seconds to show the results if no one presses anything.
@@ -29,10 +29,9 @@ const confettiPosition = new THREE.Vector3();
 
 export function newKart(hero, id, { human, local, driver }) {
   const m = createKart(hero);
-  scene.add(m.group);
   // The driver marks who controls the kart: 'local', 'bot', or 'remote'.
   return { hero, m, id, human, local, driver, ...startPosition(id, P.ROAD_HALF_WIDTH), a: 0, steering: 0, v: 0, h: 0, turbo: 0, dizzy: 0, place: id + 1, finished: 0, time: 0, lap: 1, phase: id * 1.7,
-    power: '', drawUntil: 0, useDeadline: Infinity, uses: 0, goldenTurboUntil: 0, stuck: 0, tumble: 0, protectedUntil: 0,
+    power: '', orbit: '', orbitCount: 0, drawUntil: 0, useDeadline: Infinity, uses: 0, goldenTurboUntil: 0, stuck: 0, tumble: 0, protectedUntil: 0,
     giant: 0, squashed: 0, recoveryTimer: 0, comet: 0, rocket: 0, shield: 0, celebration: 0, knockback: 0, collisions: new Map() };
 }
 
@@ -42,12 +41,12 @@ export function reset() {
   race.powers.reset();
   race.effects.reset(true);
   clearPowerParticles();
-  race.karts.forEach((k) => { scene.remove(k.m.group); removeNameTag(k); });
+  race.karts.forEach((k) => { removeNameTag(k); k.m.remove(); });
   race.karts = []; race.locals = []; race.humans = [];
 }
 
 // This device's players against rivals drawn from the characters nobody picked.
-const localGrid = () => buildGrid(race.chosen.slice(0, PLAYERS).map((character, seat) => ({ character, seat, driver: 'local' })), CHARACTERS.length, KARTS);
+const localGrid = () => buildGrid(race.chosen.slice(0, PLAYERS).map((character, seat) => ({ character, seat, driver: 'local' })), HEROES.length, KARTS);
 
 function labelHud(k) {
   const tag = k.hud.querySelector('.player-tag');
@@ -60,22 +59,34 @@ onLanguageChange(() => {
   $('live-ranking')?.setAttribute('aria-label', t('race.ranking'));
 });
 
+// Offline, the race waits here for the heroes of its grid.
+let waitingGrid = null;
+export function prepareRace() {
+  waitingGrid = localGrid();
+  race.state = 'loading';
+  startWhenReady();
+}
+export function startWhenReady() {
+  if (race.state === 'loading' && heroesAreHere(waitingGrid)) startRace(waitingGrid);
+}
+export const heroesAreHere = (grid) => gridIsHere(grid.map(({ character }) => HEROES[character]));
+
 // The grid lists the karts by id. The driver of each is as in newKart, and people have a seat on their device.
 export function startRace(grid) {
   if (race.hasUpdate && !race.inRoom) return location.reload();
   S.startSound();
   C.releaseAll();
-  race.showcases.forEach((v) => scene.remove(v.group));
+  race.showcases.forEach((v) => v.remove());
   race.showcases = [];
   reset();
   $('huds').replaceChildren();
-  for (const { id, character, bot, seat, number, driver = 'bot' } of grid ?? localGrid()) {
-    const local = driver === 'local', k = newKart(CHARACTERS[character], id, { human: !bot, local, driver });
+  for (const { id, character, bot, seat, number, driver = 'bot' } of grid) {
+    const local = driver === 'local', k = newKart(HEROES[character], id, { human: !bot, local, driver });
     race.karts.push(k);
     if (number !== undefined) k.number = number;
     if (!local) continue;
     k.slot = seat;
-    k.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 700);
+    k.camera = newCamera();
     if (PLAYERS > 1 && !race.online) createNameTag(k);
     k.hud = document.createElement('div');
     k.hud.className = 'hud';
@@ -91,7 +102,6 @@ export function startRace(grid) {
   if (race.online) {
     for (const k of race.humans) {
       if (!k.local || PLAYERS > 1) createNameTag(k);
-      for (const viewer of race.locals) if (viewer !== k) viewer.camera.layers.enable(nameTagLayer(k));
     }
     const ranking = document.createElement('ol');
     ranking.className = 'player-list';
@@ -160,8 +170,8 @@ export function openRacePodium() {
   document.body.classList.remove('racing');
   // The podium stands on the track, where the karts would run through it.
   for (const k of race.karts) {
-    k.m.group.visible = false;
-    if (k.nameTag) k.nameTag.visible = false;
+    k.m.group.enabled = false;
+    removeNameTag(k);
   }
   openPodium(race.standings, race.locals.map((k) => race.standings.indexOf(k) + 1));
 }
@@ -185,7 +195,7 @@ export function finishOnline() {
 }
 
 export function step(dt, roomHost = false) {
-  if (race.state === 'paused') return;
+  if (race.state === 'paused' || race.state === 'loading') return;
   race.clock += dt;
   const countdownStep = race.online ? onlineCountdownStep() : dt;
   if (['countdown', 'racing'].includes(race.state) && countdownStep !== null && stepCountdown(countdownStep)) { race.state = 'racing'; race.greenLightAt = race.clock; }
@@ -197,7 +207,7 @@ export function step(dt, roomHost = false) {
     (race.online?.order ?? [...race.karts].sort((a, b) => (a.finished || 99) - (b.finished || 99) || b.s - a.s)).forEach((k, i) => { k.place = i + 1; });
     if (race.state === 'finished' && Math.random() < 0.3)
       race.locals.filter((k) => k.place <= 3).forEach((k) => {
-        confettiPosition.copy(k.m.group.position); confettiPosition.y += 7;
+        confettiPosition.copy(k.m.position); confettiPosition.y += 7;
         release(confettiPosition, [0xff6b81, 0xffd23f, 0x4cc3ff, 0x58c322][Math.floor(Math.random() * 4)], 5, 14, 1.6);
       });
   }

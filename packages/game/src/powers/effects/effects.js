@@ -3,7 +3,9 @@ import * as P from '../../world/track.js';
 import { sounds, playFrom } from '../../sound/sound.js';
 import { THROW_FLIGHT_TIME } from '../powers.js';
 import { flagColor } from '../../kart/flag.js';
-import { createBoxes } from './boxes.js';
+import { app } from '../../draw/screen.js';
+import { face, moveTo, resize } from '../../draw/turns.js';
+import { createBox, createBoxes } from './boxes.js';
 import { createWeb, createWebStrands } from './web.js';
 import { createMissile, moveMissile } from './missile.js';
 import { createBoomerang, moveBoomerang } from './boomerang.js';
@@ -14,31 +16,26 @@ import { isOrbitPower } from '../types.js';
 import { createOrbitEffects } from './orbits.js';
 import { createHud } from './hud.js';
 
-export function createEffects(scene, karts, powers, release, button, reverseLaunchButton) {
-  const group = new THREE.Group(), point = new THREE.Vector3(), aim = new THREE.Vector3(), q = P.newFrame();
-  scene.add(group);
+export function createEffects(karts, powers, release, button, reverseLaunchButton) {
+  const point = new THREE.Vector3(), q = P.newFrame();
 
-  function addMesh(parentGroup, geo, mat, x = 0, y = 0, z = 0) {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    parentGroup.add(m);
-    return m;
-  }
   function trackToWorld(s, d, h, destination) {
     P.frame(s, q);
     destination.copy(q.p).addScaledVector(q.r, d);
     destination.y += h;
   }
-  function place(mesh, item, h) {
-    trackToWorld(item.s, item.d, h, mesh.position);
-    mesh.lookAt(aim.copy(mesh.position).add(q.t));
+  // Puts an item on the track, facing along it and then turned to the side by `yaw`.
+  function place(entity, item, h, yaw = 0) {
+    trackToWorld(item.s, item.d, h, point);
+    moveTo(entity, point);
+    face(entity, q.t, yaw);
   }
 
   // Players hear what happens to them and to what they threw in full, and everything else when it is close.
-  const hear = (name, where, own) => (own ? sounds[name]() : playFrom(karts().filter((k) => k.local), where, name));
-  const ctx = { group, addMesh, trackToWorld, place, release, point, hear };
+  const hear = (name, where, own, ...details) => (own ? sounds[name](...details) : playFrom(karts().filter((k) => k.local), where, name, ...details));
+  const ctx = { trackToWorld, place, release, point, hear };
   const boxes = createBoxes(ctx), strands = createWebStrands(ctx), sparkles = createCometGlow(ctx);
-  const rockets = createRockets(ctx), bubbles = createBubbles(ctx), orbits = createOrbitEffects(ctx);
+  const rockets = createRockets(ctx), bubbles = createBubbles(ctx), orbits = createOrbitEffects();
   const hud = createHud(ctx, button, reverseLaunchButton, karts, powers);
   const items = new Map(), audibleMissiles = new Set(), losses = new Set(), flightFins = new Map();
   const trails = new Map();
@@ -54,27 +51,24 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
     if (previous) removeEffect(item.n);
 
     let effect;
-    if (withPower === 'missile') effect = createMissile(ctx, ownerColor(item.owner));
-    else if (withPower === 'boomerang') effect = createBoomerang(ctx, ownerColor(item.owner));
-    else effect = { mesh: withPower === 'web' ? createWeb() : boxes.createBox(true) };
+    if (withPower === 'missile') effect = createMissile(ownerColor(item.owner), app.root);
+    else if (withPower === 'boomerang') effect = createBoomerang(ownerColor(item.owner), app.root);
+    else effect = { mesh: withPower === 'web' ? createWeb() : createBox(true) };
     effect.owner = item.owner;
     effect.withPower = withPower;
-    group.add(effect.mesh);
     items.set(item.n, effect);
     return effect;
   }
 
   function removeEffect(n) {
-    const effect = items.get(n);
-    if (effect) group.remove(effect.mesh);
+    items.get(n)?.mesh.destroy();
     items.delete(n);
     audibleMissiles.delete(n);
     trails.delete(n);
   }
 
   function moveWeb(mesh, item) {
-    place(mesh, item, 0.09 + item.h);
-    if (item.airborne !== undefined) mesh.rotateY((1 - item.airborne / THROW_FLIGHT_TIME) * Math.PI * 2);
+    place(mesh, item, 0.09 + item.h, item.airborne === undefined ? 0 : (1 - item.airborne / THROW_FLIGHT_TIME) * Math.PI * 2);
   }
 
   function drawProjectile(effect, item, withPower, time, emitTrail) {
@@ -83,23 +77,22 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
     const justLaunched = withPower === 'missile' ? item.life === 10 : item.spawned === time;
     if (!emitTrail || justLaunched || trails.get(item.n) > time) return;
 
+    // The item was just placed, so `point` is where it is.
     const color = ownerColor(effect.owner);
     if (withPower === 'missile') {
       trails.set(item.n, time + 0.03);
-      release(point.copy(effect.mesh.position).addScaledVector(q.t, -1.1 * item.heading), color, 2, 3, 0.34);
+      release(point.addScaledVector(q.t, -1.1 * item.heading), color, 2, 3, 0.34);
     } else {
       trails.set(item.n, time + 0.05);
-      release(effect.mesh.position, color, 1, 2, 0.3);
+      release(point, color, 1, 2, 0.3);
     }
   }
 
   function drawBoxes(state, time) {
     boxes.readyItems.forEach((mesh, i) => {
       const c = state.boxes[i];
-      if (!c) { group.remove(mesh); return; }
-      if (!mesh.parent) group.add(mesh);
-      mesh.visible = c.hiddenUntil <= time;
-      boxes.animate(c, mesh, time);
+      mesh.enabled = !!c && c.hiddenUntil <= time;
+      if (mesh.enabled) boxes.animate(c, mesh, time);
     });
   }
 
@@ -171,16 +164,20 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
           release(barrierPosition(e), 0xfffcf4, 10, 8);
         } else {
           hear('trap', k, k?.local || local(e.owner));
-          boxes.sparks(e.withPower === 'rocket' || e.withPower === 'comet' ? k.m.group.position : barrierPosition(e));
+          boxes.sparks(e.withPower === 'rocket' || e.withPower === 'comet' ? k.m.position : barrierPosition(e));
         }
         break;
+      case 'struck': {
+        const owner = kart(e.owner);
+        hear('voice', k, k.local, k, 'hurt');
+        if (owner && owner !== k) hear('voice', owner, owner.local, owner, 'win');
+        break;
+      }
       case 'blocked':
         bubbles.burst(k, e);
         break;
       case 'activated':
         if (e.withPower === 'rocket') {
-          // The copied head uses the kart's materials.
-          sparkles.restoreComet(k);
           rockets.burst(e);
           hear('rocket', k);
         } else if (isOrbitPower(e.withPower)) hear('deployOrbit', k, k.local);
@@ -227,8 +224,8 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
       strands.removeEffect(k);
       orbits.remove(k);
       hud.removeEffect(k);
-      k.m.group.visible = true;
-      k.m.group.scale.setScalar(1);
+      k.m.group.enabled = true;
+      resize(k.m.group, 1);
     }
     activeVisuals = [...racers];
     for (const k of racers) {
@@ -236,7 +233,7 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
       rockets.update(k, time, flightFins.get(k.id), dt > 0);
       bubbles.update(k, time);
       const remaining = k.protectedUntil - time;
-      k.m.group.visible = !(k.rocket > 0) && (k.finished || remaining <= 0 || remaining > 2 || remaining % 0.28 > 0.035);
+      k.m.group.enabled = !(k.rocket > 0) && (k.finished || remaining <= 0 || remaining > 2 || remaining % 0.28 > 0.035);
       strands.updateWebStrands(k);
       orbits.update(k, time, dt);
       if (dt > 0 && losses.has(k.id)) hud.showLostPower(k);
@@ -253,11 +250,11 @@ export function createEffects(scene, karts, powers, release, button, reverseLaun
     strands.reset();
     orbits.reset();
     for (const k of new Set([...activeVisuals, ...karts()])) {
-      k.m.group.visible = true;
-      k.m.group.scale.setScalar(1);
+      k.m.group.enabled = true;
+      resize(k.m.group, 1);
     }
-    group.clear();
-    items.clear();
+    for (const box of boxes.readyItems) box.enabled = false;
+    for (const n of [...items.keys()]) removeEffect(n);
     losses.clear();
     flightFins.clear();
     activeVisuals = [];

@@ -27,7 +27,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body class="opening">
-<div id="opening" aria-hidden="true"><canvas></canvas><svg></svg><p hidden></p></div>
+<div id="opening" aria-hidden="true"><canvas></canvas><svg></svg><p hidden></p><div id="loading" class="loading"><img src="brand/logo.svg" alt="" width="2000" height="566"><i>0%</i></div></div>
+<div id="race-loading" class="loading" aria-hidden="true" hidden><img src="brand/logo.svg" alt="" width="2000" height="566"><i>0%</i></div>
 <svg hidden>
   <symbol id="flag-pt" viewBox="0 0 36 24" stroke="none">
     <path fill="#009c3b" d="M0 0h36v24H0z"/><path fill="#ffdf00" d="M3 12 18 3l15 9-15 9z"/>
@@ -100,7 +101,7 @@
 
 <section id="menu" class="panel">
   <h1 class="logo"><img src="brand/logo.svg" alt="Karthur" width="2000" height="566"></h1>
-  <div id="stage"></div>
+  <div id="stage"><i id="hero-loading" class="wheel" aria-hidden="true"></i></div>
   <div class="player">
     <p class="label" data-t="common.player" data-values='{"player":1}'></p>
     <div class="selection">
@@ -113,6 +114,7 @@
   </div>
   <div class="player second">
     <p class="label" data-t="common.player" data-values='{"player":2}'></p>
+    <i id="hero-loading2" class="wheel" aria-hidden="true"></i>
     <div class="selection">
       <button id="prev2" data-t-label="menu.previousHero">&#9664;</button>
       <div><h2 id="hero-name2"></h2></div>

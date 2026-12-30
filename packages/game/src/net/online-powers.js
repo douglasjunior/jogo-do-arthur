@@ -1,7 +1,7 @@
 import { encodeEvent } from './race-events.js';
 import { decodePowers, encodePowers } from './power-codec.js';
-import { isOrbitPower } from '../powers/types.js';
-import { heldPower } from '../powers/status.js';
+import { canUse, nextPower } from '../powers/types.js';
+import { applyInventory } from '../powers/status.js';
 import { isNewer } from './control.js';
 
 const INTERVAL = 0.1, USE_TIMEOUT_MS = 2000;
@@ -69,12 +69,11 @@ export function guestPowers({ race, karts, powers, now, localNow, slots, send, c
     for (const k of karts) {
       if (!k.local || k.finished) continue;
       const id = k.id;
-      if (waiting.has(id) && !pending(id, latest?.karts[id].seq) && latest) heldPower(k, latest.karts[id]);
-      const orbitBlocked = k.squashed > 0 && isOrbitPower(k.power);
-      if (k.driver === 'local' && !orbitBlocked && k.powerPressed && k.power && !k.drawUntil && !k.tumble && !k.rocket && !waiting.has(id)) {
+      if (waiting.has(id) && !pending(id, latest?.karts[id].seq) && latest) applyInventory(k, latest.karts[id]);
+      if (k.driver === 'local' && k.powerPressed && canUse(k) && !waiting.has(id)) {
         const seq = sequences[id] = sequences[id] % 255 + 1;
         waiting.set(id, { seq, control: slots[id].control, until: localNow() + USE_TIMEOUT_MS });
-        if (['turbo', 'turbo3', 'goldenTurbo'].includes(k.power) && follower.boost(k)) predictedBoosts[id]++;
+        if (['turbo', 'turbo3', 'goldenTurbo'].includes(nextPower(k)) && follower.boost(k)) predictedBoosts[id]++;
         request(k, { type: 'use', seq, aim: k.aim });
       }
       powers.boxes.forEach((box, i) => {
@@ -96,7 +95,7 @@ export function guestPowers({ race, karts, powers, now, localNow, slots, send, c
     accept,
     settle() {
       if (!latest) return;
-      for (const id of waiting.keys()) heldPower(karts[id], latest.karts[id]);
+      for (const id of waiting.keys()) applyInventory(karts[id], latest.karts[id]);
       powers.boxes.forEach((box, i) => { box.hiddenUntil = latest.boxes[i]; });
     },
     state(bytes) {

@@ -1,59 +1,62 @@
 import { onLanguageChange, t } from '../i18n/i18n.js';
-import { HEROES, CHARACTERS } from '../heroes.js';
-import { createKart } from '../kart/kart.js';
+import * as pc from 'playcanvas';
+import { HEROES } from '../heroes.js';
+import { createKart, heroIsHere, loadHero } from '../kart/kart.js';
 import { $, PLAYERS } from '../util.js';
 import { duo, solo, needsController } from '../controls.js';
-import { scene } from '../world/scene.js';
+import { viewLayer } from '../draw/screen.js';
 import { race } from '../race/state.js';
 import { sounds } from '../sound/sound.js';
 import { reset } from '../race/race.js';
-import { isReady, preloadCharacters, createLoadingPlaceholder } from './preload.js';
+import { celebrate } from '../race/animation.js';
+import { CELEBRATION_DURATION } from '../powers/transformations.js';
+import { hideRaceLoading } from './arrivals.js';
+import { chosenHero, saveSelection } from './chosen.js';
 
-// Save 'h' for hero or 'b' for bot together with the index so the choice survives
-// renamed characters or newly added heroes.
-const SLOTS = ['hero', 'hero2'], T = CHARACTERS.length;
-function saveSelection(j) {
-  const n = race.chosen[j];
-  localStorage.setItem(SLOTS[j], n < HEROES.length ? `h${n}` : `b${n - HEROES.length}`);
-}
-function savedHero(j) {
-  const [, kind, n] = /^([hb]?)(\d+)$/.exec(localStorage.getItem(SLOTS[j]) ?? '') ?? [];
-  const i = Number(n) + (kind === 'b' ? HEROES.length : 0);
-  return CHARACTERS[i] ? i : j;
-}
-race.chosen = [savedHero(0), savedHero(1)];
-
+const T = HEROES.length;
 // Rating bars from 1 to 5.
 const bar = (name, note) => `<span>${name}</span><i role="img" aria-label="${t('menu.rating', { rating: note })}">${[1, 2, 3, 4, 5].map((n) => `<b class="${n <= note ? 'full' : ''}"></b>`).join('')}</i>`;
 
 // Player two's HTML IDs end in 2, such as prev2 and hero-name2.
 const finished = (j) => (j ? '2' : '');
-const loading = [createLoadingPlaceholder(), createLoadingPlaceholder()];
+// In duo, each player's half of the screen only shows their own kart.
+// While the hero downloads, a wheel turns in its place.
+const nobody = () => ({ group: new pc.Entity(), flag() {}, celebrate() {}, remove() {} });
 function putInShowcase(j) {
-  const h = CHARACTERS[race.chosen[j]];
-  if (race.showcases[j]) scene.remove(race.showcases[j].group);
-  race.showcases[j] = isReady(h) ? createKart(h) : loading[j];
-  scene.add(race.showcases[j].group);
-}
-// On each main-menu frame, replace the loading placeholder as soon as the kart is ready.
-export function updateShowcase() {
-  const onScreen = race.chosen.slice(0, race.showcases.length);
-  preloadCharacters(onScreen);
-  onScreen.forEach((n, j) => { if (race.showcases[j].loading && isReady(CHARACTERS[n])) putInShowcase(j); });
+  const hero = chosenHero(j), here = heroIsHere(hero), place = here ? createKart(hero, { layers: [viewLayer(j)] }) : nobody();
+  race.showcases[j]?.remove();
+  race.showcases[j] = place;
+  $(`hero-loading${finished(j)}`).classList.toggle('show', !here);
+  if (!here) loadHero(hero).then(() => { if (race.showcases[j] === place) putInShowcase(j); });
 }
 function showHero(j) {
   putInShowcase(j);
   showHeroText(j);
 }
 function showHeroText(j) {
-  const h = CHARACTERS[race.chosen[j]];
+  const h = chosenHero(j);
   $(`hero-name${finished(j)}`).textContent = t(`heroes.${h.id}`);
   $(`ratings${finished(j)}`).innerHTML = bar(t('menu.speed'), h.speed) + bar(t('menu.acceleration'), h.acceleration);
 }
 // In duo or in a room, everyone must confirm before the track is chosen.
-let readySet = [false, false];
-const allReady = () => readySet.slice(0, PLAYERS).every(Boolean);
-export const readyPlayers = () => readySet.slice(0, PLAYERS);
+const readySet = [false, false];
+// A hero who was just chosen celebrates with voice and arm, and only then counts as ready, so that the next screen waits.
+const cheers = [null, null];
+export const readyPlayers = () => readySet.slice(0, PLAYERS).map((yes, j) => yes && !cheers[j]);
+export const allReady = () => readyPlayers().every(Boolean);
+const TURN_SPEED = 0.7, FACING_SPEED = 9; // Radians per second, and how fast a kart comes to face the player.
+export function updateShowcases(dt) {
+  cheers.forEach((cheer, j) => {
+    if (!cheer) { race.showcaseTurns[j] = (race.showcaseTurns[j] + TURN_SPEED * dt) % (2 * Math.PI); return; }
+    // From behind or from the side, the body would hide the arm.
+    const turned = race.showcaseTurns[j], front = turned > Math.PI ? 2 * Math.PI : 0;
+    race.showcaseTurns[j] += (front - turned) * (1 - Math.exp(-FACING_SPEED * dt));
+    cheer.passed += dt;
+    const left = cheer.length - cheer.passed;
+    celebrate(race.showcases[j], cheer.passed, left);
+    if (left <= 0) cheers[j] = null;
+  });
+}
 // Alone, the main button also confirms the player for the room.
 function showMainButton() {
   const b = $('b-play'), yes = race.inRoom && readySet[0];
@@ -81,6 +84,8 @@ onLanguageChange(() => {
 });
 function changeReady(j, yes) {
   readySet[j] = yes;
+  if (cheers[j]) celebrate(race.showcases[j], 0, 0); // The arm goes back to the wheel.
+  cheers[j] = null;
   [0, 1].forEach(showReady);
 }
 // Refresh the buttons on a frame when a controller or the room changes what they say.
@@ -91,20 +96,19 @@ export function updateReadyPlayers() {
   previousState = state;
   [0, 1].forEach(showReady);
 }
-// Returns true once every player of this device has confirmed.
 export function markReady(j) {
+  if (readySet[j]) return;
   changeReady(j, true);
-  return allReady();
+  cheers[j] = { passed: 0, length: Math.max(CELEBRATION_DURATION, sounds.chosen(chosenHero(j)) ?? 0) };
 }
 export function clearReady() {
-  readySet = [false, false];
-  [0, 1].forEach(showReady);
+  [0, 1].forEach((j) => changeReady(j, false));
 }
 
 export function showShowcase() {
   clearReady();
   reset();
-  race.showcases.forEach((v) => scene.remove(v.group));
+  race.showcases.forEach((v) => v.remove());
   race.showcases = [];
   // The two players cannot choose the same character.
   if (race.chosen[0] === race.chosen[1]) race.chosen[1] = (race.chosen[1] + 1) % T;
@@ -114,6 +118,7 @@ export function showShowcase() {
 export function goToMenu() {
   if (race.hasUpdate && !race.inRoom) return location.reload();
   race.state = 'menu';
+  hideRaceLoading();
   solo.controller = null; // At the main menu, any controller can navigate and join.
   document.body.classList.remove('racing');
   document.body.classList.add('in-menu');

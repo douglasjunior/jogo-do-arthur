@@ -16,13 +16,19 @@ export const immune = (k) => k.giant > 0 || k.comet > 0 || k.rocket > 0;
 export function clearHeldPower(k) {
   k.power = '';
   k.uses = k.goldenTurboUntil = 0;
+}
+
+export function clearOrbit(k) {
+  k.orbit = '';
+  k.orbitCount = 0;
   delete k.orbitStartedAt;
 }
 
-// Karts lose their held power if launched into the air or squashed.
+// Karts lose their held power and orbit if launched into the air or squashed.
 function losePower(k, ctx) {
-  if (!k.power) return;
+  if (!k.power && !k.orbitCount) return;
   clearHeldPower(k);
+  clearOrbit(k);
   ctx.notify({ kind: 'lost', who: k.id });
 }
 

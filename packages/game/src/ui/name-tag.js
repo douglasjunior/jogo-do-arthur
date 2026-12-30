@@ -1,13 +1,13 @@
-// Each camera sees name tags above the other people’s karts.
+// Each view shows name tags above the other people’s karts.
 import { onLanguageChange, t } from '../i18n/i18n.js';
-import * as THREE from 'three';
-import { scene } from '../world/scene.js';
+import * as pc from 'playcanvas';
+import { viewLayer, viewRotation } from '../draw/screen.js';
+import { card, flat, show, textureOf } from '../draw/materials.js';
 import { PLAYERS } from '../util.js';
 import { portraitPicture } from './portrait.js';
 import { giantScale } from '../powers/transformations.js';
 
 const COLORS = ['#1f7fe0', '#d6336c']; // Matches --player-one and --player-two in the stylesheet.
-const LAYER = 5; // Each camera only sees the other player's layer.
 const DISTANT = 130; // Hide the name tag beyond this distance.
 const ELEVATION = 4.3;
 
@@ -22,9 +22,7 @@ function drawTag(partColor, player) {
   x.font = '800 42px ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif';
   x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(t('common.player', { player }), 160, 35, 280);
-  const texture = new THREE.CanvasTexture(screen);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
+  return textureOf(screen);
 }
 // Online, the face and the name tell who each person is.
 const HERO_TAG = { width: 512, height: 112 };
@@ -43,55 +41,49 @@ function drawHeroTag(hero) {
   x.fillText(name, left + face + 14, middle + 2, long - face - 30);
   x.beginPath(); x.arc(left + face / 2 + 4, middle, face / 2 - 5, 0, Math.PI * 2); x.stroke(); x.clip();
   x.drawImage(portraitPicture(hero), left + 4, middle - face / 2, face, face);
-  const texture = new THREE.CanvasTexture(screen);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
+  return textureOf(screen);
 }
 const taggedKarts = new Set();
 const drawNameTag = (k) => k.number === undefined ? drawTag(COLORS[k.slot], k.slot + 1) : drawHeroTag(k.hero);
+function paint({ look }, k) {
+  look.emissiveMap?.destroy();
+  look.emissiveMap = look.opacityMap = drawNameTag(k);
+  look.opacityMapChannel = 'a';
+  look.update();
+}
+onLanguageChange(() => { for (const k of taggedKarts) paint(k.nameTag, k); });
 
-onLanguageChange(() => {
-  for (const k of taggedKarts) {
-    const material = k.nameTag.material;
-    material.map.dispose();
-    material.map = drawNameTag(k);
-  }
-});
-
-export const nameTagLayer = (k) => LAYER + (k.number === undefined ? k.slot : k.id);
-
+let paper;
 export function createNameTag(k) {
-  const e = new THREE.Sprite(new THREE.SpriteMaterial({ map: drawNameTag(k), transparent: true, depthWrite: false, fog: false }));
-  e.center.set(0.5, 0);
-  e.layers.set(nameTagLayer(k));
-  if (k.number === undefined) k.camera.layers.enable(LAYER + 1 - k.slot);
-  k.nameTag = e;
+  k.nameTag = { look: flat({ blendType: pc.BLEND_NORMAL, depthWrite: false, useFog: false }), views: new Map() };
+  paint(k.nameTag, k);
   taggedKarts.add(k);
-  scene.add(e);
 }
 export function removeNameTag(k) {
   if (!k.nameTag) return;
-  scene.remove(k.nameTag);
   taggedKarts.delete(k);
-  k.nameTag.material.map.dispose();
-  k.nameTag.material.dispose();
+  for (const e of k.nameTag.views.values()) e.destroy();
+  k.nameTag.look.emissiveMap.destroy();
+  k.nameTag.look.destroy();
   k.nameTag = null;
 }
 
 // Before rendering for this viewer, scale the tag with distance so it stays readable.
 export function scaleNameTag(other, viewer) {
-  const e = other.nameTag, g = other.m.group.position;
-  e.position.set(g.x, g.y + ELEVATION * giantScale(other), g.z);
-  const distant = e.position.distanceTo(viewer.camera.position);
+  const { look, views } = other.nameTag, { x, y, z } = other.m.position, { from, aspect } = viewer.camera;
+  if (!views.has(viewer)) views.set(viewer, show(paper ??= card(0), look, { solid: false, always: true, layers: [viewLayer(viewer.slot)] }));
+  const e = views.get(viewer), top = y + ELEVATION * giantScale(other), distant = Math.hypot(x - from.x, top - from.y, z - from.z);
+  e.setPosition(x, top, z);
+  e.setRotation(viewRotation(viewer.slot));
   let high = Math.max(0.6, distant * 0.055), near = 1, shape = 4;
   // Up to five tags share the screen online, so they shrink on a narrow one and fade right beside the camera.
   if (other.number !== undefined) {
     shape = HERO_TAG.width / HERO_TAG.height;
     // A short view, such as a phone's, needs larger tags to keep the names readable.
     const short = Math.min(1.6, Math.max(1, (620 * PLAYERS) / innerHeight));
-    high *= 1.25 * short * Math.min(1, Math.max(0.6, viewer.camera.aspect));
+    high *= 1.25 * short * Math.min(1, Math.max(0.6, aspect));
     near = Math.min(1, Math.max(0, (distant - 5) / 4));
   }
-  e.scale.set(high * shape, high, 1);
-  e.material.opacity = (other.number === undefined ? 0.88 : 1) * near * Math.min(1, Math.max(0, (DISTANT - distant) / 30));
+  e.setLocalScale(high * shape, high, 1);
+  e.render.meshInstances[0].setParameter('material_opacity', (other.number === undefined ? 0.88 : 1) * near * Math.min(1, Math.max(0, (DISTANT - distant) / 30)));
 }

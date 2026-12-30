@@ -1,180 +1,106 @@
+// Puts a kart together from the parts that Blender models separately (art/hero.py and art/lighten.py), so that they can move.
+import * as pc from 'playcanvas';
 import * as THREE from 'three';
-import { box, materialForColor, cylinder, sphere, wheelRim, addMesh, seatedLimbs, bodyProportions, drawTattoo } from './parts.js';
-import { buildDriver } from './driver.js';
-import { dinoHand, bumperMouth } from './driver-dino.js';
-import { raptorTail, bumperClaws, applyScaleTexture } from './driver-raptor.js';
-import { kartWings, flapWings, handOnWheel } from './driver-ptero.js';
-import { heroPortrait, flightDrawing, snowflakeDrawing, pawDrawing, sunDrawing, judoLettering, giTexture, swordDrawing, footprintDrawing, scratchTexture, stripeTexture, camouflageTexture, eggshellTexture, applyPrint, webDecal } from './paintwork.js';
-import { addHeadlights } from './headlights.js';
-import { addWheel } from './wheels.js';
-import { addKit } from './kits.js';
-import { sailOnBack } from './driver-spino.js';
-import { loop, shihTzuTail } from './driver-shih-tzu.js';
-import { decorateJudoKart } from './driver-judo-fighter.js';
-import { decorateRockKart } from './kart-rock.js';
-import { lightningDrawing, flamesOnDoor } from './paintwork-rock.js';
-import { decorateRocketKart } from './kart-rocket.js';
-import { hullTexture } from './paintwork-rocket.js';
-import { lifePack } from './driver-astronaut.js';
-import { freeArm } from './arm.js';
-import { buildSleigh } from './sleigh.js';
+import { app } from '../draw/screen.js';
+import { hue, show } from '../draw/materials.js';
+import { loadModel } from '../draw/models.js';
+import { turn } from '../draw/turns.js';
+import { loadVoice } from '../sound/voices.js';
 import { createFlag, flagColor } from './flag.js';
-import { cacheModel } from './merge.js';
-import { madeOf, surface } from '../look/look.js';
+import { addHeadlights } from './headlights.js';
 
-const DECALS = { sword: swordDrawing, footprint: footprintDrawing, flight: flightDrawing, snowflake: snowflakeDrawing, paw: pawDrawing, sun: sunDrawing, lightning: lightningDrawing };
+const WHEELS = [[-1.25, 1.15, 0.5], [1.25, 1.15, 0.5], [-1.3, -1.15, 0.6], [1.3, -1.15, 0.6]]; // Side, front and radius.
+const WHEEL_RADIUS = 0.6; // Of the model.
+const SHOULDER = [-0.47, 1.68, -0.28], RAISED = 2.6; // The arm that celebrates, and its rotation at the top of the swing.
 
-// Kart and driver face +Z.
-export const copyKart = cacheModel((h) => {
-  const g = new THREE.Group(), c = h.colors;
-  const body = new THREE.Group();
-  g.add(body);
-
-  // Kart.
-  if (!h.sleigh) addMesh(body, box(2.1, 0.5, 3.5), c.kart, 0, 0.62, 0);
-  addMesh(body, box(1.5, 0.45, 1.1), c.kart, 0, 0.95, 1.25);
-  if (!h.sleigh) addMesh(body, box(2.5, 0.46, 0.45), c.bumper ?? c.accentDetail, 0, 0.56, 1.95);
-  addMesh(body, box(1.7, 1.1, 0.35), c.kart, 0, 1.3, -1.15);
-  if (!h.sleigh && !h.astronaut) {
-    addMesh(body, box(2.6, 0.16, 0.7), c.bumper ?? c.accentDetail, 0, 1.95, -1.7);
-    for (const x of [-0.8, 0.8]) addMesh(body, box(0.18, 1.1, 0.3), c.bumper ?? c.accentDetail, x, 1.38, -1.57);
-  }
-  // Cockpit sides, dashboard, seat, and dark floor.
-  for (const x of [-0.9, 0.9]) {
-    addMesh(body, box(0.3, 0.52, 1.95), c.kart, x, 1.02, -0.18);
-    addMesh(body, box(0.34, 0.1, 1.7), c.rail ?? c.bumper ?? c.accentDetail, x, 1.3, -0.2);
-  }
-  addMesh(body, box(1.6, 0.34, 0.3), 0x2c3048, 0, 1.12, 0.78);
-  addMesh(body, box(1.5, 0.08, 1.7), 0x2c3048, 0, 0.86, -0.15);
-  addMesh(body, box(1.2, 1.0, 0.24), 0x3c4260, 0, 1.38, -0.95);
-  if (h.antennas) for (const x of [-0.55, 0.55]) addMesh(body, box(0.4, 0.4, 0.8), 0x37415c, x, 0.75, -1.95);
-  addMesh(body, box(0.2, 0.16, 0.7), 0x3c4260, 0.95, 0.6, -1.8); // Holds the flagpole.
-
-  if (h.decal) {
-    const photo = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1.06).scale(h.decalSize ?? 1, h.decalSize ?? 1, 1), surface({ map: (DECALS[h.decal] ?? heroPortrait)(h), transparent: true }));
-    photo.position.set(0, 1.19, 1.25); // Lies flat on the hood.
-    photo.rotation.x = -Math.PI / 2;
-    body.add(photo);
-  }
-
-  const applyDecal = (mat, l, a, x, y, z, rx, ry) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(l, a), mat);
-    m.position.set(x, y, z);
-    m.rotation.set(rx, ry, 0);
-    body.add(m);
-  };
-  if (h.webs) {
-    applyDecal(webDecal(1.46, 1.06, 0.5, 0.5, 0.5), 1.46, 1.06, 0, 1.185, 1.25, -Math.PI / 2, 0); // Hood, around the portrait.
-    applyDecal(webDecal(1.64, 1.04, 0.5, 0.52), 1.64, 1.04, 0, 1.32, -1.335, 0, Math.PI);         // Behind the seat.
-    for (const l of [-1, 1]) applyDecal(webDecal(1.3, 0.84, 0.5 - l * 0.12, 0.45), 1.3, 0.84, l * 1.06, 0.82, 0.05, 0, (l * Math.PI) / 2); // Doors.
-  }
-
-  if (h.scratchColors) {
-    const scratchDecal = scratchTexture(h.scratchColors), longScratchDecal = scratchTexture(h.scratchColors, 1.7);
-    applyDecal(scratchDecal, 1.25, 1.02, 0, 1.19, 1.25, -Math.PI / 2, 0);      // Hood.
-    applyDecal(scratchDecal, 1.3, 1, 0, 1.32, -1.335, 0, Math.PI);             // Behind the seat.
-    for (const l of [-1, 1]) {
-      applyDecal(longScratchDecal, 1.3, 0.84, l * 1.065, 0.82, 0.12, 0, (l * Math.PI) / 2);
-      applyDecal(scratchDecal, 0.5, 0.62, l * 1.068, 0.8, -0.62, 0, (l * Math.PI) / 2);
-    }
-  }
-
-  if (h.ptero) applyDecal(surface({ map: flightDrawing(h), transparent: true }), 0.92, 0.92, 0, 1.36, -1.335, 0, Math.PI); // Behind the seat.
-
-  if (h.judoFighter) {
-    const letters = surface({ map: judoLettering(), transparent: true });
-    for (const l of [-1, 1]) applyDecal(letters, 1.04, 0.52, l * 1.062, 0.985, 0.05, 0, (l * Math.PI) / 2); // On the doors.
-  }
-
-  if (h.rocker) for (const l of [-1, 1]) applyDecal(flamesOnDoor(l), 1.5, 0.56, l * 1.066, 0.95, 0.05, 0, (l * Math.PI) / 2);
-
-  if (h.sleigh) buildSleigh(body, h);
-  if (h.judoFighter) decorateJudoKart(body, h);
-  if (h.rocker) decorateRockKart(body, h);
-  if (h.astronaut) decorateRocketKart(body, h);
-  if (h.shihtzu) loop(body, h, 0, 0.62, 2.2, 1.15);
-  if (h.dino) bumperMouth(body);
-  if (h.raptor) bumperClaws(body, h);
-  addKit(body, h);
-
-  const paintwork = h.camouflaged ? camouflageTexture(h.camouflaged) : h.egg ? eggshellTexture(h.egg) : h.striped ? stripeTexture(h.striped) : h.kimono ? giTexture(h.kimono) : h.hull ? hullTexture(h.hull) : null;
-  if (paintwork) {
-    body.children.forEach((m) => { if (m.material === materialForColor(c.kart)) applyPrint(m, paintwork); });
-  }
-
-  addHeadlights(g, body, c.headlight);
-
-  const wheels = [], forward = [];
-  for (const [x, z, r] of [[-1.25, 1.15, 0.5], [1.25, 1.15, 0.5], [-1.3, -1.15, 0.6], [1.3, -1.15, 0.6]]) {
-    const axis = new THREE.Group();
-    axis.position.set(x, r, z);
-    const wheel = new THREE.Group();
-    axis.add(wheel);
-    g.add(axis);
-    wheels.push(wheel);
-    if (z > 0) forward.push(axis);
-    if (h.sleigh) continue; // Skis take the place of the wheels, but webs still need the attachment points.
-    addWheel(wheel, h, r);
-  }
-
-  // Driver.
-  const p = new THREE.Group();
-  p.position.set(0, 0.78, -0.35);
-  body.add(p);
-  const head = new THREE.Group();
-  head.position.y = 1.7 + bodyProportions(h).high;
-  head.scale.setScalar(bodyProportions(h).head);
-  p.add(head);
-  madeOf('vinyl', () => buildDriver(p, head, h));
-  const rightArm = madeOf('vinyl', () => seatedLimbs(p, h)), rightHand = new THREE.Group();
-  // This arm replaces the one on the wheel during celebrations.
-  const celebrationArm = madeOf('vinyl', () => freeArm(p, h, -1));
-  celebrationArm.visible = false;
-  const wings = h.ptero ? kartWings(p, h) : [];
-  if (h.astronaut) lifePack(p, h);
-  // The dog's tail curls up between the seat and the spoiler. The reptiles' tails come out below the spoiler and curl around it.
-  if (h.shihtzu) shihTzuTail(p, h, [[0, 0.8, -0.62], [0.02, 1.3, -0.8], [0.1, 1.75, -0.95], [0.26, 2.02, -0.85]]);
-  if (h.spino) sailOnBack(p, h);
-  if (h.raptor || h.spino) raptorTail(p, h, [[0, 0.55, -0.6], [-0.04, 0.6, -1.3], [-0.28, 0.72, -1.95], [-0.72, 1.05, -2.25], [-0.98, 1.55, -2.2], [-0.88, 2.05, -2.15], [-0.58, 2.35, -2.3]]);
-
-  // Steering wheel with hands attached.
-  const support = new THREE.Group();
-  support.position.set(0, 1.44, 0.6);
-  support.rotation.x = 0.4;
-  body.add(support);
-  const steeringWheel = new THREE.Group();
-  support.add(steeringWheel);
-  addMesh(steeringWheel, wheelRim, 0x23263a, 0, 0, 0).scale.setScalar(0.43);
-  addMesh(steeringWheel, box(0.78, 0.13, 0.08), 0x3c4260, 0, 0, 0);
-  addMesh(steeringWheel, box(0.13, 0.42, 0.08), 0x3c4260, 0, -0.19, 0);
-  addMesh(steeringWheel, sphere, c.hub ?? c.wheel, 0, 0, -0.03).scale.set(0.14, 0.14, 0.08);
-  steeringWheel.add(rightHand);
-  for (const x of [-0.44, 0.44]) {
-    const parent = x < 0 ? rightHand : steeringWheel;
-    if (h.ptero || h.spino) handOnWheel(parent, h, Math.sign(x), 0.43);
-    else if (h.dino || h.raptor) dinoHand(parent, h, x, 0, 0);
-    else if (h.round) {
-      const hand = drawTattoo(addMesh(parent, sphere, c.accentDetail, x, 0, 0), h);
-      hand.scale.set(0.2, 0.22, 0.2);
-      if (h.tattoo) hand.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sign(x) * 0.35, -0.1, -0.93).normalize()); // Flames rise from the cuff.
-    }
-    else addMesh(parent, box(0.34, 0.38, 0.34), c.accentDetail, x, 0, 0);
-  }
-  const column = addMesh(support, cylinder, 0x3c4260, 0, -0.02, 0.24);
-  column.scale.set(0.5, 0.07, 0.07);
-  column.rotation.y = Math.PI / 2;
-  if (h.raptor || h.spino) applyScaleTexture(body, h);
-  return { group: g, steeringWheel, body, head, wheels, forward, wings, driver: p, rightArm, rightHand, celebrationArm };
-});
-
-export function createKart(h) {
-  const m = copyKart(h), fabric = createFlag(m.group, flagColor(h));
-  let time = 0;
-  // Animate the flag and any wings.
-  const flag = (dt, speed, bend, breeze) => {
-    time += dt;
-    fabric(dt, speed, bend, breeze);
-    if (m.wings.length) flapWings(m.wings, time);
-  };
-  return { ...m, flag };
+const coming = new Map(), here = new Map(); // The parts of each hero, on the way and already here.
+async function bring(hero) {
+  loadVoice(hero);
+  here.set(hero, await loadModel(`${hero.id}.glb`));
 }
+// Each hero is downloaded once, the first time that someone asks for it.
+export function loadHero(hero) {
+  if (!coming.has(hero)) coming.set(hero, bring(hero));
+  return coming.get(hero);
+}
+export const heroIsHere = (hero) => here.has(hero);
+
+// `layers` limits the kart to some of the views. `beams` says whether its headlights reach the ground.
+export function createKart(hero, { layers, beams = true } = {}) {
+  const group = new pc.Entity(hero.id), body = new pc.Entity('body'), driver = new pc.Entity('driver');
+  const parts = here.get(hero), look = parts.kart.material.clone(), own = look.emissiveMap; // Each kart has its own copy, because a comet makes it glow.
+  app.root.addChild(group);
+  group.addChild(body);
+  body.addChild(driver);
+  const part = (name, parent) => { const e = show(parts[name].mesh, look, { parent }); e.setLocalPosition(parts[name].place); return e; };
+  const kart = part('kart', body), torso = part('body', driver), head = part('head', driver), arm = part('arm', driver), raised = part('raised', driver), steeringWheel = part('steering', body);
+  raised.setLocalPosition(...SHOULDER);
+  raised.enabled = false;
+  const [leftWing, rightWing] = ['leftWing', 'rightWing'].map((name) => parts[name] && part(name, driver)); // Only some heroes fly.
+
+  const wheels = WHEELS.map(([x, z, r]) => {
+    const hub = new pc.Entity('hub');
+    hub.setLocalPosition(x, r, z);
+    group.addChild(hub);
+    // The sleigh has skis instead of wheels, but the webs still hold it by the same places.
+    const wheel = parts.wheel && show(parts.wheel.mesh, parts.wheel.material, { parent: hub });
+    wheel?.setLocalScale(1, r / WHEEL_RADIUS, r / WHEEL_RADIUS);
+    return { wheel, hub, x, y: r, z, front: z > 0, turned: 0 };
+  });
+  let headTurn = 0, headTilt = 0, flying = 0, cheer = 0;
+  const { tip, wave } = createFlag(body, flagColor(hero));
+  addHeadlights(group, body, hero, beams);
+  const solid = (e) => { const { center, halfExtents: half } = e.render.meshInstances[0].mesh.aabb; return { e, center, half }; };
+  if (layers) for (const r of group.findComponents('render')) r.layers = layers;
+
+  const made = {
+    group, body, position: new THREE.Vector3(),
+    wheels: wheels.map(({ x, y, z, front }) => ({ x, y, z, front })),
+    // What must stay above the ground in a tumble: each part with its box, and the tip of the flag pole.
+    solids: [...[kart, torso, head, ...wheels.flatMap(({ wheel }) => wheel ?? [])], tip].map(solid),
+    // What moves in the wind: the flag, and the wings, which flap gently.
+    flag(dt, ...wind) {
+      wave(dt, ...wind);
+      flying += dt;
+      const flap = Math.sin(flying * 5) * 0.06;
+      if (leftWing) turn(leftWing, 0, 0, flap + cheer);
+      if (rightWing) turn(rightWing, 0, 0, -flap);
+    },
+    // `turns` gives how much each wheel rolled since the last picture, in radians.
+    roll(turns) {
+      wheels.forEach((w) => { w.turned += turns(w); if (w.wheel) turn(w.wheel, Math.sign(w.x) * w.turned); });
+    },
+    steer(steering) {
+      headTurn = -steering * 0.4;
+      turn(head, 0, headTurn, headTilt);
+      turn(steeringWheel, 0, 0, steering * 0.55);
+      // The left wheels are the right ones turned around.
+      for (const { hub, x, front } of wheels) turn(hub, 0, (x < 0 ? Math.PI : 0) - (front ? steering * 0.45 : 0));
+    },
+    // The driver raises the right hand and bounces in the seat. `rise` goes from 0 to 1.
+    celebrate(rise, time) {
+      raised.enabled = rise > 0;
+      arm.enabled = !raised.enabled;
+      if (rightWing) rightWing.enabled = arm.enabled; // The raised arm has a wing of its own.
+      cheer = rise * Math.sin(time * 17) * 0.3;
+      turn(raised, -1.2 * (1 - rise), 0, -rise * (RAISED - 0.25 + Math.sin(time * 17) * 0.35));
+      raised.setLocalScale(1 + rise * 0.4, 1 + rise * 0.4, 1 + rise * 0.4); // Large enough to show beside the head when seen from behind.
+      headTilt = rise * Math.sin(time * 10) * 0.17;
+      turn(head, 0, headTurn, headTilt);
+      driver.setLocalPosition(0, rise * Math.abs(Math.sin(time * 8.5)) * 0.3, 0);
+    },
+    // The colors of the rainbow, from 0 to 1, or null to stop.
+    glow(color) {
+      look.emissiveMap = color === null ? own : null;
+      look.emissive = color === null ? pc.Color.WHITE : hue(color, 0.48);
+      look.emissiveIntensity = color === null ? 1 : 0.5;
+      look.update();
+    },
+    remove() { group.destroy(); look.destroy(); },
+  };
+  made.steer(0);
+  return made;
+}
+// The head alone, for the cockpit of the rocket and for the portraits.
+export const headBox = (hero) => here.get(hero).head.mesh.aabb;
+export const createHead = (hero, options) => show(here.get(hero).head.mesh, here.get(hero).head.material, options);

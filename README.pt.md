@@ -133,8 +133,8 @@ pnpm dev:game
 
 Depois, abra http://localhost:8080. O terminal também mostra o endereço para abrir em outros aparelhos da mesma rede.
 
-Feito com JavaScript puro e [Three.js](https://threejs.org). Os cenários, os karts, as músicas e os sons são todos criados por código.
+Feito com JavaScript puro e o motor [PlayCanvas](https://playcanvas.com), com o [Three.js](https://threejs.org) para as contas. Os personagens, os karts e as pistas são modelados no [Blender](https://www.blender.org) pelos scripts da pasta [`art`](art). As músicas e os efeitos sonoros são criados por código, e as vozes dos personagens foram feitas com inteligência artificial.
 
 ## Licença
 
-[MIT](LICENSE). O Three.js, instalado pelo npm, também é MIT e tem a [licença dele](https://github.com/mrdoob/three.js/blob/dev/LICENSE), publicada junto com o jogo.
+[MIT](LICENSE). O PlayCanvas e o Three.js, instalados pelo npm, também são MIT. As licenças deles são publicadas junto com o jogo, em [`licenses.txt`](https://karthurgame.com/licenses.txt).

@@ -1,4 +1,4 @@
-// The game synthesizes all sound and music without audio files.
+// The game synthesizes all sound and music, except the voices of the heroes.
 import { createMusic } from './music.js';
 import { createEngine } from './engine.js';
 import { createSaber } from './saber.js';
@@ -8,9 +8,10 @@ import { playArrival } from './opening.js';
 import { createNearbySounds } from './nearby.js';
 import { createRivalEngines } from './rival-engines.js';
 import { createGroundSounds } from './ground.js';
+import { createVoices } from './voices.js';
 import { distanceToPlayers, loudness } from './distance.js';
 
-let ctx, exit, output, saber, turbo, releases, nearby, rivalEngines, ground, music;
+let ctx, exit, output, saber, turbo, releases, nearby, rivalEngines, ground, music, speak;
 const engines = []; // One per player.
 export let on = true;
 
@@ -26,6 +27,7 @@ function buildSound() {
   saber = createSaber(ctx, () => output);
   turbo = createTurbo(ctx, () => output);
   releases = createReleases(ctx, () => output);
+  speak = createVoices(ctx, () => output);
   nearby = createNearbySounds(ctx, exit);
   rivalEngines = createRivalEngines(ctx, exit);
   ground = createGroundSounds(ctx, exit);
@@ -128,6 +130,8 @@ export const sounds = {
     note(250, 0.19, { until: 670, kind: 'triangle', vol: 0.28 });
     note(540, 0.32, { until: 155, kind: 'sine', vol: 0.26, at: ctx?.currentTime + 0.12 });
   },
+  voice: (kart, kind) => speak?.(kart, kind),
+  chosen: (hero) => speak?.({ id: hero.id, hero }, 'win', 0), // The hero celebrates being chosen.
   missileWarning: () => note(920, 0.08, { kind: 'sine', vol: 0.24 }),
   // Choosing a hero: the kart slides in, going up to the next one and down to the previous one.
   hero: (side) => {
@@ -174,12 +178,12 @@ export function playLanding(elapsed) {
   music.playJingle('opening', elapsed);
   return true;
 }
-// Draws one instrument per call for the first music, and returns whether there is nothing left to draw.
+// Prepares the instruments of the first music, and returns whether all of them are ready.
 export const prepareOpening = () => !ctx || music.prepareOpening();
 // Stop the music if there is no theme. A `busy` screen puts off drawing the instruments of the other songs.
 export function playMusic(theme, tempo = 1, busy = false) {
   if (!ctx || ctx.state !== 'running') return;
   if (!busy) music.prepare(theme);
-  if (theme) music.play(ctx.currentTime + 0.15, tempo, theme);
+  if (theme) music.play(tempo, theme);
   else music.stopPlaying();
 }
