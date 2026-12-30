@@ -21,6 +21,7 @@ async function start() {
   const { rehearse } = await import('./draw/rehearsal.js');
   await rehearse((part) => progress(LOADED + part * (1 - LOADED)));
   await import('./game.js');
-  $('loading').remove();
+  const { finished } = $('loading').animate({ opacity: 0 }, 250); // The logo of the opening arrives in the same place.
+  finished.then(() => $('loading')?.remove());
 }
 start();

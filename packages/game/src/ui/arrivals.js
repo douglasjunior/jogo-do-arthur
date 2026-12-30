@@ -6,7 +6,7 @@ import { $ } from '../util.js';
 import { race } from '../race/state.js';
 import { buildPortrait, hasPortrait } from './portrait.js';
 
-const curtain = $('race-loading'), bar = curtain.querySelector('.loading-bar');
+const curtain = $('race-loading');
 
 // One portrait per frame.
 function drawPortrait(heroes) {
@@ -26,7 +26,7 @@ export function gridIsHere(heroes) {
   drawPortrait(heroes);
   const ready = heroes.filter(hasPortrait).length;
   curtain.hidden = ready === heroes.length;
-  bar.style.setProperty('--loaded', ready / heroes.length);
+  curtain.style.setProperty('--loaded', ready / heroes.length);
   return curtain.hidden;
 }
 export const hideRaceLoading = () => { curtain.hidden = true; };
