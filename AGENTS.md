@@ -7,7 +7,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 - **Everything is original.** The game takes inspiration from other games and uses its own artwork, characters, music, and sounds.
 - **Only add what was requested.** Ask before adding obstacles, items, or rules, or replacing an idea that seems like a poor fit.
 - Choose 6 or 10 karts on the track screen when playing offline, or when creating an online room. The game draws the rivals and varies their driving on its own, with no difficulty setting.
-- Karts start in two staggered columns, as in Formula 1, and every track has the starting slots painted on the asphalt. `createRoad` paints them from `startPosition`.
+- Karts start in two staggered columns, as in Formula 1, and every track has the starting slots painted on the asphalt. `Lap.start` in `art/lap.py` paints them in the places that `startPosition` in `src/race/grid.js` gives.
 - A character has a name, an appearance, and a kart. Heroes have speed and acceleration ratings from 1 to 5 that add up to 8.
 - The game should run well on iPad, phones, and computers, with touch, keyboard, mouse, or controller, in solo and two-player split screen.
 - Touch players can steer with an on-screen analog stick or tilt the device like a steering wheel. Phones play only in landscape, menus included, and tilt steering needs landscape on tablets too. In portrait, the game pauses and asks the player to rotate the device.
@@ -16,10 +16,10 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 ## Code
 
 - **Quality comes before compatibility with older versions.** Rewrite what needs rewriting instead of patching around it. Breaking changes are fine, saved data and online messages included.
-- The game uses plain JavaScript modules, bundled by Rsbuild (`packages/game/rsbuild.config.js`) for both development and publishing. Its only runtime dependency is Three.js. Prefer the tools of the `agent-remote-control` project when a new one is needed.
+- The game uses plain JavaScript modules, bundled by Rsbuild (`packages/game/rsbuild.config.js`) for both development and publishing. It has two runtime dependencies: PlayCanvas, the engine that draws and runs the loop, and Three.js, only for the math of vectors and curves. Never draw with Three.js. Prefer the tools of the `agent-remote-control` project when a new one is needed.
 - Use English throughout the repository. Player-facing text and accessibility labels live in the three dictionaries in `src/i18n/`. Only the README is translated: `README.md` is in English, with `README.pt.md` and `README.es.md` beside it, and a change to one goes into all three. Every other Markdown file is only in English. The page sharing metadata and the web app manifest stay in Brazilian Portuguese. Write commit messages in English using Conventional Commits.
 - Comments explain why and describe the code as it works today. Keep change history out of comments.
-- Code generates the models, paintwork, music, and sounds. The game loads no external image files, and its only audio files are the voices of the heroes. The only image files are the logo and the app icons in `public/brand/`, also drawn by code, and the cover shown when the page is shared.
+- The scripts in `art/` make the models and their pictures in Blender, and code generates the music and sounds. Both the scripts and the finished files in `src/models/` stay in the repository, so nobody needs Blender to run or publish the game (see [Models](#models)). The only audio files are the voices of the heroes. The logo and the app icons in `public/brand/` are drawn by code, and `public/cover.jpg` is shown when the page is shared.
 - **Download only what is needed, when it is needed.** The opening brings the last hero and the last track of the player. Choosing another one downloads it. Entering a race downloads only what that race still misses, behind the loading bar. Never download the others ahead of time, not even in the background. In a room, the heroes of the people in it also download, because the list shows their faces.
 - The pnpm monorepo has two packages: `packages/game` (the browser game) and `packages/server` (the online room server). The game paths below are relative to `packages/game`.
 - Run `pnpm dev` to start both the game (http://localhost:8080) and the room server (http://localhost:3200), or `pnpm dev:game` / `pnpm dev:server` individually. The menu reloads automatically when a game file changes.
@@ -32,11 +32,11 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/analytics.js` | How many people are playing, sent to the Firebase project `karthur-80225` (see [Analytics](#analytics)) |
 | `src/controls.js`, `src/tilt.js` | Keyboard, mouse, controller, touch, and tilt sensor |
 | `src/rumble.js` | Vibration, with every strength in one table: what happens to the kart (hits, bumps, the wall, powers, and strikes) and, softer, what lasts (curb, skid, grass, air, turbo, and the comet heartbeat). The curb is stronger than the grass. The controller in use vibrates, or the device itself when there is none. Safari never vibrates the device, and a shared screen does not vibrate because both players would feel it |
-| `src/kart/` | Parts, paintwork, and drivers. `kart.js` puts a kart together |
-| `src/kart/kits.js`, `src/kart/wheels.js` | What makes each hero's kart different: bumper, sides, exhausts and back, and the wheel styles. A hero picks them with `kit` and `wheels` in `heroes.js` |
-| `src/look/` | How everything is drawn, and nothing about how the game plays. `look.js` chooses between the two looks: `toy.js`, and `legacy.js` with `?legacy` in the address (see [The two looks](#the-two-looks)) |
-| `src/world/` | Track layouts, roads, scenery, and particles |
-| `src/world/themes/` | Each track's world. A large theme splits into files with its name, such as `clouds-scenery.js`, `clouds-sky.js` and `clouds-landmarks.js` |
+| `src/kart/` | `kart.js` puts a kart together from the parts of its model, so that they can move. The flag and the headlights are beside it |
+| `src/models/` | The finished models, pictures and places of the scenery, written by `art/pack.mjs`. Never edit them by hand |
+| `src/draw/` | The engine, the views and what things are made of: `screen.js`, `models.js`, `materials.js`, and `rehearsal.js`, which draws everything once behind the loading screen (see [Models](#models)) |
+| `src/world/` | Track layouts, what surrounds the tracks, and particles. `worlds.js` lists what each track downloads and its light and air, `scenery.js` builds it, and `things.js` draws the copies of the scenery |
+| `src/world/morning.js`, `meadow.js`, `winter.js`, `battle.js`, `computer.js` | What moves in the world of each track |
 | `src/race/` | Start, steering, collisions, rivals, and camera |
 | `src/race/camera-follow.js` | How the view behind a kart follows it: only where the kart points, never the road, and slowly when it zigzags |
 | `src/race/camera.js` | What each player sees. Past the finish line the kart drives on by itself, the camera circles it inside the track limits, large loose letters show the place, and the touch controls leave once everyone on the device has arrived |
@@ -62,9 +62,10 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/ui/opening.js` | The opening. The wheel of the logo arrives and leaves the letters behind, a circle opens the menu and the logo flies to its place there. It plays each time the game opens, except when a reload returns to a room, and it takes two presses to skip it: the first one lets the sound out, where the browser was holding it, and shows how to skip |
 | `src/ui/entry.js` | The first window, which asks whether to play alone, as a duo or online |
 | `src/ui/top-bar.js` | The single button that opens the sound, screen, help and pause buttons during a race |
-| `src/ui/fps.js` | A frame counter for testing on real devices, shown with `?fps` in the address, which works together with `?legacy`: now, and the average and the slowest half second of the race |
+| `src/ui/fps.js` | A frame counter for testing on real devices, shown with `?fps` in the address: now, and the average and the slowest half second of the race |
 | `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames |
-| `src/ui/podium.js` | The podium, which stands on the race's own track just past the start line, with the gate behind it |
+| `src/ui/podium.js` | The podium, which stands on the race's own track just past the start line, with the gate behind it. Every track has its own model, with the same shape (see [the decisions](docs/decisions/podium.md)) |
+| `src/ui/arrivals.js` | The loading screen before a race. Like the first one of the game, it shows the logo over a bar. The logo of the first one stands where the opening will bring its wheel |
 
 ## Visual identity
 
@@ -89,30 +90,31 @@ Limits:
 
 - **Every kart collides the same way.** `collisions.js` uses one size for all, so a kart stays close to the shared outline (3.3 m wide) and its wheels keep the shared radius and width. Only light parts such as wings, tails and flags reach beyond it.
 - **The flag pole bends like a fishing rod**: firm at the foot, soft at the tip. It leans back and stands behind the spoiler (`SOCKET` in `src/kart/flag.js`), so keep that spot free on every kart.
-- A kart has about 50,000 triangles and up to 30 draw calls. Plain parts of the same color merge, so prefer a color to a new texture.
+- A kart has about 50,000 triangles and one material, and only what moves is a separate piece. See [the decisions about performance](docs/decisions/performance.md).
 - Tracks follow the same rules: chunky shapes, vivid colors, a road whose color contrasts with the karts, a continuous barrier, and landmarks spread along the lap so that no stretch looks empty.
 
 To check a change, compare all the heroes side by side from the front, the side and the race camera, and look at them on more than one track.
 
-### The two looks
+### The look
 
-The game says what each thing is made of, and the look decides how that is drawn. `toy` is the look of the game. `legacy` opens with `?legacy` in the address, which survives a reload but does not go into the room link, so each device keeps its own look.
+**Everything is a handmade toy under one warm light.** It is never realistic, and never more realistic in one place than in another.
 
-**In the toy look, everything is a handmade toy under one warm light.** It is never realistic, and never more realistic in one place than in another:
-
-- **One table of finishes** (`FINISHES` in `toy.js`) holds every shine and texture: glossy plastic for karts, soft vinyl for heroes, and rubber, metal, gold, cloth, felt, cotton, stone and road. A hero or track picks from the table and never sets its own shine, texture or reflection.
-- **One grain** drawn by code gives every rough finish its texture, in meters, so it has the same size on every track.
-- **One light recipe.** Each track only says the colors of its sky and sun, and toys reflect that sky.
+- **Similar finishes in every model**: glossy plastic for karts, soft vinyl for heroes, and rubber, metal, cloth and others. `finish` in `art/toolbox.py` makes them. Compare a new one with the heroes that already exist.
 - **The light comes from the sun of the track, or from its moon at night.** Shadows fall away from what the player sees in the sky. The light may come from higher up in the same direction, because a sun near the horizon would throw shadows across the whole road. `src/world/suns.json` holds both, and the Blender scripts and the game read it.
-- **One lens** (`lens.js`) for every screen: soft violet shadows where things touch, a small glow around strong lights, and vivid colors.
+- **Karts reflect the sky of their track.**
+- What the game draws by itself, such as sparks, power effects and lights, takes its material from `src/draw/materials.js`.
 
-Rules for code:
+## Models
 
-- Make lit materials with `surface({ finish })`, or wrap a builder in `madeOf(finish, …)`. Never create a lit Three.js material outside `src/look/`.
-- Extra drawing on top of a finish goes in `detail`, so that the finish stays.
-- A shader that writes its own screen colors ends with `#include <screen_color>`. One that writes light ends with `#include <colorspace_fragment>`.
-- Draw the scene with `look.draw`, and prepare shaders on `look.rehearsal`.
-- Compare both looks on all tracks after changing a finish, the light or the lens.
+`art/` has one script for each hero and, for each track, one for its scenery, one for its lap and one for its sky. The first lines of each script say how to run it. The scripts write to a folder outside the repository, which also keeps the `.blend` files.
+
+- **A hero**: `art/<hero>.py` makes the detailed model, `art/lighten.py` makes the light copy that the game draws, and `art/pack.mjs` writes it to `src/models/`.
+- **A track**: `art/layout.mjs` writes the road that the game works out, and the lap script builds the ground on it, with the light already worked out and the places of the scenery. `art/lighten_scenery.py` makes a near and a far version of the scenery.
+- **The podiums** come from `art/podium.py`, and the items of the powers and the trophy from `art/items.py`.
+- Changing a layout, a grass width or a sun in the game means running the scripts of that track again.
+- Run one Blender at a time, because it takes the whole computer.
+- `pack.mjs` needs `ktx`, from KTX-Software, and `cwebp`.
+- Look at every new model up close and from the race camera, inside the game, before calling it done.
 
 ## Kart roles
 
@@ -197,7 +199,7 @@ Track definitions live in `src/world/tracks.js`. Layout calculations live in `sr
 - Where the road crosses over itself, the height difference must leave room for the tunnel. At the North Pole, each loop rises or falls by one level.
 - Surfaces that nearly overlap flicker as the camera moves. Give them enough separation.
 - Use generators (`yield`) to build the world in chunks without freezing the screen. Keep each chunk to a few milliseconds.
-- Gamer Circuit runs on a motherboard. One material (`computerMaterial` in `motherboard-kit.js`) draws every part, and each piece picks its finish: plastic, metal, lamp or the rainbow that crosses the whole computer.
+- **The sizes of the podium are in two places**, `STEPS` in `art/podium.py` and in `src/ui/podium.js`. Change both.
 
 ## Music
 
@@ -224,17 +226,17 @@ References from films and videos are only for listening and measuring. No piece 
 
 ## Decisions
 
-`docs/decisions/` has one file for each hero, one for each track and one for the voices. They tell why something is the way it is: what was tried, what went wrong and what the choice depends on. Never describe there what the code already shows. Read the file before changing a hero or a track, and add to it when a decision is made or changes. [`docs/decisions/performance.md`](docs/decisions/performance.md) does the same for what keeps the game light, on every hero and track.
+`docs/decisions/` has one file for each hero, one for each track, one for the podium and one for the voices. They tell why something is the way it is: what was tried, what went wrong and what the choice depends on. Never describe there what the code already shows. Read the file before changing a hero or a track, and add to it when a decision is made or changes. [`docs/decisions/performance.md`](docs/decisions/performance.md) does the same for what keeps the game light, on every hero and track.
 
 ## Adding a hero
 
-Give the hero a stable English camelCase `id` in `src/heroes.js`. Add its name under that ID in the `heroes` section of each dictionary in `src/i18n/`, even when the name is the same in all three languages. Its voice goes in `src/sound/voices/`, and a hero without one stays quiet. Keep the same roster order for online play.
+Give the hero a stable English camelCase `id` in `src/heroes.js`. Add its name under that ID in the `heroes` section of each dictionary in `src/i18n/`, even when the name is the same in all three languages. Model it as in [Models](#models) and give it a line in `art/pack.mjs`. Its voice goes in `src/sound/voices/`, and a hero without one stays quiet. Keep the same roster order for online play.
 
 ## Adding a track
 
 1. Draw the layout as a function or list of points in `src/world/layouts.js`. Check that the road fits without touching itself where it should stay separate. Keep the drawing's shape, and give the lap more `length` if its curves get tighter than a radius of about 25 m.
 2. Add the track to `TRACKS` with its own `grass` settings and give its ID a name under `tracks.names` in all three dictionaries in `src/i18n/`.
-3. Create its theme in `src/world/themes/` and its music in `src/sound/tracks/`.
+3. Model its world as in [Models](#models), with its sun in `src/world/suns.json` and its podium in `art/podium.py`. Add its files to `art/pack.mjs` and its world to `src/world/worlds.js`, and create its music in `src/sound/tracks/`.
 4. Set the loading-screen colors and the `--world` color behind the map on its card in `style.css`.
 5. Add the screenshot and description to the three READMEs.
 
@@ -305,7 +307,7 @@ A push to `main` that changes something in the server image runs `.github/workfl
 - For `packages/server`: run `pnpm build`, `pnpm ts`, `pnpm lint`, and `pnpm test:cov` (100% coverage).
 - For `packages/game`: run `pnpm build` and `pnpm test:cov` when changing `src/net/` or `src/race/grid.js`.
 - Check layouts and behavior in the desktop browser by resizing the window. Use an emulator, one at a time, only for touch, the tilt sensor, or the on-screen keyboard.
-- Tilt sensors require a secure address, either HTTPS or localhost. To test from an iPad on the home network, use the published page.
+- WebGPU and the tilt sensors require a secure address, either HTTPS or localhost. To test from an iPad on the home network, set `HTTPS_FOLDER` to the folder with a certificate and its key (`packages/game/rsbuild.config.js`), or use the published page.
 - Run a full race on every changed track. Check that the console is clear and that the karts stay within the track limits.
 - Check desktop, portrait phone, and landscape phone layouts. Check split screen if the camera changed.
 - Update the three READMEs and this guide when anything documented here changes.
