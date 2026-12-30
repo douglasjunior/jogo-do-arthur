@@ -3,6 +3,7 @@ import * as pc from 'playcanvas';
 import { loadModel, loadPicture, loadPlaces, loadTexture } from '../draw/models.js';
 import { createBattle } from './battle.js';
 import { createComputer, createLights } from './computer.js';
+import { createMeadow } from './meadow.js';
 import { createMorning } from './morning.js';
 import { createStrings, createWinter } from './winter.js';
 
@@ -34,6 +35,15 @@ export const WORLDS = {
       return { ...ground, ...things };
     },
     * furnish(things, { places }) { yield* things.stand(places); },
+  },
+  blocks: {
+    light: { color: new pc.Color(1, 0.86, 0.66), sun: 3.4, sky: 1.7 },
+    air: { color: new pc.Color(1, 0.682, 0.486), near: 150, far: 500 },
+    async load(kept) {
+      const [ground, things, lamps] = await Promise.all([loadGround('blocks', kept), loadThings('meadow', 'blocks-things', kept), loadModel('meadow-lamps.glb', kept)]);
+      return { ...ground, ...things, lamps };
+    },
+    furnish: createMeadow,
   },
   stars: {
     light: { color: new pc.Color(1, 0.84, 0.64), sun: 3.4, sky: 2.1 },

@@ -8,25 +8,27 @@ from scenery import *
 
 EDGE = 0.1  # How round a block is, in relation to its shortest side.
 LIT = 0xFFD27A
+simpler = None  # The light versions build the same blocks with 1 cut on each edge, or with none.
 
 
 def template(steps):
     """A cube with round edges: for each point, its corner and the way it leaves the center of that corner."""
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=2)
-    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.2, segments=steps, profile=0.5, affect='EDGES')
+    if steps:
+        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.2, segments=steps, profile=0.5, affect='EDGES')
     points = [(Vector([math.copysign(1, c) for c in v.co]), Vector([(c - math.copysign(0.8, c)) / 0.2 for c in v.co])) for v in bm.verts]
     faces = [[v.index for v in f.verts] for f in bm.faces]
     bm.free()
     return points, faces
 
 
-ROUND = {steps: template(steps) for steps in (2, 3)}
+ROUND = {steps: template(steps) for steps in (0, 1, 2, 3)}
 
 
 def cubes(boxes, material, name='cubes', steps=2, edge=EDGE):
     """Many blocks in one shape. Each one is (center, size, color, shade) and may have a turn, given as a matrix."""
-    points, faces = ROUND[steps]
+    points, faces = ROUND[steps if simpler is None else simpler]
     spots, sides, colors = [], [], []
     for at, size, color, shade, *turn_ in boxes:
         half = Vector((size,) * 3 if isinstance(size, (int, float)) else size) / 2
@@ -267,35 +269,7 @@ def chick():
     face(0.27, 1.82, 0.85, 0.2)
 
 
-# ---------- Land and edges ----------
-def land(kind, seed):
-    """A step of a hill, 8 m wide and 3 m tall. The top one has grass that hangs over the earth."""
-    luck, side, boxes, green = random.Random(seed), 1.0, [], []
-    earth = (0xA87048, 0x9B6540, 0xB57C52, 0x8D5A3A) if kind != 'rock' else (0xA9AEBB, 0x979CAB, 0xBABEC8, 0x888EA0)
-    for j in range(3):
-        for i in range(8):
-            for way in range(4):
-                color = luck.choice(earth)
-                if kind != 'rock' and luck.random() < 0.07:
-                    color = 0xB9BBC4  # A stone in the earth.
-                p = Vector((i - 3.5, j + 0.5, 3.5 + luck.choice((0, 0, 0.05, 0.1))))
-                boxes.append((Matrix.Rotation(way * math.pi / 2, 3, 'Y') @ p, side * 1.02, color, luck.uniform(0.88, 1.1)))
-    if kind == 'top':
-        shades = (0x72C243, 0x67B53C, 0x80CE4C)
-        for i in range(4):
-            for k in range(4):
-                green.append(((i * 2 - 3, 2.6, k * 2 - 3), (2.04, 0.9 + luck.uniform(0, 0.08), 2.04), luck.choice(shades), luck.uniform(0.94, 1.06)))
-        for way in range(4):
-            for i in range(8):
-                long = luck.choice((0.7, 0.9, 1.3, 1.7))
-                green.append((Matrix.Rotation(way * math.pi / 2, 3, 'Y') @ Vector((i - 3.5, 3.06 - long / 2, 4.02)), (1.02, long, 0.36) if way % 2 == 0 else (0.36, long, 1.02), luck.choice(shades), luck.uniform(0.9, 1.05)))
-    else:
-        boxes.append(((0, 2.5, 0), (7, 0.9, 7), earth[0], 1))
-    cubes(boxes, stone(), 'land')
-    if green:
-        cubes(green, leaf(), 'turf')
-
-
+# ---------- Edges ----------
 def fence():
     """A post and two rails that reach the next one, 4 m ahead along z."""
     luck = random.Random(4)
@@ -306,18 +280,6 @@ def fence():
 def flower(color):
     cubes([((0, 0.5, 0), (0.17, 1.1, 0.17), 0x4C9E3A, 1), ((0.24, 0.42, 0), (0.42, 0.15, 0.26), 0x5DB845, 1), ((-0.22, 0.24, 0.05), (0.4, 0.15, 0.26), 0x5DB845, 0.9)], leaf(), 'stem', 3, 0.2)
     cubes([((x * 0.32, 1.15, z * 0.32), (0.4, 0.24, 0.4), color, 1) for x, z in ((1, 0), (-1, 0), (0, 1), (0, -1))] + [((0, 1.24, 0), (0.36, 0.3, 0.36), 0xFFFFFF if color == 0xFFD53E else 0xFFDF4A, 1)], hide(), 'petals', 3, 0.22)
-
-
-def cloud(seed):
-    """A flat cloud of blocks. The game drifts it over the sky."""
-    luck, boxes = random.Random(seed), []
-    for i in range(-5, 6):
-        for k in range(-3, 4):
-            far = (i / 5.4) ** 2 + (k / 3.4) ** 2 + luck.uniform(-0.12, 0.12)
-            if far < 1:
-                tall = 1 + (far < 0.55) + (far < 0.2)
-                boxes.append(((i * 1.5, tall * 0.62, k * 1.5), (1.56, tall * 1.25, 1.56), 0xFFFFFF, luck.uniform(0.95, 1)))
-    cubes(boxes, painted('cotton', 0.95, fuzz=0.3), 'cloud', 3, 0.16)
 
 
 def pillar(first):
@@ -344,9 +306,8 @@ THINGS = {
     'tree0': (tree, 0, 'green', 1), 'tree1': (tree, 1, 'deep', 2), 'tree2': (tree, 2, 'green', 3), 'tree3': (tree, 0, 'pink', 4), 'tree4': (tree, 2, 'orange', 5), 'tree5': (tree, 0, 'deep', 6),
     'house0': (house, 0xE2553F, 1), 'house1': (house, 0x3F7FD6, 2), 'house2': (house, 0x9560D0, 3),
     'sheep': (sheep_body,), 'sheephead': (sheep_head,), 'pig': (pig,), 'chick': (chick,),
-    'top': (land, 'top', 1), 'earth': (land, 'earth', 2), 'rock': (land, 'rock', 3),
     'fence': (fence,), 'flower0': (flower, 0xFF5548), 'flower1': (flower, 0xFFFFFF), 'flower2': (flower, 0xFFD53E), 'flower3': (flower, 0xA678F5), 'flower4': (flower, 0xFF8FC4),
-    'cloud0': (cloud, 1), 'cloud1': (cloud, 4), 'cloud2': (cloud, 9), 'pillar0': (pillar, 0), 'pillar1': (pillar, 1), 'brick': (brick,), 'puff': (puff,),
+    'pillar0': (pillar, 0), 'pillar1': (pillar, 1), 'brick': (brick,), 'puff': (puff,),
 }
 
 if __name__ == '__main__':
