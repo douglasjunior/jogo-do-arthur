@@ -14,4 +14,5 @@
 - **Nutella barks.** She is a dog, and a first version that meowed came from not reading her file.
 - **The dinosaurs have a call each**: hoarse barks and throat clicks for Velocicar, a mocking croak for Kartodactyl, and a hollow honk with wet clicks for Spinokart. A generic roar made all of them sound like a lion or a bear.
 - **The voice of Arthur is invented for now.** The family will record the real one later, and it takes the place of these files.
-- **Astrocar has no voice yet**, so he stays quiet.
+- **Astrocar speaks over his helmet radio**, with a short burst of static at both ends and a beep that rises when he hits someone and falls when he gets hit. His face is hidden, so the radio says who he is. The beep stands apart from the voice and above it, because it disappeared when it touched the last vowel.
+- **When the sounds of a person do not match, make them all in one recording.** Made one by one, the sounds of Astrocar seemed to be four different men.
