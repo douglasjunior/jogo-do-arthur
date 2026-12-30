@@ -109,11 +109,29 @@ def rounded(profile, r, steps=4):
     return out
 
 
+def puffy_star(big, small, thick=0.1, rise=0.13):
+    """A star with a ridge along each point, as if it were full of air."""
+    o = plate([(x, y) for x, y in star(big, small)], thick, 0)
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    front = max(bm.faces, key=lambda f: f.calc_center_median().z)
+    top = bmesh.ops.poke(bm, faces=[front])['verts'][0]
+    top.co.z += rise
+    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.035, segments=3, profile=0.5, affect='EDGES', clamp_overlap=True)
+    bpy.data.objects.remove(o)
+    o = from_bmesh(bm, None, 'star')
+    modify(o, 'WEIGHTED_NORMAL')
+    return o
+
+
 def trophy():
     """1.9 m tall, for the game to resize. It is white, because its metal depends on the place."""
     cup = turn(rounded([(0, 0), (0, 0.56), (0.2, 0.56), (0.27, 0.4), (0.46, 0.2), (0.6, 0.2), (0.66, 0.3), (0.78, 0.36), (0.92, 0.6), (1.3, 0.76), (1.76, 0.8), (1.8, 0.88), (1.9, 0.88), (1.92, 0.78), (1.86, 0.7), (1.35, 0.64), (1.02, 0.45), (0.96, 0)], 0.085, 4), None, axis='y', around=44)
     handles = [tube([(s * 0.7, 1.58, 0), (s * 0.98, 1.68, 0), (s * 1.2, 1.52, 0), (s * 1.18, 1.24, 0), (s * 0.95, 1.04, 0), (s * 0.6, 1.0, 0)], 0.125, around=16) for s in (-1, 1)]
-    return [tint(o, WHITE) for o in (cup, *handles)]
+    # A star on each side, puffy like the one of the bonus boxes and leaning with the wall of the cup.
+    lean = Matrix.Translation((0, 1.3, 0.75)) @ Matrix.Rotation(-0.15, 4, 'X')
+    stars = [place(puffy_star(0.42, 0.21), around_y(n, 2) @ lean) for n in range(2)]
+    return [tint(o, WHITE) for o in (cup, *handles)], [tint(o, WHITE) for o in stars]
 
 
 if __name__ == '__main__':
@@ -122,8 +140,9 @@ if __name__ == '__main__':
     white, ink = missile()
     wooden, wood = boomerang()
     hull, nose, rings = rocket()
+    cup, stars = trophy()
     things = {'box': cube(False), 'trap': cube(True), 'missile': white, 'missile-ink': ink, 'boomerang': wooden, 'boomerang-ink': wood, 'web': web(),
-              'rocket': hull, 'rocket-ink': nose, 'rocket-accent': rings, 'trophy': trophy()}
+              'rocket': hull, 'rocket-ink': nose, 'rocket-accent': rings, 'trophy': cup, 'trophy-ink': stars}
     made = []
     for name, parts in things.items():
         o = join(parts, None, name)

@@ -371,7 +371,8 @@ if __name__ == '__main__':
     folder, *rest = sys.argv[sys.argv.index('--') + 1:]
     heroes, tracks = rest[0] if rest else None, rest[1:] or list(LOOKS)
     fresh()
-    cup = finished(trophy(), 'trophy')
+    metal, stars = trophy()
+    cup = finished(metal + stars, 'trophy')
     stage(cup, heroes)
     for track in tracks:
         print(track, flush=True)

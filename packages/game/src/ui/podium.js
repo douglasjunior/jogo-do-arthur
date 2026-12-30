@@ -16,7 +16,7 @@ import { sounds } from '../sound/sound.js';
 
 const TROPHY_DURATION = 3.4; // Seconds to show the trophy by itself.
 const STEPS = { 1: { x: 0, a: 2.75 }, 2: { x: -4.05, a: 1.9 }, 3: { x: 4.05, a: 1.45 } }; // As in art/podium.py.
-const METALS = { 1: 0xffc21a, 2: 0xa9b6cc, 3: 0xd07a3c }, KART_SIZE = 0.72; // A kart as wide as its step.
+const METALS = { 1: 0xffc21a, 2: 0xa9b6cc, 3: 0xd07a3c }, STAR = 0xe9dcc0, KART_SIZE = 0.72; // A kart as wide as its step.
 const TROPHY_NAMES = { 1: 'results.gold', 2: 'results.silver', 3: 'results.bronze' };
 const CELEBRATION = [0xff6b81, 0xffd23f, 0x4cc3ff, 0x58c322, 0xc58bff];
 const TROPHY_START_HEIGHT = 12;
@@ -60,7 +60,7 @@ export function openPodium(finishOrder, places, silent = false) {
   time = 0;
   playerPlace = place;
   podiumFinishers = finishOrder.slice(0, 3).map(({ hero }, i) => {
-    const kart = createKart(hero, { beams: false }), p = { place: i + 1, kart, trophy: createItem('trophy', { body: gold(METALS[i + 1]), parent: stage }), at: new THREE.Vector3(), size: 0.5 };
+    const kart = createKart(hero, { beams: false }), p = { place: i + 1, kart, trophy: createItem('trophy', { body: gold(METALS[i + 1]), ink: STAR, parent: stage }), at: new THREE.Vector3(), size: 0.5 };
     kart.group.reparent(stage);
     resize(kart.group, KART_SIZE);
     p.mine = p.place === place;

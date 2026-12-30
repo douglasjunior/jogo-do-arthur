@@ -3,6 +3,7 @@
 - **It is a piece of the road that rises for the winners.** The first one was a purple block with steps that belonged to no track, and looked plain beside the new models. The karts arrive by road, so they stop on a road.
 - **One shape for the six tracks, and the material of each one.** The shape is recognized at once, and the material says where the race was: clouds and a rainbow, chocolate and candy cane, stone, ice and snow, layers of rock, and the lights of the computer. A completely different podium for each track was too much, and hid the winners.
 - **The numbers and the trophies are the only gold, silver and bronze.** With other golden details around them, the places were hard to read.
+- **The star of the trophy is a warm cream, not white.** Arthur missed the star of the first trophy. In pure white, the light of the bright tracks erased its relief.
 - **The metal shines less than real metal.** A full mirror took the color of the sky, and gold looked green in the Gamer Circuit.
 - **The headlights do not reach the ground there.** Their light crossed the edge of the podium and floated in front of it.
 - **The camera stands farther on a phone**, where the buttons take a larger part of the screen and covered the numbers.
