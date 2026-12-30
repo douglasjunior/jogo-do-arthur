@@ -50,7 +50,8 @@ Read the skill of a part before changing it. Codes, limits and exceptions are th
 
 - **Quality comes before compatibility with older versions.** Rewrite what needs rewriting instead of patching around it. Breaking changes are fine, saved data and online messages included.
 - The pnpm monorepo has two packages: `packages/game`, in plain JavaScript modules bundled by Rsbuild, and `packages/server`, the NestJS room server.
-- The game has two runtime dependencies: PlayCanvas, the engine, and Three.js, only for the math of vectors and curves. Never draw with Three.js. Use what PlayCanvas offers before writing our own. Prefer the tools of the `agent-remote-control` project when a new one is needed.
+- The game has two main runtime dependencies: PlayCanvas, the engine, and Three.js, only for the math of vectors and curves. Never draw with Three.js. Use what PlayCanvas offers before writing our own. Prefer the tools of the `agent-remote-control` project when a new one is needed.
+- The game opens from iOS 15.4 on. Rsbuild converts the syntax, libraries included. For a feature that those browsers lack, use a polyfill. When there is none, write a port with two adapters, one on the browser's own feature and one on a library, chosen by testing for the feature.
 - Use English throughout the repository. Player-facing text and accessibility labels live in the three dictionaries in `packages/game/src/i18n/`, short and easy for a child to understand. The page sharing metadata and the web app manifest stay in Brazilian Portuguese.
 - Only the README is translated: a change to `README.md` also goes into `README.pt.md` and `README.es.md`.
 - Comments explain why and describe the code as it works today. Keep change history out of comments.

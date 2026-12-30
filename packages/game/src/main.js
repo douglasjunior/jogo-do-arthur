@@ -1,5 +1,6 @@
 // Opens the screen and loads the world and the last hero behind the curtain of the opening, and only then the game, which builds its
 // things on them. The other heroes arrive when they are needed (ui/arrivals.js).
+import 'canvas-roundrect-polyfill'; // Safari only has roundRect since version 16.
 import { fillPage } from './i18n/i18n.js';
 import '../style.css';
 import { recordFrameTest, shouldTestFrameRate } from './draw/frame-rate.js';
