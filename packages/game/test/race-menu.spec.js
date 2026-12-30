@@ -63,7 +63,7 @@ beforeAll(async () => {
 afterAll(() => rs.unstubAllGlobals());
 
 beforeEach(() => {
-  rs.useFakeTimers();
+  rs.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
   sockets = createFakeWebSocketClass();
   peers = createFakePeerConnectionClass();
   rs.stubGlobal('WebSocket', sockets.FakeWebSocket);
@@ -106,7 +106,7 @@ it('keeps the room code and reloads when joining with an old version', async () 
   expect(location.reload).toHaveBeenCalledOnce();
 });
 
-async function invite() {
+async function roomWithGuest() {
   const creating = get('b-online-public').onclick();
   const [socket] = sockets.instances;
   socket.triggerOpen();
@@ -116,27 +116,34 @@ async function invite() {
     devices: ['host', 'guest'].map((id) => ({ id, seats: 1, online: true, page: 1, version: 1 })) });
   menu.markReady(0);
   menu.updateShowcases(2);
-  expect(online.checkRoomReady()).toBe(true);
-  online.startOnlineRace();
-  online.updateOnline(0);
-  expect(race.pending).toBeNull();
-  expect(get('race-loading').hidden).toBe(false);
-  const [peer] = peers.instances;
-  peer.openChannels();
-  return (ready) => peer.channels.events.triggerMessage(encodeEvent({ type: 'chars', chars: [1], ready: [ready] }));
+  return (ready, hero = 1) => {
+    const [peer] = peers.instances;
+    if (peer.channels.events.readyState !== 'open') peer.openChannels();
+    peer.channels.events.triggerMessage(encodeEvent({ type: 'chars', chars: [hero], ready: [ready] }));
+  };
 }
 
-it('reopens tracks when a guest connects unready during the invitation', async () => {
-  const choose = await invite();
+it('keeps the host on the tracks and holds the race for up to 15 s when a guest changes heroes', async () => {
+  const choose = await roomWithGuest();
+  choose(true);
+  online.updateOnline(0);
+  expect(tracks.tracksOpen()).toBe(true);
+  expect(online.checkRoomReady()).toBe(true);
+  online.startOnlineRace();
   choose(false);
-  online.updateOnline(1);
+  online.updateOnline(0);
   expect(race.pending).toBeNull();
   expect(tracks.tracksOpen()).toBe(true);
+  expect(online.checkRoomReady()).toBe(false);
+  rs.advanceTimersByTime(15_000);
+  expect(online.checkRoomReady()).toBe(true);
 });
 
 it('locks the heroes after commitment and drops the loading curtain on room loss', async () => {
-  const choose = await invite();
+  const choose = await roomWithGuest();
   choose(true);
+  expect(online.checkRoomReady()).toBe(true);
+  online.startOnlineRace();
   online.updateOnline(1);
   expect(race.pending).toBeTruthy();
   menu.clearReady();
@@ -152,9 +159,77 @@ it('locks the heroes after commitment and drops the loading curtain on room loss
   expect(race.pending).toBeNull();
 });
 
+it('commits the latest hero of an unready guest after the deadline', async () => {
+  const choose = await roomWithGuest();
+  choose(false);
+  online.updateOnline(0);
+  rs.advanceTimersByTime(15_000);
+  online.updateOnline(15_000);
+  expect(tracks.tracksOpen()).toBe(true);
+  choose(false, 2);
+  expect(online.checkRoomReady()).toBe(true);
+  online.startOnlineRace();
+  online.updateOnline(15_001);
+  expect(race.pending.start.grid.find((entry) => entry.device === 'guest')?.character).toBe(2);
+});
+
+it('starts the race without an online guest whose hero never arrived', async () => {
+  await roomWithGuest();
+  online.updateOnline(0);
+  expect(tracks.tracksOpen()).toBe(false);
+  rs.advanceTimersByTime(15_000);
+  online.updateOnline(15_000);
+  expect(tracks.tracksOpen()).toBe(true);
+  expect(online.checkRoomReady()).toBe(true);
+  online.startOnlineRace();
+  online.updateOnline(15_001);
+  expect(race.pending.start.grid).toHaveLength(6);
+  expect(race.pending.start.grid.some((entry) => entry.device === 'guest')).toBe(false);
+});
+
+it('shows the remaining host time and celebrates once when a guest is confirmed automatically', async () => {
+  get('online-code-input').value = 'BCDFGH';
+  const joining = get('b-online-join').onclick();
+  const [socket] = sockets.instances;
+  socket.triggerOpen();
+  socket.triggerMessage({ type: 'room.joined', code: 'BCDFGH', deviceId: 'guest', token: 'token', iceServers: [] });
+  await joining;
+  socket.triggerMessage({ type: 'room.state', code: 'BCDFGH', hostId: 'host', epoch: 1, version: 1, karts: 6, isPublic: true,
+    devices: ['host', 'guest'].map((id) => ({ id, seats: 1, online: true, page: 1, version: 1 })) });
+  const [peer] = peers.instances;
+  peer.openChannels();
+  const pong = new DataView(new ArrayBuffer(17));
+  pong.setUint8(0, 2);
+  pong.setFloat64(9, 5000, true);
+  peer.channels.state.triggerMessage(pong.buffer);
+  const screen = { type: 'room-screen', screen: 'menu', epoch: 1, revision: 1, laps: 3, readyDeadline: 13_000 };
+  get('online').hidden = true;
+  peer.channels.events.triggerMessage(encodeEvent(screen));
+  online.updateOnline(0);
+  expect(get('room-ready-countdown').textContent).toBe(8);
+  expect(get('b-play').textContent).toContain('8');
+  expect(sounds.chosen).not.toHaveBeenCalled();
+
+  rs.advanceTimersByTime(8000);
+  peer.channels.events.triggerMessage(encodeEvent({ ...screen, screen: 'tracks', track: 'candy', revision: 2 }));
+  online.updateOnline(8000);
+  expect(sounds.chosen).toHaveBeenCalledExactlyOnceWith(HEROES[0]);
+  expect(tracks.tracksOpen()).toBe(false);
+  menu.updateShowcases(2);
+  online.updateOnline(8001);
+  expect(tracks.tracksOpen()).toBe(true);
+
+  tracks.closeTracks();
+  menu.showShowcase();
+  online.updateOnline(8002);
+  expect(sounds.chosen).toHaveBeenCalledOnce();
+  expect(tracks.tracksOpen()).toBe(false);
+});
+
 it('allows a podium replay without another confirmation', async () => {
-  const choose = await invite();
+  const choose = await roomWithGuest();
   race.state = 'podium';
+  online.startOnlineRace();
   choose(false);
   online.updateOnline(1);
   expect(race.pending.start.grid.some((entry) => entry.device === 'guest')).toBe(true);

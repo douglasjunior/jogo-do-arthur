@@ -2,6 +2,7 @@ import { onLanguageChange, t } from './i18n/i18n.js';
 import * as C from './controls.js';
 import * as S from './sound/sound.js';
 import { $, LAPS, changeLaps, moveFocus, PLAYERS, setPlayers } from './util.js';
+import { createFramePacer, frameRate } from './draw/frame-rate.js';
 import { app, screen } from './draw/screen.js';
 import { lookAtWorld } from './world/scenery.js';
 import { current } from './world/track.js';
@@ -120,18 +121,41 @@ function updateNearbySounds() {
     id: k.id, local: k.local, ground: { ...groundUnder(k), skid: Math.max(driftOf(k), burnoutOf(k)) }, speed: k.v, tireSpeed: Math.max(Math.abs(k.v), SPIN * burnoutOf(k)), throttle: k.driver === 'remote' ? k.v > 1 || k.burnout : k.accelerating, giant: k.giant > 0, rocket: k.rocket > 0, distance: distance(k),
   })));
 }
-let waited = 0, lastDrawAt = 0;
+let waited = 0, renderElapsed = 0, lastDrawAt = 0;
+const pace30 = createFramePacer();
 const MIN_FRAME = 0.01; // Seconds.
 const PAUSED_RENDER_INTERVAL = 250; // Milliseconds.
 const MAX_FRAME = 0.05, MAX_ONLINE_FRAME = 0.25; // Seconds. Online, a slow device keeps up with the others.
-// The engine calls this before each frame, with the seconds since the last one.
+
+function renderFrame(dt, now) {
+  const hidden = openingPhase() === 'arriving' || race.state === 'loading';
+  if (race.online?.frozen || hidden || (race.state === 'paused' && now - lastDrawAt <= PAUSED_RENDER_INTERVAL)) return;
+  draw(dt);
+  lastDrawAt = now;
+  countFrame(now);
+}
+
+// The engine calls this on every display refresh, even when the game skips a picture.
 function update(elapsed) {
   app.maxDeltaTime = race.online ? MAX_ONLINE_FRAME : MAX_FRAME;
-  // 60 frames per second is enough and saves battery on 120 Hz screens.
+  const now = performance.now();
   waited += elapsed;
-  if (waited < MIN_FRAME) return;
-  const dt = waited, frameTime = performance.now();
+  let drawElapsed = waited;
+  if (frameRate === 30) {
+    renderElapsed += elapsed;
+    drawElapsed = pace30(elapsed) ? renderElapsed : 0;
+    if (drawElapsed) renderElapsed = 0;
+  } else renderElapsed = 0;
+  if (waited < MIN_FRAME) {
+    if (frameRate === 30 && drawElapsed) renderFrame(drawElapsed, now);
+    return;
+  }
+  const dt = waited;
   waited = 0;
+  updateGame(dt, now, drawElapsed);
+}
+
+function updateGame(dt, frameTime, drawElapsed) {
   if (!openingCovers()) {
     updateControllerFocus();
     C.pollControllers(race.state === 'menu');
@@ -160,9 +184,7 @@ function update(elapsed) {
   }
   race.online?.share(dt);
   if (race.inRoom) shareRoomScreen(frameTime);
-  // A paused scene stays still, so rendering it occasionally saves battery.
-  const hidden = openingPhase() === 'arriving' || race.state === 'loading';
-  if (!frozen && !hidden && (race.state !== 'paused' || frameTime - lastDrawAt > PAUSED_RENDER_INTERVAL)) { draw(dt); lastDrawAt = frameTime; countFrame(frameTime); }
+  if (drawElapsed) renderFrame(drawElapsed, frameTime);
   updateOpening(dt, true, !$('tilt').hidden || !$('no-sensor').hidden);
   // During the countdown the player can hear and rev the engine while stationary.
   const available = race.state === 'countdown' && !isSilent();

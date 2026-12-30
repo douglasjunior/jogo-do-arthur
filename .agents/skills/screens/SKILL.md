@@ -25,7 +25,8 @@ Paths are relative to `packages/game`.
 | `src/ui/options.js`, `src/ui/navigation.js`, `src/ui/code-slots.js` | Controller options, directional button selection, and the six slots for typing a room code with a controller |
 | `src/ui/entry.js` | The first window, which asks whether to play alone, as a duo or online |
 | `src/ui/top-bar.js` | The single button that opens the sound, screen, help and pause buttons during a race |
-| `src/ui/fps.js` | A frame counter for testing on real devices, shown with `?fps` in the address: now, and the average and the slowest half second of the race |
+| `src/ui/fps.js` | A frame counter for testing on real devices, shown with `?fps` in the address: now, the average and the slowest half second of the race, and what a picture cost in the test of the first loading |
+| `src/draw/frame-rate.js`, `src/draw/frame-rate-test.js` | 30 or 60 frames per second. The first loading of a device measures a full start grid and keeps the result. The button at the top of the hero menu and in the controller options changes it, and the choice of the player always wins. It never changes during a race |
 | `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames, with a white flash that makes it the same on every track |
 | `src/ui/arrivals.js` | The loading screen before a race. Like the first one of the game, it shows the logo over a bar with the percentage. The logo of the first one stands where the opening will bring its wheel |
 | `src/ui/podium.js` | The podium, which stands on the race's own track just past the start line, with the gate behind it. Every track has its own model, with the same shape (see [the decisions](../../../docs/decisions/podium.md)) |

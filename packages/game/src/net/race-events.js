@@ -135,10 +135,12 @@ function validateResults(raw, size = raw.standings?.length) {
 
 // The room keeps one current screen, so a peer can catch up without replaying old transitions.
 function validateRoomScreen(raw, size) {
-  const { epoch, revision, screen, laps, raceHost } = raw;
+  const { epoch, revision, screen, laps, raceHost, readyDeadline } = raw;
   if (!isIntInRange(epoch, 1, Number.MAX_SAFE_INTEGER) || !isIntInRange(revision, 1, Number.MAX_SAFE_INTEGER)) return null;
   if (![3, 6, 9].includes(laps)) return null;
+  if (readyDeadline !== undefined && (!isNonNegativeFinite(readyDeadline, Number.MAX_SAFE_INTEGER) || screen === 'results' || screen === 'podium')) return null;
   const base = { type: 'room-screen', epoch, revision, screen, laps };
+  if (readyDeadline !== undefined) base.readyDeadline = readyDeadline;
   // 'loading' is the wait for someone who is still connecting, after the choice of the track.
   if (screen === 'menu' || screen === 'tracks' || screen === 'loading') {
     if (raw.start !== undefined || raw.results !== undefined || raceHost !== undefined) return null;

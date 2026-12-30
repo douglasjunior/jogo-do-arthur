@@ -42,7 +42,7 @@ function showHeroText(j) {
   $(`hero-name${finished(j)}`).textContent = t(`heroes.${h.id}`);
   $(`ratings${finished(j)}`).innerHTML = bar(t('menu.speed'), h.speed) + bar(t('menu.acceleration'), h.acceleration);
 }
-// In duo or in a room, everyone must confirm before the track is chosen.
+// Each seat confirms independently, including when its hero is still downloading.
 const readySet = [false, false];
 // A hero who was just chosen celebrates with voice and arm, and only then counts as ready, so that the next screen waits.
 const cheers = [null, null];
@@ -61,10 +61,28 @@ export function updateShowcases(dt) {
     if (left <= 0) cheers[j] = null;
   });
 }
+let readyCountdown = null;
+const withCountdown = (text, j) => readyCountdown === null || readySet[j] ? text : `${text} · ${readyCountdown}`;
+
+export function showReadyCountdown(seconds) {
+  if (readyCountdown === seconds) return;
+  readyCountdown = seconds;
+  renderReadyCountdown();
+  [0, 1].forEach(showReady);
+}
+
+function renderReadyCountdown() {
+  const count = $('room-ready-countdown');
+  count.hidden = readyCountdown === null;
+  if (count.hidden) return;
+  count.textContent = readyCountdown;
+  count.setAttribute('aria-label', t('menu.readyCountdown', { seconds: readyCountdown }));
+}
+
 // Alone, the main button also confirms the player for the room.
 function showMainButton() {
   const b = $('b-play'), yes = race.inRoom && readySet[0];
-  b.textContent = yes ? t('menu.readyWaiting') : t('menu.ready');
+  b.textContent = yes ? t('menu.readyWaiting') : withCountdown(t('menu.ready'), 0);
   b.classList.toggle('yes', yes);
 }
 // One button says how this device is playing now and leads to the other ways.
@@ -78,12 +96,13 @@ function showReady(j) {
   if (!j) showMainButton();
   const b = $(`ready${finished(j)}`), key = duo.owners?.[j] === 'keyboard' ? t('keys.enter') : 'A';
   b.classList.toggle('yes', readySet[j]);
-  if (needsController(j)) { b.textContent = t('menu.pressController'); return; }
-  b.innerHTML = readySet[j] ? (readySet[1 - j] && !race.inRoom ? t('menu.readyCheck') : t('menu.readyWaiting')) : `${t('menu.readyPrompt')} <kbd>${key}</kbd>`;
+  if (needsController(j)) { b.textContent = withCountdown(t('menu.pressController'), j); return; }
+  b.innerHTML = readySet[j] ? (readySet[1 - j] && !race.inRoom ? t('menu.readyCheck') : t('menu.readyWaiting')) : `${withCountdown(t('menu.readyPrompt'), j)} <kbd>${key}</kbd>`;
 }
 onLanguageChange(() => {
   for (let j = 0; j < PLAYERS; j++) showHeroText(j);
   [0, 1].forEach(showReady);
+  renderReadyCountdown();
   showPlayersButton();
 });
 function changeReady(j, yes) {

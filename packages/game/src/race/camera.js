@@ -52,7 +52,7 @@ addEventListener('resize', resizeViewports);
 // An online race can also end before someone reaches the finish line.
 const hasArrived = (k) => k.finished > 0 || race.state === 'finished';
 
-function updateCamera(k, dt) {
+export function updateCamera(k, dt) {
   const cam = k.camera;
   P.frame(k.s, q);
   const g = k.tumble > 0 ? support.copy(q.p).addScaledVector(q.r, k.d) : k.m.position;
@@ -122,7 +122,7 @@ function frameOnStage() {
 
 function drawMenu(dt) {
   P.frame(P.LENGTH - 14, q);
-  const n = race.showcases.length, roster = $('room-heroes');
+  const n = race.showcases.length, roster = $('room-roster');
   race.showcases.forEach(({ group, flag }, j) => {
     group.enabled = true;
     // Follow the track's tilt first, then turn on its surface.

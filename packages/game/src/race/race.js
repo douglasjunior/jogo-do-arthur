@@ -28,7 +28,7 @@ const RESULTS_DURATION = 12; // Seconds to show the results if no one presses an
 let resultsUntil = 0;
 const confettiPosition = new THREE.Vector3();
 
-function newKart(hero, id, { human, local, driver }) {
+export function newKart(hero, id, { human = false, local = false, driver }) {
   const m = createKart(hero);
   // The driver marks who controls the kart: 'local', 'bot', or 'remote'.
   return { hero, m, id, human, local, driver, ...startPosition(id, P.ROAD_HALF_WIDTH), a: 0, steering: 0, v: 0, h: 0, turbo: 0, dizzy: 0, place: id + 1, finished: 0, time: 0, lap: 1, phase: id * 1.7,

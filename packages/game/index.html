@@ -72,6 +72,7 @@
   <button id="b-touch" class="icon" aria-pressed="false"></button>
   <button id="b-help" hidden></button>
   <button id="b-sound" class="icon" aria-pressed="true" data-t-label="top.sound"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="filled" d="M4 12v8h6l8 7V5l-8 7z"/><path class="enabled" d="M22 11q4 5 0 10m4-14q7 9 0 18"/><path class="muted" d="m22 12 8 8m0-8-8 8"/></svg></button>
+  <button id="b-frame-rate"></button>
   <button id="b-fullscreen" class="icon" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path class="enter" d="M5 12V5h7m8 0h7v7m0 8v7h-7m-8 0H5v-7"/><path class="exit" d="M12 5v7H5m22 0h-7V5m0 22v-7h7M5 20h7v7"/></svg></button>
   <button id="b-pause" class="icon" data-t-label="top.pause"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="filled" d="M8 6h4v20H8zm12 0h4v20h-4z"/></svg></button>
   <button id="b-more" class="icon" aria-expanded="false" data-t-label="top.more"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9h22M5 16h22M5 23h22"/></svg></button>
@@ -90,7 +91,10 @@
   </div>
 </div>
 
-<ul id="room-heroes" class="player-list" data-t-label="menu.roomHeroes" hidden></ul>
+<div id="room-roster" hidden>
+  <span id="room-ready-countdown" role="img" hidden></span>
+  <ul id="room-heroes" class="player-list" data-t-label="menu.roomHeroes"></ul>
+</div>
 
 <section id="entry" class="panel" data-t-label="entry.title" hidden>
   <h1 class="logo"><img src="brand/logo.svg" alt="Karthur" width="2000" height="566"></h1>
@@ -197,6 +201,7 @@
     <button id="b-options-language"><span aria-hidden="true">◀</span><svg viewBox="0 0 36 24" aria-hidden="true"><use/></svg><span id="options-language-name"></span><span aria-hidden="true">▶</span></button>
     <button id="b-options-sound" data-sound></button>
     <button id="b-options-fullscreen"></button>
+    <button id="b-options-frame-rate" hidden></button>
     <button id="b-options-help" data-t="options.controls"></button>
   </div>
 </section>

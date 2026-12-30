@@ -73,6 +73,18 @@ describe('race-events', () => {
     }
   });
 
+  it('round-trips the ready deadline in the host clock and rejects invalid deadlines', () => {
+    for (const screen of ['menu', 'tracks', 'loading', 'race']) {
+      const state = { ...roomScreen(screen), readyDeadline: 15_123.45 };
+      expect(decodeEvent(encodeEvent(state))).toEqual(state);
+    }
+    for (const readyDeadline of [-1, Infinity, NaN, '15000', null, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(validateEvent({ ...roomScreen('menu'), readyDeadline })).toBeNull();
+    }
+    expect(validateEvent({ ...roomScreen('podium'), readyDeadline: 15_000 })).toBeNull();
+    expect(validateEvent({ ...roomScreen('results'), readyDeadline: 15_000 })).toBeNull();
+  });
+
   it('ties the selected track to the screen where the host chooses it', () => {
     expect(() => encodeEvent({ ...roomScreen('tracks'), track: undefined })).toThrow(RangeError);
     expect(() => encodeEvent({ ...roomScreen('tracks'), track: 'nowhere' })).toThrow(RangeError);
