@@ -131,6 +131,7 @@ export const sounds = {
     note(540, 0.32, { until: 155, kind: 'sine', vol: 0.26, at: ctx?.currentTime + 0.12 });
   },
   voice: (kart, kind) => speak?.(kart, kind),
+  chosen: (hero) => speak?.({ id: hero.id, hero }, 'win', 0), // The hero celebrates being chosen.
   missileWarning: () => note(920, 0.08, { kind: 'sine', vol: 0.24 }),
   // Choosing a hero: the kart slides in, going up to the next one and down to the previous one.
   hero: (side) => {

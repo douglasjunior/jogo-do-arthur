@@ -1,4 +1,4 @@
-// The voices of the heroes: two cheers for whoever hits someone and two cries for whoever gets hit.
+// The voices of the heroes: two cheers for whoever hits someone or was just chosen, and two cries for whoever gets hit.
 // They are the only recordings of the game, all with the same loudness (art/voices.py). A hero without files here stays quiet.
 import { insist } from '../insist.js';
 
@@ -28,7 +28,7 @@ export function loadVoice({ id }) {
 // `exit` returns where the sound goes, which depends on how far away the kart is.
 export function createVoices(ctx, exit) {
   const speaking = new Map(); // What each kart is saying.
-  return function speak(kart, kind) {
+  return function speak(kart, kind, wait = AFTER_IMPACT[kind]) {
     const options = voices.get(kart.hero.id)?.[kind], now = ctx.currentTime, before = speaking.get(kart.id);
     if (!options?.length) return;
     // One mouth per kart: getting hit cuts a cheer short, and nothing else interrupts.
@@ -37,12 +37,12 @@ export function createVoices(ctx, exit) {
       before.volume.gain.setTargetAtTime(0, now, FADE);
       before.source.stop(now + FADE * 5);
     }
-    const key = `${kart.hero.id}-${kind}`, turn = turns.get(key) ?? 0, source = ctx.createBufferSource(), volume = ctx.createGain();
+    const key = `${kart.hero.id}-${kind}`, turn = turns.get(key) ?? Math.floor(Math.random() * options.length), source = ctx.createBufferSource(), volume = ctx.createGain();
     turns.set(key, turn + 1);
     source.buffer = options[turn % options.length];
     volume.gain.value = VOLUME;
     source.connect(volume).connect(exit());
-    source.start(now + AFTER_IMPACT[kind]);
-    speaking.set(kart.id, { source, volume, kind, until: now + AFTER_IMPACT[kind] + source.buffer.duration });
+    source.start(now + wait);
+    speaking.set(kart.id, { source, volume, kind, until: now + wait + source.buffer.duration });
   };
 }

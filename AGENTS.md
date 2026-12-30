@@ -51,7 +51,7 @@ A 3D kart game for the browser, made by a father and his six-year-old son. This 
 | `src/sound/` | Engine sounds, effects, and music |
 | `src/sound/band/`, `src/sound/tracks/`, `src/sound/themes.js` | The instruments, the player and the songs (see [Music](#music)) |
 | `src/sound/opening.js` | The sounds of the logo arriving when the game opens |
-| `src/sound/voices.js`, `src/sound/voices/` | What a hero shouts when they hit someone or get hit, with two sounds for each, named `<hero id>-win1.mp3` and `<hero id>-hurt1.mp3`. `art/voices.py` levels their loudness. See [the decisions](docs/decisions/voices.md) |
+| `src/sound/voices.js`, `src/sound/voices/` | What a hero shouts when they get hit, and how they cheer when they hit someone or the player confirms them in the menu. There are two sounds of each, named `<hero id>-win1.mp3` and `<hero id>-hurt1.mp3`. `art/voices.py` levels their loudness. See [the decisions](docs/decisions/voices.md) |
 | `src/sound/releases.js` | The sounds of dropping a web or trap box, deploying an orbit, and turning into a giant or a comet |
 | `src/sound/ground.js` | The curb and the grass under the tires, and the squeal when they slip |
 | `src/sound/nearby.js`, `src/sound/rival-engines.js`, `src/sound/distance.js` | Sounds that powers make while they last, the engines of the other karts, and how loud each is from where the players are |

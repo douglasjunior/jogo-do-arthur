@@ -79,6 +79,7 @@ export function updateReadyPlayers() {
 }
 // Returns true once every player of this device has confirmed.
 export function markReady(j) {
+  if (!readySet[j]) sounds.chosen(chosenHero(j));
   changeReady(j, true);
   return allReady();
 }
