@@ -1,7 +1,7 @@
 import { onLanguageChange, t } from '../i18n/i18n.js';
 import { closeTopBar } from '../ui/top-bar.js';
 import * as THREE from 'three';
-import { CHARACTERS } from '../heroes.js';
+import { HEROES } from '../heroes.js';
 import * as P from '../world/track.js';
 import { createKart } from '../kart/kart.js';
 import * as C from '../controls.js';
@@ -46,7 +46,7 @@ export function reset() {
 }
 
 // This device's players against rivals drawn from the characters nobody picked.
-const localGrid = () => buildGrid(race.chosen.slice(0, PLAYERS).map((character, seat) => ({ character, seat, driver: 'local' })), CHARACTERS.length, KARTS);
+const localGrid = () => buildGrid(race.chosen.slice(0, PLAYERS).map((character, seat) => ({ character, seat, driver: 'local' })), HEROES.length, KARTS);
 
 function labelHud(k) {
   const tag = k.hud.querySelector('.player-tag');
@@ -69,7 +69,7 @@ export function prepareRace() {
 export function startWhenReady() {
   if (race.state === 'loading' && heroesAreHere(waitingGrid)) startRace(waitingGrid);
 }
-export const heroesAreHere = (grid) => gridIsHere(grid.map(({ character }) => CHARACTERS[character]));
+export const heroesAreHere = (grid) => gridIsHere(grid.map(({ character }) => HEROES[character]));
 
 // The grid lists the karts by id. The driver of each is as in newKart, and people have a seat on their device.
 export function startRace(grid) {
@@ -81,7 +81,7 @@ export function startRace(grid) {
   reset();
   $('huds').replaceChildren();
   for (const { id, character, bot, seat, number, driver = 'bot' } of grid) {
-    const local = driver === 'local', k = newKart(CHARACTERS[character], id, { human: !bot, local, driver });
+    const local = driver === 'local', k = newKart(HEROES[character], id, { human: !bot, local, driver });
     race.karts.push(k);
     if (number !== undefined) k.number = number;
     if (!local) continue;

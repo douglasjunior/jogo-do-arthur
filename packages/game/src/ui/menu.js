@@ -1,6 +1,6 @@
 import { onLanguageChange, t } from '../i18n/i18n.js';
 import * as pc from 'playcanvas';
-import { CHARACTERS } from '../heroes.js';
+import { HEROES } from '../heroes.js';
 import { createKart, heroIsHere, loadHero } from '../kart/kart.js';
 import { $, PLAYERS } from '../util.js';
 import { duo, solo, needsController } from '../controls.js';
@@ -11,7 +11,7 @@ import { reset } from '../race/race.js';
 import { hideRaceLoading } from './arrivals.js';
 import { chosenHero, saveSelection } from './chosen.js';
 
-const T = CHARACTERS.length;
+const T = HEROES.length;
 // Rating bars from 1 to 5.
 const bar = (name, note) => `<span>${name}</span><i role="img" aria-label="${t('menu.rating', { rating: note })}">${[1, 2, 3, 4, 5].map((n) => `<b class="${n <= note ? 'full' : ''}"></b>`).join('')}</i>`;
 

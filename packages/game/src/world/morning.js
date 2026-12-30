@@ -2,7 +2,7 @@
 // Every pose comes straight from the clock of the race, which may stop, jump or start again.
 import * as pc from 'playcanvas';
 import * as THREE from 'three';
-import { createSeededRandom } from './workshop.js';
+import { createSeededRandom } from './luck.js';
 
 const TURN = Math.PI * 2, BALLOON = /^balloon/;
 

@@ -1,7 +1,7 @@
 // The room window connects devices when a player creates or joins a room.
 import { onLanguageChange, t } from '../i18n/i18n.js';
 import { $, KARTS, LAPS, PLAYERS, STEERING_RATE, changeKarts, setLaps, poweredTopSpeed } from '../util.js';
-import { CHARACTERS } from '../heroes.js';
+import { HEROES } from '../heroes.js';
 import * as P from '../world/track.js';
 import { TRACKS } from '../world/tracks.js';
 import { chosenTrack, showTrack, worldReady } from '../world/scenery.js';
@@ -156,7 +156,7 @@ function showRoom() {
   const places = session.info().flatMap((device) => {
     const chosen = device.self ? ownCharacters() : characters.get(device.id) ?? [];
     const note = device.self ? t('common.you') : device.updating ? t('online.updating') : !device.online ? t('online.disconnected') : device.state !== 'connected' ? t('online.joining') : '';
-    return Array.from({ length: device.seats }, (_, seat) => createPlace(CHARACTERS[chosen[seat]], note, device));
+    return Array.from({ length: device.seats }, (_, seat) => createPlace(HEROES[chosen[seat]], note, device));
   });
   const { karts } = session.state;
   while (places.length < karts) places.push(createPlace());
@@ -252,7 +252,7 @@ function avoidTakenCharacters(devices) {
   const self = devices.findIndex((device) => device.self), charactersOf = (list) => new Set(list.flatMap(({ id }) => characters.get(id) ?? []));
   race.taken = charactersOf(devices.filter((device) => !device.self));
   if (race.state !== 'menu' || (tracksOpen() && !watchingTracks()) || invitation || pending) return;
-  const own = ownCharacters(), chosen = giveWay(own, charactersOf(devices.slice(0, self)), race.taken, CHARACTERS.length);
+  const own = ownCharacters(), chosen = giveWay(own, charactersOf(devices.slice(0, self)), race.taken, HEROES.length);
   if (chosen.join() === own.join()) return;
   replaceHeroes(chosen);
   showHint('online.heroTaken');
@@ -284,7 +284,7 @@ export function checkRoomReady() {
     return false;
   }
   if (!missing.length) return true;
-  const heroes = missing.map(({ device, self, seat }) => CHARACTERS[(self ? ownCharacters() : characters.get(device))?.[seat]]);
+  const heroes = missing.map(({ device, self, seat }) => HEROES[(self ? ownCharacters() : characters.get(device))?.[seat]]);
   showHint('online.notReady', () => ({
     names: heroes.map((hero) => hero ? t(`heroes.${hero.id}`) : t('online.newArrival')).join(', '),
   }));
@@ -385,10 +385,10 @@ function invite(devices) {
   const { track, laps } = invitation;
   const players = roomPlayers(devices);
   const people = resolveCharacters(devices.filter(canJoin)
-    .map(({ id, self }) => ({ id, chars: self ? ownCharacters() : characters.get(id) })), CHARACTERS.length);
+    .map(({ id, self }) => ({ id, chars: self ? ownCharacters() : characters.get(id) })), HEROES.length);
   const grid = buildGrid(people.map((entry) => ({
     ...entry, number: players.find(({ device, seat }) => device === entry.device && seat === entry.seat).number,
-  })), CHARACTERS.length, session.state.karts);
+  })), HEROES.length, session.state.karts);
   prepare({ type: 'start', race: (lastNumber % 65535) + 1, track: TRACKS[track].id, laps, grid }, session.deviceId);
 }
 
@@ -519,7 +519,7 @@ export function updateOnline(frameTime) {
   const own = ownCharacters();
   const people = roomPlayers(devices).map((player) => {
     const { device, self, seat } = player;
-    return { self, device, hero: CHARACTERS[(self ? own : characters.get(device))?.[seat]], ready: isPlayerReady(player) };
+    return { self, device, hero: HEROES[(self ? own : characters.get(device))?.[seat]], ready: isPlayerReady(player) };
   });
   const list = $('room-heroes');
   if (race.state === 'menu' && !tracksOpen() && !onlineOpen()) {

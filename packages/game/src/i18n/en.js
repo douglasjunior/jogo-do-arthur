@@ -239,11 +239,6 @@ export default {
     arthur: "Arthur",
     chester: "Chester",
     astrocar: "Astrocar",
-    can: "Can",
-    pudding: "Pudding",
-    beep: "Beep",
-    bolt: "Bolt",
-    popcorn: "Popcorn",
   },
   powers: {
     missile: "Missile",

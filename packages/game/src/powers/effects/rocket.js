@@ -14,7 +14,7 @@ const BURST_COLORS = [0xfffaf0, 0xffd23f, 0xff6a2b, 0x4cc3ff];
 export function createRocket(hero) {
   const mesh = new pc.Entity('rocket');
   app.root.addChild(mesh);
-  const body = createItem('rocket', { ink: hero.colors.kart, accent: hero.colors.bumper ?? hero.colors.accentDetail, parent: mesh });
+  const body = createItem('rocket', { ink: hero.colors.kart, accent: hero.colors.bumper, parent: mesh });
   createHead(hero, { parent: body }).setLocalPosition(0, 1.05, 0.1);
   return { mesh, body, flame: createFlame(body, 0.55, -2.2) };
 }

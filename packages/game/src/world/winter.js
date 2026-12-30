@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { device, skyLayers, viewLayer, viewRotation } from '../draw/screen.js';
 import { flat, show, textureOf } from '../draw/materials.js';
 import { createLamps } from './lamps.js';
-import { createSeededRandom } from './workshop.js';
+import { createSeededRandom } from './luck.js';
 
 const { smoothstep } = THREE.MathUtils, fraction = (v) => v - Math.floor(v);
 

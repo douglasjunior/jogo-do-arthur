@@ -1,6 +1,6 @@
 // A hero is downloaded only when it is needed: when someone chooses it, when its face appears in a room, or when it is about to race.
 // A portrait draws the hero for the first time, so whoever has one appears in a race without a hitch.
-import { CHARACTERS } from '../heroes.js';
+import { HEROES } from '../heroes.js';
 import { heroIsHere, loadHero } from '../kart/kart.js';
 import { $ } from '../util.js';
 import { race } from '../race/state.js';
@@ -16,7 +16,7 @@ function drawPortrait(heroes) {
 
 // Runs on each frame of the menu. Only a room shows faces there, and taking the photo makes a tablet wait for its graphics chip.
 export function drawArrivals() {
-  if (race.inRoom) drawPortrait(CHARACTERS);
+  if (race.inRoom) drawPortrait(HEROES);
 }
 
 // Runs on each frame before a race, which only starts when it returns true. It downloads the missing heroes
