@@ -26,6 +26,8 @@ The goal is 60 frames per second on an iPad 11 and on a mid-range phone in batte
 - **The loop is the one of the engine, limited to 60 frames per second** on faster screens, to save battery. A paused race draws 4 pictures per second.
 - **A device that cannot hold 60 plays at a steady 30**, because a rate that goes up and down feels worse than a low one. It is tested before the game, behind the first loading, for at most 2.5 s, and never during a race, where a change would be felt while driving.
 - **The test measures what a picture costs, not the frames per second**, which the screen limits. It draws the full start grid several times and waits for the graphics chip. The limit is 10 ms of the 16.7 available, since a race also has effects and network, and a phone slows down when it gets hot. `?fps` repeats the test on every load and shows the result.
+- **The limit was checked on real devices.** A Galaxy S22 measures 18 to 20 ms, and above 20 when saving power. Set to 60 by hand, it goes up and down between 45 and 60 in a race, while at 30 it is steady and stays cool. A faster device measures 5.5 to 6.3, and once 9.
+- **There is nothing between 30 and 60.** A picture lasts a whole number of screen refreshes, so 45 would shake on a 60 Hz screen. 40 is only even at 120 Hz, and would leave a phone like the S22 little room.
 - **At 30, only the pictures are fewer.** Physics, sound and network keep their pace.
 - **The karts move in fixed steps of 1/60 of a second**, so a slow device shows fewer pictures of the same race. Alone, the race slows down below 20 frames per second instead of jumping. Online, it keeps up with the others down to 4.
 
