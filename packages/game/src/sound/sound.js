@@ -1,6 +1,6 @@
 // The game synthesizes all sound and music, except the voices of the heroes.
 import { createMusic } from './music.js';
-import { createEngine } from './engine.js';
+import { createEngine, prepareEngineBank } from './engine.js';
 import { createSaber } from './saber.js';
 import { createTurbo } from './turbo.js';
 import { createReleases } from './releases.js';
@@ -10,15 +10,31 @@ import { createRivalEngines } from './rival-engines.js';
 import { createGroundSounds } from './ground.js';
 import { createVoices } from './voices.js';
 import { distanceToPlayers, loudness } from './distance.js';
+import { LATENCY_HINT, soundManager } from './manager.js';
 
-let ctx, exit, output, saber, turbo, releases, nearby, rivalEngines, ground, music, speak;
+let ctx, exit, output, saber, turbo, releases, nearby, rivalEngines, ground, music, speak, engineBank, preparingBank, bankWarned = false;
 const engines = []; // One per player.
 export let on = true;
+
+function ensureEngineBank(sampleRate) {
+  if (engineBank || preparingBank) return;
+  preparingBank = prepareEngineBank(sampleRate)
+    .then((bank) => { engineBank = bank; })
+    .catch((err) => {
+      preparingBank = null;
+      if (!bankWarned) {
+        bankWarned = true;
+        console.warn('Failed to prepare engine sounds:', err);
+      }
+    });
+}
 
 function buildSound() {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) return;
-  ctx = new Ctx();
+  ctx = new Ctx({ latencyHint: LATENCY_HINT });
+  soundManager.setContext(ctx);
+  soundManager.volume = on ? 0.5 : 0;
   exit = ctx.createGain();
   exit.gain.value = on ? 0.5 : 0;
   exit.connect(ctx.destination);
@@ -29,10 +45,11 @@ function buildSound() {
   releases = createReleases(ctx, () => output);
   speak = createVoices(ctx, () => output);
   nearby = createNearbySounds(ctx, exit);
-  rivalEngines = createRivalEngines(ctx, exit);
+  rivalEngines = createRivalEngines(soundManager, () => engineBank);
   ground = createGroundSounds(ctx, exit);
   engines.length = 0;
   dragOffset = { at: performance.now(), until: 0 };
+  ensureEngineBank(ctx.sampleRate);
 }
 
 // Minimizing the browser or taking a call freezes sound, and sometimes it fails to resume.
@@ -57,6 +74,7 @@ export function openSound() {
 export function startSound() {
   if (!ctx) buildSound();
   if (!ctx) return;
+  ensureEngineBank(ctx.sampleRate);
   if (ctx.state === 'running') { silentSince = 0; return; }
   const wallTime = performance.now();
   if (silentSince && wallTime - silentSince > TRY_AGAIN) { silentSince = 0; return rebuildAudio(); }
@@ -95,7 +113,10 @@ export function setAudioHidden(hidden) {
 }
 export function toggleSound() {
   on = !on;
-  if (ctx) exit.gain.value = on ? 0.5 : 0;
+  if (ctx) {
+    exit.gain.value = on ? 0.5 : 0;
+    soundManager.volume = on ? 0.5 : 0;
+  }
   return on;
 }
 function note(f, dur, { kind = 'square', vol = 0.12, until = f, at = 0 } = {}) {
@@ -168,8 +189,8 @@ export function playFrom(players, place, name, ...details) {
   output = exit;
 }
 export function updateEngineSounds(karts) {
-  if (!ctx || ctx.state !== 'running') return;
-  karts.forEach((k, i) => { engines[i] ??= createEngine(ctx, exit); });
+  if (!ctx || ctx.state !== 'running' || !engineBank) return;
+  karts.forEach((k, i) => { engines[i] ??= createEngine(soundManager, engineBank); });
   engines.forEach((m, i) => m.update(karts[i] ?? { speed: 0, throttle: false, active: false }));
 }
 // Distances to the closest missile, boomerang, shield, and comet, and the engine, ground, and distance of each kart.

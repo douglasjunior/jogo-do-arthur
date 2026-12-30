@@ -2,6 +2,7 @@
 import * as pc from 'playcanvas';
 import { $ } from '../util.js';
 import { readPictures } from './pictures.js';
+import { soundManager } from '../sound/manager.js';
 
 export const screen = $('screen');
 export let device, app;
@@ -15,7 +16,7 @@ export async function openScreen() {
   const kinds = new URLSearchParams(location.search).has('webgl') ? [pc.DEVICETYPE_WEBGL2] : [pc.DEVICETYPE_WEBGPU, pc.DEVICETYPE_WEBGL2];
   device = await pc.createGraphicsDevice(screen, { deviceTypes: kinds, antialias: true, powerPreference: 'high-performance' });
   const options = new pc.AppOptions();
-  Object.assign(options, { graphicsDevice: device, componentSystems: [pc.RenderComponentSystem, pc.CameraComponentSystem, pc.LightComponentSystem], resourceHandlers: [pc.TextureHandler, pc.ContainerHandler] });
+  Object.assign(options, { graphicsDevice: device, soundManager, componentSystems: [pc.RenderComponentSystem, pc.CameraComponentSystem, pc.LightComponentSystem], resourceHandlers: [pc.TextureHandler, pc.ContainerHandler] });
   app = new pc.AppBase(screen);
   app.init(options);
   readPictures(app.loader.getHandler('texture'));

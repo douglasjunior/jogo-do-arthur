@@ -1,5 +1,5 @@
 // The sounds of the logo arriving when the game opens: the engine and the fire come closer, each letter plays a note and the wheel brakes.
-import { createEngine } from './engine.js';
+import { createLiveEngine } from './engine-synth.js';
 import { createHiss } from './hiss.js';
 
 const LETTERS = [67, 71, 74, 77, 79, 83, 86]; // G7, which leads into the music of the menu.
@@ -38,7 +38,7 @@ export function playArrival(ctx, exit, at, elapsed) {
   }
 
   // The engine crosses from the left with the wheel.
-  const engineVolume = ctx.createGain(), side = ctx.createStereoPanner(), engine = createEngine(ctx, engineVolume);
+  const engineVolume = ctx.createGain(), side = ctx.createStereoPanner(), engine = createLiveEngine(ctx, engineVolume);
   engineVolume.connect(side).connect(bus);
   if (elapsed < at.brake) {
     side.pan.setValueAtTime(-0.8 + 1.25 * elapsed / at.land, start + elapsed);

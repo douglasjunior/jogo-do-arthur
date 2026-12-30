@@ -1,101 +1,206 @@
-// The engine sound is synthesized from cylinder firing pulses shaped by the exhaust.
-// The accelerator makes it louder and brighter. RPM rises in each gear and drops on shifts.
+// Records the engine synthesizer once into seamless loops at startup, then plays them through PlayCanvas SoundInstances.
+// Four RPM zones keep pitch shifts under an octave; the player blends coast and load layers, while rivals use one load layer.
+import * as pc from 'playcanvas';
 import { createHiss } from './hiss.js';
+import { createEngineDrive } from './engine-drive.js';
+import { createEngineSynth } from './engine-synth.js';
 
-const GEARS = [14, 25, 34, 44]; // Top speed for each gear.
-const SLOW = 850, MAX_RPM = 5000, RPM_LIMIT = 5800; // Revolutions per minute.
-const SHIFT_DURATION = 0.22; // Seconds without drive while the gear changes.
+// Anchor RPMs and whole-cycle counts chosen so each band stays well within an octave and the second oscillator completes one 4-cylinder beat per loop.
+const BANDS = [[950, 20], [1750, 32], [3100, 42], [4900, 42]];
+const WIND_REF = 500, WIND_DURATION = 2; // Center frequency (Hz) and length (s) of the bandpass wind/jet loop.
+const LAYER_SILENCE = 0.2; // Seconds a faded-out layer waits (~-58 dB at 30 ms fade) before stopping its source node.
+const GAIN_EPS = 0.0002;
+const PLATEAU = 0.25; // Fraction of each log-RPM span held pure around an anchor so steady cruising uses one band.
 
-// Four cylinders make up an engine cycle. Slight differences keep it from sounding like a keyboard.
-function createWave(ctx) {
-  const SAMPLES = 1024, HARMONICS = 90, wave = new Float32Array(SAMPLES);
-  for (const [firingPhase, force] of [[0, 1], [0.252, 0.93], [0.5, 0.97], [0.747, 0.9]])
-    for (let i = 0; i < SAMPLES; i++) {
-      const x = (i / SAMPLES - firingPhase + 1) % 1;
-      wave[i] += force * Math.exp(-x * 15) * Math.sin(2 * Math.PI * x * 5);
-    }
-  const cos = new Float32Array(HARMONICS), sine = new Float32Array(HARMONICS);
-  for (let h = 1; h < HARMONICS; h++)
-    for (let i = 0; i < SAMPLES; i++) {
-      const a = (2 * Math.PI * h * i) / SAMPLES;
-      cos[h] += wave[i] * Math.cos(a);
-      sine[h] += wave[i] * Math.sin(a);
-    }
-  return ctx.createPeriodicWave(cos, sine);
+const yieldFrame = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function recordEngineLoop(sampleRate, rpm, cycles, foot) {
+  const f0 = rpm / 120;
+  const length = Math.round((cycles / f0) * sampleRate);
+  const fExact = (cycles * sampleRate) / length; // Keeps an exact integer number of cycles in `length` samples.
+  const warmup = Math.round(0.25 * sampleRate);
+  const fade = Math.min(Math.floor(length / 3), Math.round(Math.max(0.08, 2 / fExact) * sampleRate));
+  const ctx = new OfflineAudioContext(1, warmup + length + fade, sampleRate);
+
+  // Advancing the second oscillator by a quarter-cycle per loop aligns its four-cylinder firing across the seam.
+  const synth = createEngineSynth(ctx, ctx.destination, { detune: 1 + 0.25 / cycles, noiseOffset: 0 });
+  synth.set({ rpm: fExact * 120, foot, unitVolume: true }, null);
+
+  const rendered = await ctx.startRendering();
+  const raw = rendered.getChannelData(0);
+  const loop = ctx.createBuffer(1, length, sampleRate);
+  const out = loop.getChannelData(0);
+  // Linear raised-cosine crossfade keeps the in-phase primary oscillator flat while smoothing breath noise and the detuned oscillator across the seam.
+  for (let i = 0; i < fade; i++) {
+    const w = 0.5 - 0.5 * Math.cos((Math.PI * i) / fade);
+    out[i] = w * raw[warmup + i] + (1 - w) * raw[warmup + length + i];
+  }
+  out.set(raw.subarray(warmup + fade, warmup + length), fade);
+  return new pc.Sound(loop);
 }
-// Every engine of an audio context shares the wave and the noise, because building them takes a few milliseconds.
-const materials = new WeakMap();
-function materialsFor(ctx) {
-  if (!materials.has(ctx)) materials.set(ctx, { wave: createWave(ctx), noise: createHiss(ctx) });
-  return materials.get(ctx);
-}
 
-export function createEngine(ctx, destination) {
-  const gainAmount = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; };
-  const filter = (type, f, Q, db = 0) => { const x = ctx.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = Q; x.gain.value = db; return x; };
-  const { wave, noise: hiss } = materialsFor(ctx), volume = gainAmount(0), force = gainAmount(1), opening = filter('lowpass', 900, 0.6);
-  volume.connect(destination);
-
-  // Two nearly matched oscillators add body.
-  const pistons = [[1, 0.62], [1.006, 0.38]].map(([tuning, v]) => {
-    const o = ctx.createOscillator();
-    o.setPeriodicWave(wave);
-    o.connect(gainAmount(v)).connect(force);
-    o.start();
-    return { o, tuning };
-  });
-  // The exhaust shapes the sound and resonates at the same frequencies at every RPM.
-  const grip = ctx.createWaveShaper(), bend = new Float32Array(513);
-  for (let i = 0; i < 513; i++) bend[i] = Math.tanh((i / 256 - 1) * 1.1);
-  grip.curve = bend;
-  grip.oversample = '2x';
-  force.connect(grip).connect(filter('highpass', 45, 0.7)).connect(filter('peaking', 105, 1, 5))
-    .connect(filter('peaking', 260, 1.2, 4)).connect(filter('peaking', 700, 1, 2)).connect(opening).connect(volume);
-
-  // Breath pulses with the cylinders, while wind increases with speed.
+async function recordWindLoop(sampleRate) {
+  const length = Math.round(WIND_DURATION * sampleRate);
+  const warmup = Math.round(0.2 * sampleRate);
+  const fade = Math.round(0.15 * sampleRate);
+  const ctx = new OfflineAudioContext(1, warmup + length + fade, sampleRate);
   const noise = ctx.createBufferSource();
-  noise.buffer = hiss;
+  noise.buffer = createHiss(ctx);
   noise.loop = true;
-  const breath = gainAmount(0), pulse = gainAmount(0), wind = gainAmount(0), windTone = filter('bandpass', 500, 0.5);
-  pistons[0].o.connect(pulse).connect(breath.gain);
-  noise.connect(filter('bandpass', 1500, 0.7)).connect(breath).connect(volume);
-  noise.connect(windTone).connect(wind).connect(volume);
-  noise.start(0, Math.random()); // Each engine breathes at its own point of the noise.
+  const tone = ctx.createBiquadFilter();
+  tone.type = 'bandpass';
+  tone.frequency.value = WIND_REF;
+  tone.Q.value = 0.5;
+  noise.connect(tone).connect(ctx.destination);
+  noise.start(0);
 
-  let gear = 0, rpm = SLOW, foot = 0, previousSpeed = 0, shiftEndsAt = 0, before = null;
+  const rendered = await ctx.startRendering();
+  const raw = rendered.getChannelData(0);
+  const loop = ctx.createBuffer(1, length, sampleRate);
+  const out = loop.getChannelData(0);
+  // Uncorrelated noise needs an equal-power crossfade so RMS energy never dips at the seam.
+  for (let i = 0; i < fade; i++) {
+    const angle = (0.5 * Math.PI * i) / fade;
+    out[i] = Math.sin(angle) * raw[warmup + i] + Math.cos(angle) * raw[warmup + length + i];
+  }
+  out.set(raw.subarray(warmup + fade, warmup + length), fade);
+  return new pc.Sound(loop);
+}
+
+// Renders the bank one loop at a time so startup stays responsive and peak memory stays low.
+export async function prepareEngineBank(sampleRate = 48000) {
+  const coast = [], load = [];
+  for (const [rpm, cycles] of BANDS) {
+    coast.push(await recordEngineLoop(sampleRate, rpm, cycles, 0));
+    await yieldFrame();
+    load.push(await recordEngineLoop(sampleRate, rpm, cycles, 1));
+    await yieldFrame();
+  }
+  const wind = await recordWindLoop(sampleRate);
+  return { rpms: BANDS.map(([rpm]) => rpm), coast, load, wind };
+}
+
+export function bandWeights(rpm, rpms) {
+  const weights = new Array(rpms.length).fill(0);
+  if (rpm <= rpms[0]) { weights[0] = 1; return weights; }
+  const last = rpms.length - 1;
+  if (rpm >= rpms[last]) { weights[last] = 1; return weights; }
+  let k = 0;
+  while (k < last - 1 && rpm >= rpms[k + 1]) k++;
+  const u = Math.log(rpm / rpms[k]) / Math.log(rpms[k + 1] / rpms[k]);
+  const s = Math.max(0, Math.min(1, (u - PLATEAU) / (1 - 2 * PLATEAU)));
+  weights[k] = Math.cos(s * Math.PI * 0.5);
+  weights[k + 1] = Math.sin(s * Math.PI * 0.5);
+  return weights;
+}
+
+function createLayer(manager, sound) {
+  let instance = null, playing = false, silentAt = 0, lastGain = 0;
+
+  function stop() {
+    if (!playing) return;
+    instance?.stop();
+    playing = false;
+    lastGain = 0;
+  }
+
+  function applyMaster() {
+    if (!playing || !instance?.gain || !manager.context) return;
+    const t = manager.context.currentTime;
+    instance.gain.gain.cancelScheduledValues(t);
+    instance.gain.gain.setTargetAtTime(lastGain * manager.volume, t, 0.015);
+  }
+
+  function set(gain, pitch, t, fade) {
+    const ctx = manager.context;
+    if (!ctx) return;
+    if (gain > GAIN_EPS) {
+      if (!playing) {
+        instance ??= new pc.SoundInstance(manager, sound, { loop: true, volume: 0, pitch });
+        // Starting at a random point keeps ten engines from phasing together while looping the full cycle.
+        instance.currentTime = Math.random() * sound.duration;
+        instance.play();
+        if (!instance.source || !instance.gain) return;
+        instance.gain.gain.setValueAtTime(0, t);
+        instance.source.playbackRate.setValueAtTime(pitch, t);
+        playing = true;
+      }
+      lastGain = gain;
+      silentAt = t + LAYER_SILENCE;
+      // Smooth directly through AudioParams because PlayCanvas's pitch/volume setters step immediately at 30 Hz.
+      instance.source.playbackRate.setTargetAtTime(pitch, t, 0.02);
+      instance.gain.gain.setTargetAtTime(gain * manager.volume, t, fade);
+    } else if (playing) {
+      lastGain = 0;
+      if (ctx.currentTime >= silentAt) stop();
+      else {
+        instance.source.playbackRate.setTargetAtTime(pitch, t, 0.02);
+        instance.gain.gain.setTargetAtTime(0, t, fade);
+      }
+    }
+  }
+
+  return { set, stop, applyMaster };
+}
+
+export function createEngine(manager, bank, { rival = false } = {}) {
+  const rpms = bank.rpms;
+  const coastLayers = rival ? null : bank.coast.map((s) => createLayer(manager, s));
+  const loadLayers = bank.load.map((s) => createLayer(manager, s));
+  const windLayer = createLayer(manager, bank.wind);
+  const allLayers = [...(coastLayers ?? []), ...loadLayers, windLayer];
+  const drive = createEngineDrive();
+
+  const onVolume = () => { for (const layer of allLayers) layer.applyMaster(); };
+  const onDestroy = () => {
+    manager.off('volumechange', onVolume);
+    manager.off('destroy', onDestroy);
+    for (const layer of allLayers) layer.stop();
+  };
+  manager.on('volumechange', onVolume);
+  manager.on('destroy', onDestroy);
+
+  function stop() {
+    for (const layer of allLayers) layer.stop();
+  }
 
   // Speed is kart speed, throttle is accelerator input, available allows revving at the start, and rocket plays only the jet.
   // A giant kart has a bigger engine, louder and a little deeper.
-  function update({ speed, throttle, active, available = false, rocket = false, giant = false, high = 1 }, t = ctx.currentTime) {
-    const dt = before === null ? 0.03 : t - before;
-    if (dt < 0.015) return;
-    before = t;
-    const v = Math.abs(speed);
-    if (gear < GEARS.length - 1 && v > GEARS[gear] && throttle) { gear++; shiftEndsAt = t + SHIFT_DURATION; }
-    while (gear > 0 && v < GEARS[gear - 1] - 2.5) gear--;
+  function update({ speed, throttle, active, available = false, rocket = false, giant = false, high = 1 }, t = manager.context?.currentTime ?? 0) {
+    const state = drive.step({ speed, throttle, available }, t);
+    if (!state) return;
+    const { v, rpm, foot, wobble } = state;
 
-    const shifting = t < shiftEndsAt;
-    // The clutch slips on launch, letting RPM climb before the kart gets moving.
-    let target = Math.max(SLOW, (v / GEARS[gear]) * MAX_RPM);
-    if (gear === 0 && throttle) target = Math.max(target, available ? 3300 : 1900);
-    target = Math.min(target, RPM_LIMIT);
-    rpm += (target - rpm) * (1 - Math.exp(-dt * (available ? 4 : 9)));
-    // At top speed, the engine is under less load and quiets down.
-    const lightlyLoaded = !available && gear > 1 && (v - previousSpeed) / dt < 0.8;
-    previousSpeed = v;
-    foot += ((throttle && !shifting ? (lightlyLoaded ? 0.55 : 1) : 0) - foot) * (1 - Math.exp(-dt * (shifting ? 16 : lightlyLoaded ? 1.2 : 6)));
+    const pitchScale = wobble * (giant ? 0.84 : 1);
+    const weights = bandWeights(rpm, rpms);
+    const baseVol = active && !rocket ? high * (0.077 + 0.031 * foot) * (giant ? 1.78 : 1) : 0;
+    const fade = active ? 0.03 : 0.06;
 
-    const high01 = Math.min(1, (rpm - SLOW) / (MAX_RPM - SLOW));
-    const wobble = 1 + (Math.random() - 0.5) * (0.016 - 0.011 * high01); // The engine sputters more at idle.
-    const put = (param, targetValue, time = 0.03) => param.setTargetAtTime(targetValue, t, time);
-    for (const { o, tuning } of pistons) put(o.frequency, (rpm / 120) * tuning * wobble * (giant ? 0.84 : 1), 0.02);
-    put(opening.frequency, 420 + 330 * high01 + foot * (250 + 750 * high01));
-    put(pulse.gain, (0.03 + 0.07 * foot) * (0.4 + 0.6 * high01));
-    put(breath.gain, 0.006 + 0.016 * foot);
-    put(windTone.frequency, rocket ? 330 : 350 + v * 14);
-    put(wind.gain, rocket ? 1.1 : 0.2 * Math.min(1.5, v / 40) ** 2);
-    put(force.gain, rocket ? 0 : 0.5 + 0.5 * foot + 0.25 * high01);
-    put(volume.gain, active ? high * (rocket ? 0.2 : (0.055 + 0.022 * foot) * (giant ? 1.9 : 1)) : 0, 0.06);
+    if (rival) {
+      const rivalVol = baseVol * (0.55 + 0.45 * foot);
+      for (let i = 0; i < rpms.length; i++) {
+        loadLayers[i].set(rivalVol * weights[i], (rpm / rpms[i]) * pitchScale, t, fade);
+      }
+      // Rivals skip normal speed wind to save voices, but keep the rocket jet.
+      const jetPitch = 330 / WIND_REF;
+      const jetGain = active && rocket ? high * 0.2 * 1.1 * Math.sqrt(jetPitch) : 0;
+      windLayer.set(jetGain, jetPitch, t, fade);
+    } else {
+      const loadAngle = foot * Math.PI * 0.5;
+      const wCoast = Math.cos(loadAngle), wLoad = Math.sin(loadAngle);
+      for (let i = 0; i < rpms.length; i++) {
+        const pitch = (rpm / rpms[i]) * pitchScale;
+        const bandVol = baseVol * weights[i];
+        coastLayers[i].set(bandVol * wCoast, pitch, t, fade);
+        loadLayers[i].set(bandVol * wLoad, pitch, t, fade);
+      }
+      const windFreq = rocket ? 330 : 350 + v * 14;
+      const windPitch = windFreq / WIND_REF;
+      // Pitch-shifting filtered noise keeps its RMS flat, while live bandpass noise scales by sqrt(bandwidth).
+      const windGain = active ? high * (rocket ? 0.2 * 1.1 : (0.055 + 0.022 * foot) * (giant ? 1.9 : 1) * 0.2 * Math.min(1.5, v / 40) ** 2) * Math.sqrt(windPitch) : 0;
+      windLayer.set(windGain, windPitch, t, fade);
+    }
   }
-  return { update, get state() { return { gear: gear + 1, rpm, foot }; } };
+
+  return { update, stop, get state() { return drive.state; } };
 }

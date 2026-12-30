@@ -29,9 +29,16 @@ The goal is 60 frames per second on an iPad 11 and on a mid-range phone in batte
 - **At 30, only the pictures are fewer.** Physics, sound and network keep their pace.
 - **The karts move in fixed steps of 1/60 of a second**, so a slow device shows fewer pictures of the same race. Alone, the race slows down below 20 frames per second instead of jumping. Online, it keeps up with the others down to 4.
 
+## Sound
+
+- **The engines are recorded.** Ten engines made live took most of the time of the sound thread, and on a phone the sound broke up. The synthesizer now plays each one once, when the game opens, into short loops that PlayCanvas repeats at another pitch. The sound thread went from 184 to 22 ms of work per second on a computer, and nobody at home heard a difference.
+- **Four loops cover the revolutions**, because one stretched over more than about an octave sounds wrong. Pulling and coasting have their own. Rivals only have the pulling ones.
+- **The sound is prepared about 30 ms ahead** instead of 5, so a busy moment of the phone is not heard. The browser's own `playback` setting may wait over 100 ms on some phones, which is felt in a kart game.
+- **The music is not recorded**: each song would take about 46 MB of memory, and its notes are already scheduled ahead.
+
 ## Download and memory
 
-- **Only what is chosen is downloaded, when it is chosen.** The rule is in the [project guide](../../AGENTS.md#code).
+- **Only what is chosen is downloaded, when it is chosen.** The rule is in the [project guide](../../AGENTS.md#game-decisions).
 - **Only one track stays in the memory.** The one before leaves when the new one appears, and a download is dropped when the player changes their mind.
 - **Pictures are KTX2 files, which stay compressed in the memory of the device.** A PNG or WebP is small only until it is opened.
 - **Each kind of picture has its own compression** (`KINDS` in `art/pack.mjs`). Colors take the smallest format. Relief and shine take the precise one, at a smaller size, because errors there show as stains of light. The sky takes the precise one too, because a long gradient shows steps.
