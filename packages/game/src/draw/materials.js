@@ -15,6 +15,11 @@ function material(options) {
 // Glossy plastic of one color, lit by the sun and the sky.
 export const toy = (hex, gloss = 0.75) => once(`toy ${hex} ${gloss}`, () => material({ diffuse: colorOf(hex), gloss }));
 export const gold = (hex) => once(`gold ${hex}`, () => material({ diffuse: colorOf(hex), useMetalness: true, metalness: 0.6, gloss: 0.78 }));
+// See-through, with the reflections on top. The color and the opacity of each face come from Blender.
+export const crystal = () => once('crystal', () => material({
+  diffuse: colorOf(0x8c9eb3), specular: new pc.Color(0.6, 0.6, 0.6), gloss: 0.97, emissiveVertexColor: true, emissive: pc.Color.WHITE, emissiveIntensity: 0.75,
+  opacityVertexColor: true, opacityVertexColorChannel: 'a', opacityFadesSpecular: false, blendType: pc.BLEND_NORMAL,
+}));
 export const cloth = (hex) => once(`cloth ${hex}`, () => material({ diffuse: colorOf(hex), gloss: 0.3, cull: pc.CULLFACE_NONE, twoSidedLighting: true }));
 // These three take the color that Blender left on every point: of plastic, of metal and of light.
 export const painted = () => once('painted', () => material({ diffuseVertexColor: true, gloss: 0.75 }));

@@ -9,9 +9,9 @@ from toolbox import *
 PURPLE, EDGE, YELLOW, NIGHT, CREAM, GREY, WHITE = 0x8D45F2, 0xD3A6FF, 0xFFCF33, 0x502B48, 0xFFFAF0, 0x4A5270, 0xFFFFFF
 
 
-def tint(o, color):
-    """color is one for the whole shape, or a function of each face."""
-    colors = [c for p in o.data.polygons for c in (*linear(color(p) if callable(color) else color), 1) * p.loop_total]
+def tint(o, color, solid=lambda p: 1):
+    """color is one for the whole shape, or a function of each face. `solid` says how much of what is behind a face it hides."""
+    colors = [c for p in o.data.polygons for c in (*linear(color(p) if callable(color) else color), solid(p)) * p.loop_total]
     o.data.color_attributes.new('paint', 'FLOAT_COLOR', 'CORNER').data.foreach_set('color', colors)
     return o
 
@@ -109,18 +109,25 @@ def rounded(profile, r, steps=4):
     return out
 
 
-def puffy_star(big, small, thick=0.1, rise=0.13):
-    """A star with a ridge along each point, as if it were full of air."""
-    o = plate([(x, y) for x, y in star(big, small)], thick, 0)
+# The light inside a stone: some faces shine, some split it into the colors of the rainbow and some let everything through.
+SPARKS = [(0xFFFFFF, 0.85), (0x5CC8FF, 0.5), (0xFFFFFF, 0.08), (0xFF7FCB, 0.5), (0xFFFFFF, 0.6), (0xB08CFF, 0.5), (0xFFFFFF, 0.05), (0x6BF0D0, 0.45), (0xFFE066, 0.5)]
+
+
+def cut_star(big, small, thick=0.1, rise=0.2):
+    """A star cut like a precious stone. Its faces are flat, so that each one catches the light at its own moment."""
+    ring = lambda size, z: [(x * size, y * size, z) for x, y in star(big, small)]
     bm = bmesh.new()
-    bm.from_mesh(o.data)
-    front = max(bm.faces, key=lambda f: f.calc_center_median().z)
-    top = bmesh.ops.poke(bm, faces=[front])['verts'][0]
-    top.co.z += rise
-    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.035, segments=3, profile=0.5, affect='EDGES', clamp_overlap=True)
-    bpy.data.objects.remove(o)
+    rows = [[bm.verts.new(p) for p in ring(size, z)] for size, z in ((1, -thick), (1, 0), (0.62, rise * 0.72))]
+    top = bm.verts.new((0, 0, rise))
+    for low, high in zip(rows, rows[1:]):
+        for k in range(10):
+            n = (k + 1) % 10
+            bm.faces.new((low[k], low[n], high[n]))
+            bm.faces.new((low[k], high[n], high[k]))
+    for k in range(10):
+        bm.faces.new((rows[-1][k], rows[-1][(k + 1) % 10], top))
     o = from_bmesh(bm, None, 'star')
-    modify(o, 'WEIGHTED_NORMAL')
+    o.data.polygons.foreach_set('use_smooth', [False] * len(o.data.polygons))
     return o
 
 
@@ -128,10 +135,10 @@ def trophy():
     """1.9 m tall, for the game to resize. It is white, because its metal depends on the place."""
     cup = turn(rounded([(0, 0), (0, 0.56), (0.2, 0.56), (0.27, 0.4), (0.46, 0.2), (0.6, 0.2), (0.66, 0.3), (0.78, 0.36), (0.92, 0.6), (1.3, 0.76), (1.76, 0.8), (1.8, 0.88), (1.9, 0.88), (1.92, 0.78), (1.86, 0.7), (1.35, 0.64), (1.02, 0.45), (0.96, 0)], 0.085, 4), None, axis='y', around=44)
     handles = [tube([(s * 0.7, 1.58, 0), (s * 0.98, 1.68, 0), (s * 1.2, 1.52, 0), (s * 1.18, 1.24, 0), (s * 0.95, 1.04, 0), (s * 0.6, 1.0, 0)], 0.125, around=16) for s in (-1, 1)]
-    # A star on each side, puffy like the one of the bonus boxes and leaning with the wall of the cup.
+    # A star on each side, leaning with the wall of the cup.
     lean = Matrix.Translation((0, 1.3, 0.75)) @ Matrix.Rotation(-0.15, 4, 'X')
-    stars = [place(puffy_star(0.42, 0.21), around_y(n, 2) @ lean) for n in range(2)]
-    return [tint(o, WHITE) for o in (cup, *handles)], [tint(o, WHITE) for o in stars]
+    stars = [place(cut_star(0.46, 0.23), around_y(n, 2) @ lean) for n in range(2)]
+    return [tint(o, WHITE) for o in (cup, *handles)], [tint(o, lambda p: SPARKS[p.index * 4 % 9][0], lambda p: SPARKS[p.index * 4 % 9][1]) for o in stars]
 
 
 if __name__ == '__main__':
