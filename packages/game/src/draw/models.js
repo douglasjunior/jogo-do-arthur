@@ -1,7 +1,7 @@
 // The models made in Blender, by the scripts in art/.
 import * as pc from 'playcanvas';
 import { app } from './screen.js';
-import { painted, show, textureOf, toy } from './materials.js';
+import { painted, show, toy } from './materials.js';
 import { insist } from '../insist.js';
 
 // The bundler puts a hash of the content in each address, so a device never keeps an old model.

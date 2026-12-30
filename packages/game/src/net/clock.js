@@ -33,6 +33,5 @@ export function createClock(now = () => performance.now()) {
     rtt: () => smoothedRtt,
     offset: () => bestOffset,
     toRemote: (t = now()) => t + bestOffset,
-    toLocal: (t) => t - bestOffset,
   };
 }

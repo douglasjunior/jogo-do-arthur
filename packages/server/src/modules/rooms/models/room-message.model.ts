@@ -86,7 +86,6 @@ const clientMessageSchema = z.discriminatedUnion('type', [
 export type KartCount = z.infer<typeof kartCountSchema>;
 export type Seats = z.infer<typeof seatsSchema>;
 export type SignalPayload = z.infer<typeof signalPayloadSchema>;
-export type PeerReport = z.infer<typeof peerReportSchema>;
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
 export type IceServer = {

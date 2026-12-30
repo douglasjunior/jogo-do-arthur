@@ -1,7 +1,6 @@
 """What every hero shares: the steering wheel, the hands on it, the socket of the flag, and how a model is built and photographed."""
 import sys, time
 from toolbox import *
-import toolbox as tb
 
 HEAD = Vector((0, 2.5, -0.28))
 AWAY = -12  # Meters to the side, where the raised arm waits. Far from the kart, neither shades the other.
@@ -14,6 +13,21 @@ def belongs(o, part):
     """Parts that move by themselves in the game."""
     o['part'] = part
     return o
+
+
+def hoop(at, way, radius, thick, material):
+    """A ring around a direction."""
+    at, way = Vector(at), Vector(way).normalized()
+    a = way.orthogonal().normalized()
+    b = way.cross(a)
+    return tube([at + (a * math.cos(k * math.pi / 12) + b * math.sin(k * math.pi / 12)) * radius for k in range(24)], thick, material, closed=True, around=16, steps=3)
+
+
+def between(rows, z):
+    """The measures of the shape at a depth, mixed from the two rows around it."""
+    a, b = next((a, b) for a, b in zip(rows, rows[1:]) if a[0] <= z <= b[0])
+    f = (z - a[0]) / (b[0] - a[0])
+    return [p + (q - p) * f for p, q in zip(a, b)]
 
 
 def steering_wheel(rim, spokes, button):

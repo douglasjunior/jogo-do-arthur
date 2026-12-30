@@ -1,10 +1,10 @@
-// Dead reckoning for a single remote kart on the track, without DOM or three.js.
+// Dead reckoning for a single remote kart on the track, without the DOM.
 
 export const STALE_AFTER = 0.5;
-export const JUMP_THRESHOLD = 12;
-export const FADE_RATE = 12;
-export const SLOWDOWN_RATE = 3;
-export const TURN_DURATION = 0.15; // Seconds.
+const JUMP_THRESHOLD = 12;
+const FADE_RATE = 12;
+const SLOWDOWN_RATE = 3;
+const TURN_DURATION = 0.15; // Seconds.
 
 const MAX_STEP = 1 / 60;
 const STOP_SPEED = 0.05;
@@ -76,7 +76,6 @@ export function createRemoteMotion({
       steering: predicted.steering,
       h: Math.max(0, predicted.h + error.h),
       turbo: predicted.turbo,
-      stale: sinceSample > staleAfter,
     };
   }
 

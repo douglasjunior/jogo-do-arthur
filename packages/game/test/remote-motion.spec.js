@@ -40,7 +40,6 @@ describe('remote-motion', () => {
     expect(s0.s).toBeGreaterThan(54);
     expect(s0.a).toBeLessThan(0);
     expect(s0.turbo).toBe(true);
-    expect(s0.stale).toBe(false);
 
     // Pushing toward the wall clamps d to the track limit.
     const clamped = createRemoteMotion({ limitAt: () => 15 });
@@ -81,10 +80,8 @@ describe('remote-motion', () => {
 
     const beforeStale = motion.step(STALE_AFTER);
     expect(beforeStale.v).toBe(36);
-    expect(beforeStale.stale).toBe(false);
 
     const slowing = motion.step(0.4);
-    expect(slowing.stale).toBe(true);
     expect(slowing.v).toBeGreaterThan(0);
     expect(slowing.v).toBeLessThan(36);
 

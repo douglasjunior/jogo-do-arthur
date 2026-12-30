@@ -12,7 +12,7 @@ let lastRendered = '', onChoose = () => {}, onClosed = null, dragging = null;
 const lastMovedAt = new Map();
 
 export const duoOpen = () => !$('duo').hidden;
-export const duoReady = () => places.every((id) => id !== null);
+const duoReady = () => places.every((id) => id !== null);
 
 // Remove disconnected devices and put new ones in empty slots.
 function refreshAssignments(devices) {

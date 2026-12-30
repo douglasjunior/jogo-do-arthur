@@ -1,21 +1,12 @@
 // Powers keep sounding while they last: missiles, boomerangs, shields, and comets. Each is louder the closer it is.
-import { createHiss } from './hiss.js';
+import { createParts } from './parts.js';
 import { createVoice } from './voice.js';
 import { loudness } from './distance.js';
 
 const SPIN = 5.4; // Beats per second, two for each turn that the boomerang makes on screen.
 
 export function createNearbySounds(ctx, exit) {
-  const noise = createHiss(ctx);
-  const gain = (value, destination) => { const g = ctx.createGain(); g.gain.value = value; g.connect(destination); return g; };
-  const filter = (kind, f, q, destination) => {
-    const b = ctx.createBiquadFilter();
-    b.type = kind; b.frequency.value = f; b.Q.value = q;
-    b.connect(destination);
-    return b;
-  };
-  const wind = (destination) => { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; s.connect(destination); return s; };
-  const wave = (kind, f, destination) => { const o = ctx.createOscillator(); o.type = kind; o.frequency.value = f; o.connect(destination); return o; };
+  const { gain, filter, wind, wave } = createParts(ctx);
 
   // Each arm of the boomerang cuts the air once per turn: vum, vum, vum.
   function boomerang(exit) {

@@ -6,7 +6,7 @@ import { device } from '../draw/screen.js';
 import { colorOf, flat, show, textureOf } from '../draw/materials.js';
 import { createSeededRandom } from './luck.js';
 
-const { smoothstep } = THREE.MathUtils, TURN = Math.PI * 2, fraction = (v) => v - Math.floor(v);
+const { smoothstep } = THREE.MathUtils, fraction = (v) => v - Math.floor(v);
 const near = (eyes, x, z, reach) => eyes.some((eye) => Math.hypot(eye.x - x, eye.z - z) < reach);
 
 // ---------- Animals ----------

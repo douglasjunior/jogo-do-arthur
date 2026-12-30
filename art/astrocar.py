@@ -35,14 +35,6 @@ def materials():
     seat = finish('seat', 0x3C4260, 0.6, bump=('noise', 0.015, 0.003))
 
 
-def hoop(at, way, radius, thick, material):
-    """A ring around a direction."""
-    at, way = Vector(at), Vector(way).normalized()
-    a = way.orthogonal().normalized()
-    b = way.cross(a)
-    return tube([at + (a * math.cos(k * math.pi / 12) + b * math.sin(k * math.pi / 12)) * radius for k in range(24)], thick, material, closed=True, around=16, steps=3)
-
-
 def crest(place, size):
     """A blue shield with a star and a planet with a ring. It is made facing z."""
     half = [(0, 0.54), (0.34, 0.54), (0.46, 0.5), (0.5, 0.38), (0.48, 0.12), (0.4, -0.12), (0.26, -0.36), (0.1, -0.53), (0, -0.57)]

@@ -145,12 +145,6 @@ def sliced(rows, material=None, square=2.4):
     return loft([(g(0, (b + t) / 2, z), w * SIZE, (t - b) / 2 * SIZE, square) for z, b, t, w in rows], material)
 
 
-def between(rows, z):
-    a, b = next((a, b) for a, b in zip(rows, rows[1:]) if a[0] <= z <= b[0])
-    f = (z - a[0]) / (b[0] - a[0])
-    return [p + (q - p) * f for p, q in zip(a, b)]
-
-
 def head():
     clay = [
         ball(g(0, 0.14, -0.03), sized(0.41, 0.43, 0.47), detail=48), sliced(SNOUT), sliced(JAW),

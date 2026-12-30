@@ -6,7 +6,7 @@ export { ROAD_HALF_WIDTH };
 // Two coordinates describe positions along the course.
 //   s = distance traveled along the road
 //   d = lateral offset, negative to the left and positive to the right
-export const N = 1400;
+const N = 1400;
 const UP = new THREE.Vector3(0, 1, 0);
 
 // Fit a smooth closed curve through the points.
@@ -20,7 +20,7 @@ function closedCurve(points) {
 }
 
 // Distance from the road center to the barrier wall on each side at each part of the lap.
-export const MIN_GRASS = ROAD_HALF_WIDTH + 1.8;
+const MIN_GRASS = ROAD_HALF_WIDTH + 1.8;
 const NEAR = 68; // Road distance in meters. Anything closer is part of the same curve.
 function grassWidth({ pos, right, bend, step }, { base, outside, shortcut, wave }) {
   const NARROW = Math.ceil(NEAR / step), grassWidths = {};

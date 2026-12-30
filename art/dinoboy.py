@@ -33,25 +33,6 @@ def materials():
     flag = finish('flag', 0x9A35E8, 0.8, fuzz=0.3, bump=('noise', 0.01, 0.003))
 
 
-def stitches(points, skin_of, way, every=0.075, size=0.016):
-    """Short threads lying along the line, as on a sewn toy."""
-    line = [Vector(p) for p in points]
-    total, spots, d = 0, [], every
-    for a, b in zip(line, line[1:]):
-        for i in range(12):
-            p, q = a.lerp(b, i / 12), a.lerp(b, (i + 1) / 12)
-            total += (q - p).length
-            if total > d:
-                spots.append((q, (b - a).normalized()))
-                d += every
-    out = []
-    for p, along in spots:
-        ends = [skin_of.hit(p + along * k * every * 0.3, way, 0.008) for k in (-1, 0, 1)]
-        if all(ends):
-            out.append(tube(ends, size * 0.6, thread, around=6, steps=2))
-    return out
-
-
 # ---------- The egg ----------
 def kart():
     parts = [

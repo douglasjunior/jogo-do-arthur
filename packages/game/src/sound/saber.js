@@ -1,5 +1,6 @@
 // The shield sounds like a laser sword, with a hum on activation and an electric crack when it blocks a hit.
 import { createHiss } from './hiss.js';
+import { follow } from './parts.js';
 
 const ACTIVATION_VOLUME = 0.5, IMPACT_VOLUME = 0.45; // At the same level as the other powers.
 
@@ -7,8 +8,6 @@ const ACTIVATION_VOLUME = 0.5, IMPACT_VOLUME = 0.45; // At the same level as the
 export function createSaber(ctx, exit) {
   const noise = createHiss(ctx);
 
-  // Volume and brightness follow lists of [seconds, value].
-  const follow = (param, points, t) => points.forEach(([at, v], i) => (i ? param.exponentialRampToValueAtTime(v, t + at) : param.setValueAtTime(v, t + at)));
   function bus(kind, glow, volume, t, q, level) {
     const filter = ctx.createBiquadFilter(), g = ctx.createGain();
     filter.type = kind;

@@ -1,12 +1,12 @@
 // The turbo sound layers an ignition pop, rushing flame, and a toy engine revving up.
 import { createHiss } from './hiss.js';
+import { follow } from './parts.js';
 
 const VOLUME = 0.8;
 
 // `exit` returns where the sound goes, which depends on how far away the kart is.
 export function createTurbo(ctx, exit) {
   const noise = createHiss(ctx);
-  const follow = (param, points, t) => points.forEach(([at, v], i) => (i ? param.exponentialRampToValueAtTime(v, t + at) : param.setValueAtTime(v, t + at)));
   function volume(points, t) {
     const g = ctx.createGain();
     follow(g.gain, points.map(([at, v]) => [at, v * VOLUME]), t);

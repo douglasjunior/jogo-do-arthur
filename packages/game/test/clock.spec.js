@@ -10,7 +10,6 @@ describe('clock', () => {
     expect(clock.rtt()).toBeNull();
     expect(clock.offset()).toBe(0);
     expect(clock.toRemote()).toBe(500);
-    expect(clock.toLocal(500)).toBe(500);
   });
 
   it('computes smoothed rtt and offset from samples', () => {
@@ -23,7 +22,6 @@ describe('clock', () => {
     expect(clock.rtt()).toBe(20);
     expect(clock.offset()).toBe(1000);
     expect(clock.toRemote(200)).toBe(1200);
-    expect(clock.toLocal(1200)).toBe(200);
 
     // Second sample with rtt = 40 -> smoothed rtt = 20 + (40 - 20) * 0.2 = 24.
     expect(clock.sample(200, 1220, 240)).toBe(true);

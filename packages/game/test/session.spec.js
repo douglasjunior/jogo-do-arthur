@@ -69,8 +69,7 @@ describe('session', () => {
     expect(session.state).toBeNull();
     expect(session.isHost).toBe(false);
     expect(session.hostId).toBeNull();
-    expect(session.sendToHost('state', new Uint8Array([16]))).toBe(false);
-    expect(session.hostTime()).toBe(1000);
+    expect(session.timeOf('dev-1')).toBe(1000);
 
     // Room has dev-1 (host), dev-2 (self), dev-3 (spare).
     ws.triggerMessage({
@@ -107,7 +106,7 @@ describe('session', () => {
     sparePc.openChannels();
 
     const payload = new Uint8Array([16, 42]);
-    expect(session.sendToHost('state', payload)).toBe(true);
+    expect(session.sendTo('dev-1', 'state', payload)).toBe(true);
     expect(session.sendTo('dev-3', 'events', payload)).toBe(true);
     expect(session.sendTo('unknown', 'events', payload)).toBe(false);
     expect(session.broadcast('events', payload)).toBe(2);
@@ -166,7 +165,7 @@ describe('session', () => {
     session.leave();
   });
 
-  it('pings every 1 s, reports reachable peers every 2 s, computes hostTime, and exposes info()', async () => {
+  it('pings every 1 s, reports reachable peers every 2 s, computes the time of the host, and exposes info()', async () => {
     const wsFactory = createFakeWebSocketClass();
     const pcFactory = createFakePeerConnectionClass();
     let mono = 5000;
@@ -226,7 +225,7 @@ describe('session', () => {
     mono = 6020;
     hostPc.channels.state.triggerMessage(makePong(6000, 7010).buffer);
 
-    expect(session.hostTime()).toBe(7020);
+    expect(session.timeOf('dev-1')).toBe(7020);
     expect(session.info()).toEqual([
       { id: 'dev-1', seats: 1, online: true, self: false, host: true, state: 'connected', path: 'relayed', ping: 20, updating: false },
       { id: 'dev-2', seats: 2, online: true, self: true, host: false, state: 'connected', path: null, ping: 0, updating: false },
@@ -311,8 +310,7 @@ describe('session', () => {
 
     expect(messages).toEqual([]);
     expect(session.isHost).toBe(true);
-    expect(session.sendToHost('state', new Uint8Array([16]))).toBe(false);
-    expect(session.hostTime()).toBe(1000);
+    expect(session.timeOf('dev-1')).toBe(1000);
 
     session.leave();
   });
@@ -391,7 +389,7 @@ describe('session', () => {
     expect(ws.sent.filter((m) => m.type === 'turn.request')).toHaveLength(1);
     expect(pcFactory.instances[2].config.iceServers).toEqual(turnServers);
 
-    expect(typeof session.hostTime()).toBe('number');
+    expect(typeof session.timeOf('dev-1')).toBe('number');
     session.leave();
     expect(rs.getTimerCount()).toBe(0);
   });

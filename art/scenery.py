@@ -1,10 +1,23 @@
 """What the scripts of the scenery share: the pieces that its things are made of, and how they are written or photographed. A thing stands
 on the ground at the origin and faces +z. What shines by itself is a simple shape apart, which the game draws without shade."""
-import sys, os, math, random, time
+import sys, math, time
 from toolbox import *
 
 FRONT = (math.pi / 2, 0, 0)  # Turns a shape made along y toward +z.
 BOTH = (-1, 1)
+
+
+def shining(name):
+    """The painted colors alone, with no light on them, as in a sky."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    t = m.node_tree
+    t.nodes.clear()
+    out, light, color = t.nodes.new('ShaderNodeOutputMaterial'), t.nodes.new('ShaderNodeEmission'), t.nodes.new('ShaderNodeVertexColor')
+    color.layer_name = 'paint'
+    t.links.new(color.outputs[0], light.inputs[0])
+    t.links.new(light.outputs[0], out.inputs[0])
+    return m
 
 
 def coat(color, rough=0.38):

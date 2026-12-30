@@ -1,7 +1,7 @@
 """Two light versions of the scenery of a track: one to see up close and one to see from far away. The things of each version share one
 picture that already holds their shine and small shadows.
 blender -b -P art/lighten_scenery.py -- folder sweets|outpost|computer|village|kingdom|meadow near|far"""
-import sys, os, time
+import sys, os
 sys.path.append(os.path.dirname(__file__))
 import lighten
 from lighten import *

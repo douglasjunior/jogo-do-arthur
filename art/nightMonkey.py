@@ -35,14 +35,6 @@ def materials():
     metal = finish('metal', 0xC3CAD6, 0.25, metal=1)
 
 
-def hoop(at, way, radius, thick, material):
-    """A ring around a direction."""
-    at, way = Vector(at), Vector(way).normalized()
-    a = way.orthogonal().normalized()
-    b = way.cross(a)
-    return tube([at + (a * math.cos(k * math.pi / 12) + b * math.sin(k * math.pi / 12)) * radius for k in range(24)], thick, material, closed=True, around=16, steps=3)
-
-
 # ---------- The buggy ----------
 def web(on, at, way, right, up, half, spokes, rings, turned=0.0, hole=0.0, thick=0.019, material=None, keep=lambda p: True):
     """Threads lying on a surface. `half` is how far they go to the side and up, and `hole` leaves the middle free."""

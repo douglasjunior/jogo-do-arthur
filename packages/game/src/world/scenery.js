@@ -10,6 +10,7 @@ import { TRACKS } from './tracks.js';
 import { current, trackLayout, useTrack } from './track.js';
 import { createThings } from './things.js';
 import { WORLDS } from './worlds.js';
+import { createSeededRandom } from './luck.js';
 import { race } from '../race/state.js';
 
 const SHADOW = { darkness: 0.6, size: 2048, far: 62 };
@@ -19,8 +20,7 @@ const GRAIN = 512, mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 
 function grain() {
   const c = document.createElement('canvas'), x = c.getContext('2d');
   c.width = c.height = GRAIN;
-  let seed = 5;
-  const luck = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const luck = createSeededRandom(5);
   const picture = x.createImageData(GRAIN, GRAIN), layers = [[8, 0.12], [40, 0.28], [128, 0.6]].map(([n, share]) => ({ n, share, v: Float32Array.from({ length: n * n }, luck) }));
   for (let i = 0; i < GRAIN * GRAIN; i++) {
     let sum = 0;

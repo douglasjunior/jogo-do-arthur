@@ -13,11 +13,11 @@ const QUALITIES = {
 const STRENGTH = { X: 1, x: 0.76, o: 0.42 };
 const pitchClass = (name) => LETTERS[name[0]] + (name[1] === '#' ? 1 : name[1] === 'b' ? -1 : 0);
 
-export function keyOf(name) {
+function keyOf(name) {
   const [, tone, octave] = /^([A-G][#b]?)(\d)$/.exec(name);
   return pitchClass(tone) + 12 * (Number(octave) + 1);
 }
-export function chordOf(name) {
+function chordOf(name) {
   const match = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(name), intervals = match && QUALITIES[match[2]];
   if (!intervals) throw new Error(`Unknown chord: ${name}`);
   const root = pitchClass(match[1]);

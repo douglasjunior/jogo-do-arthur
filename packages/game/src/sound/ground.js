@@ -1,7 +1,7 @@
 // The tires on the ground: the curb rattles them, tooth by tooth, the grass brushes against them, and they squeal when they slip.
 import { CURB_WIDTH, ROAD_HALF_WIDTH } from '../world/tracks.js';
 import { giantScale } from '../powers/transformations.js';
-import { createHiss } from './hiss.js';
+import { createParts } from './parts.js';
 import { createVoice } from './voice.js';
 import { loudness } from './distance.js';
 
@@ -9,6 +9,7 @@ const TIRE_SIDE = 1.25, TIRE_HALF_WIDTH = 0.3; // Meters from the center of the 
 const TOOTH = 1.1; // Meters between the teeth of the curb.
 const RANGE = 40, RIVAL_VOLUME = 0.6; // Meters, and how much quieter rivals are than the player.
 const FULL_SPEED = 22, TOP_SPEED = 44; // Speeds at which the sound is at its loudest and at its highest.
+const TOOTH_RATE = 7, SQUEAL = 640; // Hz, at the lowest speed.
 const FADE = 0.02; // Seconds. Crossing the curb takes only a moment.
 
 // From 0 to 1, how much of the kart is on each surface. In the air it touches nothing.
@@ -24,25 +25,16 @@ export function groundUnder(k) {
 }
 
 export function createGroundSounds(ctx, exit) {
-  const noise = createHiss(ctx);
-  const gain = (value, destination) => { const g = ctx.createGain(); g.gain.value = value; g.connect(destination); return g; };
-  const filter = (kind, f, q, destination) => {
-    const b = ctx.createBiquadFilter();
-    b.type = kind; b.frequency.value = f; b.Q.value = q;
-    b.connect(destination);
-    return b;
-  };
-  const wind = (destination) => { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; s.connect(destination); return s; };
-  const wave = (kind, destination) => { const o = ctx.createOscillator(); o.type = kind; o.connect(destination); return o; };
+  const { gain, filter, wind, wave } = createParts(ctx);
 
   // Brrrr: rubber slapping each tooth, faster with speed.
   function curb(volume) {
-    const slap = gain(0.5, volume), teeth = wave('square', gain(0.5, slap.gain));
-    const rubber = filter('bandpass', 900, 0.8, gain(1.1, slap)), thump = wave('sawtooth', filter('lowpass', 1100, 1, gain(0.3, volume)));
+    const slap = gain(0.5, volume), teeth = wave('square', TOOTH_RATE, gain(0.5, slap.gain));
+    const rubber = filter('bandpass', 900, 0.8, gain(1.1, slap)), thump = wave('sawtooth', TOOTH_RATE * 3, filter('lowpass', 1100, 1, gain(0.3, volume)));
     return {
       sources: [teeth, thump, wind(rubber)],
       tune(speed, t) {
-        const rate = Math.max(7, speed / TOOTH);
+        const rate = Math.max(TOOTH_RATE, speed / TOOTH);
         teeth.frequency.setTargetAtTime(rate, t, FADE);
         thump.frequency.setTargetAtTime(rate * 3, t, FADE);
       },
@@ -50,7 +42,7 @@ export function createGroundSounds(ctx, exit) {
   }
   // Shhhh: blades and pebbles against the kart, uneven like the ground.
   function grass(volume) {
-    const uneven = gain(0.7, volume), bumps = wave('sine', gain(0.3, uneven.gain)), blades = filter('bandpass', 2400, 0.6, uneven);
+    const uneven = gain(0.7, volume), bumps = wave('sine', 4, gain(0.3, uneven.gain)), blades = filter('bandpass', 2400, 0.6, uneven);
     return {
       sources: [bumps, wind(blades), wind(filter('lowpass', 420, 1, gain(0.9, uneven)))],
       tune(speed, t) {
@@ -62,14 +54,12 @@ export function createGroundSounds(ctx, exit) {
 
   // Iiiiih: rubber dragged sideways, two notes that never quite agree, over the hiss of the asphalt.
   function skid(volume) {
-    const squeal = filter('bandpass', 1250, 1.1, gain(0.85, volume)), notes = [wave('sawtooth', squeal), wave('sawtooth', squeal)];
-    const tremble = wave('sine', gain(22, notes[0].frequency)), sway = wave('sine', gain(34, notes[1].frequency));
-    tremble.frequency.value = 23;
-    sway.frequency.value = 7;
+    const squeal = filter('bandpass', 1250, 1.1, gain(0.85, volume)), notes = [1, 1.19].map((times) => wave('sawtooth', SQUEAL * times, squeal));
+    const tremble = wave('sine', 23, gain(22, notes[0].frequency)), sway = wave('sine', 7, gain(34, notes[1].frequency));
     return {
       sources: [...notes, tremble, sway, wind(filter('bandpass', 1900, 1.1, gain(0.75, volume)))],
       tune(speed, t) {
-        const f = 640 + 240 * Math.min(1, speed / TOP_SPEED);
+        const f = SQUEAL + 240 * Math.min(1, speed / TOP_SPEED);
         notes[0].frequency.setTargetAtTime(f, t, 0.08);
         notes[1].frequency.setTargetAtTime(f * 1.19, t, 0.08);
       },

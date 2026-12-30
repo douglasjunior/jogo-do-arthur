@@ -52,7 +52,7 @@ addEventListener('resize', resizeViewports);
 // An online race can also end before someone reaches the finish line.
 const hasArrived = (k) => k.finished > 0 || race.state === 'finished';
 
-export function updateCamera(k, dt) {
+function updateCamera(k, dt) {
   const cam = k.camera;
   P.frame(k.s, q);
   const g = k.tumble > 0 ? support.copy(q.p).addScaledVector(q.r, k.d) : k.m.position;

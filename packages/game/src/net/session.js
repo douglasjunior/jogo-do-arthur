@@ -293,11 +293,6 @@ export function createSession({
       if (!peer) return false;
       return peer.link.send(channel, bytes);
     },
-    sendToHost(channel, bytes) {
-      const hostId = room.state?.hostId;
-      if (!hostId || hostId === room.deviceId) return false;
-      return peers.get(hostId)?.link.send(channel, bytes) ?? false;
-    },
     broadcast(channel, bytes) {
       let sent = 0;
       for (const peer of peers.values()) {
@@ -310,7 +305,6 @@ export function createSession({
       const current = now();
       return peers.get(id)?.clock.toRemote(current) ?? current;
     },
-    hostTime() { return this.timeOf(room.state?.hostId); },
     info() {
       const devices = room.state?.devices ?? [];
       const hostId = room.state?.hostId ?? null;

@@ -14,18 +14,6 @@ STOPS = [(-1, 0xDDF0FF), (0.0, AIR), (0.1, 0xA9DAFF), (0.32, 0x62B4F8), (0.85, 0
 SUN, LIGHT = sun_of('clouds')
 
 
-def shining(name):
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    t = m.node_tree
-    t.nodes.clear()
-    out, light, color = t.nodes.new('ShaderNodeOutputMaterial'), t.nodes.new('ShaderNodeEmission'), t.nodes.new('ShaderNodeVertexColor')
-    color.layer_name = 'paint'
-    t.links.new(color.outputs[0], light.inputs[0])
-    t.links.new(light.outputs[0], out.inputs[0])
-    return m
-
-
 def sky(p, n):
     d = p.normalized()
     c = linear(STOPS[0][1])

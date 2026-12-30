@@ -151,12 +151,6 @@ def sliced(rows, material=None, square=2.5):
     return loft([(h(0, (b + t) / 2, z), w, (t - b) / 2, square) for z, b, t, w in rows], material)
 
 
-def between(rows, z):
-    a, b = next((a, b) for a, b in zip(rows, rows[1:]) if a[0] <= z <= b[0])
-    f = (z - a[0]) / (b[0] - a[0])
-    return [p + (q - p) * f for p, q in zip(a, b)]
-
-
 # The nape, from the crown to the back: height and depth.
 NAPE = [(0.7, -0.14), (0.56, -0.36), (0.3, -0.485), (0.0, -0.5), (-0.3, -0.49)]
 
