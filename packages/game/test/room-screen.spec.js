@@ -39,16 +39,18 @@ it('changes the ranking key when a person passes a rival', () => {
 
 it('follows the current screen after a gap without restarting a cancelled race', () => {
   const grid = [{ device: 'bia', seat: 0 }];
-  const race = { epoch: 1, raceHost: 'ana', start: { race: 3, grid }, screen: 'race' };
+  const race = { epoch: 1, raceHost: 'ana', start: { epoch: 1, race: 3, grid }, screen: 'race' };
   const podium = { ...race, epoch: 2, screen: 'podium', results: {} };
-  const replay = { ...race, epoch: 2, raceHost: 'bia', start: { race: 4, grid } };
+  const replay = { ...race, epoch: 2, raceHost: 'bia', start: { epoch: 2, race: 4, grid } };
   const menu = { epoch: 2, screen: 'menu' };
-  const unseated = { ...replay, start: { race: 4, grid: [] } };
+  const unseated = { ...replay, start: { epoch: 2, race: 4, grid: [] } };
   const follow = (state, active = null, previous = active) => roomScreenAction(state, 2, active, previous, 'bia', 1);
 
   expect(follow(null)).toBeNull();
   expect(follow(race)).toBeNull();
   expect(follow({ ...race, epoch: 2 }, race)).toBeNull();
+  const reloaded = { ...race, epoch: 2, start: { ...race.start, epoch: 2 } };
+  expect(follow(reloaded, null, race)).toBe('start');
   expect(follow(podium)).toBe('start');
   expect(follow(podium, race)).toBe('results');
   expect(follow(replay, race)).toBe('start');

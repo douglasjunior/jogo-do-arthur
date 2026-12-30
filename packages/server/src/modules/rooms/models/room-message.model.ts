@@ -70,6 +70,10 @@ const clientMessageSchema = z.discriminatedUnion('type', [
     signal: signalPayloadSchema,
   }),
   z.object({
+    type: z.literal('race.sync'),
+    synced: z.boolean(),
+  }),
+  z.object({
     type: z.literal('peers.report'),
     peers: z.array(peerReportSchema).max(MAX_PEERS),
   }),

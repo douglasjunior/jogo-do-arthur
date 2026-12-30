@@ -13,12 +13,13 @@ import { createSession } from '../net/session.js';
 import { watchRooms } from '../net/room-list.js';
 import { buildRoomLink, readRoomCode } from '../net/room-link.js';
 import { forgetSeat, readSeat, saveSeat } from '../net/room-seat.js';
-import { forgetUpdate, planUpdate } from '../net/game-update.js';
+import { reloadGame } from '../net/game-update.js';
 import { startSound } from '../sound/sound.js';
 import { ASLEEP_MS } from '../net/race-recovery.js';
 import { createOnlineRace } from '../net/online-race.js';
 import { decodeEvent, encodeEvent } from '../net/race-events.js';
 import { acceptRoomScreen, roomPlayers, roomScreenAction } from '../net/room-screen.js';
+import { hideRaceLoading } from './arrivals.js';
 import { createPing, updatePing } from './ping.js';
 import { renderPlayerList } from './player-list.js';
 import { createPortrait } from './portrait.js';
@@ -39,7 +40,6 @@ let session = null, seats = 1, refreshedAt = 0;
 let rooms = null, roomsLost = false, stopWatchingRooms = null; // The open rooms, while the player chooses one.
 let enteringCode = false; // The window asks for the code of a room.
 let inviteCode = null, braveNoticeSeen = false, copyTimer = null;
-let pending = null; // The race waiting for this device to build the track.
 let ownChoices = null; // This device's track and laps, back after a race with the host's.
 let lastNumber = 0;
 let invitation = null; // The host's choices while waiting for devices to connect.
@@ -317,7 +317,7 @@ function updateRoomControls() {
 function avoidTakenCharacters(devices) {
   const self = devices.findIndex((device) => device.self), charactersOf = (list) => new Set(list.flatMap(({ id }) => characters.get(id) ?? []));
   race.taken = charactersOf(devices.filter((device) => !device.self));
-  if (race.state !== 'menu' || (tracksOpen() && !watchingTracks()) || invitation || pending) return;
+  if (race.state !== 'menu' || (tracksOpen() && !watchingTracks()) || invitation || race.pending) return;
   const own = ownCharacters(), chosen = giveWay(own, charactersOf(devices.slice(0, self)), race.taken, HEROES.length);
   if (chosen.join() === own.join()) return;
   replaceHeroes(chosen);
@@ -331,20 +331,20 @@ function missingPlayers(devices) {
   return roomPlayers(devices).filter((player) => present.has(player.device) && !isPlayerReady(player));
 }
 function openTracksWhenReady(devices) {
-  if (race.state !== 'menu' || tracksOpen() || invitation || pending || onlineOpen() || helpOpen() || duoOpen()) return;
+  if (race.state !== 'menu' || tracksOpen() || invitation || race.pending || onlineOpen() || helpOpen() || duoOpen()) return;
   if (devices.some(({ updating }) => updating)) return;
   if (!missingPlayers(devices).length) openTracks();
 }
 // Guests who confirmed their heroes watch the host choose the track.
 function followTracks() {
-  const choosing = race.state === 'menu' && !pending && roomScreen?.epoch === session.state.epoch && roomScreen.screen === 'tracks' && readyPlayers().every(Boolean);
+  const choosing = race.state === 'menu' && !race.pending && roomScreen?.epoch === session.state.epoch && roomScreen.screen === 'tracks' && readyPlayers().every(Boolean);
   if (!choosing) {
     if (tracksOpen()) closeTracks();
   } else if (watchingTracks() || !(onlineOpen() || helpOpen() || duoOpen())) watchTracks(roomScreen.track);
 }
 // Someone can still arrive or change heroes while the host chooses the track.
-export function checkRoomReady() {
-  const devices = session.info(), missing = missingPlayers(devices);
+export function checkRoomReady(devices = session.info()) {
+  const missing = missingPlayers(devices);
   if (devices.some(({ updating }) => updating)) {
     showHint('online.waitForUpdates');
     return false;
@@ -399,17 +399,12 @@ function receive(from, channel, bytes) {
     if (acceptRoomScreen(roomScreen, event, from, hostId, state.epoch)) roomScreen = event;
     if (roomScreen.revision === event.revision) heardScreenAt = performance.now();
   } else {
-    (pending?.online ?? race.online)?.receive(from, channel, bytes);
+    (race.pending?.online ?? race.online)?.receive(from, channel, bytes);
   }
 }
 
 // Someone entered with a newer version of the game. This device reloads to get it too, after the race and the podium.
 const outdated = () => session.state.version > GAME_VERSION;
-function reloadGame() {
-  const plan = planUpdate(sessionStorage, Date.now());
-  if (plan === 'reload') location.reload();
-  return plan !== 'give-up';
-}
 // The server refused this version. A new one takes a moment to reach every copy of the site, so this waits for the next reload.
 function updateToEnter(entering) {
   if (session !== entering) return;
@@ -419,7 +414,7 @@ function updateToEnter(entering) {
   else leaveRoom('online.errors.version-mismatch');
 }
 function followVersion(devices) {
-  if (race.state !== 'menu' || pending || invitation) return;
+  if (race.state !== 'menu' || race.pending || invitation) return;
   if (outdated()) {
     if (reloadGame()) showWaiting('online.updatingGame');
     else leaveRoom('online.errors.version-mismatch');
@@ -427,7 +422,9 @@ function followVersion(devices) {
 }
 
 function endRace() {
-  invitation = pending = race.online = activeRace = null;
+  if (race.pending) hideRaceLoading();
+  session?.reportSync(false);
+  invitation = race.pending = race.online = activeRace = null;
   document.body.classList.remove('reconnecting');
   showWaiting('');
   if (!ownChoices) return;
@@ -439,7 +436,7 @@ function endRace() {
 const canJoin = (device) => device.self || (device.online && device.state === 'connected' && characters.get(device.id)?.length === device.seats);
 
 export function startOnlineRace() {
-  if (!session?.isHost || invitation || pending) return;
+  if (!session?.isHost || invitation || race.pending) return;
   // The replay from the podium would leave out whoever already has the new version.
   if (outdated()) return returnToMenu();
   invitation = { at: performance.now(), track: P.current, laps: LAPS };
@@ -449,13 +446,19 @@ export function startOnlineRace() {
 function invite(devices) {
   if (performance.now() - invitation.at < INVITE_TIMEOUT && devices.some((device) => device.online && !canJoin(device))) return;
   const { track, laps } = invitation;
+  const racers = devices.filter(canJoin);
+  if (race.state !== 'podium' && !checkRoomReady(racers)) {
+    invitation = null;
+    showWaiting('');
+    return openTracks();
+  }
   const players = roomPlayers(devices);
-  const people = resolveCharacters(devices.filter(canJoin)
+  const people = resolveCharacters(racers
     .map(({ id, self }) => ({ id, chars: self ? ownCharacters() : characters.get(id) })), HEROES.length);
   const grid = buildGrid(people.map((entry) => ({
     ...entry, number: players.find(({ device, seat }) => device === entry.device && seat === entry.seat).number,
   })), HEROES.length, session.state.karts);
-  prepare({ type: 'start', race: (lastNumber % 65535) + 1, track: TRACKS[track].id, laps, grid }, session.deviceId);
+  prepare({ type: 'start', epoch: session.state.epoch, race: (lastNumber % 65535) + 1, track: TRACKS[track].id, laps, grid }, session.deviceId);
 }
 
 function prepare(start, host) {
@@ -469,7 +472,7 @@ function prepare(start, host) {
   lastNumber = start.race;
   previousStart = activeRace = { start, raceHost: host };
   const current = session;
-  pending = {
+  race.pending = {
     start, track: TRACKS.findIndex(({ id }) => id === start.track),
     online: createOnlineRace({
       number: start.race, grid: start.grid, me: session.deviceId, track, send,
@@ -477,7 +480,7 @@ function prepare(start, host) {
       now: (id) => current.timeOf(id), localNow: () => performance.now(), estimateTimes: finishTimes, onPenalty: explainPenalty, onResults: finishOnline, onCancelled: returnToMenu, onLost: lostHost,
     }),
   };
-  pending.online.room(current.state);
+  race.pending.online.room(current.state);
   showWaiting('online.buildingTrack');
 }
 
@@ -507,12 +510,12 @@ function lostHost() {
 const explainPenalty = () => showHint('online.penalty');
 
 function buildPending() {
-  const { start, online } = pending;
-  if (!worldReady(pending.track) || !heroesAreHere(start.grid)) return;
-  showTrack(pending.track);
+  const { start, online } = race.pending;
+  if (!worldReady(race.pending.track) || !heroesAreHere(start.grid)) return;
+  showTrack(race.pending.track);
   setLaps(start.laps);
   raceDevices = start.grid.map(({ device }) => device);
-  pending = null;
+  race.pending = null;
   race.online = online;
   startRace(start.grid.map((entry) => ({ ...entry,
     driver: entry.device === session.deviceId ? 'local' : entry.bot && online.isHost ? 'bot' : 'remote' })));
@@ -572,10 +575,11 @@ export function updateOnline(frameTime) {
     }
   }
   if (!guest && watchingTracks()) closeTracks(); // This device just became the host.
-  if (pending?.online.ended) endRace();
-  else if (pending) buildPending();
+  if (race.pending?.online.ended) returnToMenu();
+  else if (race.pending) buildPending();
   else if (invitation) invite(devices);
-  race.online?.update();
+  (race.pending?.online ?? race.online)?.update();
+  session.reportSync(!!race.online?.synced);
   if (!guest) openTracksWhenReady(devices);
   if (race.online) updateRacePanel(race.online);
   if (race.online && $('live-ranking')) renderPlayerList($('live-ranking'), race.humans, true, ({ id }) => pings.get(raceDevices[id]) ?? null);
@@ -632,8 +636,7 @@ async function enter(action, code) {
     onMessage: (...args) => { if (session === entering) receive(...args); },
     onState: (state) => {
       if (session !== entering) return;
-      if (!outdated()) forgetUpdate(sessionStorage);
-      const online = pending?.online ?? race.online;
+      const online = race.pending?.online ?? race.online;
       online?.room(state);
       if (document.hidden) online?.hide();
     },
@@ -660,8 +663,8 @@ async function enter(action, code) {
       return updateToEnter(entering);
     }
     if (inviteCode) $('online-code-input').value = inviteCode;
-    const code = error?.code ?? error?.message;
-    leaveRoom(ERROR_CODES.has(code) ? `online.errors.${code}` : 'online.errors.connection');
+    const errorCode = error?.code ?? error?.message;
+    leaveRoom(ERROR_CODES.has(errorCode) ? `online.errors.${errorCode}` : 'online.errors.connection');
   }
 }
 

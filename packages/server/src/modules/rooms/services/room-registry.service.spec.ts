@@ -120,20 +120,33 @@ describe('RoomRegistryService', () => {
     expect(store.has(room.code)).toBe(false);
   });
 
-  it('should destroy the room when the host leaves and only offline devices remain', () => {
+  it('should keep reserved seats after the host leaves and appoint the first returning device', () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const s1 = new FakeRoomSocket();
-    const s2 = new FakeRoomSocket();
-    const { room, device: d1 } = registry.createRoom(1, 6, 1, s1);
-    const { device: d2 } = registry.addDevice(room, 1, 1, s2);
-    registry.broadcastState(room);
-    d2.socket = null;
-    d2.disconnectTimer = setTimeout(() => undefined, 10_000);
-    d1.disconnectTimer = setTimeout(() => undefined, 10_000);
+    const { room } = registry.createRoom(1, 6, 1, new FakeRoomSocket());
+    const { device: first } = registry.addDevice(room, 1, 1, new FakeRoomSocket());
+    const { device, token } = registry.addDevice(room, 1, 1, new FakeRoomSocket());
+    for (const away of [first, device]) {
+      away.socket = null;
+      registry.scheduleDisconnect(room, away);
+    }
+    registry.scheduleDisconnect(room, room.devices[0]!);
+    registry.removeDevice(room, room.hostId);
+    rs.advanceTimersByTime(119_999);
+    expect(store.has(room.code)).toBe(true);
+    const rejoin = new RejoinRoomUseCase(registry, new IceServersService());
+    expect(rejoin.execute(new FakeRoomSocket(), {
+      type: 'room.rejoin', code: room.code, deviceId: device.id, token, version: 1, reloaded: false,
+    })).toBe(true);
+    expect(room.hostId).toBe(device.id);
+    rs.advanceTimersByTime(1);
+    expect(room.devices).toEqual([device]);
+  });
 
-    registry.removeDevice(room, d1.id);
-    expect(registry.room(room.code)).toBeUndefined();
-    expect(store.has(room.code)).toBe(false);
+  it('should appoint a newcomer when all reserved devices are away', () => {
+    const { room, device } = registry.createRoom(1, 6, 1, new FakeRoomSocket());
+    device.socket = null;
+    const { device: newcomer } = registry.addDevice(room, 1, 1, new FakeRoomSocket());
+    expect(room.hostId).toBe(newcomer.id);
   });
 
   it('should clear pending disconnect timers on module destroy', () => {

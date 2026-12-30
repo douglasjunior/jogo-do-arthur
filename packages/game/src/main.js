@@ -21,7 +21,8 @@ async function start() {
   const { rehearse } = await import('./draw/rehearsal.js');
   await rehearse((part) => progress(LOADED + part * (1 - LOADED)));
   await import('./game.js');
-  const { finished } = $('loading').animate({ opacity: 0 }, 250); // The logo of the opening arrives in the same place.
-  finished.then(() => $('loading')?.remove());
+  // The logo of the opening arrives in the same place. A page that returns to its room has no opening, and its curtain is already gone.
+  const curtain = $('loading');
+  curtain?.animate({ opacity: 0 }, 250).finished.then(() => curtain.remove());
 }
 start();

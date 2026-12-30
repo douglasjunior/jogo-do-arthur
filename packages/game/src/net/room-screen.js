@@ -19,9 +19,10 @@ export function roomScreenAction(screen, epoch, active, previous, device, seats)
   if (!screen || screen.epoch !== epoch) return null;
   const { start, raceHost } = screen;
   if (!start || !seatsThisDevice(start.grid, device, seats)) return active ? 'menu' : null;
-  if (active?.start.race === start.race && active.raceHost === raceHost) return screen.results ? 'results' : null;
+  const same = (entry) => entry?.start.race === start.race && entry.start.epoch === start.epoch && entry.raceHost === raceHost;
+  if (same(active)) return screen.results ? 'results' : null;
   // An immediate cancel can arrive before the room's next screen update.
-  if (previous?.start.race === start.race && previous.raceHost === raceHost) return null;
+  if (same(previous)) return null;
   return 'start';
 }
 

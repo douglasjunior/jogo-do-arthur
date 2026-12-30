@@ -65,7 +65,7 @@ export function createRoom({
   let state = null;
   let iceServers = [];
   let closed = false;
-  let rejoining = false;
+  let rejoining = false, synced = false;
   let retryDelay = INITIAL_RETRY_MS;
   let rejoinDeadline = 0;
   let lastReconnectAt = -Infinity;
@@ -180,7 +180,10 @@ export function createRoom({
         retryDelay = INITIAL_RETRY_MS;
         clearTimers();
         settlePending(true, { code, deviceId, iceServers });
-        if (wasRejoining) onRejoined?.();
+        if (wasRejoining) {
+          send({ type: 'race.sync', synced });
+          onRejoined?.();
+        }
         break;
       }
       case 'room.state':
@@ -279,6 +282,11 @@ export function createRoom({
     resume: (seat) => connect({ type: 'room.rejoin', version, ...seat, reloaded: true }),
     sendSignal: (to, page, signal) => send({ type: 'signal.send', to, page, signal }),
     reportPeers: (peers) => send({ type: 'peers.report', peers }),
+    reportSync(value) {
+      if (value === synced) return;
+      synced = value;
+      if (!rejoining) send({ type: 'race.sync', synced });
+    },
     reportMissing: (epoch) => send({ type: 'host.missing', epoch }),
     handover: (epoch) => send({ type: 'host.handover', epoch }),
     requestTurn: () => send({ type: 'turn.request' }),

@@ -3,7 +3,7 @@ import { readState, writeState } from './messages.js';
 
 // The round fences off delayed state and power requests even when the same host returns.
 const KIND_RACE = 20, HEADER = 16;
-const kinds = ['data', 'checkpoint', 'freeze', 'ack', 'resume', 'resumed', 'probe'];
+const kinds = ['data', 'checkpoint', 'freeze', 'ack', 'resume', 'resumed', 'probe', 'loading'];
 
 export function wrapRace(race, epoch, round, kind, body = new Uint8Array()) {
   const bytes = new Uint8Array(HEADER + body.length), view = new DataView(bytes.buffer);
@@ -21,7 +21,7 @@ export function unwrapRace(bytes, race, epoch) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint16(1, true) !== race || view.getFloat64(3, true) !== epoch) return null;
   const kind = kinds[bytes[15]], body = bytes.subarray(HEADER);
-  if (!kind || (['freeze', 'resumed', 'probe'].includes(kind) && body.length)) return null;
+  if (!kind || (['freeze', 'resumed', 'probe', 'loading'].includes(kind) && body.length)) return null;
   return { kind, round: view.getUint32(11, true), body };
 }
 

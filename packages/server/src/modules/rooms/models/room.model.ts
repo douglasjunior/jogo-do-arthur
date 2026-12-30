@@ -16,6 +16,7 @@ export type RoomDevice = {
   page: number;
   version: number;
   socket: IRoomSocket | null;
+  synced: boolean;
   peers: Map<string, PeerLink>;
   disconnectTimer: ReturnType<typeof setTimeout> | null;
 };

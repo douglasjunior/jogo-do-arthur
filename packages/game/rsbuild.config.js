@@ -29,7 +29,7 @@ export default defineConfig({
   plugins: [versionFile, licensesFile],
   source: {
     entry: { index: './src/main.js' },
-    assetsInclude: /\.(glb|ktx2)$/, // The models.
+    assetsInclude: /\.(glb|ktx2)$|[\\/]models[\\/][^\\/]+\.json$/, // The models.
     define: {
       'import.meta.env.GAME_VERSION': JSON.stringify(version),
       // Without the id, the game has no analytics.

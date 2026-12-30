@@ -46,6 +46,7 @@ function validateChars(raw) {
 }
 
 function validateStart(raw, size) {
+  if (!isIntInRange(raw.epoch, 1, Number.MAX_SAFE_INTEGER)) return null;
   if (!isIntInRange(raw.race, 1, MAX_RACE)) return null;
   if (typeof raw.track !== 'string' || !TRACK_IDS.has(raw.track)) return null;
   if (!isIntInRange(raw.laps, 1, MAX_LAPS)) return null;
@@ -77,7 +78,7 @@ function validateStart(raw, size) {
     grid.push({ id: i, character: entry.character, device: entry.device, seat: entry.seat, number: entry.number });
   }
 
-  return { type: 'start', race: raw.race, track: raw.track, laps: raw.laps, grid };
+  return { type: 'start', epoch: raw.epoch, race: raw.race, track: raw.track, laps: raw.laps, grid };
 }
 
 function validateReady(raw) {
@@ -145,7 +146,7 @@ function validateRoomScreen(raw, size) {
   }
   if (!['race', 'results', 'podium'].includes(screen) || !isValidDeviceId(raceHost) || !isPlainObject(raw.start)) return null;
   const start = validateStart(raw.start, size);
-  if (!start || start.laps !== laps || !start.grid.some(({ device }) => device === raceHost)) return null;
+  if (!start || start.epoch > epoch || start.laps !== laps || !start.grid.some(({ device }) => device === raceHost)) return null;
   if (screen === 'race') return raw.results === undefined ? { ...base, raceHost, start } : null;
   const results = isPlainObject(raw.results) && validateResults(raw.results, start.grid.length);
   return results && results.race === start.race ? { ...base, raceHost, start, results } : null;
@@ -204,7 +205,7 @@ function validEffect(event, size) {
 
 const request = { race: (v) => isIntInRange(v, 1, MAX_RACE), id, control: (v) => isIntInRange(v, 0, 255) };
 const flatMessages = {
-  use: { type: 'use', ...request, aim: (v) => isIntInRange(v, -1, 1), seq: (v) => isIntInRange(v, 1, 255) },
+  use: { type: 'use', ...request, orbit: (v) => typeof v === 'boolean', aim: (v) => isIntInRange(v, -1, 1), seq: (v) => isIntInRange(v, 1, 255) },
   pick: { type: 'pick', ...request, box: (v) => isIntInRange(v, 0, 23) },
   penalty: { type: 'penalty', race: request.race, id },
   power: { type: 'power', race: request.race, event: validEffect },

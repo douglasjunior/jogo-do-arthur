@@ -27,7 +27,11 @@ function putInShowcase(j) {
   race.showcases[j]?.remove();
   race.showcases[j] = place;
   $(`hero-loading${finished(j)}`).classList.toggle('show', !here);
-  if (!here) loadHero(hero).then(() => { if (race.showcases[j] === place) putInShowcase(j); });
+  if (!here) loadHero(hero).then(() => {
+    if (race.showcases[j] !== place) return;
+    putInShowcase(j);
+    if (readySet[j]) cheerForHero(j);
+  });
 }
 function showHero(j) {
   putInShowcase(j);
@@ -42,7 +46,7 @@ function showHeroText(j) {
 const readySet = [false, false];
 // A hero who was just chosen celebrates with voice and arm, and only then counts as ready, so that the next screen waits.
 const cheers = [null, null];
-export const readyPlayers = () => readySet.slice(0, PLAYERS).map((yes, j) => yes && !cheers[j]);
+export const readyPlayers = () => readySet.slice(0, PLAYERS).map((yes, j) => yes && heroIsHere(chosenHero(j)) && !cheers[j]);
 export const allReady = () => readyPlayers().every(Boolean);
 const TURN_SPEED = 0.7, FACING_SPEED = 9; // Radians per second, and how fast a kart comes to face the player.
 export function updateShowcases(dt) {
@@ -97,19 +101,26 @@ export function updateReadyPlayers() {
   [0, 1].forEach(showReady);
 }
 export function markReady(j) {
-  if (readySet[j]) return;
+  if (race.state !== 'menu' || race.pending || readySet[j]) return;
   changeReady(j, true);
+  if (heroIsHere(chosenHero(j))) cheerForHero(j);
+}
+function cheerForHero(j) {
   cheers[j] = { passed: 0, length: Math.max(CELEBRATION_DURATION, sounds.chosen(chosenHero(j)) ?? 0) };
 }
 export function clearReady() {
   [0, 1].forEach((j) => changeReady(j, false));
 }
 
-export function showShowcase() {
+export function removeShowcases() {
   clearReady();
-  reset();
   race.showcases.forEach((v) => v.remove());
   race.showcases = [];
+}
+
+export function showShowcase() {
+  removeShowcases();
+  reset();
   // The two players cannot choose the same character.
   if (race.chosen[0] === race.chosen[1]) race.chosen[1] = (race.chosen[1] + 1) % T;
   for (let j = 0; j < PLAYERS; j++) showHero(j);
@@ -139,6 +150,7 @@ export function replaceHeroes(chosen) {
 }
 
 export function changeHero(n, j = 0) {
+  if (race.state !== 'menu' || race.pending) return;
   const other = PLAYERS > 1 ? race.chosen[1 - j] : -1;
   do race.chosen[j] = (race.chosen[j] + n + T) % T; while (race.chosen[j] === other || race.taken.has(race.chosen[j]));
   saveSelection(j);

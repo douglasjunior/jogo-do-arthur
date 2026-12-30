@@ -83,6 +83,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
         page: device.page,
         version: device.version,
         socket: null,
+        synced: false,
         peers: new Map(),
         disconnectTimer: null,
       }));
@@ -210,6 +211,9 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
     socket: IRoomSocket,
   ): { readonly device: RoomDevice; readonly token: string } {
     const { device, token } = this.createDevice(version, seats, socket);
+    if (!this.onlineDevices(room).length) {
+      this.appointHost(room, device.id);
+    }
     room.devices.push(device);
     this.attachSocket(socket, room.code, device.id);
     return { device, token };
@@ -237,6 +241,11 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
       device.disconnectTimer = null;
       this.removeDevice(room, device.id);
     }, pageClosed ? CLOSED_PAGE_GRACE_MS : DISCONNECT_GRACE_MS);
+  }
+
+  reloadHost(room: Room): void {
+    const next = this.hostElection.selectNextHost(room);
+    this.appointHost(room, next?.synced ? next.id : room.hostId);
   }
 
   appointHost(room: Room, nextHostId: string): void {
@@ -275,11 +284,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
 
     if (room.hostId === deviceId) {
       const nextHost = this.hostElection.selectNextHost(room, removed!.version);
-      if (!nextHost) {
-        this.destroyRoom(room);
-        return;
-      }
-      this.appointHost(room, nextHost.id);
+      this.appointHost(room, (nextHost ?? room.devices[0]!).id);
     }
 
     this.broadcastState(room);
@@ -348,16 +353,6 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private destroyRoom(room: Room): void {
-    for (const device of room.devices) {
-      if (device.disconnectTimer) {
-        clearTimeout(device.disconnectTimer);
-        device.disconnectTimer = null;
-      }
-    }
-    this.forgetRoom(room);
-  }
-
   private forgetRoom(room: Room): void {
     this.rooms.delete(room.code);
     this.persist(() => this.store.remove(room.code));
@@ -379,6 +374,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
         page: 1,
         version,
         socket,
+        synced: false,
         peers: new Map(),
         disconnectTimer: null,
       },

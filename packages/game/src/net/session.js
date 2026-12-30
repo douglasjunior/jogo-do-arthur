@@ -286,6 +286,7 @@ export function createSession({
       peers.clear();
       room.leave();
     },
+    reportSync: room.reportSync,
     reportMissing: room.reportMissing,
     handover: room.handover,
     sendTo(id, channel, bytes) {

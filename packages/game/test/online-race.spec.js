@@ -48,7 +48,7 @@ function createRoom(names = ['host', 'ana', 'bia'], startAt = 1000, { finishLine
     if (!network) deliver();
     else if (!network.send(channel, deliver)) dropped.push(channel);
   };
-  for (const name of names) {
+  function reload(name) {
     const calls = { results: 0, cancelled: 0, lost: 0 };
     devices[name] = { calls, karts: [], online: createOnlineRace({
       number: 7, epoch: 1, grid, me: name, host: 'host', now: (id) => time + (offsets[id] ?? 0) + (devices[name]?.skew ?? 0), localNow: () => time, send: send(name),
@@ -58,6 +58,7 @@ function createRoom(names = ['host', 'ana', 'bia'], startAt = 1000, { finishLine
       onResults: () => { calls.results++; }, onCancelled: () => { calls.cancelled++; }, onLost: () => { calls.lost++; },
     }) };
   }
+  names.forEach(reload);
   const attach = (name) => {
     const device = devices[name];
     device.karts = grid.map(({ id, bot, device: owner }) => ({
@@ -74,9 +75,9 @@ function createRoom(names = ['host', 'ana', 'bia'], startAt = 1000, { finishLine
     queue.sort((a, b) => a.at - b.at);
     while (queue[0]?.at <= time) queue.shift().fn();
     for (const [name, { online, karts, world }] of Object.entries(devices)) {
-      if (sleeping.includes(name) || !karts.length) continue;
+      if (sleeping.includes(name)) continue;
       online.update();
-      if (online.frozen) continue;
+      if (!karts.length || online.frozen) continue;
       world.clock += FRAME;
       if (online.untilGreen() < 0) world.state = 'racing';
       world.powers.step(FRAME, !!world.simulateItems);
@@ -94,10 +95,41 @@ function createRoom(names = ['host', 'ana', 'bia'], startAt = 1000, { finishLine
     for (const name of names) if (!offline.has(name)) devices[name].online.room(state);
     expect(names.filter((name) => !offline.has(name) && devices[name].online.isHost)).toEqual([hostId]);
   }
-  return { dropped, penalties, elect, reports, handovers, devices, attach, frame, run, start, offline, now: () => time, advance: (ms) => { time += ms; } };
+  return { reload, dropped, penalties, elect, reports, handovers, devices, attach, frame, run, start, offline, now: () => time, advance: (ms) => { time += ms; } };
 }
 
 describe('online race start', () => {
+  it.each(['host', 'ana'])('keeps racing while %s downloads and catches up after the deadline', (slow) => {
+    const grid = GRID.map((entry) => entry.device === 'bia' ? { id: 5, bot: true } : entry);
+    const { attach, run, devices, reports } = createRoom(['host', 'ana'], 1000, { grid });
+    const fast = slow === 'host' ? 'ana' : 'host';
+    attach(fast);
+    run(36);
+    expect(reports).toEqual([]);
+    expect(devices[fast].calls.lost).toBe(0);
+    expect(devices[fast].online.frozen).toBe(false);
+    expect(devices[slow].online.synced).toBe(false);
+    if (slow === 'ana') expect(devices.host.karts[4].s).toBeGreaterThan(200);
+    attach(slow);
+    run(0.5);
+    expect(devices.ana.online.synced).toBe(true);
+    expect(devices.ana.online.untilGreen()).toBe(devices.host.online.untilGreen());
+    expect(devices.host.karts[4].driver).toBe('remote');
+  });
+
+  it('accepts loading heartbeats after a drop but detects a page that stops sending them', () => {
+    const { attach, devices, run, offline } = createRoom(['host', 'ana']);
+    attach('host');
+    run(25);
+    offline.add('ana');
+    run(2);
+    expect(devices.host.online.frozen).toBe(true);
+    offline.clear();
+    run(5);
+    expect(devices.host.online.frozen).toBe(false);
+    expect(devices.host.karts[4].driver).toBe('bot');
+  });
+
   it('turns green at the same moment everywhere once every device is ready', () => {
     const { devices, attach, run } = createRoom();
     attach('host');
@@ -454,6 +486,24 @@ it('recovers final standings from the new room host and applies them only once',
 });
 
 describe('race recovery', () => {
+  it('acknowledges recovery without substituting a fresh grid for the kart just taken over', () => {
+    const room = createRoom();
+    room.start();
+    room.run(10);
+    const { host } = room.devices;
+    const position = host.karts[4].s;
+    room.run(1.6, ['ana', 'bia']);
+    expect(host.online.frozen).toBe(true);
+    room.reload('ana');
+    room.attach('ana');
+    const ana = room.devices.ana;
+    expect(ana.online.synced).toBe(false);
+    room.run(2);
+    expect(ana.online.synced).toBe(true);
+    expect(ana.karts[4].s).toBeGreaterThan(position - 1);
+    expect(host.karts[4].s).toBeGreaterThanOrEqual(position - 1);
+  });
+
   it('freezes all three clocks, reports only after four seconds and resumes in the old epoch', () => {
     const { devices, start, offline, reports, run } = createRoom();
     start();
@@ -702,7 +752,7 @@ describe('race recovery', () => {
     resume(pack());
     snapshot.race.state = 'menu';
     resume(pack());
-    ana.online.receive('bia', 'events', wrapRace(7, 2, 0, 'ack'));
+    ana.online.receive('bia', 'events', wrapRace(7, 2, 0, 'ack', new Uint8Array(1)));
     bia.online.receive('ana', 'events', wrapRace(7, 2, 0, 'freeze', new Uint8Array(1)));
     expect(bia.online.frozen).toBe(true);
   });

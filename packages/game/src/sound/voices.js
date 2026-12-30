@@ -1,6 +1,6 @@
 // The voices of the heroes: two cheers for whoever hits someone or was just chosen, and two cries for whoever gets hit.
 // They are the only recordings of the game, all with the same loudness (art/voices.py). A hero without files here stays quiet.
-import { insist } from '../insist.js';
+import { download, insist } from '../insist.js';
 
 const files = import.meta.webpackContext('./voices', { regExp: /\.mp3$/ });
 const VOLUME = 0.8; // About 6 dB over the music and the engine, and no louder than the rocket or the green light.
@@ -8,14 +8,13 @@ const AFTER_IMPACT = { hurt: 0.06, win: 0.25 }; // Seconds. The bang comes first
 const FADE = 0.03;
 
 const coming = new Map(), voices = new Map(), turns = new Map();
-const download = (file) => insist(file, async () => {
-  const answer = await fetch(files(file));
-  if (!answer.ok) throw new Error(answer.status);
+const voiceFile = (file) => insist(file, async () => {
+  const answer = await download(files(file));
   return answer.arrayBuffer();
 });
 async function bring(id) {
   const decoder = new OfflineAudioContext(1, 1, 44100); // Works before the browser lets the game play.
-  const load = async (file) => decoder.decodeAudioData(await download(file));
+  const load = async (file) => decoder.decodeAudioData(await voiceFile(file));
   const all = (kind) => Promise.all(files.keys().filter((f) => f.startsWith(`./${id}-${kind}`)).sort().map(load));
   voices.set(id, { win: await all('win'), hurt: await all('hurt') });
 }

@@ -1,6 +1,6 @@
 import { encodeEvent } from './race-events.js';
 import { decodePowers, encodePowers } from './power-codec.js';
-import { canUse, nextPower } from '../powers/types.js';
+import { canUse, hasOrbit, nextPower } from '../powers/types.js';
 import { applyInventory } from '../powers/status.js';
 import { isNewer } from './control.js';
 
@@ -23,7 +23,7 @@ export function hostPowers({ race, karts, powers, now, broadcast, active, contro
       if (sequences[id] && !isNewer(seq, sequences[id])) return;
       sequences[id] = seq;
       dirty = true;
-      powers.use(k, message.aim);
+      if (message.orbit === hasOrbit(k)) powers.use(k, message.aim);
     },
     share(dt) {
       elapsed += dt;
@@ -74,7 +74,7 @@ export function guestPowers({ race, karts, powers, now, localNow, slots, send, c
         const seq = sequences[id] = sequences[id] % 255 + 1;
         waiting.set(id, { seq, control: slots[id].control, until: localNow() + USE_TIMEOUT_MS });
         if (['turbo', 'turbo3', 'goldenTurbo'].includes(nextPower(k)) && follower.boost(k)) predictedBoosts[id]++;
-        request(k, { type: 'use', seq, aim: k.aim });
+        request(k, { type: 'use', orbit: hasOrbit(k), seq, aim: k.aim });
       }
       powers.boxes.forEach((box, i) => {
         const key = id * powers.boxes.length + i;

@@ -28,7 +28,10 @@ export class ReportHostMissingUseCase {
     if (!this.hostElection.shouldReplaceHostOnMissing(room)) {
       return;
     }
-    const nextHost = this.hostElection.selectNextHost(room)!;
+    const nextHost = this.hostElection.selectNextHost(room);
+    if (!nextHost) {
+      return;
+    }
     this.registry.appointHost(room, nextHost.id);
     this.registry.broadcastState(room);
   }

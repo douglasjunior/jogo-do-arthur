@@ -205,12 +205,13 @@ function createSmoke(columns, root) {
   };
 }
 
-// Puts everything in place, a part per `yield`, and returns what moves it to a moment of the clock and what frees the smoke.
-export function* createBattle(things, { places: { ledge, post, radarDish, beacon, ...still } }, heavens, root) {
+// Puts everything in place, a part per `yield`, and returns what moves it to a moment of the clock.
+export function* createBattle(things, { places: { ledge, post, radarDish, beacon, ...still } }, heavens, root, made) {
   yield* things.stand(still);
   const beacons = things.actors('beacon', beacon.length);
   const dishes = things.actors('radarDish', radarDish.length);
   const smoke = createSmoke([...still.fire.map(([x, y, z, size]) => ({ x, y, z, wide: size * 1.3, tall: 34 })), ...still.wreck.map(([x, y, z]) => ({ x, y: y + 1, z, wide: 1.4, tall: 20 }))], root);
+  made.push(smoke.free);
   yield;
   const parts = [smoke.move];
   for (const create of [() => createSquads(things, ledge, post), () => createChase(things), () => createGuns(things, still.guns), () => createCruiser(things)]) {
@@ -235,6 +236,5 @@ export function* createBattle(things, { places: { ledge, post, radarDish, beacon
         beacons[i](pose());
       });
     },
-    free: smoke.free,
   };
 }

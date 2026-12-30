@@ -364,7 +364,7 @@ it('drops late effects and inputs after results and never restarts an expired ju
   const results = host.karts.map(({ id }) => ({ id, finished: 0, time: 10 + id }));
   guest.online.followResults(results);
   host.online.followResults(results);
-  host.receive('guest', 'events', encodeEvent({ type: 'use', id: 1, race: 7, control: 0, seq: 1, aim: 0 }));
+  host.receive('guest', 'events', encodeEvent({ type: 'use', orbit: false, id: 1, race: 7, control: 0, seq: 1, aim: 0 }));
   guest.receive('host', 'events', encodeEvent({ type: 'power', race: 7, event: { kind: 'lost', who: 1 } }));
   expect(guest.events).toEqual([]);
   expect(host.kart.power).toBe('rocket');
@@ -502,6 +502,22 @@ it('echoes an orbit deployment, reverse launch and loss to the guest', () => {
   expect(guest.kart).toMatchObject({ power: '', uses: 0, tumble: 1 });
   expect(guest.kart.orbitStartedAt).toBeUndefined();
   expect(guest.events).toEqual(host.events);
+});
+
+it('acknowledges a spent orbit without consuming the held turbo', () => {
+  const { host, guest, share } = room();
+  Object.assign(host.kart, { orbit: 'missile', orbitCount: 1, orbitStartedAt: 0 });
+  host.powers.grant(host.kart, 'turbo');
+  share();
+  guest.kart.powerPressed = true;
+  guest.step(0.01);
+  Object.assign(host.kart, { orbit: '', orbitCount: 0, orbitStartedAt: undefined });
+  guest.deliver(host);
+  share(0.01);
+  expect(host.kart).toMatchObject({ power: 'turbo', turbo: 0 });
+  expect(guest.kart).toMatchObject({ orbitCount: 0, power: 'turbo' });
+  guest.step(0.01);
+  expect(guest.kart.turbo).toBeGreaterThan(0);
 });
 
 it('launches during a guest draw and waits for the orbit before predicting a turbo', () => {

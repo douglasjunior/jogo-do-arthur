@@ -412,6 +412,9 @@ describe('room', () => {
     });
     await p;
     expect(rejoinedCount).toBe(0);
+    room.reportSync(true);
+    room.reportSync(true);
+    expect(instances[0].sent.slice(1)).toEqual([{ type: 'race.sync', synced: true }]);
 
     // Force reconnect replaces the OPEN socket immediately.
     expect(room.reconnect()).toBe(true);
@@ -434,6 +437,9 @@ describe('room', () => {
       iceServers: [],
     });
     expect(rejoinedCount).toBe(1);
+    expect(instances[1].sent.at(-1)).toEqual({ type: 'race.sync', synced: true });
+    room.reportSync(false);
+    expect(instances[1].sent.at(-1)).toEqual({ type: 'race.sync', synced: false });
 
     // After 10 s cooldown, reconnect is allowed again.
     now += 5000;

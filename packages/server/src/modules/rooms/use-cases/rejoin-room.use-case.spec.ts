@@ -69,6 +69,19 @@ describe('RejoinRoomUseCase', () => {
     expect(guest.peers.size).toBe(0);
   });
 
+  it('should let a synchronized guest continue when the host reloads before handing over', () => {
+    const { room, device, token } = registry.createRoom(1, 6, 1, new FakeRoomSocket());
+    const { device: guest } = registry.addDevice(room, 1, 1, new FakeRoomSocket());
+    device.synced = true;
+    guest.synced = true;
+    useCase.execute(new FakeRoomSocket(), {
+      type: 'room.rejoin', version: 1, code: room.code, deviceId: device.id, token, reloaded: true,
+    });
+    expect(device.synced).toBe(false);
+    expect(room.hostId).toBe(guest.id);
+    expect(room.epoch).toBe(2);
+  });
+
   it('should replace an older live socket and update device and room versions without lowering room version', () => {
     const oldSocket = new FakeRoomSocket();
     const { room, device, token } = registry.createRoom(2, 6, 1, oldSocket);

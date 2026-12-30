@@ -65,14 +65,17 @@ function* createReflection(picture) {
   for (const shift of [-1.75, -0.75, 0.25]) x.drawImage(picture, shift * WIDTH, 0, WIDTH, HEIGHT);
   yield;
   const around = new pc.Texture(device, { width: WIDTH, height: HEIGHT, format: pc.PIXELFORMAT_SRGBA8, mipmaps: false, flipY: false, projection: pc.TEXTUREPROJECTION_EQUIRECT, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_CLAMP_TO_EDGE });
-  around.setSource(turned);
-  yield;
-  const source = pc.EnvLighting.generateLightingSource(around);
-  yield;
-  const atlas = pc.EnvLighting.generateAtlas(source);
-  around.destroy();
-  source.destroy();
-  return atlas;
+  let source;
+  try {
+    around.setSource(turned);
+    yield;
+    source = pc.EnvLighting.generateLightingSource(around);
+    yield;
+    return pc.EnvLighting.generateAtlas(source);
+  } finally {
+    around.destroy();
+    source?.destroy();
+  }
 }
 let sun;
 function lightUp(atlas, light, place) {
@@ -89,9 +92,10 @@ function lightUp(atlas, light, place) {
 
 // The ground ignores lights, so shadows fall on a clear layer just above it, from wall to wall, in pieces to draw only the near ones.
 const ROWS = 25, REACH = 85; // Meters.
-function* createShadowLayer({ pos, right, grassWidths }, parent) {
+function* createShadowLayer({ pos, right, grassWidths }, parent, made) {
   const dark = new pc.StandardMaterial(), pieces = [];
   Object.assign(dark, { useSkybox: false, useFog: false, shadowCatcher: true, blendType: pc.BLEND_MULTIPLICATIVE, depthWrite: false });
+  made.push(() => dark.destroy());
   dark.update();
   for (let first = 0; first < pos.length; first += ROWS) {
     const spots = [], indices = [], mesh = new pc.Mesh(device), at = (i) => (first + i) % pos.length;
@@ -106,7 +110,7 @@ function* createShadowLayer({ pos, right, grassWidths }, parent) {
     pieces.push({ e, middle: pos[at(ROWS >> 1)] });
     yield;
   }
-  return { pieces, looks: [dark] };
+  return { pieces };
 }
 
 // Building a world takes many frames of work. It is done a little per frame, out of sight, so that the menu and the music never stop.
@@ -120,7 +124,7 @@ async function slowly(work, stopped = () => false) {
     if (done) return value;
     if (value !== 'drawn' && performance.now() - since < WORK) continue;
     await nextFrame();
-    if (stopped()) return undefined;
+    if (stopped()) { work.return(); return; }
     since = performance.now();
   }
 }
@@ -137,12 +141,10 @@ function* build({ i, root, made }, { lap, podium, sky, reflection, ...files }) {
   const heavens = createSky(sky, root);
   made.push(() => { for (const look of heavens.looks) look.destroy(); });
   yield;
-  const shadows = yield* createShadowLayer(trackLayout(i), root);
-  made.push(() => { for (const look of shadows.looks) look.destroy(); });
+  const shadows = yield* createShadowLayer(trackLayout(i), root, made);
   const things = createThings(files, root);
   made.push(things.free);
-  const life = yield* furnish(things, files, heavens, root);
-  if (life?.free) made.push(life.free);
+  const life = yield* furnish(things, files, heavens, root, made);
   const atlas = yield* createReflection(reflection);
   made.push(() => atlas.destroy());
   yield* rehearse(root);
@@ -191,21 +193,30 @@ function change() {
 function bring(i) {
   if (next?.i === i) return next.arrival;
   forget();
-  const mine = next = { i, kept: [], made: [], root: new pc.Entity('world') };
+  const mine = next = { i, controller: new AbortController(), kept: [], made: [], root: new pc.Entity('world') };
   mine.root.enabled = false;
   app.root.addChild(mine.root);
   mine.arrival = arrive(mine);
   return mine.arrival;
 }
 async function arrive(mine) {
-  const stopped = () => next !== mine, files = await WORLDS[TRACKS[mine.i].id].load(mine.kept);
-  if (!stopped()) mine.world = await slowly(build(mine, files), stopped);
-  if (stopped()) return slowly(clear(mine));
-  if (mine.wanted) change();
+  const { signal } = mine.controller;
+  function keep(free) {
+    if (signal.aborted) free();
+    else mine.kept.push(free);
+  }
+  try {
+    const files = await WORLDS[TRACKS[mine.i].id].load({ keep, signal });
+    if (!signal.aborted) mine.world = await slowly(build(mine, files), () => signal.aborted);
+    if (!signal.aborted && mine.wanted) change();
+  } catch (error) {
+    if (!signal.aborted) throw error;
+  }
 }
 function forget() {
-  const { world } = next ?? {};
-  if (world) slowly(clear(next)); // One still in progress clears itself.
+  if (!next) return;
+  next.controller.abort();
+  slowly(clear(next));
   next = null;
 }
 

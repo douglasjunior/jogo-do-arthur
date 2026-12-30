@@ -25,6 +25,7 @@ import { RejoinRoomUseCase } from '../use-cases/rejoin-room.use-case.js';
 import { RelaySignalUseCase } from '../use-cases/relay-signal.use-case.js';
 import { ReportHostMissingUseCase } from '../use-cases/report-host-missing.use-case.js';
 import { ReportPeersUseCase } from '../use-cases/report-peers.use-case.js';
+import { ReportRaceSyncUseCase } from '../use-cases/report-race-sync.use-case.js';
 import { RequestTurnUseCase } from '../use-cases/request-turn.use-case.js';
 import { WatchRoomsUseCase } from '../use-cases/watch-rooms.use-case.js';
 
@@ -55,6 +56,7 @@ describe('RoomConnectionHandler', () => {
         DisconnectDeviceUseCase,
         RelaySignalUseCase,
         ReportPeersUseCase,
+        ReportRaceSyncUseCase,
         ReportHostMissingUseCase,
         HandoverHostUseCase,
         RequestTurnUseCase,
@@ -121,6 +123,8 @@ describe('RoomConnectionHandler', () => {
     expect(s2.sent.at(-1)).toEqual({ type: 'signal.received', from: joined1.deviceId, signal: { kind: 'offer', sdp: 'v=0' } });
 
     s2.receive({ type: 'peers.report', peers: [{ deviceId: joined1.deviceId, pingMs: 15, relayed: false }] });
+    s2.receive({ type: 'race.sync', synced: true });
+    s2.receive({ type: 'race.sync', synced: false });
     s2.receive({ type: 'turn.request' });
     expect(s2.sent.at(-1)).toEqual({ type: 'error', code: 'turn-unavailable' });
 

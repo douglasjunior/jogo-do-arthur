@@ -87,6 +87,9 @@ export function createRecovery({ number, size, me, host, epoch, others, localNow
     get frozen() { return frozen; },
     get stopped() { return stopped; },
     hear,
+    loading() {
+      for (const id of others) if (isHost() || id === host) write(id, 'loading');
+    },
     catchUp: offer,
     send: (to, channel, body) => write(to, 'data', body, channel),
     checkpoint(body) { for (const id of others) write(id, 'checkpoint', body); },
@@ -94,6 +97,11 @@ export function createRecovery({ number, size, me, host, epoch, others, localNow
       if (!others.includes(from) || (!isHost() && from !== host)) return;
       const packet = unwrapRace(bytes, number, epoch);
       if (!packet) return;
+      if (packet.kind === 'loading' && channel === 'events') {
+        if (isHost() && frozen) waitingSince ??= localNow();
+        hear();
+        return;
+      }
       if (packet.kind === 'data') return !frozen && packet.round === round ? packet : null;
       if (channel !== 'events' || !attached) return;
       if (packet.kind === 'checkpoint') {

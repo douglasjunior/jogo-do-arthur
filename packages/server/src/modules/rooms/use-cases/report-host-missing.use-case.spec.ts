@@ -36,6 +36,15 @@ describe('ReportHostMissingUseCase', () => {
     expect(room.epoch).toBe(1);
   });
 
+  it('should keep the only synchronized device when nobody else can take over', () => {
+    const { room, device } = registry.createRoom(1, 6, 1, new FakeRoomSocket());
+    const guest = new FakeRoomSocket();
+    registry.addDevice(room, 1, 1, guest);
+    device.synced = true;
+    useCase.execute(guest, { type: 'host.missing', epoch: 1 });
+    expect(room.epoch).toBe(1);
+  });
+
   it('should appoint a new host once more than half of other online devices report host.missing', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();

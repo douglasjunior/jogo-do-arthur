@@ -14,6 +14,7 @@ function makeDevice(id: string, online = true, peers: [string, PeerLink][] = [],
     version,
     tokenHash: `hash-${id}`,
     socket: online ? new FakeRoomSocket() : null,
+    synced: false,
     peers: new Map(peers),
     disconnectTimer: null,
   };

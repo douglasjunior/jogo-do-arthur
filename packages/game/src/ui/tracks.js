@@ -31,7 +31,8 @@ let waiting = -1;
 function showLoading() {
   const shortfall = !worldReady(selected), loadingOverlay = $('tracks-loading');
   loadingOverlay.classList.toggle('show', shortfall);
-  if (!shortfall || waiting === selected) return;
+  if (!shortfall) { waiting = -1; return; }
+  if (waiting === selected) return;
   waiting = selected;
   loadingOverlay.dataset.track = TRACKS[selected].id;
   loadingOverlay.replaceChildren();
@@ -84,7 +85,7 @@ export function watchTracks(id) {
   mark();
 }
 export function closeTracks() {
-  if (watchingTracks()) showTrack(ownTrack);
+  showTrack(ownTrack ?? chosenTrack());
   ownTrack = wantsToRace = null;
   $('tracks').hidden = true;
   race.trackFlyover = null;
@@ -97,11 +98,13 @@ export function changeTrack(n) {
 }
 // While track selection is open, show the chosen world as soon as it is ready.
 export function updateTrackSelection() {
-  if (selected === current || !worldReady(selected)) return;
+  if ((selected === current && waiting < 0) || !worldReady(selected)) return;
   showTrack(selected);
   race.trackFlyover = race.clock;
   showLoading();
-  if (wantsToRace) onStartRace(...wantsToRace);
+  const start = wantsToRace;
+  wantsToRace = null;
+  if (start) onStartRace(...start);
 }
 // Returns true if the race can start. If the world is still building, start automatically when it is ready.
 export function confirmTrack(...data) {

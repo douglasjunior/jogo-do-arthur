@@ -139,6 +139,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
 
   // Include crossings that might still be travelling to the departed host.
   function acknowledge() {
+    if (greenLightAt === null) return;
     const motion = clientMotion(), bytes = new Uint8Array(16 + motion.length);
     const view = new DataView(bytes.buffer);
     world.locals.forEach((k, i) => view.setFloat64(8 * i, k.finished ? k.time : 0, true));
@@ -147,6 +148,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
   }
 
   function acceptAck(from, bytes) {
+    if (!bytes.length) return true;
     const packet = decodeMotion(bytes.subarray(16), grid.length);
     if (packet?.kind !== 'client' || packet.race !== number || packet.karts.length !== grid.filter((k) => k.device === from).length ||
         packet.karts.some((k) => control.owner(k.id) !== from)) return false;
@@ -342,13 +344,14 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
     if (recovery.isHost) {
       if (!ended && raceTime() > 0 && (event.type === 'pick' || event.type === 'use')) powerSync?.request(from, event);
       if (event.type === 'ready') {
+        recovery.hear();
         gate.ready(from);
         if (greenLightAt !== null && !ended) recovery.catchUp(from);
       }
       if (event.type === 'finish' && world && control.owner(event.id) === from && event.control === control.control(event.id) && event.time > 0 && raceTime() > 0 && event.time <= raceTime() + 1) receiveFinish(event);
     } else if (from === recovery.host) {
       if (!ended && event.type === 'power') powerSync?.effect(event.event);
-      if (event.type === 'go' && greenLightAt === null && event.greenLightAt <= now() + START_DELAY_MS + FUTURE_LIMIT_MS) {
+      if (event.type === 'go' && world && greenLightAt === null && event.greenLightAt <= now() + START_DELAY_MS + FUTURE_LIMIT_MS) {
         greenLightAt = event.greenLightAt;
         recovery.hear();
       }
@@ -370,6 +373,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
     hide() { if (!ended) recovery.hide(); },
     lag: 0, // Seconds of this frame still to simulate, set before each step.
     get paused() { return paused; },
+    get synced() { return !ended && greenLightAt !== null; },
     get ended() { return ended; },
     get results() { return standings; },
     // The elected room host can relay the final order after the race host has left.
@@ -387,6 +391,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
 
     // The karts exist once this device has built the track.
     attach(scene) {
+      recovery.hear();
       world = scene;
       world.karts.forEach((kart) => { slots[kart.id].kart = kart; });
       configureDrivers();
@@ -419,7 +424,13 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
     },
 
     update() {
-      if (!world) return;
+      if (!world) {
+        if (!ended && localNow() - repeatedAt >= 500) {
+          repeatedAt = localNow();
+          recovery.loading();
+        }
+        return;
+      }
       if (!ended) recovery.update(greenLightAt === null && recovery.isHost);
       lastFrame = localNow();
       offset = now() - lastFrame;
@@ -467,7 +478,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
       if (sinceSent < interval) return;
       sinceSent %= interval;
       if (recovery.isHost) broadcast('state', encodeHostMotion({ race: number, time: now(), karts: slots.map(sample) }));
-      else send(recovery.host, 'state', clientMotion());
+      else if (greenLightAt !== null) send(recovery.host, 'state', clientMotion());
     },
 
     // The host ends the race for everyone, with no results.

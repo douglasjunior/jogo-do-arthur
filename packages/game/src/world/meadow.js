@@ -115,11 +115,12 @@ function createPools(spots, root) {
 }
 
 // Puts everything in place, a part per `yield`, and returns what moves it to a moment of the clock.
-export function* createMeadow(things, { places: { sheep, pig, chick, water, ...places } }, heavens, root) {
+export function* createMeadow(things, { places: { sheep, pig, chick, water, ...places } }, heavens, root, made) {
   const luck = createSeededRandom(17);
   yield* things.stand(places);
   const houses = Object.entries(places).filter(([name]) => name.startsWith('house')).flatMap(([, list]) => list), pools = createPools(water, root);
+  made.push(pools.free);
   const parts = [createAnimals(things, { sheep, pig, chick }, luck), createSmoke(things, houses, luck), pools.move];
   yield;
-  return { move(time, eyes) { for (const move of parts) move(time, eyes); }, free: pools.free };
+  return { move(time, eyes) { for (const move of parts) move(time, eyes); } };
 }

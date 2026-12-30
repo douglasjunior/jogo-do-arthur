@@ -20,6 +20,7 @@ import { assignRivalSkills } from './rivals.js';
 import { prepareCountdown, stepCountdown } from './start-line.js';
 import { newCamera, resizeViewports } from './camera.js';
 import { countRace } from '../analytics.js';
+import { removeShowcases } from '../ui/menu.js';
 import { gridIsHere } from '../ui/arrivals.js';
 
 const ARRIVAL_DURATION = 5; // Seconds watching the kart after the race ends, before the results.
@@ -76,8 +77,7 @@ export function startRace(grid) {
   if (race.hasUpdate && !race.inRoom) return location.reload();
   S.startSound();
   C.releaseAll();
-  race.showcases.forEach((v) => v.remove());
-  race.showcases = [];
+  removeShowcases();
   reset();
   $('huds').replaceChildren();
   for (const { id, character, bot, seat, number, driver = 'bot' } of grid) {
@@ -143,7 +143,7 @@ function pauseOnline(force) {
   if (!on) C.releaseAll();
 }
 
-export function finish(k) {
+function finish(k) {
   if (k.local) S.sounds[k.finished <= 3 ? 'finished' : 'sadFinish']();
   if (race.online || race.humans.some((k) => !k.finished)) return; // Online, the host decides when the race ends.
   race.state = 'finished';
@@ -201,7 +201,16 @@ export function step(dt, roomHost = false) {
   if (['countdown', 'racing'].includes(race.state) && countdownStep !== null && stepCountdown(countdownStep)) { race.state = 'racing'; race.greenLightAt = race.clock; }
   if (race.state === 'racing' || race.state === 'finished') {
     race.powers.beforeMove(dt);
-    race.karts.forEach((k) => { if (k.driver === 'remote') race.online.moveRemote(k, dt); else moveKart(k, dt, finish); });
+    const crossings = [];
+    race.karts.forEach((k) => { if (k.driver === 'remote') race.online.moveRemote(k, dt); else moveKart(k, dt, crossings); });
+    for (const { k, ago } of crossings.sort((a, b) => b.ago - a.ago)) {
+      if (race.online) race.online.crossed(k, ago);
+      else {
+        k.finished = ++race.finishCount;
+        k.time = race.clock - race.greenLightAt - ago;
+      }
+      if (k.human && k.finished) finish(k);
+    }
     handleCollisions(dt);
     // Online, karts keep rolling after the end but the final order no longer changes.
     (race.online?.order ?? [...race.karts].sort((a, b) => (a.finished || 99) - (b.finished || 99) || b.s - a.s)).forEach((k, i) => { k.place = i + 1; });

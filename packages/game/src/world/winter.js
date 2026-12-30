@@ -184,16 +184,16 @@ function createSleigh(things) {
 }
 
 // Puts everything in place, a part per `yield`, and returns what moves it to a moment of the clock.
-export function* createWinter(things, { places: { tunnels, ...still }, lights }, heavens, root) {
+export function* createWinter(things, { places: { tunnels, ...still }, lights }, heavens, root, made) {
   const luck = createSeededRandom(77);
   yield* things.stand(still);
   const curtains = createCurtains(heavens);
+  made.push(curtains.free);
   yield;
   const stars = createStars(heavens, luck);
+  made.push(stars.free);
   yield;
   const snow = createSnow(tunnels, luck, root), parts = [lights, curtains, stars, snow, { move: createSleigh(things) }];
-  return {
-    move(time, eyes) { for (const part of parts) part.move(time, eyes); },
-    free() { for (const part of [curtains, stars, snow]) part.free(); },
-  };
+  made.push(snow.free);
+  return { move(time, eyes) { for (const part of parts) part.move(time, eyes); } };
 }

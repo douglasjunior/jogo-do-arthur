@@ -4,7 +4,7 @@ import { KIND_EVENT, decodeEvent, encodeEvent, validateEvent } from '../src/net/
 
 function makeStart() {
   return {
-    type: 'start',
+    type: 'start', epoch: 1,
     race: 1,
     track: 'candy',
     laps: 3,
@@ -91,6 +91,8 @@ describe('race-events', () => {
       { ...roomScreen('race'), raceHost: '' },
       { ...roomScreen('race'), raceHost: 'absent' },
       { ...roomScreen('race'), start: [] },
+      { ...roomScreen('race'), start: { ...makeStart(), epoch: 0 } },
+      { ...roomScreen('race'), start: { ...makeStart(), epoch: 3 } },
       { ...roomScreen('race'), start: { ...makeStart(), race: 0 } },
       { ...roomScreen('race'), start: { ...makeStart(), laps: 6 } },
       { ...roomScreen('race'), results: makeResults() },
@@ -241,8 +243,8 @@ describe('power events', () => {
       { ...missile, who: -2 }, { ...missile, barrier: -1 }, { ...missile, who: 2, s: NaN },
       { ...missile, who: 2, d: Infinity }, { ...missile, who: 2, n: 0 }, { ...boomerang, collided: 1 },
       { ...missile, air: true, other: 3, boomerangOwner: 1 }]) expect(validateEvent(power(event), 6)).toBeNull();
-    const use = { type: 'use', race: 1, id: 0, control: 0, seq: 1, aim: -1 };
-    for (const patch of [{ race: 0 }, { id: 6 }, { control: -1 }, { aim: 0.5 }, { seq: 0 }, { seq: 256 }])
+    const use = { type: 'use', orbit: false, race: 1, id: 0, control: 0, seq: 1, aim: -1 };
+    for (const patch of [{ orbit: 1 }, { race: 0 }, { id: 6 }, { control: -1 }, { aim: 0.5 }, { seq: 0 }, { seq: 256 }])
       expect(validateEvent({ ...use, ...patch }, 6)).toBeNull();
     expect(validateEvent({ type: 'pick', race: 1, id: 4, control: 0, box: 24 }, 6)).toBeNull();
   });

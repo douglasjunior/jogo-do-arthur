@@ -9,7 +9,7 @@ import { skid } from './collisions.js';
 
 const q = P.newFrame();
 
-export function moveKart(k, dt, onFinish) {
+export function moveKart(k, dt, crossings) {
   if (k.tumble > 0 || k.rocket > 0) k.knockback = 0;
   if (k.tumble > 0) {
     k.accelerating = false;
@@ -18,11 +18,12 @@ export function moveKart(k, dt, onFinish) {
     k.powerPressed = false;
     return;
   }
+  const before = k.s;
   P.frame(k.s, q);
   if (k.rocket > 0 && !k.finished) steerRocket(k, dt);
   else steer(k, dt);
   skid(k, dt);
-  countLaps(k, onFinish);
+  countLaps(k, before, dt, crossings);
 }
 
 // The rocket ignores input, moves toward the center of the track, and goes straight.
@@ -87,14 +88,12 @@ function steer(k, dt) {
   }
 }
 
-function countLaps(k, onFinish) {
+function countLaps(k, before, dt, crossings) {
   const lap = limit(Math.floor(k.s / P.LENGTH) + 1, 1, LAPS);
   if (lap > k.lap) { k.lap = lap; if (k.local) S.sounds[lap === LAPS ? 'lastLap' : 'lap'](); }
   if (!k.finished && k.s >= LAPS * P.LENGTH) {
-    if (race.online) race.online.crossed(k, (k.s - LAPS * P.LENGTH) / Math.max(1, k.v));
-    else k.finished = ++race.finishCount;
-    if (!race.online) k.time = race.clock - race.greenLightAt;
-    if (k.human && k.finished) onFinish(k); // An online race may already be over.
+    const ago = before < LAPS * P.LENGTH ? dt * (k.s - LAPS * P.LENGTH) / (k.s - before) : dt;
+    crossings.push({ k, ago });
   }
 }
 

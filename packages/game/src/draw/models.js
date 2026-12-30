@@ -2,10 +2,10 @@
 import * as pc from 'playcanvas';
 import { app } from './screen.js';
 import { painted, show, toy } from './materials.js';
-import { insist } from '../insist.js';
+import { download, insist } from '../insist.js';
 
 // The bundler puts a hash of the content in each address, so a device never keeps an old model.
-const files = import.meta.webpackContext('../models', { regExp: /\.(glb|ktx2|webp)$/ });
+const files = import.meta.webpackContext('../models', { regExp: /\.(glb|ktx2|webp|json)$/ });
 const address = (file) => files(`./${file}`);
 
 // What reads the compact formats: the shapes (Draco) and the pictures (Basis), which stay compressed in the memory of the device.
@@ -22,27 +22,54 @@ pc.basisInitialize({
   rgbPriority: ['astc', 'etc2', 'etc1', 'dxt'], // ASTC keeps the relief cleanest.
 });
 
-// Gives what the file holds. A list in `kept` gets the function that frees its memory.
-const load = (file, kind, kept, data) => insist(file, () => new Promise((done, fail) => {
+// The engine keeps one copy of each file. A track that someone leaves and chooses again asks for the same files while the first
+// request is still clearing, so a file only leaves the memory with the last one that uses it.
+const held = new Map();
+function hold(file, kind, data) {
   const asset = new pc.Asset(file, kind, { url: address(file), filename: file }, data);
-  asset.once('load', () => { kept?.push(() => { app.assets.remove(asset); asset.unload(); }); done(asset.resource); });
-  asset.once('error', (e) => { app.assets.remove(asset); fail(e); });
+  const mine = {
+    users: 0,
+    arrival: new Promise((done, fail) => { asset.once('load', () => done(asset.resource)); asset.once('error', fail); }),
+    drop() { if (held.get(file) === mine) held.delete(file); app.assets.remove(asset); asset.unload(); },
+  };
+  held.set(file, mine);
   app.assets.add(asset);
   app.assets.load(asset);
-}));
+  return mine;
+}
+// Heroes stay in memory. Each world owns the assets it downloads.
+const load = (file, kind, kept, data) => insist(file, async () => {
+  const mine = held.get(file) ?? hold(file, kind, data);
+  mine.users++;
+  let resource;
+  try { resource = await mine.arrival; } catch (e) {
+    if (!--mine.users) mine.drop();
+    throw e;
+  }
+  kept?.keep(() => { if (!--mine.users) mine.drop(); });
+  return resource;
+}, kept?.signal);
 
 // Gives the shapes of a file by name, each with its material and its place.
 export async function loadModel(file, kept) {
-  const parts = {}, whole = (await load(file, 'container', kept)).instantiateRenderEntity();
-  kept?.push(() => whole.destroy());
+  const model = await load(file, 'container', kept);
+  kept?.signal.throwIfAborted();
+  const parts = {}, whole = model.instantiateRenderEntity();
+  kept?.keep(() => whole.destroy());
   for (const { entity, meshInstances: [mi] } of whole.findComponents('render')) parts[entity.name] = { mesh: mi.mesh, material: mi.material, place: entity.getLocalPosition().clone() };
   return parts;
 }
 export const loadTexture = (file, kept, edge = 'clamp') => load(file, 'texture', kept, { srgb: true, addressu: edge, addressv: edge, anisotropy: 4 });
 // Where things stand.
-export const loadPlaces = (name) => insist(name, () => import(`../models/${name}.json`)).then((m) => m.default);
+export const loadPlaces = (name, kept) => insist(name, async () =>
+  (await download(address(`${name}.json`), kept.signal)).json(), kept.signal);
 // A picture to draw on a canvas.
-export const loadPicture = (file) => insist(file, async () => createImageBitmap(await (await fetch(address(file))).blob(), { premultiplyAlpha: 'none' }));
+export const loadPicture = (file, kept) => insist(file, async () => {
+  const response = await download(address(file), kept.signal);
+  const picture = await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none' });
+  kept.keep(() => picture.close());
+  return picture;
+}, kept.signal);
 
 let items = {};
 export async function loadItems() {

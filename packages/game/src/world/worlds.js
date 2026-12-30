@@ -9,11 +9,11 @@ import { createStrings, createWinter } from './winter.js';
 
 // Every file goes on the list `kept`, so that the track can leave the memory.
 async function loadThings(name, places, kept) {
-  const [list, near, nearPicture, far, farPicture] = await Promise.all([loadPlaces(places), loadModel(`${name}-near.glb`, kept), loadTexture(`${name}-near.ktx2`, kept), loadModel(`${name}-far.glb`, kept), loadTexture(`${name}-far.ktx2`, kept)]);
+  const [list, near, nearPicture, far, farPicture] = await Promise.all([loadPlaces(places, kept), loadModel(`${name}-near.glb`, kept), loadTexture(`${name}-near.ktx2`, kept), loadModel(`${name}-far.glb`, kept), loadTexture(`${name}-far.ktx2`, kept)]);
   return { places: list, versions: [{ shapes: near, picture: nearPicture }, { shapes: far, picture: farPicture }] };
 }
 async function loadGround(track, kept) {
-  const [lap, podium, sky, reflection] = await Promise.all([loadModel(`${track}-lap.glb`, kept), loadModel(`podium-${track}.glb`, kept), loadTexture(`${track}-sky.ktx2`, kept), loadPicture(`${track}-reflection.webp`)]);
+  const [lap, podium, sky, reflection] = await Promise.all([loadModel(`${track}-lap.glb`, kept), loadModel(`podium-${track}.glb`, kept), loadTexture(`${track}-sky.ktx2`, kept), loadPicture(`${track}-reflection.webp`, kept)]);
   return { lap, podium, sky, reflection };
 }
 
@@ -60,7 +60,7 @@ export const WORLDS = {
     async load(kept) {
       const [ground, things, lamps, board, room] = await Promise.all([loadGround('motherboard', kept), loadThings('computer', 'motherboard-things', kept), loadModel('computer-lamps.glb', kept), loadTexture('motherboard-board.ktx2', kept, 'repeat'), loadTexture('motherboard-room.ktx2', kept)]);
       const lights = createLights(board, room);
-      kept.push(lights.free);
+      kept.keep(lights.free);
       return { ...ground, ...things, lamps, lights };
     },
     furnish: createComputer,
@@ -71,7 +71,7 @@ export const WORLDS = {
     async load(kept) {
       const [ground, things, lamps] = await Promise.all([loadGround('northPole', kept), loadThings('village', 'northPole-things', kept), loadModel('village-lamps.glb', kept)]);
       const lights = createStrings();
-      kept.push(lights.free);
+      kept.keep(lights.free);
       return { ...ground, ...things, lamps, lights };
     },
     furnish: createWinter,
