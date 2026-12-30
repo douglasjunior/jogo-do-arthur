@@ -87,9 +87,9 @@ function lightUp(atlas, light, place) {
   sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, -1, 0), sunlight(place).mulScalar(-1)));
 }
 
-// The road ignores lights, so shadows fall on a clear layer just above it, in pieces to draw only the near ones.
-const ROWS = 25, HALF_WIDTH = 23, REACH = 85; // Meters.
-function* createShadowLayer({ pos, right }, parent) {
+// The ground ignores lights, so shadows fall on a clear layer just above it, from wall to wall, in pieces to draw only the near ones.
+const ROWS = 25, REACH = 85; // Meters.
+function* createShadowLayer({ pos, right, grassWidths }, parent) {
   const dark = new pc.StandardMaterial(), pieces = [];
   Object.assign(dark, { useSkybox: false, useFog: false, shadowCatcher: true, blendType: pc.BLEND_MULTIPLICATIVE, depthWrite: false });
   dark.update();
@@ -97,7 +97,7 @@ function* createShadowLayer({ pos, right }, parent) {
     const spots = [], indices = [], mesh = new pc.Mesh(device), at = (i) => (first + i) % pos.length;
     for (let i = 0; i <= ROWS; i++) {
       const p = pos[at(i)], r = right[at(i)];
-      for (const d of [-HALF_WIDTH, HALF_WIDTH]) spots.push(p.x + r.x * d, p.y + 0.06, p.z + r.z * d);
+      for (const d of [-grassWidths[-1][at(i)], grassWidths[1][at(i)]]) spots.push(p.x + r.x * d, p.y + 0.06, p.z + r.z * d);
       if (i < ROWS) { const k = i * 2; indices.push(k, k + 1, k + 3, k, k + 3, k + 2); }
     }
     mesh.setPositions(spots); mesh.setNormals(pc.calculateNormals(spots, indices)); mesh.setIndices(indices); mesh.update();
