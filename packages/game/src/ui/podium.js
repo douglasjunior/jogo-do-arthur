@@ -118,7 +118,8 @@ function showPodiumText() {
 onLanguageChange(showPodiumText);
 
 function aimCamera(amount, aspect) {
-  const showingTrophy = phase === 'trophy', distant = Math.max(1, 1.3 / aspect), target = showingTrophy ? TROPHY_START_HEIGHT + 1.4 : 3.6;
+  const showingTrophy = phase === 'trophy', phone = aspect > 1.9, target = showingTrophy ? TROPHY_START_HEIGHT + 1.4 : phone ? 3.1 : 3.6;
+  const distant = phone ? 1.16 : Math.max(1, 1.3 / aspect); // On a phone, the buttons take a larger part of the screen.
   camera.to.lerp(spot.set(0, target, 0), amount);
   camera.from.lerp(spot.set(0, showingTrophy ? target + 0.4 : 5.6, (showingTrophy ? 9 : 16.8) * distant), amount);
 }
