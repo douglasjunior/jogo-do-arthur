@@ -5,7 +5,8 @@
 - **Each moment has two sounds, which take turns.** A single one tires quickly in a race with many powers.
 - **The voices are audio files, the only ones of the game.** Voices drawn by code sounded like a machine.
 - **They download with the hero, but the hero does not wait for them.** A race can start without a voice, but not without a kart.
-- **Every file has the same loudness, and the game has one volume for all.** Loudness is measured above 350 Hz, because the speaker of a tablet plays little below that. `art/voices.py` does it for any new voice.
+- **The files have the same loudness, except the growls, and the game has one volume for all.** Loudness is measured above 350 Hz, because the speaker of a tablet plays little below that. `art/voices.py` does it for any new voice.
+- **The growls of the dinosaurs are 2.5 to 5 dB above the others.** With the same measure as a scream they sounded weaker, because the ear hears low sounds less, and the music and the engine cover them.
 - **In a race, a voice is 6 to 7 dB above the music and the engine.** At 4 dB the music covered it on the busiest parts. The rocket and the green light stay as loud as a voice.
 - **The bang comes first, then who got hit, then who hit them.** Together they were one confused noise.
 - **One mouth per kart.** A comet can hit four karts in a second, and four cheers over each other sound like a fault. Getting hit cuts a cheer short.
