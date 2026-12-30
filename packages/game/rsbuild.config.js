@@ -11,12 +11,22 @@ const versionFile = {
   },
 };
 
+// The licenses of what the published game carries.
+const licensesFile = {
+  name: 'licenses-file',
+  setup(api) {
+    const text = ['playcanvas', 'three'].map((name) => `${name}\n\n${readFileSync(new URL(`./node_modules/${name}/LICENSE`, import.meta.url), 'utf8')}`);
+    text.push('Draco (Google) and Basis Universal (Binomial), which open the models and their pictures\n\nApache License 2.0: https://www.apache.org/licenses/LICENSE-2.0\n');
+    api.processAssets({ stage: 'additional' }, ({ compilation, sources }) => compilation.emitAsset('licenses.txt', new sources.RawSource(text.join('\n\n----\n\n'))));
+  },
+};
+
 // Browsers only offer WebGPU on a secure address. To test it on another device, give the folder with the key.pem and cert.pem of the computer.
 const { HTTPS_FOLDER: folder } = process.env;
 const https = folder ? { key: readFileSync(`${folder}/key.pem`), cert: readFileSync(`${folder}/cert.pem`) } : undefined;
 
 export default defineConfig({
-  plugins: [versionFile],
+  plugins: [versionFile, licensesFile],
   source: {
     entry: { index: './src/main.js' },
     assetsInclude: /\.(glb|ktx2)$/, // The models.
