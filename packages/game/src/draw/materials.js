@@ -14,10 +14,12 @@ function material(options) {
 }
 // Glossy plastic of one color, lit by the sun and the sky.
 export const toy = (hex, gloss = 0.75) => once(`toy ${hex} ${gloss}`, () => material({ diffuse: colorOf(hex), gloss }));
-export const gold = (hex) => once(`gold ${hex}`, () => material({ diffuse: colorOf(hex), useMetalness: true, metalness: 0.85, gloss: 0.78 }));
+export const gold = (hex) => once(`gold ${hex}`, () => material({ diffuse: colorOf(hex), useMetalness: true, metalness: 0.6, gloss: 0.78 }));
 export const cloth = (hex) => once(`cloth ${hex}`, () => material({ diffuse: colorOf(hex), gloss: 0.3, cull: pc.CULLFACE_NONE, twoSidedLighting: true }));
-// Items carry a color on every point.
+// These three take the color that Blender left on every point: of plastic, of metal and of light.
 export const painted = () => once('painted', () => material({ diffuseVertexColor: true, gloss: 0.75 }));
+export const paintedMetal = () => once('painted metal', () => material({ diffuseVertexColor: true, useMetalness: true, metalness: 0.6, gloss: 0.78 }));
+export const paintedLight = () => once('painted light', () => flat({ emissiveVertexColor: true }));
 
 // Without shine: a picture that already holds it, lit by the sun and the sky.
 export const matte = (picture, tint, options) => material({ diffuseMap: picture, diffuse: tint, specular: pc.Color.BLACK, gloss: 0, ...options });

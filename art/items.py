@@ -1,4 +1,4 @@
-"""What the powers put on the track, the trophies and the podium.
+"""What the powers put on the track, and the trophy.
 blender -b -P art/items.py -- folder
 
 A name that ends in "-ink" or "-accent" is white here, and the game paints it with the colors of its owner."""
@@ -95,33 +95,25 @@ def rocket():
     return [tint(hull, CREAM), tint(nozzle, GREY)], [tint(i, WHITE) for i in ink], [tint(a, WHITE) for a in accent]
 
 
+def rounded(profile, r, steps=4):
+    """Rounds the corners of a profile of (outwards, height) points."""
+    pts, out = [Vector(p) for p in profile], []
+    for i, p in enumerate(pts):
+        if i in (0, len(pts) - 1):
+            out.append(p)
+            continue
+        a, b = pts[i - 1] - p, pts[i + 1] - p
+        k = min(r, a.length * 0.49, b.length * 0.49)
+        a, b = p + a.normalized() * k, p + b.normalized() * k
+        out += [a * (1 - t) ** 2 + p * 2 * t * (1 - t) + b * t * t for t in (s / steps for s in range(steps + 1))]
+    return out
+
+
 def trophy():
-    base = [tint(block((0, 0.21, 0), (1.3, 0.42, 1.3), None, r=0.08), 0x3B2A78)]
-    cup = turn([(0.42, 0), (0.42, 0.62), (0.52, 0.6), (0.62, 0.3), (0.72, 0.18), (0.92, 0.2), (1.02, 0.34), (1.3, 0.66), (1.75, 0.84), (2.3, 0.9), (2.38, 0.98), (2.45, 0.94), (2.42, 0.82), (1.8, 0.74), (1.35, 0.3), (1.3, 0)], None, axis='y', around=48)
-    handles = [tube([(s * 0.86, 2.15, 0), (s * 1.25, 2.2, 0), (s * 1.42, 1.85, 0), (s * 1.15, 1.45, 0), (s * 0.7, 1.4, 0)], 0.1, around=14) for s in (-1, 1)]
-    stars = [place(plate(star(0.36, 0.17), 0.16, 0.04, (0, 1.85, 0.87)), around_y(n, 2)) for n in range(2)]
-    return base + [tint(s, 0xFFFAF0) for s in stars], [tint(o, WHITE) for o in (cup, *handles)]
-
-
-STEPS = {1: (0, 2.3, 0xFFC21A), 2: (-3, 1.55, 0xCDD7E6), 3: (3, 1.0, 0xD07A3C)}
-
-
-def podium():
-    parts = []
-    for n, (x, high, metal) in STEPS.items():
-        parts.append(tint(block((x, high / 2, 0), (2.9, high, 2.9), None, r=0.08), 0x6A45C9))
-        parts.append(tint(block((x, high, 0), (3, 0.2, 3), None, r=0.07), metal))
-        text = bpy.data.curves.new('number', 'FONT')
-        text.body, text.size, text.align_x, text.align_y, text.extrude, text.bevel_depth, text.offset = str(n), 0.95, 'CENTER', 'CENTER', 0.05, 0.02, 0.03
-        o = bpy.data.objects.new('number', text)
-        bpy.context.scene.collection.objects.link(o)
-        active(o)
-        bpy.ops.object.convert(target='MESH')
-        o.parent = root
-        o.data.transform(Matrix.Translation((x, (high - 0.1) / 2, 1.47)))
-        o.data.materials.clear()
-        parts.append(tint(o, CREAM))
-    return parts
+    """1.9 m tall, for the game to resize. It is white, because its metal depends on the place."""
+    cup = turn(rounded([(0, 0), (0, 0.56), (0.2, 0.56), (0.27, 0.4), (0.46, 0.2), (0.6, 0.2), (0.66, 0.3), (0.78, 0.36), (0.92, 0.6), (1.3, 0.76), (1.76, 0.8), (1.8, 0.88), (1.9, 0.88), (1.92, 0.78), (1.86, 0.7), (1.35, 0.64), (1.02, 0.45), (0.96, 0)], 0.085, 4), None, axis='y', around=44)
+    handles = [tube([(s * 0.7, 1.58, 0), (s * 0.98, 1.68, 0), (s * 1.2, 1.52, 0), (s * 1.18, 1.24, 0), (s * 0.95, 1.04, 0), (s * 0.6, 1.0, 0)], 0.125, around=16) for s in (-1, 1)]
+    return [tint(o, WHITE) for o in (cup, *handles)]
 
 
 if __name__ == '__main__':
@@ -130,9 +122,8 @@ if __name__ == '__main__':
     white, ink = missile()
     wooden, wood = boomerang()
     hull, nose, rings = rocket()
-    stand, metal = trophy()
     things = {'box': cube(False), 'trap': cube(True), 'missile': white, 'missile-ink': ink, 'boomerang': wooden, 'boomerang-ink': wood, 'web': web(),
-              'rocket': hull, 'rocket-ink': nose, 'rocket-accent': rings, 'trophy': stand, 'trophy-ink': metal, 'podium': podium()}
+              'rocket': hull, 'rocket-ink': nose, 'rocket-accent': rings, 'trophy': trophy()}
     made = []
     for name, parts in things.items():
         o = join(parts, None, name)

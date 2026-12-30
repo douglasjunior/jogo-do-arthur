@@ -13,8 +13,8 @@ async function loadThings(name, places, kept) {
   return { places: list, versions: [{ shapes: near, picture: nearPicture }, { shapes: far, picture: farPicture }] };
 }
 async function loadGround(track, kept) {
-  const [lap, sky, reflection] = await Promise.all([loadModel(`${track}-lap.glb`, kept), loadTexture(`${track}-sky.ktx2`, kept), loadPicture(`${track}-reflection.webp`)]);
-  return { lap, sky, reflection };
+  const [lap, podium, sky, reflection] = await Promise.all([loadModel(`${track}-lap.glb`, kept), loadModel(`podium-${track}.glb`, kept), loadTexture(`${track}-sky.ktx2`, kept), loadPicture(`${track}-reflection.webp`)]);
+  return { lap, podium, sky, reflection };
 }
 
 export const WORLDS = {

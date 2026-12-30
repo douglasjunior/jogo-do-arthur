@@ -48,11 +48,11 @@ let items = {};
 export async function loadItems() {
   items = await loadModel('items.glb');
 }
-// An item of the powers. The parts that show its owner take `ink` and `accent`, a color or a material.
-export function createItem(name, { ink, accent, parent = app.root } = {}) {
+// An item of the powers, or the trophy. The parts that show its owner take `ink` and `accent`, a color or a material.
+export function createItem(name, { body = painted(), ink, accent, parent = app.root } = {}) {
   const e = new pc.Entity(name), look = (what) => (typeof what === 'number' ? toy(what) : what);
   parent.addChild(e);
-  show(items[name].mesh, painted(), { parent: e });
+  show(items[name].mesh, body, { parent: e });
   if (ink !== undefined) show(items[`${name}-ink`].mesh, look(ink), { parent: e });
   if (accent !== undefined) show(items[`${name}-accent`].mesh, look(accent), { parent: e });
   return e;

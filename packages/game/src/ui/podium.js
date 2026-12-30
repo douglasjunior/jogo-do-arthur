@@ -6,15 +6,16 @@ import { $, WHEEL_HEIGHT, smooth } from '../util.js';
 import * as P from '../world/track.js';
 import { drawTrackOutline } from './map.js';
 import { app, device } from '../draw/screen.js';
-import { glow, gold, show } from '../draw/materials.js';
+import { glow, gold, painted, paintedLight, paintedMetal, show } from '../draw/materials.js';
 import { createItem } from '../draw/models.js';
 import { createCubes } from '../draw/cubes.js';
 import { moveTo, resize, turn } from '../draw/turns.js';
 import { createKart } from '../kart/kart.js';
+import { podiumShapes } from '../world/scenery.js';
 import { sounds } from '../sound/sound.js';
 
 const TROPHY_DURATION = 3.4; // Seconds to show the trophy by itself.
-const STEPS = { 1: { x: 0, a: 2.3 }, 2: { x: -3, a: 1.55 }, 3: { x: 3, a: 1 } }; // As in art/items.py.
+const STEPS = { 1: { x: 0, a: 2.75 }, 2: { x: -4.05, a: 1.9 }, 3: { x: 4.05, a: 1.45 } }; // As in art/podium.py.
 const METALS = { 1: 0xffc21a, 2: 0xa9b6cc, 3: 0xd07a3c }, KART_SIZE = 0.72; // A kart as wide as its step.
 const TROPHY_NAMES = { 1: 'results.gold', 2: 'results.silver', 3: 'results.bronze' };
 const CELEBRATION = [0xff6b81, 0xffd23f, 0x4cc3ff, 0x58c322, 0xc58bff];
@@ -26,7 +27,6 @@ const stage = new pc.Entity('podium'), start = P.newFrame(), spot = new THREE.Ve
 // The camera stands in the space of the stage.
 const camera = { from: new THREE.Vector3(), to: new THREE.Vector3() };
 app.root.addChild(stage);
-createItem('podium', { parent: stage });
 stage.enabled = false;
 
 // Spinning rays of light behind the trophy.
@@ -44,10 +44,14 @@ const roles = Array.from({ length: CONFETTI }, (_, i) => {
   return { x: (Math.random() - 0.5) * 16, y: Math.random() * 18, z: (Math.random() - 0.5) * 9, v: 1.6 + Math.random() * 1.8, f: Math.random() * 6 };
 });
 
+// Each track has a podium made of what that track is made of.
+const LOOKS = { podium: painted, 'podium-metal': paintedMetal, 'podium-glow': paintedLight };
+let podium = [];
+
 let localPlaces = [];
 let podiumFinishers = [], time = 0, playerPlace = 0, phase = '';
 
-const onTop = ({ place }) => STEPS[place].a + 0.1 + WHEEL_HEIGHT;
+const onTop = ({ place }) => STEPS[place].a + WHEEL_HEIGHT;
 
 // Order contains all karts from first to last. Places contains the players' finishing positions.
 export function openPodium(finishOrder, places, silent = false) {
@@ -56,12 +60,13 @@ export function openPodium(finishOrder, places, silent = false) {
   time = 0;
   playerPlace = place;
   podiumFinishers = finishOrder.slice(0, 3).map(({ hero }, i) => {
-    const kart = createKart(hero), p = { place: i + 1, kart, trophy: createItem('trophy', { ink: gold(METALS[i + 1]), parent: stage }), at: new THREE.Vector3(), size: 0.5 };
+    const kart = createKart(hero, { beams: false }), p = { place: i + 1, kart, trophy: createItem('trophy', { body: gold(METALS[i + 1]), parent: stage }), at: new THREE.Vector3(), size: 0.5 };
     kart.group.reparent(stage);
     resize(kart.group, KART_SIZE);
     p.mine = p.place === place;
     return p;
   });
+  podium = Object.entries(podiumShapes()).map(([name, { mesh }]) => show(mesh, LOOKS[name](), { parent: stage, solid: name !== 'podium-glow' }));
   P.frame(STAGE_DISTANCE, start);
   moveTo(stage, start.p);
   turn(stage, 0, Math.atan2(start.t.x, start.t.z));
@@ -79,7 +84,9 @@ export function openPodium(finishOrder, places, silent = false) {
 export function closePodium() {
   stage.enabled = false;
   for (const { kart, trophy } of podiumFinishers) { kart.remove(); trophy.destroy(); }
+  for (const part of podium) part.destroy();
   podiumFinishers = [];
+  podium = [];
   phase = '';
   document.body.classList.remove('in-podium');
 }

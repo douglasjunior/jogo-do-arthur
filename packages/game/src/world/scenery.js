@@ -127,7 +127,7 @@ async function slowly(work, stopped = () => false) {
 
 let grains, shown = null, next = null;
 // Builds a downloaded world inside an entity that is still off. What must leave the memory with it goes on the list `made`.
-function* build({ i, root, made }, { lap, sky, reflection, ...files }) {
+function* build({ i, root, made }, { lap, podium, sky, reflection, ...files }) {
   const { light, air, furnish } = WORLDS[TRACKS[i].id], place = suns[TRACKS[i].id];
   grains ??= textureOf(grain(), { repeats: true });
   // Blender halves the light so that the strong one fits.
@@ -146,7 +146,7 @@ function* build({ i, root, made }, { lap, sky, reflection, ...files }) {
   const atlas = yield* createReflection(reflection);
   made.push(() => atlas.destroy());
   yield* rehearse(root);
-  return { heavens, shadows, things, move: life?.move, appear() { lightUp(atlas, light, place); setAir(air); root.enabled = true; } };
+  return { heavens, shadows, things, podium, move: life?.move, appear() { lightUp(atlas, light, place); setAir(air); root.enabled = true; } };
 }
 // The graphics chip prepares each kind of material the first time it is drawn. So everything is drawn once with no size, a few things
 // per picture. The first world needs none of this, because the whole game rehearses with it (draw/rehearsal.js).
@@ -230,6 +230,9 @@ export function showTrack(i) {
 }
 // The track on the screen, or the one about to take its place.
 export const chosenTrack = () => (next?.wanted ? next.i : current);
+
+// The shapes of the podium of the track on the screen.
+export const podiumShapes = () => shown.world.podium;
 
 // Before each picture: where the views are and the point that each one looks at.
 export function lookAtWorld(cameras) {

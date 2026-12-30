@@ -25,8 +25,8 @@ export function loadHero(hero) {
 }
 export const heroIsHere = (hero) => here.has(hero);
 
-// `layers` limits the kart to some of the views.
-export function createKart(hero, { layers } = {}) {
+// `layers` limits the kart to some of the views. `beams` says whether its headlights reach the ground.
+export function createKart(hero, { layers, beams = true } = {}) {
   const group = new pc.Entity(hero.id), body = new pc.Entity('body'), driver = new pc.Entity('driver');
   const parts = here.get(hero), look = parts.kart.material.clone(), own = look.emissiveMap; // Each kart has its own copy, because a comet makes it glow.
   app.root.addChild(group);
@@ -49,7 +49,7 @@ export function createKart(hero, { layers } = {}) {
   });
   let headTurn = 0, headTilt = 0, flying = 0, cheer = 0;
   const { tip, wave } = createFlag(body, flagColor(hero));
-  addHeadlights(group, body, hero);
+  addHeadlights(group, body, hero, beams);
   const solid = (e) => { const { center, halfExtents: half } = e.render.meshInstances[0].mesh.aabb; return { e, center, half }; };
   if (layers) for (const r of group.findComponents('render')) r.layers = layers;
 

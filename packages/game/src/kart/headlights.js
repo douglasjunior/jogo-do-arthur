@@ -46,9 +46,9 @@ function pair(corners) {
   return mesh;
 }
 
-// The halo moves with the body of the kart, and the beam stays on the ground.
-export function addHeadlights(group, body, hero) {
+// The halo moves with the body of the kart, and the beam stays on the ground. `beams` is false where there is no ground ahead.
+export function addHeadlights(group, body, hero, beams) {
   const [x, y, z] = LAMPS[hero.id] ?? LAMP, half = HALO / 2, wide = BEAM_WIDTH / 2, { halo, beam } = looksOf(hero.colors.headlight ?? 0xffe878);
   show(pair((s) => [[s * x - half, y + half, z], [s * x + half, y + half, z], [s * x + half, y - half, z], [s * x - half, y - half, z]]), halo, { parent: body, solid: false });
-  show(pair((s) => [[s * x * 1.3 - wide, BEAM_HEIGHT, BEAM_START], [s * x * 1.3 + wide, BEAM_HEIGHT, BEAM_START], [s * x * 1.3 + wide, BEAM_HEIGHT, BEAM_END], [s * x * 1.3 - wide, BEAM_HEIGHT, BEAM_END]]), beam, { parent: group, solid: false });
+  if (beams) show(pair((s) => [[s * x * 1.3 - wide, BEAM_HEIGHT, BEAM_START], [s * x * 1.3 + wide, BEAM_HEIGHT, BEAM_START], [s * x * 1.3 + wide, BEAM_HEIGHT, BEAM_END], [s * x * 1.3 - wide, BEAM_HEIGHT, BEAM_END]]), beam, { parent: group, solid: false });
 }
