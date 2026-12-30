@@ -1,7 +1,7 @@
 import { onLanguageChange, t } from './i18n/i18n.js';
 import * as C from './controls.js';
 import * as S from './sound/sound.js';
-import { $, LAPS, changeLaps, PLAYERS, setPlayers } from './util.js';
+import { $, LAPS, changeLaps, moveFocus, PLAYERS, setPlayers } from './util.js';
 import { app, screen } from './draw/screen.js';
 import { lookAtWorld } from './world/scenery.js';
 import { current } from './world/track.js';
@@ -29,7 +29,7 @@ import { initTouchToggle, showTouch } from './ui/touch.js';
 import { initTopBar } from './ui/top-bar.js';
 import { initLanguagePicker } from './ui/language.js';
 import { initDuo, openDuo, closeDuo, duoOpen, confirmDuo, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
-import { drawArrivals } from './ui/arrivals.js';
+import { drawArrivals, raceLoading } from './ui/arrivals.js';
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, confirmTrack, updateTrackSelection } from './ui/tracks.js';
 import { cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveOnlineFocus, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, startOnlineRace, updateOnline } from './ui/online.js';
 import { changeMode, confirmMode, dismissEntry, entryOpen, initEntry, openFirstEntry } from './ui/entry.js';
@@ -101,9 +101,11 @@ function returnFromTracks() {
   closeTracks();
   showShowcase();
 }
+// Nothing in the race is heard or felt while it is frozen or behind the loading screen.
+const isSilent = () => !!race.online && (race.online.frozen || race.online.waiting);
 // Powers in use keep sounding, and rivals are heard when they come close: their engines, idling at the start, their tires, and their powers.
 function updateNearbySounds() {
-  const karts = !race.online?.frozen && ['countdown', 'racing', 'finished'].includes(race.state) ? race.karts : [], rivals = karts.filter((k) => !k.local);
+  const karts = !isSilent() && ['countdown', 'racing', 'finished'].includes(race.state) ? race.karts : [], rivals = karts.filter((k) => !k.local);
   const distance = (x) => distanceToPlayers(race.locals, x), closest = (items) => (karts.length ? Math.min(...items.map(distance)) : Infinity);
   // Players hear their own giant and rocket in their engine, and their own comet in the music.
   S.updateNearbySounds({
@@ -156,13 +158,13 @@ function update(elapsed) {
   if (!frozen && !hidden && (race.state !== 'paused' || frameTime - lastDrawAt > PAUSED_RENDER_INTERVAL)) { draw(dt); lastDrawAt = frameTime; countFrame(frameTime); }
   updateOpening(dt, true, !$('tilt').hidden || !$('no-sensor').hidden);
   // During the countdown the player can hear and rev the engine while stationary.
-  const available = race.state === 'countdown';
+  const available = race.state === 'countdown' && !isSilent();
   S.updateEngineSounds(race.locals.map((k) => ({
     speed: k.v, throttle: available && k.driver === 'local' ? C.input(k.slot).throttle : k.accelerating, available, rocket: k.rocket > 0, giant: k.giant > 0,
     active: !frozen && (available || race.state === 'racing'), high: PLAYERS === 1 ? 1 : 0.7,
   })));
   updateNearbySounds();
-  if (!frozen && ['countdown', 'racing', 'finished'].includes(race.state)) updateRumble(race.locals.filter((k) => !k.finished));
+  if (!isSilent() && ['countdown', 'racing', 'finished'].includes(race.state)) updateRumble(race.locals.filter((k) => !k.finished));
   S.updateAudio();
   keepScreenAwake(!['menu', 'paused', 'podium'].includes(race.state), C.lastInput.at);
   if (openingPhase() === 'leaving') S.playMusic('menu', 1, true);
@@ -207,6 +209,8 @@ $('b-help').onclick = C.events.help = toggleHelp;
 $('b-help-ok').onclick = closeHelp;
 const isOnPodium = () => race.state === 'podium' && canLeavePodium();
 const canAdvancePodium = () => isOnPodium() && !roomGuest();
+// Leaving takes a choice and a confirmation, because any button can be pressed by accident during a race.
+const pausePanelOpen = () => !$('pause').hidden;
 C.events.pause = (origin, device) => {
   if (helpOpen()) closeHelp();
   else if (entryOpen()) { if (origin === 'controller') confirmMode(); else dismissEntry(); }
@@ -217,10 +221,15 @@ C.events.pause = (origin, device) => {
   // Outside a race, the controller's menu button also starts the game.
   else if (origin === 'controller' && race.state === 'menu') confirmHero(device);
   else if (origin === 'controller' && canAdvancePodium()) returnFromPodium();
-  else pause();
+  else {
+    document.activeElement.blur(); // The panel always opens with nothing chosen.
+    pause();
+  }
 };
 // In duo, each device only changes its owner's character.
-C.events.choose = (side, device) => {
+C.events.choose = (side, device, repeated) => {
+  // The stick may still be steering when the panel opens, so only a new push moves.
+  if (pausePanelOpen()) { if (!repeated) moveFocus($('pause'), $('b-resume'), side); return; }
   if (race.state !== 'menu' || helpOpen()) return;
   if (entryOpen()) return changeMode(side);
   if (onlineOpen()) return moveOnlineFocus(side);
@@ -237,7 +246,6 @@ C.events.leave = () => {
   else if (onlineOpen()) closeOnline();
   else if (helpOpen()) return;
   else if (tracksOpen()) returnFromTracks();
-  else if (race.online?.frozen || isPaused()) leaveRace();
   else if (isOnPodium() && roomGuest()) leaveRoom();
   else C.events.replay(); // On the podium, the secondary button replays the race.
 };
@@ -251,8 +259,16 @@ C.events.confirm = (origin, device) => {
   else if (tracksOpen()) raceOnTrack(device);
   else if (race.state === 'menu') confirmHero(device);
   else if (canAdvancePodium()) returnFromPodium(); // Confirming on the podium takes players back to character selection.
-  else if (isPaused()) pause();
+  else if (pausePanelOpen()) {
+    if ($('pause').contains(document.activeElement)) document.activeElement.click();
+    else if (isPaused()) pause();
+  }
 };
+// Nobody presses what the loading screen hides.
+for (const name of ['pause', 'help', 'choose', 'replay', 'leave', 'confirm']) {
+  const act = C.events[name];
+  C.events[name] = (...args) => { if (!raceLoading()) act(...args); };
+}
 // The browser needs a tap or keypress to enable audio. A controller press may not count.
 S.openSound();
 for (const t of ['pointerup', 'keydown']) { addEventListener(t, S.startSound); addEventListener(t, onUserGesture); }

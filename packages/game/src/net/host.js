@@ -1,6 +1,6 @@
 // Decisions the host makes for the whole room: characters, readiness, and the finishing order.
 
-export const READY_TIMEOUT_MS = 20_000;
+export const READY_SILENCE_MS = 20_000, READY_TIMEOUT_MS = 120_000;
 export const FINISH_GRACE = 30; // Seconds the race goes on after the first person crosses the line.
 
 // Devices come in room order with the characters chosen for each seat. A later device whose
@@ -28,9 +28,9 @@ export function giveWay(own, earlier, others, total) {
   return chosen;
 }
 
-// The race starts when every device has built it, or when the slowest has had long enough.
-export function createReadyGate(devices, since, timeout = READY_TIMEOUT_MS) {
-  const ready = new Set();
+// The race starts when every device has built it. Only a device that went silent, or whose download never ends, is left for later.
+export function createReadyGate(devices, since) {
+  const ready = new Set(), heardAt = new Map(devices.map((device) => [device, since]));
   return {
     ready(device) {
       if (!devices.includes(device) || ready.has(device)) return false;
@@ -39,7 +39,8 @@ export function createReadyGate(devices, since, timeout = READY_TIMEOUT_MS) {
     },
     isReady: (device) => ready.has(device),
     missing: () => devices.filter((device) => !ready.has(device)),
-    due: (now) => devices.every((device) => ready.has(device)) || now - since >= timeout,
+    heard: (device, now) => heardAt.set(device, now),
+    due: (now) => now - since >= READY_TIMEOUT_MS || devices.every((device) => ready.has(device) || now - heardAt.get(device) >= READY_SILENCE_MS),
   };
 }
 

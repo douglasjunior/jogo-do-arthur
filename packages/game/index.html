@@ -47,6 +47,7 @@
   </symbol>
   <symbol id="icon-one" viewBox="0 0 32 32"><circle class="filled" cx="16" cy="9" r="5"/><path class="filled" d="M6 28q0-12 10-12t10 12z"/></symbol>
   <symbol id="icon-two" viewBox="0 0 40 32"><circle class="filled" cx="12" cy="9" r="4.5"/><path class="filled" d="M4 27q0-10 8-10t8 10z"/><circle class="filled" cx="28" cy="9" r="4.5"/><path class="filled" d="M23.500 27q0-6-2-8 2.500-2 6.500-2 8 0 8 10z"/></symbol>
+  <symbol id="icon-lock" viewBox="0 0 32 32"><rect x="6" y="14" width="20" height="14" rx="4"/><path d="M10 14v-4a6 6 0 0 1 12 0v4M16 19v4"/></symbol>
   <symbol id="icon-globe" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><path d="M4 16h24M16 4q-10 12 0 24 10-12 0-24"/></symbol>
 </svg>
 <canvas id="screen"></canvas>
@@ -132,6 +133,10 @@
     <ul id="rooms"></ul>
     <p id="rooms-note" role="status"></p>
   </div>
+  <div id="online-kind" hidden>
+    <button id="b-online-public" class="card" data-controller="A"><svg aria-hidden="true"><use href="#icon-globe"/></svg><b data-t="online.publicRoom"></b><small data-t="online.publicHelp"></small></button>
+    <button id="b-online-private" class="card"><svg aria-hidden="true"><use href="#icon-lock"/></svg><b data-t="online.privateRoom"></b><small data-t="online.privateHelp"></small></button>
+  </div>
   <div id="online-join" hidden>
     <input id="online-code-input" maxlength="6" data-t-placeholder="online.code" data-t-label="online.roomCode" autocomplete="off" autocapitalize="characters" enterkeyhint="go" spellcheck="false">
     <button id="b-online-join" class="primary" data-t="online.join"></button>
@@ -151,10 +156,8 @@
   <p id="online-status" role="status"></p>
   <p id="online-brave" hidden data-t="online.braveNotice"></p>
   <div class="buttons">
-    <span id="online-new">
-      <button id="b-online-create" class="primary" data-controller="A" data-t-keyboard="keys.enter" data-t="online.create"></button>
-      <button id="b-online-karts" data-t-title="top.changeKarts"></button>
-    </span>
+    <button id="b-online-create" class="primary" data-controller="A" data-t-keyboard="keys.enter" data-t="online.create"></button>
+    <button id="b-online-karts" data-t-title="top.changeKarts" hidden></button>
     <button id="b-online-code" data-t="online.haveCode"></button>
     <button id="b-online-invite" class="large" data-controller="A" data-t-keyboard="keys.enter" hidden data-t="online.join"></button>
     <button id="b-online-ok" class="large" data-controller="A" data-t-keyboard="keys.enter" hidden data-t="online.chooseHero"></button>
@@ -178,7 +181,7 @@
   <p id="pause-warning" class="notice" role="alert" hidden></p>
   <div class="buttons">
     <button id="b-resume" class="large" data-controller="A" data-t-keyboard="keys.enter"></button>
-    <button id="b-menu" data-controller="Y"></button>
+    <button id="b-menu"></button>
     <button id="b-leave-room" hidden data-t="common.leaveRoom"></button>
   </div>
 </section>

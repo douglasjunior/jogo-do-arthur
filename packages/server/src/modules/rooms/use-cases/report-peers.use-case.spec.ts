@@ -27,7 +27,7 @@ describe('ReportPeersUseCase', () => {
 
   it('should replace the previous peer report and ignore self entries', () => {
     const s1 = new FakeRoomSocket();
-    const { device } = registry.createRoom(1, 6, 1, s1);
+    const { device } = registry.createRoom(1, 6, true, 1, s1);
 
     useCase.execute(s1, {
       type: 'peers.report',
@@ -58,7 +58,7 @@ describe('ReportPeersUseCase', () => {
 
     beforeEach(() => {
       const [host, guest] = [new FakeRoomSocket(), new FakeRoomSocket()];
-      const { room, device } = registry.createRoom(1, 6, 1, host);
+      const { room, device } = registry.createRoom(1, 6, true, 1, host);
       first = { device, socket: host };
       second = { device: registry.addDevice(room, 1, 1, guest).device, socket: guest };
     });

@@ -26,7 +26,7 @@ describe('RoomRegistryService', () => {
 
   it('should generate 6-letter consonant codes and look up rooms case-insensitively', () => {
     const socket = new FakeRoomSocket();
-    const { room, device } = registry.createRoom(1, 6, 2, socket);
+    const { room, device } = registry.createRoom(1, 6, true, 2, socket);
 
     expect(room.code).toMatch(/^[BCDFGHJKLMNPQRSTVWXZ]{6}$/);
     expect(registry.room(room.code.toLowerCase())).toBe(room);
@@ -36,7 +36,7 @@ describe('RoomRegistryService', () => {
   });
 
   it('should verify tokens in constant time against their stored hash', () => {
-    const { device, token } = registry.createRoom(1, 6, 1, new FakeRoomSocket());
+    const { device, token } = registry.createRoom(1, 6, true, 1, new FakeRoomSocket());
     expect(device.tokenHash).not.toBe(token);
     expect(registry.verifyToken(device.tokenHash, token)).toBe(true);
     expect(registry.verifyToken(device.tokenHash, 'wrong-token')).toBe(false);
@@ -52,7 +52,7 @@ describe('RoomRegistryService', () => {
       throw new Error('disk full');
     };
     const socket = new FakeRoomSocket();
-    const { room, device } = registry.createRoom(1, 6, 1, socket);
+    const { room, device } = registry.createRoom(1, 6, true, 1, socket);
 
     registry.broadcastState(room);
     expect(socket.sent).toEqual([expect.objectContaining({ type: 'room.state', code: room.code })]);
@@ -99,7 +99,7 @@ describe('RoomRegistryService', () => {
   it('should reassign owner and host when devices leave and delete empty rooms', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
-    const { room, device: d1 } = registry.createRoom(1, 6, 1, s1);
+    const { room, device: d1 } = registry.createRoom(1, 6, true, 1, s1);
     const { device: d2 } = registry.addDevice(room, 1, 1, s2);
     d2.peers.set(d1.id, { pingMs: 20, relayed: false });
     registry.broadcastState(room);
@@ -122,7 +122,7 @@ describe('RoomRegistryService', () => {
 
   it('should keep reserved seats after the host leaves and appoint the first returning device', () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const { room } = registry.createRoom(1, 6, 1, new FakeRoomSocket());
+    const { room } = registry.createRoom(1, 6, true, 1, new FakeRoomSocket());
     const { device: first } = registry.addDevice(room, 1, 1, new FakeRoomSocket());
     const { device, token } = registry.addDevice(room, 1, 1, new FakeRoomSocket());
     for (const away of [first, device]) {
@@ -143,7 +143,7 @@ describe('RoomRegistryService', () => {
   });
 
   it('should appoint a newcomer when all reserved devices are away', () => {
-    const { room, device } = registry.createRoom(1, 6, 1, new FakeRoomSocket());
+    const { room, device } = registry.createRoom(1, 6, true, 1, new FakeRoomSocket());
     device.socket = null;
     const { device: newcomer } = registry.addDevice(room, 1, 1, new FakeRoomSocket());
     expect(room.hostId).toBe(newcomer.id);
@@ -152,7 +152,7 @@ describe('RoomRegistryService', () => {
   it('should clear pending disconnect timers on module destroy', () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const fired = rs.fn();
-    const { device } = registry.createRoom(1, 6, 1, new FakeRoomSocket());
+    const { device } = registry.createRoom(1, 6, true, 1, new FakeRoomSocket());
     device.disconnectTimer = setTimeout(() => {
       fired();
     }, 1_000);
@@ -164,7 +164,7 @@ describe('RoomRegistryService', () => {
 
   it('should report server full at 100 open rooms', () => {
     for (let i = 0; i < 100; i += 1) {
-      registry.createRoom(1, 6, 1, new FakeRoomSocket());
+      registry.createRoom(1, 6, true, 1, new FakeRoomSocket());
     }
     expect(registry.isServerFull()).toBe(true);
   });
@@ -172,12 +172,13 @@ describe('RoomRegistryService', () => {
   it('should load stored rooms on init, delete empty ones, and let a device rejoin as host with the same epoch', () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const s1 = new FakeRoomSocket();
-    const { room, device, token } = registry.createRoom(3, 6, 2, s1);
+    const { room, device, token } = registry.createRoom(3, 6, true, 2, s1);
     registry.appointHost(room, device.id);
     registry.broadcastState(room);
     store.save({
       code: 'MNPQRS',
       karts: 10,
+      isPublic: true,
       version: 1,
       epoch: 1,
       hostId: 'gone',
@@ -222,7 +223,7 @@ describe('RoomRegistryService', () => {
 
   it('should expire unloaded-then-absent devices after two minutes and replace an existing disconnect timer', () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const { room, device } = registry.createRoom(1, 6, 1, new FakeRoomSocket());
+    const { room, device } = registry.createRoom(1, 6, true, 1, new FakeRoomSocket());
     registry.broadcastState(room);
 
     registry.scheduleDisconnect(room, device, false);

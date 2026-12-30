@@ -37,7 +37,7 @@ function makeResults() {
 function roomScreen(screen) {
   const base = { type: 'room-screen', epoch: 2, revision: 4, laps: 3, screen };
   if (screen === 'menu') return base;
-  if (screen === 'tracks') return { ...base, track: 'candy' };
+  if (screen === 'tracks' || screen === 'loading') return { ...base, track: 'candy' };
   const active = { ...base, raceHost: 'dev-1', start: makeStart() };
   return screen === 'race' ? active : { ...active, results: makeResults() };
 }
@@ -67,7 +67,7 @@ describe('race-events', () => {
   });
 
   it('round-trips the current room screen, with final standings for late peers', () => {
-    for (const screen of ['menu', 'tracks', 'race', 'results', 'podium']) {
+    for (const screen of ['menu', 'tracks', 'loading', 'race', 'results', 'podium']) {
       const state = roomScreen(screen);
       expect(decodeEvent(encodeEvent(state))).toEqual(state);
     }

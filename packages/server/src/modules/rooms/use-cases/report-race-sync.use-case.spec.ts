@@ -17,7 +17,7 @@ describe('ReportRaceSyncUseCase', () => {
     const report = new ReportRaceSyncUseCase(registry);
     const host = new FakeRoomSocket();
     const guest = new FakeRoomSocket();
-    const { room } = registry.createRoom(1, 6, 1, host);
+    const { room } = registry.createRoom(1, 6, true, 1, host);
     const { device: spectator } = registry.addDevice(room, 1, 1, new FakeRoomSocket());
     const { device, token } = registry.addDevice(room, 1, 1, guest);
     spectator.peers.set(room.hostId, { pingMs: 5, relayed: false });

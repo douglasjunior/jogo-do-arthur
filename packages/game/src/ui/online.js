@@ -1,12 +1,12 @@
 // The room window connects devices when a player creates or joins a room.
 import { onLanguageChange, t } from '../i18n/i18n.js';
-import { $, KARTS, LAPS, PLAYERS, STEERING_RATE, changeKarts, setLaps, poweredTopSpeed } from '../util.js';
+import { $, KARTS, LAPS, PLAYERS, STEERING_RATE, changeKarts, moveFocus, setLaps, poweredTopSpeed } from '../util.js';
 import { HEROES } from '../heroes.js';
 import * as P from '../world/track.js';
 import { TRACKS } from '../world/tracks.js';
 import { chosenTrack, showTrack, worldReady } from '../world/scenery.js';
 import { race } from '../race/state.js';
-import { startRace, heroesAreHere, finishOnline, openRacePodium, pause } from '../race/race.js';
+import { startRace, loadHeroes, finishOnline, openRacePodium, pause } from '../race/race.js';
 import { DEFAULT_KARTS, buildGrid } from '../race/grid.js';
 import { GAME_VERSION } from '../version.js';
 import { createSession } from '../net/session.js';
@@ -19,7 +19,7 @@ import { ASLEEP_MS } from '../net/race-recovery.js';
 import { createOnlineRace } from '../net/online-race.js';
 import { decodeEvent, encodeEvent } from '../net/race-events.js';
 import { acceptRoomScreen, roomPlayers, roomScreenAction } from '../net/room-screen.js';
-import { hideRaceLoading } from './arrivals.js';
+import { hideRaceLoading, showRaceLoading } from './arrivals.js';
 import { createPing, updatePing } from './ping.js';
 import { renderPlayerList } from './player-list.js';
 import { createPortrait } from './portrait.js';
@@ -32,13 +32,14 @@ import { closeDuo, duoOpen } from './duo.js';
 import { showHint } from './fullscreen.js';
 
 const REFRESH_INTERVAL = 500, REPEAT_INTERVAL = 1000, INVITE_TIMEOUT = 8000, RESULTS_SILENCE_MS = 5000; // Milliseconds.
-const ENTRY_BUTTONS = ['b-online-karts', 'b-online-create', 'b-online-code', 'b-online-join', 'b-online-invite'];
+const ENTRY_BUTTONS = ['b-online-karts', 'b-online-create', 'b-online-public', 'b-online-private', 'b-online-code', 'b-online-join', 'b-online-invite'];
 const BRAVE_NOTICE_KEY = 'online-brave-notice';
 const ERROR_CODES = new Set(['room-full', 'room-not-found', 'version-mismatch', 'rejoin-refused', 'too-many-attempts', 'server-full']);
 
 let session = null, seats = 1, refreshedAt = 0;
 let rooms = null, roomsLost = false, stopWatchingRooms = null; // The open rooms, while the player chooses one.
-let enteringCode = false; // The window asks for the code of a room.
+let calledToRace = false; // The host already chose the track, and this guest waits for the start.
+let step = 'list'; // Before a room, the window shows the 'list', asks for a 'code' or asks what 'kind' of room to create.
 let inviteCode = null, braveNoticeSeen = false, copyTimer = null;
 let ownChoices = null; // This device's track and laps, back after a race with the host's.
 let lastNumber = 0;
@@ -87,7 +88,7 @@ function hideOnline() {
   followRooms();
 }
 export function closeOnline() {
-  if (enteringCode) return askCode(false);
+  if (step !== 'list') return goToStep('list');
   hideOnline();
   $('online-brave').hidden = true;
   if (!session) {
@@ -187,29 +188,32 @@ function updateRoomRow(row, { code, karts, players }) {
   [...button.children[1].children].forEach((place, i) => place.classList.toggle('taken', i < players));
   button.lastChild.textContent = players === karts ? t('online.roomFull') : t('online.roomPlayers', { players, karts });
 }
-function askCode(on) {
+function goToStep(next) {
   if (session) leaveRoom();
-  enteringCode = on;
+  step = next;
   say('');
   showRoom();
-  if (on) $('online-code-input').focus();
+  if (step === 'code') $('online-code-input').focus();
 }
 
 const send = (device, channel, bytes) => session?.sendTo(device, channel, bytes);
 
+const STEP_TITLES = { list: 'online.title', kind: 'online.create', code: 'online.haveCode' };
 function showRoom() {
   race.inRoom = !!session?.code;
   document.body.classList.toggle('in-room', race.inRoom);
-  if (race.inRoom) enteringCode = false;
+  if (race.inRoom) step = 'list';
   followRooms();
   showRooms();
   updateRoomControls();
-  $('online-title').textContent = race.inRoom ? t('online.room') : inviteCode ? t('online.inviteTitle', { code: inviteCode }) : t(enteringCode ? 'online.haveCode' : 'online.title');
+  const kind = { true: 'online.publicTitle', false: 'online.privateTitle' }[session?.state?.isPublic] ?? 'online.room';
+  $('online-title').textContent = race.inRoom ? t(kind) : inviteCode ? t('online.inviteTitle', { code: inviteCode }) : t(STEP_TITLES[step]);
   showPlayersButton();
-  const choosing = !race.inRoom && !inviteCode;
-  $('online').classList.toggle('choosing-room', choosing && !enteringCode);
-  $('online-list').hidden = $('online-new').hidden = $('b-online-code').hidden = !choosing || enteringCode;
-  $('online-join').hidden = !choosing || !enteringCode;
+  const showing = race.inRoom || inviteCode ? null : step;
+  $('online').classList.toggle('choosing-room', showing === 'list');
+  $('online-list').hidden = $('b-online-create').hidden = $('b-online-code').hidden = showing !== 'list';
+  $('online-kind').hidden = $('b-online-karts').hidden = showing !== 'kind';
+  $('online-join').hidden = showing !== 'code';
   $('b-online-invite').hidden = race.inRoom || !inviteCode;
   $('online-room').hidden = $('b-online-ok').hidden = $('b-online-leave').hidden = !race.inRoom;
   $('b-online-close').hidden = race.inRoom;
@@ -371,15 +375,15 @@ function shareCharacters(devices, now) {
 export function shareRoomScreen(now) {
   if (!session?.isHost) return;
   const results = race.online?.results;
-  const screen = results ? (race.state === 'podium' ? 'podium' : 'results')
-    : activeRace ? 'race' : tracksOpen() || invitation ? 'tracks' : 'menu';
+  const screen = invitation ? 'loading' : results ? (race.state === 'podium' ? 'podium' : 'results')
+    : activeRace ? 'race' : tracksOpen() ? 'tracks' : 'menu';
   const epoch = session.state.epoch, laps = activeRace?.start.laps ?? invitation?.laps ?? LAPS;
   const track = invitation ? TRACKS[invitation.track].id : screen === 'tracks' ? selectedTrack() : undefined;
   const previous = sentScreen;
   const changed = previous?.epoch !== epoch || previous.screen !== screen || previous.laps !== laps || previous.track !== track || previous.start !== activeRace?.start;
   if (changed) {
-    sentScreen = { type: 'room-screen', epoch, revision: (previous?.revision ?? 0) + 1, screen, laps, track, ...activeRace };
-    if (results) sentScreen.results = { type: 'results', race: activeRace.start.race, standings: results };
+    sentScreen = { type: 'room-screen', epoch, revision: (previous?.revision ?? 0) + 1, screen, laps, track, ...(invitation ? null : activeRace) };
+    if (results && !invitation) sentScreen.results = { type: 'results', race: activeRace.start.race, standings: results };
   } else if (now - sentScreenAt < REPEAT_INTERVAL) return;
   sentScreenAt = now;
   const bytes = encodeEvent(sentScreen);
@@ -422,7 +426,7 @@ function followVersion(devices) {
 }
 
 function endRace() {
-  if (race.pending) hideRaceLoading();
+  hideRaceLoading();
   session?.reportSync(false);
   invitation = race.pending = race.online = activeRace = null;
   document.body.classList.remove('reconnecting');
@@ -440,7 +444,6 @@ export function startOnlineRace() {
   // The replay from the podium would leave out whoever already has the new version.
   if (outdated()) return returnToMenu();
   invitation = { at: performance.now(), track: P.current, laps: LAPS };
-  showWaiting('online.waiting');
 }
 
 function invite(devices) {
@@ -449,7 +452,6 @@ function invite(devices) {
   const racers = devices.filter(canJoin);
   if (race.state !== 'podium' && !checkRoomReady(racers)) {
     invitation = null;
-    showWaiting('');
     return openTracks();
   }
   const players = roomPlayers(devices);
@@ -473,7 +475,7 @@ function prepare(start, host) {
   previousStart = activeRace = { start, raceHost: host };
   const current = session;
   race.pending = {
-    start, track: TRACKS.findIndex(({ id }) => id === start.track),
+    loaded: 0, start, track: TRACKS.findIndex(({ id }) => id === start.track),
     online: createOnlineRace({
       number: start.race, grid: start.grid, me: session.deviceId, track, send,
       epoch: current.state.epoch, host: current.hostId, reportMissing: current.reportMissing, handover: current.handover,
@@ -481,7 +483,6 @@ function prepare(start, host) {
     }),
   };
   race.pending.online.room(current.state);
-  showWaiting('online.buildingTrack');
 }
 
 function returnToMenu() {
@@ -511,7 +512,9 @@ const explainPenalty = () => showHint('online.penalty');
 
 function buildPending() {
   const { start, online } = race.pending;
-  if (!worldReady(race.pending.track) || !heroesAreHere(start.grid)) return;
+  const world = worldReady(race.pending.track), heroes = loadHeroes(start.grid);
+  race.pending.loaded = (heroes + world) / 2;
+  if (race.pending.loaded < 1) return;
   showTrack(race.pending.track);
   setLaps(start.laps);
   raceDevices = start.grid.map(({ device }) => device);
@@ -527,18 +530,28 @@ function buildPending() {
   if (document.hidden || !$('tilt').hidden || !$('no-sensor').hidden) pause(true);
 }
 
+// From the choice of the track until every device has it, everyone sees the loading screen. The last piece of the bar is the others.
+const OWN_PART = 0.9;
+function updateRaceLoading() {
+  if (race.pending) showRaceLoading(race.pending.loaded * OWN_PART);
+  else if (invitation || calledToRace) showRaceLoading(0);
+  else if (race.online?.waiting) showRaceLoading(OWN_PART);
+  else hideRaceLoading();
+}
+
 function updateRacePanel(online) {
   const { frozen, isHost } = online;
   if (frozen && helpOpen()) closeHelp();
   document.body.classList.toggle('reconnecting', frozen);
   $('pause').hidden = !frozen && !online.paused;
-  const label = isHost ? t('common.leaveRace') : t('common.leaveRoom');
+  const label = isHost ? t('pause.endRace') : t('common.leaveRoom');
   if ($('b-menu').textContent !== label) $('b-menu').textContent = label;
   $('b-leave-room').hidden = !frozen && !isHost;
 }
 
 function followRoomScreen() {
   const action = roomScreenAction(roomScreen, session.state.epoch, activeRace, previousStart, session.deviceId, seats);
+  calledToRace = action === 'start' || (roomScreen?.epoch === session.state.epoch && roomScreen.screen === 'loading');
   if (action === 'menu') returnToMenu();
   // The race runs on the host's clock, which is only known after the first ping.
   else if (action === 'start' && !session.info().some(({ host, ping }) => host && ping !== null)) return;
@@ -566,6 +579,7 @@ export function updateOnline(frameTime) {
   if (slept > ASLEEP_MS && heardScreenAt) heardScreenAt += slept;
   followVersion(devices);
   if (!session) return;
+  calledToRace = false;
   if (guest) {
     invitation = null;
     followRoomScreen();
@@ -583,7 +597,7 @@ export function updateOnline(frameTime) {
   if (!guest) openTracksWhenReady(devices);
   if (race.online) updateRacePanel(race.online);
   if (race.online && $('live-ranking')) renderPlayerList($('live-ranking'), race.humans, true, ({ id }) => pings.get(raceDevices[id]) ?? null);
-  if (race.online && !invitation) showWaiting(!race.online.frozen && !race.online.ended && race.online.untilGreen() === null ? 'online.waiting' : '');
+  updateRaceLoading();
   avoidTakenCharacters(devices);
   shareCharacters(devices, frameTime);
   const own = ownCharacters();
@@ -676,10 +690,10 @@ onLanguageChange(() => {
   showWaiting(waitingKey);
 });
 
-function create() {
+function create(isPublic) {
   startSound();
   const karts = KARTS;
-  return enter((entering) => entering.create(karts));
+  return enter((entering) => entering.create(karts, isPublic));
 }
 // The server gives the seat away some time after the page closes. Then this device enters as a new one.
 function returnToRoom(seat) {
@@ -698,15 +712,9 @@ const joinTyped = () => join($('online-code-input').value.trim().toUpperCase());
 function primaryOnlineButton() {
   if (race.inRoom) return $('b-online-ok');
   if (inviteCode) return $('b-online-invite');
-  return $(enteringCode ? 'b-online-join' : 'b-online-create');
+  return $({ list: 'b-online-create', kind: 'b-online-public', code: 'b-online-join' }[step]);
 }
-export function moveOnlineFocus(side) {
-  const buttons = [...$('online').querySelectorAll('button:enabled')].filter((button) => button.getClientRects().length);
-  if (!buttons.length) return;
-  const active = buttons.indexOf(document.activeElement);
-  const from = active < 0 ? buttons.indexOf(primaryOnlineButton()) : active;
-  buttons[(from + side + buttons.length) % buttons.length].focus({ focusVisible: true });
-}
+export const moveOnlineFocus = (side) => moveFocus($('online'), primaryOnlineButton(), side);
 // The main button of the window, also pressed from a controller or the keyboard.
 export function confirmOnline() {
   const active = document.activeElement;
@@ -742,8 +750,10 @@ export function initOnline(back) {
   // Pressing a button of the bar would close the keyboard and move the button away before the tap counts.
   $('online').addEventListener('mousedown', (e) => { if (typingCode() && e.target !== input) e.preventDefault(); });
   for (const type of ['resize', 'scroll']) window.visualViewport?.addEventListener(type, followKeyboard);
-  $('b-online-create').onclick = create;
-  $('b-online-code').onclick = () => askCode(true);
+  $('b-online-create').onclick = () => goToStep('kind');
+  $('b-online-public').onclick = () => create(true);
+  $('b-online-private').onclick = () => create(false);
+  $('b-online-code').onclick = () => goToStep('code');
   $('b-online-join').onclick = joinTyped;
   $('b-online-invite').onclick = () => join(inviteCode);
   $('b-online-leave').onclick = () => leaveRoom();

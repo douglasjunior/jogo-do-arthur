@@ -104,7 +104,7 @@ describe('online race start', () => {
     const { attach, run, devices, reports } = createRoom(['host', 'ana'], 1000, { grid });
     const fast = slow === 'host' ? 'ana' : 'host';
     attach(fast);
-    run(36);
+    run(136);
     expect(reports).toEqual([]);
     expect(devices[fast].calls.lost).toBe(0);
     expect(devices[fast].online.frozen).toBe(false);
@@ -120,7 +120,7 @@ describe('online race start', () => {
   it('accepts loading heartbeats after a drop but detects a page that stops sending them', () => {
     const { attach, devices, run, offline } = createRoom(['host', 'ana']);
     attach('host');
-    run(25);
+    run(125);
     offline.add('ana');
     run(2);
     expect(devices.host.online.frozen).toBe(true);
@@ -137,9 +137,13 @@ describe('online race start', () => {
     run(1);
     expect(devices.host.online.untilGreen()).toBeNull();
     expect(devices.host.online.missing()).toBe(1);
+    run(60);
+    expect(devices.host.online.waiting).toBe(true);
+    expect(devices.ana.online.waiting).toBe(true);
     attach('bia');
     run(0.1);
     expect(devices.host.online.untilGreen()).toBeGreaterThan(3.6);
+    expect(devices.ana.online.waiting).toBe(false);
     expect(devices.ana.online.untilGreen()).toBe(devices.host.online.untilGreen());
     expect(devices.bia.online.untilGreen()).toBe(devices.host.online.untilGreen());
   });
@@ -161,7 +165,7 @@ describe('online race start', () => {
     const { devices, attach, run } = createRoom();
     attach('host');
     attach('ana');
-    run(20.1 + START_DELAY_MS / 1000 + 1);
+    run(120.1 + START_DELAY_MS / 1000 + 1);
     expect(devices.host.karts[5].driver).toBe('bot');
     expect(devices.host.karts[4].driver).toBe('remote');
     const ahead = devices.host.karts[5].s;
@@ -176,7 +180,7 @@ describe('online race start', () => {
   it('waits for its own track even after the deadline', () => {
     const { devices, attach, run, advance } = createRoom();
     attach('ana');
-    advance(25_000);
+    advance(125_000);
     run(0.1);
     expect(devices.host.online.untilGreen()).toBeNull();
     attach('host');
@@ -378,7 +382,7 @@ describe('losing the host', () => {
     const { devices, attach, run } = createRoom();
     attach('host');
     attach('ana');
-    run(26);
+    run(126);
     devices.host.online.crossed(devices.host.karts[3], 0);
     run(31);
     expect(devices.bia.online.ended).toBe(true);

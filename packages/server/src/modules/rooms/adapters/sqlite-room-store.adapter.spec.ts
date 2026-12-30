@@ -13,6 +13,7 @@ function makeRoom(overrides: Partial<StoredRoom> = {}): StoredRoom {
   return {
     code: 'BCDFGH',
     karts: 10,
+    isPublic: true,
     version: 3,
     epoch: 2,
     hostId: 'dev-1',
@@ -58,7 +59,7 @@ describe('SqliteRoomStoreAdapter', () => {
 
   it('should use an in-memory database when ROOMS_DB_PATH is unset or blank', () => {
     const store = openAdapter(undefined);
-    const room = makeRoom();
+    const room = makeRoom({ isPublic: false });
     store.save(room);
 
     expect(store.loadAll()).toEqual([room]);

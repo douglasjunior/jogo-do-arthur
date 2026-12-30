@@ -360,10 +360,10 @@ body:not(.in-menu) #top :is(#b-laps, #b-karts), body.duo #top #b-touch { display
 /* The first window asks how the players want to play. */
 #entry { inset: 0; padding: 0 16px; justify-content: center; align-items: center; gap: clamp(20px, 6vh, 56px); text-align: center; }
 #entry .logo { width: min(620px, 92vw, 118vh); }
-#modes { display: flex; justify-content: center; gap: clamp(10px, 2.5vw, 28px); width: min(860px, 100%); }
-#modes button { flex: 1 1 0; gap: 10px; padding: clamp(14px, 4vh, 34px) 8px; font-size: clamp(18px, 3vw, 30px); }
-#modes svg { width: clamp(58px, 12vw, 120px); height: clamp(48px, 17vh, 96px); fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
-#modes small { font-size: .6em; font-weight: 700; opacity: .75; }
+#modes, #online-kind { display: flex; justify-content: center; gap: clamp(10px, 2.5vw, 28px); width: min(860px, 100%); }
+#modes button, #online-kind button { flex: 1 1 0; gap: 10px; padding: clamp(14px, 4vh, 34px) 8px; font-size: clamp(18px, 3vw, 30px); }
+#modes svg, #online-kind svg { width: clamp(58px, 12vw, 120px); height: clamp(48px, 17vh, 96px); fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+#modes small, #online-kind small { font-size: .6em; font-weight: 700; opacity: .75; }
 .choosing-mode #menu { visibility: hidden; }
 /* The laps belong to the choice of the track. */
 body.in-menu:not(.choosing-track) #top :is(#b-laps, #b-karts), .choosing-mode #top #b-touch, .duo.in-menu.choosing-mode::after { display: none; }
@@ -381,7 +381,7 @@ body.in-menu:not(.choosing-track) #top :is(#b-laps, #b-karts), .choosing-mode #t
 #rooms .full { opacity: .55; } #rooms .full .taken { background: var(--fire); }
 #rooms .count { white-space: nowrap; font-size: 18px; font-weight: 900; }
 #rooms-note:empty { display: none; } #online-list:has(#rooms:empty) { display: grid; place-items: center; } #rooms:empty { display: none; } #rooms-note { font-size: 24px; }
-#online-new { display: flex; gap: 12px; } #online-new[hidden] { display: none; }
+#online-kind { width: min(620px, 100%); margin-bottom: 10px; } #online-kind[hidden] { display: none; }
 #online.choosing-room .buttons button { font-size: 20px; font-weight: 900; }
 /* Leaves room below for the keyboard of a tablet. */
 #online:not(.typing-code):has(#online-join:not([hidden])) { margin-top: 10vh; }

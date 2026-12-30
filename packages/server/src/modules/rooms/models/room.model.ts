@@ -23,6 +23,8 @@ export type RoomDevice = {
 
 export type Room = {
   readonly karts: KartCount;
+  /** A private room is not in the list, so only its code or link leads to it. */
+  readonly isPublic: boolean;
   readonly code: string;
   version: number;
   epoch: number;

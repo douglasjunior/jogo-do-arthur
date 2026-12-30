@@ -73,7 +73,7 @@ describe('session', () => {
 
     // Room has dev-1 (host), dev-2 (self), dev-3 (spare).
     ws.triggerMessage({
-      type: 'room.state', karts: 6,
+      type: 'room.state', karts: 6, isPublic: true,
       code: 'BCDFGH',
       version: 2,
       epoch: 1,
@@ -121,7 +121,7 @@ describe('session', () => {
 
     // Marking dev-3 offline in room.state MUST keep its link open.
     ws.triggerMessage({
-      type: 'room.state', karts: 6,
+      type: 'room.state', karts: 6, isPublic: true,
       code: 'BCDFGH',
       version: 2,
       epoch: 1,
@@ -137,7 +137,7 @@ describe('session', () => {
 
     // Removing dev-3 from room.state closes its link.
     ws.triggerMessage({
-      type: 'room.state', karts: 6,
+      type: 'room.state', karts: 6, isPublic: true,
       code: 'BCDFGH',
       version: 2,
       epoch: 1,
@@ -191,7 +191,7 @@ describe('session', () => {
     await p;
 
     ws.triggerMessage({
-      type: 'room.state', karts: 6,
+      type: 'room.state', karts: 6, isPublic: true,
       code: 'BCDFGH',
       version: 2,
       epoch: 1,
@@ -270,10 +270,10 @@ describe('session', () => {
       onMessage: (...args) => messages.push(args),
     });
 
-    const p = session.create(10);
+    const p = session.create(10, true);
     const ws = wsFactory.instances[0];
     ws.triggerOpen();
-    expect(ws.sent[0]).toEqual({ type: 'room.create', karts: 10, version: 2, seats: 1 });
+    expect(ws.sent[0]).toEqual({ type: 'room.create', karts: 10, isPublic: true, version: 2, seats: 1 });
     ws.triggerMessage({
       type: 'room.joined',
       code: 'BCDFGH',
@@ -283,7 +283,7 @@ describe('session', () => {
     });
     await p;
     ws.triggerMessage({
-      type: 'room.state', karts: 10,
+      type: 'room.state', karts: 10, isPublic: true,
       code: 'BCDFGH',
       version: 2,
       epoch: 1,
@@ -329,7 +329,7 @@ describe('session', () => {
       onError: (c) => errors.push(c),
     });
 
-    const p = session.create(6);
+    const p = session.create(6, true);
     const ws = wsFactory.instances[0];
     ws.triggerOpen();
     ws.triggerMessage({
@@ -343,7 +343,7 @@ describe('session', () => {
 
     // Two peers join at once and neither connects -> both ask for TURN after 4 s, deduplicated to 1 turn.request.
     ws.triggerMessage({
-      type: 'room.state', karts: 6,
+      type: 'room.state', karts: 6, isPublic: true,
       code: 'BCDFGH',
       version: 2,
       epoch: 1,
@@ -371,7 +371,7 @@ describe('session', () => {
 
     // A fourth device joins while TURN credentials are still fresh -> reuses cached TURN without a new turn.request.
     ws.triggerMessage({
-      type: 'room.state', karts: 6,
+      type: 'room.state', karts: 6, isPublic: true,
       code: 'BCDFGH',
       version: 2,
       epoch: 1,
@@ -418,7 +418,7 @@ describe('session', () => {
     await p;
 
     ws.triggerMessage({
-      type: 'room.state', karts: 6,
+      type: 'room.state', karts: 6, isPublic: true,
       code: 'BCDFGH',
       version: 2,
       epoch: 1,
@@ -468,7 +468,7 @@ describe('session', () => {
     await p;
 
     ws1.triggerMessage({
-      type: 'room.state', karts: 6,
+      type: 'room.state', karts: 6, isPublic: true,
       code: 'BCDFGH',
       version: 2,
       epoch: 1,
@@ -542,7 +542,7 @@ describe('session', () => {
     await p;
 
     ws1.triggerMessage({
-      type: 'room.state', karts: 6,
+      type: 'room.state', karts: 6, isPublic: true,
       code: 'BCDFGH',
       version: 2,
       epoch: 1,
@@ -631,7 +631,7 @@ describe('session', () => {
     ws.triggerMessage({ type: 'room.joined', code: 'BCDFGH', deviceId: 'dev-2', token: 'tok-2', iceServers: [] });
     await joined;
     ws.triggerMessage({
-      type: 'room.state', karts: 6,
+      type: 'room.state', karts: 6, isPublic: true,
       code: 'BCDFGH',
       version: 2,
       epoch: 1,
@@ -661,7 +661,7 @@ describe('session', () => {
     expect(session.seat).toEqual(seat);
 
     const showPage = (page, version = 2) => ws.triggerMessage({
-      type: 'room.state', karts: 6, code: 'BCDFGH', version: 2, epoch: 1, hostId: 'dev-1', ownerId: 'dev-1',
+      type: 'room.state', karts: 6, isPublic: true, code: 'BCDFGH', version: 2, epoch: 1, hostId: 'dev-1', ownerId: 'dev-1',
       devices: [{ id: 'dev-1', seats: 1, online: true, page: 2, version: 2 }, { id: 'dev-2', seats: 1, online: true, page, version }],
     });
     showPage(1);

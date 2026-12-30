@@ -24,7 +24,7 @@ describe('RequestTurnUseCase', () => {
   it('should return turn-unavailable when alone in the room or TURN is not configured', () => {
     const useCase = new RequestTurnUseCase(registry, new IceServersService());
     const s1 = new FakeRoomSocket();
-    const { room } = registry.createRoom(1, 6, 1, s1);
+    const { room } = registry.createRoom(1, 6, true, 1, s1);
 
     useCase.execute(new FakeRoomSocket());
     useCase.execute(s1);
@@ -40,7 +40,7 @@ describe('RequestTurnUseCase', () => {
     rs.stubEnv('TURN_SECRET', 'secret');
     const useCase = new RequestTurnUseCase(registry, new IceServersService());
     const s1 = new FakeRoomSocket();
-    const { room, device } = registry.createRoom(1, 6, 1, s1);
+    const { room, device } = registry.createRoom(1, 6, true, 1, s1);
     registry.addDevice(room, 1, 1, new FakeRoomSocket());
 
     useCase.execute(s1);

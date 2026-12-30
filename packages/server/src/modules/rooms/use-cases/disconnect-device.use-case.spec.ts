@@ -27,7 +27,7 @@ describe('DisconnectDeviceUseCase', () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
-    const { room, device: d1 } = registry.createRoom(1, 6, 2, s1);
+    const { room, device: d1 } = registry.createRoom(1, 6, true, 2, s1);
     const { device: d2 } = registry.addDevice(room, 1, 1, s2);
 
     useCase.execute(s1);
@@ -51,7 +51,7 @@ describe('DisconnectDeviceUseCase', () => {
 
   it('should hold the seats of a closed page for only thirty seconds', () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const { room } = registry.createRoom(1, 6, 1, new FakeRoomSocket());
+    const { room } = registry.createRoom(1, 6, true, 1, new FakeRoomSocket());
     const guest = new FakeRoomSocket();
     registry.addDevice(room, 1, 1, guest);
 
@@ -67,7 +67,7 @@ describe('DisconnectDeviceUseCase', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
     const s3 = new FakeRoomSocket();
-    const { room } = registry.createRoom(1, 6, 1, s1);
+    const { room } = registry.createRoom(1, 6, true, 1, s1);
     const { device: d2 } = registry.addDevice(room, 1, 1, s2);
     registry.addDevice(room, 1, 1, s3);
     room.hostMissingReports.set(d2.id, Date.now());

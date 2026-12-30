@@ -40,3 +40,12 @@ export const WHEEL_HEIGHT = 0.07; // Clearance keeps the wheel above the road an
 export const limit = (v, a, b) => Math.max(a, Math.min(b, v));
 export const smooth = (rate, dt) => 1 - Math.exp(-rate * dt);
 export const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+// Moves between the buttons of a window with the stick or the arrow keys, starting from its main button.
+export function moveFocus(panel, main, side) {
+  const buttons = [...panel.querySelectorAll('button:enabled')].filter((button) => button.getClientRects().length);
+  if (!buttons.length) return;
+  const active = buttons.indexOf(document.activeElement);
+  const from = active < 0 ? buttons.indexOf(main) : active;
+  buttons[(from + side + buttons.length) % buttons.length].focus({ focusVisible: true });
+}

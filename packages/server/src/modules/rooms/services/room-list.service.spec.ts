@@ -29,8 +29,8 @@ describe('RoomListService', () => {
     rs.useRealTimers();
   });
 
-  function openRoom(karts: 6 | 10, seats: 1 | 2) {
-    const created = registry.createRoom(1, karts, seats, new FakeRoomSocket());
+  function openRoom(karts: 6 | 10, seats: 1 | 2, isPublic = true) {
+    const created = registry.createRoom(1, karts, isPublic, seats, new FakeRoomSocket());
     registry.broadcastState(created.room);
     return created;
   }
@@ -53,6 +53,12 @@ describe('RoomListService', () => {
         { code: second.code, karts: 10, players: 2 },
       ],
     ]);
+  });
+
+  it('should leave out private rooms', () => {
+    const listed = openRoom(6, 1).room;
+    openRoom(6, 1, false);
+    expect(watch().lists()).toEqual([[{ code: listed.code, karts: 6, players: 1 }]]);
   });
 
   it('should send one new list for the changes of the same moment, and none when nothing it shows changed', () => {

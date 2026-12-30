@@ -90,6 +90,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
       const room: Room = {
         code: stored.code,
         karts: stored.karts,
+        isPublic: stored.isPublic,
         version: stored.version,
         epoch: stored.epoch,
         hostId: stored.hostId,
@@ -121,10 +122,10 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
     return this.rooms.get(code.trim().toUpperCase());
   }
 
-  /** The rooms with someone connected. */
+  /** The public rooms with someone connected. */
   openRooms(): RoomSummary[] {
     return [...this.rooms.values()]
-      .filter(room => this.onlineDevices(room).length > 0)
+      .filter(room => room.isPublic && this.onlineDevices(room).length > 0)
       .map(room => ({ code: room.code, karts: room.karts, players: this.seatCount(room) }));
   }
 
@@ -184,6 +185,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
   createRoom(
     version: number,
     karts: KartCount,
+    isPublic: boolean,
     seats: Seats,
     socket: IRoomSocket,
   ): { readonly room: Room; readonly device: RoomDevice; readonly token: string } {
@@ -192,6 +194,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
     const room: Room = {
       code,
       karts,
+      isPublic,
       version,
       epoch: 1,
       hostId: device.id,
@@ -296,6 +299,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
       type: 'room.state',
       code: room.code,
       karts: room.karts,
+      isPublic: room.isPublic,
       version: room.version,
       epoch: room.epoch,
       hostId: room.hostId,
@@ -327,6 +331,7 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
     return {
       code: room.code,
       karts: room.karts,
+      isPublic: room.isPublic,
       version: room.version,
       epoch: room.epoch,
       hostId: room.hostId,

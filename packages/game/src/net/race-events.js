@@ -139,7 +139,8 @@ function validateRoomScreen(raw, size) {
   if (!isIntInRange(epoch, 1, Number.MAX_SAFE_INTEGER) || !isIntInRange(revision, 1, Number.MAX_SAFE_INTEGER)) return null;
   if (![3, 6, 9].includes(laps)) return null;
   const base = { type: 'room-screen', epoch, revision, screen, laps };
-  if (screen === 'menu' || screen === 'tracks') {
+  // 'loading' is the wait for someone who is still connecting, after the choice of the track.
+  if (screen === 'menu' || screen === 'tracks' || screen === 'loading') {
     if (raw.start !== undefined || raw.results !== undefined || raceHost !== undefined) return null;
     if (screen === 'menu') return raw.track === undefined ? base : null;
     return TRACK_IDS.has(raw.track) ? { ...base, track: raw.track } : null;

@@ -99,12 +99,12 @@ it('keeps the room code and reloads when joining with an old version', async () 
 });
 
 async function invite() {
-  const creating = get('b-online-create').onclick();
+  const creating = get('b-online-public').onclick();
   const [socket] = sockets.instances;
   socket.triggerOpen();
   socket.triggerMessage({ type: 'room.joined', code: 'BCDFGH', deviceId: 'host', token: 'token', iceServers: [] });
   await creating;
-  socket.triggerMessage({ type: 'room.state', code: 'BCDFGH', hostId: 'host', epoch: 1, version: 1, karts: 6,
+  socket.triggerMessage({ type: 'room.state', code: 'BCDFGH', hostId: 'host', epoch: 1, version: 1, karts: 6, isPublic: true,
     devices: ['host', 'guest'].map((id) => ({ id, seats: 1, online: true, page: 1, version: 1 })) });
   menu.markReady(0);
   menu.updateShowcases(2);
@@ -112,6 +112,7 @@ async function invite() {
   online.startOnlineRace();
   online.updateOnline(0);
   expect(race.pending).toBeNull();
+  expect(get('race-loading').hidden).toBe(false);
   const [peer] = peers.instances;
   peer.openChannels();
   return (ready) => peer.channels.events.triggerMessage(encodeEvent({ type: 'chars', chars: [1], ready: [ready] }));

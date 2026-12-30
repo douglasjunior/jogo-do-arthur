@@ -40,6 +40,7 @@ const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('room.create'),
     karts: kartCountSchema,
+    isPublic: z.boolean(),
     version: positiveIntSchema,
     seats: seatsSchema,
   }),
@@ -141,6 +142,7 @@ export type ServerMessage =
   | {
     readonly type: 'room.state';
     readonly karts: KartCount;
+    readonly isPublic: boolean;
     readonly code: string;
     readonly version: number;
     readonly epoch: number;

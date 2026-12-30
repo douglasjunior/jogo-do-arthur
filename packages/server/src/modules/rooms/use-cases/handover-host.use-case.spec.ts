@@ -25,7 +25,7 @@ describe('HandoverHostUseCase', () => {
   it('should hand over host role to the best online candidate and broadcast new epoch', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
-    const { room } = registry.createRoom(1, 6, 1, s1);
+    const { room } = registry.createRoom(1, 6, true, 1, s1);
     const { device: d2 } = registry.addDevice(room, 1, 1, s2);
 
     useCase.execute(s1, { type: 'host.handover', epoch: 1 });
@@ -36,7 +36,7 @@ describe('HandoverHostUseCase', () => {
 
   it('should ignore handover when unattached, wrong epoch, non-host, or no candidate exists', () => {
     const s1 = new FakeRoomSocket();
-    const { room, device: d1 } = registry.createRoom(1, 6, 1, s1);
+    const { room, device: d1 } = registry.createRoom(1, 6, true, 1, s1);
 
     useCase.execute(new FakeRoomSocket(), { type: 'host.handover', epoch: 1 });
     useCase.execute(s1, { type: 'host.handover', epoch: 2 });

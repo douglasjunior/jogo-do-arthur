@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 
 import {
   FINISH_GRACE,
+  READY_SILENCE_MS,
   READY_TIMEOUT_MS,
   createFinishBook,
   createReadyGate,
@@ -34,14 +35,14 @@ describe('host', () => {
     expect(giveWay([1], new Set([0]), new Set([0, 1]), 5)).toEqual([1]);
   });
 
-  it('tracks readiness per device and opens on all ready or timeout', () => {
+  it('tracks readiness per device and opens when all are ready or silent', () => {
     const gate = createReadyGate(['d1', 'd2'], 1000);
 
     expect(gate.isReady('d1')).toBe(false);
     expect(gate.missing()).toEqual(['d1', 'd2']);
     expect(gate.due(1000)).toBe(false);
-    expect(gate.due(1000 + READY_TIMEOUT_MS - 1)).toBe(false);
-    expect(gate.due(1000 + READY_TIMEOUT_MS)).toBe(true);
+    expect(gate.due(1000 + READY_SILENCE_MS - 1)).toBe(false);
+    expect(gate.due(1000 + READY_SILENCE_MS)).toBe(true);
 
     expect(gate.ready('unknown')).toBe(false);
     expect(gate.ready('d1')).toBe(true);
@@ -53,6 +54,19 @@ describe('host', () => {
     expect(gate.ready('d2')).toBe(true);
     expect(gate.missing()).toEqual([]);
     expect(gate.due(1500)).toBe(true);
+  });
+
+  it('waits for a device that still says it is loading, but not forever', () => {
+    const gate = createReadyGate(['d1', 'd2'], 0);
+    gate.ready('d1');
+
+    gate.heard('d2', READY_SILENCE_MS);
+    expect(gate.due(READY_SILENCE_MS * 2 - 1)).toBe(false);
+    expect(gate.due(READY_SILENCE_MS * 2)).toBe(true);
+
+    gate.heard('d2', READY_TIMEOUT_MS - 1);
+    expect(gate.due(READY_TIMEOUT_MS - 1)).toBe(false);
+    expect(gate.due(READY_TIMEOUT_MS)).toBe(true);
   });
 
   it('orders finishers by crossing time regardless of arrival order and applies finish grace', () => {

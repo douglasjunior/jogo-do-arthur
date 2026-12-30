@@ -93,7 +93,7 @@ describe('AppModule', () => {
 
   it('should create a room, join with duo seats, exchange offer and answer, enforce limits, and switch host', async () => {
     const host = await connect();
-    host.send({ type: 'room.create', karts: 10, version: 2, seats: 2 });
+    host.send({ type: 'room.create', karts: 10, isPublic: true, version: 2, seats: 2 });
     const hostJoined = await host.next() as Extract<ServerMessage, { type: 'room.joined' }>;
     const hostState1 = await host.next() as Extract<ServerMessage, { type: 'room.state' }>;
     expect(hostJoined.type).toBe('room.joined');
@@ -174,7 +174,7 @@ describe('AppModule', () => {
 
   it('should relay a joining device’s signaling burst and accept reports for all nine peers', async () => {
     const host = await connect();
-    host.send({ type: 'room.create', karts: 10, version: 2, seats: 1 });
+    host.send({ type: 'room.create', karts: 10, isPublic: true, version: 2, seats: 1 });
     const hostJoined = await host.next() as Extract<ServerMessage, { type: 'room.joined' }>;
     await host.next();
     const present = [{ client: host, id: hostJoined.deviceId }];
@@ -240,7 +240,7 @@ describe('AppModule', () => {
       await firstApp.listen(0, '127.0.0.1');
 
       const host = await connectTo(firstApp);
-      host.send({ type: 'room.create', karts: 10, version: 2, seats: 1 });
+      host.send({ type: 'room.create', karts: 10, isPublic: true, version: 2, seats: 1 });
       const hostJoined = await host.next() as Extract<ServerMessage, { type: 'room.joined' }>;
       await host.next();
 

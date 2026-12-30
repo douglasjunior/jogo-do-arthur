@@ -190,7 +190,7 @@ function readMenuInput(g) {
   if (!side) menuRepeat.delete(g.index);
   else if (before?.side !== side || inputTime >= before.next) {
     menuRepeat.set(g.index, { side, next: inputTime + (before?.side === side ? 350 : 600) });
-    events.choose(side, g.index);
+    events.choose(side, g.index, before?.side === side);
   }
 }
 

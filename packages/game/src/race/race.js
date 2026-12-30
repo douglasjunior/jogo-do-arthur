@@ -21,7 +21,7 @@ import { prepareCountdown, stepCountdown } from './start-line.js';
 import { newCamera, resizeViewports } from './camera.js';
 import { countRace } from '../analytics.js';
 import { removeShowcases } from '../ui/menu.js';
-import { gridIsHere } from '../ui/arrivals.js';
+import { hideRaceLoading, loadGrid, showRaceLoading } from '../ui/arrivals.js';
 
 const ARRIVAL_DURATION = 5; // Seconds watching the kart after the race ends, before the results.
 const RESULTS_DURATION = 12; // Seconds to show the results if no one presses anything.
@@ -68,9 +68,14 @@ export function prepareRace() {
   startWhenReady();
 }
 export function startWhenReady() {
-  if (race.state === 'loading' && heroesAreHere(waitingGrid)) startRace(waitingGrid);
+  if (race.state !== 'loading') return;
+  const loaded = loadHeroes(waitingGrid);
+  showRaceLoading(loaded);
+  if (loaded < 1) return;
+  hideRaceLoading();
+  startRace(waitingGrid);
 }
-export const heroesAreHere = (grid) => gridIsHere(grid.map(({ character }) => HEROES[character]));
+export const loadHeroes = (grid) => loadGrid(grid.map(({ character }) => HEROES[character]));
 
 // The grid lists the karts by id. The driver of each is as in newKart, and people have a seat on their device.
 export function startRace(grid) {

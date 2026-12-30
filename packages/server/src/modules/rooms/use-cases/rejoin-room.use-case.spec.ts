@@ -26,7 +26,7 @@ describe('RejoinRoomUseCase', () => {
   it('should rejoin an offline device, cancel its disconnect timer, and broadcast online state', () => {
     rs.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const oldSocket = new FakeRoomSocket();
-    const { room, device, token } = registry.createRoom(1, 6, 1, oldSocket);
+    const { room, device, token } = registry.createRoom(1, 6, true, 1, oldSocket);
     device.socket = null;
     const expired = rs.fn();
     device.disconnectTimer = setTimeout(() => {
@@ -50,7 +50,7 @@ describe('RejoinRoomUseCase', () => {
   });
 
   it('should give a reloaded host a new page and epoch, and a reloaded guest only a new page', () => {
-    const { room, device: host, token: hostToken } = registry.createRoom(1, 6, 1, new FakeRoomSocket());
+    const { room, device: host, token: hostToken } = registry.createRoom(1, 6, true, 1, new FakeRoomSocket());
     const { device: guest, token: guestToken } = registry.addDevice(room, 1, 1, new FakeRoomSocket());
     guest.peers.set(host.id, { pingMs: 10, relayed: false });
 
@@ -70,7 +70,7 @@ describe('RejoinRoomUseCase', () => {
   });
 
   it('should let a synchronized guest continue when the host reloads before handing over', () => {
-    const { room, device, token } = registry.createRoom(1, 6, 1, new FakeRoomSocket());
+    const { room, device, token } = registry.createRoom(1, 6, true, 1, new FakeRoomSocket());
     const { device: guest } = registry.addDevice(room, 1, 1, new FakeRoomSocket());
     device.synced = true;
     guest.synced = true;
@@ -84,7 +84,7 @@ describe('RejoinRoomUseCase', () => {
 
   it('should replace an older live socket and update device and room versions without lowering room version', () => {
     const oldSocket = new FakeRoomSocket();
-    const { room, device, token } = registry.createRoom(2, 6, 1, oldSocket);
+    const { room, device, token } = registry.createRoom(2, 6, true, 1, oldSocket);
     const newSocket = new FakeRoomSocket();
 
     expect(useCase.execute(newSocket, {
@@ -116,7 +116,7 @@ describe('RejoinRoomUseCase', () => {
   });
 
   it('should reject missing room, wrong token, and rate-limited addresses', () => {
-    const { room, device, token } = registry.createRoom(2, 6, 1, new FakeRoomSocket());
+    const { room, device, token } = registry.createRoom(2, 6, true, 1, new FakeRoomSocket());
 
     const missing = new FakeRoomSocket('198.51.100.5');
     expect(useCase.execute(missing, { type: 'room.rejoin', version: 2, code: 'ZZZZZZ', deviceId: device.id, token, reloaded: false })).toBe(false);

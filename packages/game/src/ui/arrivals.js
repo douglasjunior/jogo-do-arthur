@@ -19,14 +19,17 @@ export function drawArrivals() {
   if (race.inRoom) drawPortrait(HEROES);
 }
 
-// Runs on each frame before a race, which only starts when it returns true. It downloads the missing heroes
-// behind a bar that covers the screen.
-export function gridIsHere(heroes) {
+// Runs on each frame before a race. It downloads the missing heroes and says how many of them are here, from 0 to 1.
+export function loadGrid(heroes) {
   heroes.forEach(loadHero);
   drawPortrait(heroes);
-  const ready = heroes.filter(hasPortrait).length;
-  curtain.hidden = ready === heroes.length;
-  showLoaded(curtain, ready / heroes.length);
-  return curtain.hidden;
+  return heroes.filter(hasPortrait).length / heroes.length;
+}
+
+// The bar covers the screen until the race can start, and no button works behind it.
+export function showRaceLoading(part) {
+  curtain.hidden = false;
+  showLoaded(curtain, part);
 }
 export const hideRaceLoading = () => { curtain.hidden = true; };
+export const raceLoading = () => !curtain.hidden;

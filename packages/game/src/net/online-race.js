@@ -388,6 +388,8 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
       return left === null ? null : left / 1000;
     },
     missing: () => gate.missing().length,
+    // Some device is still loading, so the race stays behind the loading screen.
+    get waiting() { return !ended && this.untilGreen() === null; },
 
     // The karts exist once this device has built the track.
     attach(scene) {
@@ -400,6 +402,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
     },
 
     receive(from, channel, bytes) {
+      gate.heard(from, localNow());
       const message = recovery.receive(from, channel, bytes, !!world && !ended);
       if (!message) return;
       if (message.snapshot) {

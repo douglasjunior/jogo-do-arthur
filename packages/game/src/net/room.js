@@ -11,11 +11,11 @@ const RECONNECT_COOLDOWN_MS = 10_000;
 const FATAL_REJOIN_ERRORS = new Set(['room-not-found', 'rejoin-refused']);
 
 function validElection(message, previous) {
-  const { epoch, hostId, devices, version, karts } = message;
+  const { epoch, hostId, devices, version, karts, isPublic } = message;
   if (!Number.isSafeInteger(version) || version < 1) return false;
   if (!Number.isSafeInteger(epoch) || epoch < 1 || epoch < previous?.epoch) return false;
   if (epoch === previous?.epoch && hostId !== previous.hostId) return false;
-  if (!KART_COUNTS.includes(karts) || (previous && previous.karts !== karts)) return false;
+  if (typeof isPublic !== 'boolean' || !KART_COUNTS.includes(karts) || (previous && previous.karts !== karts)) return false;
   if (!Array.isArray(devices) || devices.length > karts) return false;
   const ids = new Set();
   let seats = 0;
@@ -272,7 +272,7 @@ export function createRoom({
     get seat() { return { code, deviceId, token }; },
     get state() { return state; },
     get iceServers() { return iceServers; },
-    create: (karts) => connect({ type: 'room.create', version, seats, karts }),
+    create: (karts, isPublic) => connect({ type: 'room.create', version, seats, karts, isPublic }),
     join: (roomCode) => connect({
       type: 'room.join',
       version,

@@ -25,7 +25,7 @@ describe('ReportHostMissingUseCase', () => {
   it('should ignore stale epochs, host self-reports, and unattached sockets', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
-    const { room, device: d1 } = registry.createRoom(1, 6, 1, s1);
+    const { room, device: d1 } = registry.createRoom(1, 6, true, 1, s1);
     registry.addDevice(room, 1, 1, s2);
 
     useCase.execute(new FakeRoomSocket(), { type: 'host.missing', epoch: 1 });
@@ -37,7 +37,7 @@ describe('ReportHostMissingUseCase', () => {
   });
 
   it('should keep the only synchronized device when nobody else can take over', () => {
-    const { room, device } = registry.createRoom(1, 6, 1, new FakeRoomSocket());
+    const { room, device } = registry.createRoom(1, 6, true, 1, new FakeRoomSocket());
     const guest = new FakeRoomSocket();
     registry.addDevice(room, 1, 1, guest);
     device.synced = true;
@@ -49,7 +49,7 @@ describe('ReportHostMissingUseCase', () => {
     const s1 = new FakeRoomSocket();
     const s2 = new FakeRoomSocket();
     const s3 = new FakeRoomSocket();
-    const { room, device: d1 } = registry.createRoom(1, 6, 1, s1);
+    const { room, device: d1 } = registry.createRoom(1, 6, true, 1, s1);
     const { device: d2 } = registry.addDevice(room, 1, 1, s2);
     registry.addDevice(room, 1, 1, s3);
 

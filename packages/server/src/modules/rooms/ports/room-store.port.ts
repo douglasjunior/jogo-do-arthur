@@ -12,6 +12,7 @@ export type StoredDevice = {
 export type StoredRoom = {
   readonly code: string;
   readonly karts: KartCount;
+  readonly isPublic: boolean;
   readonly version: number;
   readonly epoch: number;
   readonly hostId: string;
