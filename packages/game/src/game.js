@@ -20,7 +20,7 @@ import { SPIN, burnoutOf } from './race/burnout.js';
 import { updateRumble } from './rumble.js';
 import { prepareRace, startWhenReady, pause, isPaused, step, showPodium } from './race/race.js';
 import { resizeViewports, draw } from './race/camera.js';
-import { goToMenu, changeHero, showPlayersButton, showShowcase, markReady, updateReadyPlayers } from './ui/menu.js';
+import { goToMenu, changeHero, showPlayersButton, showShowcase, allReady, markReady, updateReadyPlayers, updateShowcases } from './ui/menu.js';
 import { initHelp, openHelp, closeHelp, helpOpen, updateHelp } from './ui/help.js';
 import { resultsOpen, canCloseResults } from './ui/results.js';
 import { onUserGesture, keepScreenAwake } from './ui/keep-awake.js';
@@ -72,11 +72,15 @@ function runRace() {
   if (C.playerWithoutController() < 0) return prepareRace();
   goToMenu();
 }
-// Solo goes straight to track selection. In duo, each player confirms on their own device.
+// In duo, each player confirms on their own device.
 // In a room, the track selection opens by itself on the host's device once everyone has confirmed.
 function confirmHero(device) {
   const j = C.duo.owners ? C.duo.owners.indexOf(device) : 0;
-  if (j >= 0 && markReady(j) && !race.inRoom) openTracks();
+  if (j >= 0) markReady(j);
+}
+// The track selection waits for the heroes to celebrate, and for any window opened meanwhile.
+function openTracksWhenReady() {
+  if (race.state === 'menu' && !race.inRoom && allReady() && !(tracksOpen() || helpOpen() || entryOpen() || duoOpen() || onlineOpen())) openTracks();
 }
 // In solo, the device that confirms the track is the one used for the race.
 function raceOnTrack(device) {
@@ -131,6 +135,8 @@ function update(elapsed) {
   checkControllers();
   pollDuo(race.state === 'menu' && !race.inRoom);
   updateReadyPlayers();
+  if (race.state === 'menu') updateShowcases(dt);
+  openTracksWhenReady();
   if (tracksOpen()) updateTrackSelection();
   updateOnline(frameTime);
   if (race.state === 'menu') drawArrivals();
@@ -187,7 +193,7 @@ $('b-podium-leave').onclick = () => { if (roomGuest()) leaveRoom(); };
   $(`next${finished}`).onclick = () => changeHero(1, j);
   $(`ready${finished}`).onclick = () => {
     if (C.needsController(j)) openDuo(); // The duo setup lets players connect a controller or switch to solo.
-    else if (markReady(j) && !race.inRoom) openTracks();
+    else markReady(j);
   };
 });
 const toggleHelp = () => {

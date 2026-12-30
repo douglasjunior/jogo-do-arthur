@@ -8,6 +8,8 @@ import { viewLayer } from '../draw/screen.js';
 import { race } from '../race/state.js';
 import { sounds } from '../sound/sound.js';
 import { reset } from '../race/race.js';
+import { celebrate } from '../race/animation.js';
+import { CELEBRATION_DURATION } from '../powers/transformations.js';
 import { hideRaceLoading } from './arrivals.js';
 import { chosenHero, saveSelection } from './chosen.js';
 
@@ -19,7 +21,7 @@ const bar = (name, note) => `<span>${name}</span><i role="img" aria-label="${t('
 const finished = (j) => (j ? '2' : '');
 // In duo, each player's half of the screen only shows their own kart.
 // While the hero downloads, a wheel turns in its place.
-const nobody = () => ({ group: new pc.Entity(), flag() {}, remove() {} });
+const nobody = () => ({ group: new pc.Entity(), flag() {}, celebrate() {}, remove() {} });
 function putInShowcase(j) {
   const hero = chosenHero(j), here = heroIsHere(hero), place = here ? createKart(hero, { layers: [viewLayer(j)] }) : nobody();
   race.showcases[j]?.remove();
@@ -37,9 +39,24 @@ function showHeroText(j) {
   $(`ratings${finished(j)}`).innerHTML = bar(t('menu.speed'), h.speed) + bar(t('menu.acceleration'), h.acceleration);
 }
 // In duo or in a room, everyone must confirm before the track is chosen.
-let readySet = [false, false];
-const allReady = () => readySet.slice(0, PLAYERS).every(Boolean);
-export const readyPlayers = () => readySet.slice(0, PLAYERS);
+const readySet = [false, false];
+// A hero who was just chosen celebrates with voice and arm, and only then counts as ready, so that the next screen waits.
+const cheers = [null, null];
+export const readyPlayers = () => readySet.slice(0, PLAYERS).map((yes, j) => yes && !cheers[j]);
+export const allReady = () => readyPlayers().every(Boolean);
+const TURN_SPEED = 0.7, FACING_SPEED = 9; // Radians per second, and how fast a kart comes to face the player.
+export function updateShowcases(dt) {
+  cheers.forEach((cheer, j) => {
+    if (!cheer) { race.showcaseTurns[j] = (race.showcaseTurns[j] + TURN_SPEED * dt) % (2 * Math.PI); return; }
+    // From behind or from the side, the body would hide the arm.
+    const turned = race.showcaseTurns[j], front = turned > Math.PI ? 2 * Math.PI : 0;
+    race.showcaseTurns[j] += (front - turned) * (1 - Math.exp(-FACING_SPEED * dt));
+    cheer.passed += dt;
+    const left = cheer.length - cheer.passed;
+    celebrate(race.showcases[j], cheer.passed, left);
+    if (left <= 0) cheers[j] = null;
+  });
+}
 // Alone, the main button also confirms the player for the room.
 function showMainButton() {
   const b = $('b-play'), yes = race.inRoom && readySet[0];
@@ -67,6 +84,8 @@ onLanguageChange(() => {
 });
 function changeReady(j, yes) {
   readySet[j] = yes;
+  if (cheers[j]) celebrate(race.showcases[j], 0, 0); // The arm goes back to the wheel.
+  cheers[j] = null;
   [0, 1].forEach(showReady);
 }
 // Refresh the buttons on a frame when a controller or the room changes what they say.
@@ -77,15 +96,13 @@ export function updateReadyPlayers() {
   previousState = state;
   [0, 1].forEach(showReady);
 }
-// Returns true once every player of this device has confirmed.
 export function markReady(j) {
-  if (!readySet[j]) sounds.chosen(chosenHero(j));
+  if (readySet[j]) return;
   changeReady(j, true);
-  return allReady();
+  cheers[j] = { passed: 0, length: Math.max(CELEBRATION_DURATION, sounds.chosen(chosenHero(j)) ?? 0) };
 }
 export function clearReady() {
-  readySet = [false, false];
-  [0, 1].forEach(showReady);
+  [0, 1].forEach((j) => changeReady(j, false));
 }
 
 export function showShowcase() {

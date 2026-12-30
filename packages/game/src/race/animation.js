@@ -34,12 +34,11 @@ function tumble({ group, position, solids }, remaining, laps, yaw) {
   moveTo(group, position.addScaledVector(normal, clearance));
 }
 
-// After hitting someone, the driver celebrates.
-function celebrate(k) {
-  const passed = CELEBRATION_DURATION - k.celebration;
+// The driver celebrates after hitting someone, and in the menu when chosen. `passed` and `left` are in seconds.
+export function celebrate(kart, passed, left) {
   // Ease the arm up and back down at the ends of the animation.
-  const f = k.celebration > 0 ? Math.min(1, passed / 0.22, k.celebration / 0.22) : 0;
-  k.m.celebrate(f * f * (3 - 2 * f), passed);
+  const f = left > 0 ? Math.min(1, passed / 0.22, left / 0.22) : 0;
+  kart.celebrate(f * f * (3 - 2 * f), passed);
 }
 
 // At low speed the wheels roll in step with the road. At higher speeds the real rotation would place
@@ -95,7 +94,7 @@ export function placeKart(k, dt) {
   m.roll(({ y }) => wheelRotation(k.v, y, dt));
   if (k.tumble > 0) tumble(m, k.tumble, k.jump.laps, -k.a);
   m.flag(race.state === 'paused' ? 0 : dt, k.v, k.steering);
-  celebrate(k);
+  celebrate(k.m, CELEBRATION_DURATION - k.celebration, k.celebration);
   const drift = updateDrift(k, q.k, dt);
   if (drift) smokeTires(k, drift, dt);
   if (k.turbo > 0 && race.state !== 'paused') {

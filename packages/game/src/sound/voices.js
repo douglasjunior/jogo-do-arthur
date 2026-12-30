@@ -26,6 +26,7 @@ export function loadVoice({ id }) {
 }
 
 // `exit` returns where the sound goes, which depends on how far away the kart is.
+// Speaking returns how many seconds it takes, or nothing when the hero stays quiet.
 export function createVoices(ctx, exit) {
   const speaking = new Map(); // What each kart is saying.
   return function speak(kart, kind, wait = AFTER_IMPACT[kind]) {
@@ -44,5 +45,6 @@ export function createVoices(ctx, exit) {
     source.connect(volume).connect(exit());
     source.start(now + wait);
     speaking.set(kart.id, { source, volume, kind, until: now + wait + source.buffer.duration });
+    return wait + source.buffer.duration;
   };
 }

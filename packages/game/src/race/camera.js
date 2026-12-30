@@ -123,13 +123,13 @@ function frameOnStage() {
 function drawMenu(dt) {
   P.frame(P.LENGTH - 14, q);
   const n = race.showcases.length, roster = $('room-heroes');
-  for (const { group, flag } of race.showcases) {
+  race.showcases.forEach(({ group, flag }, j) => {
     group.enabled = true;
     // Follow the track's tilt first, then turn on its surface.
     group.setPosition(q.p.x, q.p.y + WHEEL_HEIGHT, q.p.z);
-    face(group, q.t, Math.PI + 0.45 + race.clock * 0.7);
+    face(group, q.t, Math.PI + 0.45 + race.showcaseTurns[j]);
     flag(dt, 0, 0, 16);
-  }
+  });
   if (n < 2) return frameOnStage();
   // In duo, each player's kart appears in their own half, beside the room list.
   const gutter = roster.hidden || L < A ? 0 : L - roster.offsetLeft + 6, l = (L - gutter) / n;
