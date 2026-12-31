@@ -452,6 +452,7 @@ initDuo((owners) => {
   showShowcase();
 });
 showTouch();
+showPlayersButton();
 rememberDuo();
 initEntry();
 const room = initOnline(openFirstEntry);
