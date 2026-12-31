@@ -2,6 +2,7 @@
 import * as pc from 'playcanvas';
 import { $ } from '../util.js';
 import { readPictures } from './pictures.js';
+import { HAS_MIRROR } from '../race/mirror.js';
 import { soundManager } from '../sound/manager.js';
 
 export const screen = $('screen');
@@ -9,7 +10,7 @@ export let device, app;
 
 const VIEWS = 2, NEAR = 0.3, FAR = 1200;
 const views = [];
-let studio;
+let studio, flipped;
 
 // WebGPU is the fastest way to draw, and the browser only offers it on a secure address. WebGL draws the same picture everywhere else.
 export async function openScreen() {
@@ -31,7 +32,14 @@ export async function openScreen() {
   app.scene.layers.push(layer);
   studio = { layer: layer.id, eye: createEye('studio', [layer.id]) };
   studio.eye.enabled = false;
+  if (!HAS_MIRROR) return;
+  flipped = createEye('flipped', views.flatMap((v) => [v.sky, v.layer]).concat(pc.LAYERID_WORLD), -1);
+  Object.assign(flipped.camera, { flipFaces: true, rect: new pc.Vec4(0, 0, 1 / 64, 1 / 64) });
+  flipped.enabled = false;
 }
+// The flipped faces of the mirror are another pipeline for the graphics chip. While a world rehearses, this draws it flipped too, in a
+// corner that the first view then covers.
+export function rehearseFlipped(on) { if (flipped) flipped.enabled = on; }
 
 function createEye(name, layers, priority = 0) {
   const eye = new pc.Entity(name);

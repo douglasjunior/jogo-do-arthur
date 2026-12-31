@@ -11,6 +11,7 @@ import { giantScale } from '../powers/transformations.js';
 import { podiumCamera } from '../ui/podium.js';
 import { scaleNameTag } from '../ui/name-tag.js';
 import { race } from './state.js';
+import { HAS_MIRROR } from './mirror.js';
 import { burnRubber, placeKart } from './animation.js';
 import { newView, followView } from './camera-follow.js';
 
@@ -25,9 +26,7 @@ const menuHeight = new THREE.Vector3(0, 3.6, 0);
 // ---------- Rendering, one viewport per player ----------
 // `from` is where a camera is and `to` is the point it looks at. The field of view goes from top to bottom, in degrees.
 export const newCamera = (fov = 62) => ({ from: new THREE.Vector3(), to: new THREE.Vector3(), fov, aspect: 1 });
-// Whether a player alone has a rear-view mirror. With `false`, nothing of it is created, drawn or measured.
-export const HAS_MIRROR = true;
-// The screen gives the place of the mirror (`resizeViewports`), and this one serves until then.
+// The rear view of a player alone. The screen gives its place (`resizeViewports`), and this one serves until then.
 export const newMirror = () => (HAS_MIRROR ? { ...newCamera(30), mirrored: true, box: [0.35, 0.82, 0.3, 0.14] } : null);
 const menuCamera = newCamera(45);
 let L = 1, A = 1;

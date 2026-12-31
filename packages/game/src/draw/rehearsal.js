@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import * as P from '../world/track.js';
 import { createKart } from '../kart/kart.js';
 import { flagColor } from '../kart/flag.js';
-import { HAS_MIRROR } from '../race/camera.js';
+import { HAS_MIRROR } from '../race/mirror.js';
 import { lookAtWorld } from '../world/scenery.js';
 import { moveParts, release } from '../world/particles.js';
 import { moveSmoke, puff } from '../world/smoke.js';

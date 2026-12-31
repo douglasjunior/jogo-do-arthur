@@ -2,7 +2,7 @@
 // Only one world stays in the memory: a new one downloads when someone chooses it, is built out of sight, and
 // the one before leaves when the new one appears.
 import * as pc from 'playcanvas';
-import { app, device, litLayers, setAir, skyLayers } from '../draw/screen.js';
+import { app, device, litLayers, rehearseFlipped, setAir, skyLayers } from '../draw/screen.js';
 import { flat, show, textureOf } from '../draw/materials.js';
 import { moveTo } from '../draw/turns.js';
 import suns from './suns.json';
@@ -191,7 +191,8 @@ function* rehearse(root) {
       for (const { mi, count } of items) { mi.cull = false; if (count) mi.instancingCount = 1; }
       e.enabled = true;
     }
-    yield 'drawn';
+    rehearseFlipped(true);
+    try { yield 'drawn'; } finally { rehearseFlipped(false); }
     for (const { e, items } of now) {
       for (const { mi, cull, count } of items) { mi.cull = cull; if (count) mi.instancingCount = count; }
       e.enabled = false;

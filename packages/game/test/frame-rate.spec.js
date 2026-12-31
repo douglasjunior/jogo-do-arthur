@@ -24,6 +24,15 @@ describe('the rate in use', () => {
     expect(later.shouldTestFrameRate()).toBe(true);
   });
 
+  it('tests again when the last test did not measure the same views, and keeps the choice of the player', async () => {
+    store.set('frame-rate', JSON.stringify({ choice: null, result: { ms: 4, rate: 60 } }));
+    expect((await load()).shouldTestFrameRate()).toBe(true);
+    store.set('frame-rate', JSON.stringify({ choice: 30, result: { ms: 4, rate: 60 } }));
+    const chosen = await load();
+    expect(chosen.frameRate).toBe(30);
+    expect(chosen.shouldTestFrameRate()).toBe(false);
+  });
+
   it('obeys the choice of the player over the test', async () => {
     const settings = await load();
     settings.recordFrameTest(4);
