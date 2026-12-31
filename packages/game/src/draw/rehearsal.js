@@ -52,10 +52,10 @@ export async function rehearse(progress) {
   const steps = scenes.length + 2;
   let step = 0;
   const next = async () => { await settle(); progress(++step / steps); };
-  aim(0, { ...camera, box: [0, 0.5, 1, 0.5] }); aim(1, { ...camera, box: [0, 0, 1, 0.5] });
+  aim(0, { ...camera, box: [0, 0.5, 1, 0.5] }); aim(1, { ...camera, box: [0, 0, 1, 0.5], mirrored: true });
   for (const scene of scenes) {
     const clear = scene();
-    // Two views, as in a duo.
+    // Two views, as in a duo. The second is mirrored, because flipped faces are another pipeline for the graphics chip.
     showViews(2);
     drawNow();
     await next();

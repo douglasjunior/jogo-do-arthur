@@ -4,7 +4,7 @@ import * as P from '../world/track.js';
 import { $, LAPS, PLAYERS, WHEEL_HEIGHT, limit, smooth, topSpeed } from '../util.js';
 import { aim, drawNextFrame, resizeScreen, showViews } from '../draw/screen.js';
 import { face } from '../draw/turns.js';
-import { lookAtWorld } from '../world/scenery.js';
+import { lookAtWorld, shadowAround } from '../world/scenery.js';
 import { moveParts } from '../world/particles.js';
 import { moveSmoke } from '../world/smoke.js';
 import { giantScale } from '../powers/transformations.js';
@@ -25,6 +25,8 @@ const menuHeight = new THREE.Vector3(0, 3.6, 0);
 // ---------- Rendering, one viewport per player ----------
 // `from` is where a camera is and `to` is the point it looks at. The field of view goes from top to bottom, in degrees.
 export const newCamera = (fov = 62) => ({ from: new THREE.Vector3(), to: new THREE.Vector3(), fov, aspect: 1 });
+// The rear view of a player alone. The screen gives its place (`resizeViewports`), and this one serves until then.
+export const newMirror = () => ({ ...newCamera(30), mirrored: true, box: [0.35, 0.82, 0.3, 0.14] });
 const menuCamera = newCamera(45);
 let L = 1, A = 1;
 // In duo, the two viewports are stacked vertically.
@@ -45,7 +47,15 @@ export function resizeViewports() {
     k.hud.style.setProperty('--viewport-height', `${a}px`);
     k.hud.style.left = `calc(${x + 8}px + env(safe-area-inset-left))`;
     k.hud.style.top = `calc(${y + 8}px + env(safe-area-inset-top))`;
+    placeMirror(k);
   });
+}
+// The stylesheet places the mirror, and its picture goes inside the border.
+function placeMirror(k) {
+  const frame = k.hud.querySelector('.mirror');
+  if (!frame?.clientWidth) return;
+  const { left, top } = frame.getBoundingClientRect(), { clientLeft, clientTop, clientWidth, clientHeight } = frame;
+  k.mirror.box = [(left + clientLeft) / L, 1 - (top + clientTop + clientHeight) / A, clientWidth / L, clientHeight / A];
 }
 addEventListener('resize', resizeViewports);
 
@@ -74,9 +84,19 @@ export function updateCamera(k, dt) {
   cam.from.copy(g).addScaledVector(forward, -k.back - 5 * k.extra);
   cam.from.y = g.y - k.h * 0.6 + 4.2 + 3.4 * k.extra - forward.y * 2;
   cam.to.set(g.x + forward.x * ahead, g.y - k.h * 0.6 + 1.6 + 1.8 * k.extra + forward.y * ahead, g.z + forward.z * ahead);
+  if (k.mirror) lookBack(k, g);
   orbitKart(k, g, dt);
   const target = (cam.aspect < 1 ? 78 : cam.aspect > 2.2 ? 58 : 68) + (k.rocket > 0 ? 20 : k.turbo > 0 ? 12 : 0);
   cam.fov += (target - cam.fov) * smooth(5, dt);
+}
+
+// The mirror looks back from above the back of the kart, which stays behind it and so out of the picture.
+function lookBack(k, g) {
+  const { from, to } = k.mirror, behind = 3.4 + 2.5 * k.extra;
+  from.copy(g).addScaledVector(forward, -behind);
+  from.y += 3.2 + 2.5 * k.extra - k.h * 0.6;
+  to.copy(from).addScaledVector(forward, -10);
+  to.y -= 1.2;
 }
 
 // After the finish line the kart drives on by itself, and the view leaves its back to circle around it.
@@ -142,7 +162,8 @@ function drawMenu(dt) {
   }));
 }
 
-function drawViews(cameras) {
+function drawViews(cameras, shadowCenter = null) {
+  shadowAround(shadowCenter);
   showViews(cameras.length);
   cameras.forEach((camera, j) => aim(j, camera));
   lookAtWorld(cameras);
@@ -183,5 +204,9 @@ export function draw(dt) {
     updateRaceText(k);
   }
   // Player one is at the top.
-  drawViews(race.locals.map((k) => ({ ...k.camera, box: [0, 1 - (k.slot + 1) / PLAYERS, 1, 1 / PLAYERS] })));
+  const cameras = race.locals.map((k) => ({ ...k.camera, box: [0, 1 - (k.slot + 1) / PLAYERS, 1, 1 / PLAYERS] }));
+  // Playing alone, the second view is free, and it becomes the mirror until the player arrives.
+  const [alone] = race.locals, mirrors = PLAYERS === 1 && !hasArrived(alone);
+  if (mirrors) cameras.push(alone.mirror);
+  drawViews(cameras, mirrors ? alone.m.position : null);
 }

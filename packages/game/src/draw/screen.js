@@ -33,9 +33,9 @@ export async function openScreen() {
   studio.eye.enabled = false;
 }
 
-function createEye(name, layers) {
+function createEye(name, layers, priority = 0) {
   const eye = new pc.Entity(name);
-  eye.addComponent('camera', { nearClip: NEAR, farClip: FAR, toneMapping: pc.TONEMAP_NONE, gammaCorrection: pc.GAMMA_SRGB, layers });
+  eye.addComponent('camera', { priority, nearClip: NEAR, farClip: FAR, toneMapping: pc.TONEMAP_NONE, gammaCorrection: pc.GAMMA_SRGB, layers });
   app.root.addChild(eye);
   return eye;
 }
@@ -44,7 +44,8 @@ function createView(j) {
   const sky = new pc.Layer({ name: `sky ${j}` }), own = new pc.Layer({ name: `view ${j}` });
   app.scene.layers.insert(sky, 0);
   app.scene.layers.push(own);
-  return { eye: createEye(`view ${j}`, [sky.id, pc.LAYERID_WORLD, own.id]), sky: sky.id, layer: own.id, sight: new pc.Frustum() };
+  // A later view draws over the ones before it, as the mirror does.
+  return { eye: createEye(`view ${j}`, [sky.id, pc.LAYERID_WORLD, own.id], j), sky: sky.id, layer: own.id, sight: new pc.Frustum() };
 }
 export const viewLayer = (j) => views[j].layer;
 export const skyLayers = () => views.map((v) => v.sky);
@@ -74,20 +75,22 @@ export function resizeScreen(width, height, ratio) {
 
 // `box` is the place of the view on the screen: left, bottom, width and height, from 0 to 1.
 // `window` draws only a part of a larger picture, or more than it: the size of that picture, then the left, top, width and height of the part.
+// `mirrored` swaps left and right, as a mirror does. That turns every face around, so the camera has to flip them back.
 const target = new pc.Vec3(), projection = new pc.Mat4(), toView = new pc.Mat4();
-export function aim(j, { from, to, fov, box = [0, 0, 1, 1], window: part }) {
-  const { eye, sight } = views[j], { camera } = eye;
+export function aim(j, { from, to, fov, box = [0, 0, 1, 1], window: part, mirrored = false }) {
+  const { eye, sight } = views[j], { camera } = eye, width = screen.width * box[2], height = screen.height * box[3];
   camera.fov = fov;
   camera.rect = new pc.Vec4(...box);
+  camera.flipFaces = mirrored;
   eye.setPosition(from.x, from.y, from.z);
   eye.lookAt(target.set(to.x, to.y, to.z));
-  camera.calculateProjection = part ? (matrix) => {
-    const [fullWidth, fullHeight, x, y, width, height] = part, high = 2 * NEAR * Math.tan((fov * Math.PI) / 360), wide = (high * fullWidth) / fullHeight;
-    const left = wide * (x / fullWidth - 0.5), top = high * (0.5 - y / fullHeight);
-    matrix.setFrustum(left, left + (wide * width) / fullWidth, top - (high * height) / fullHeight, top, NEAR, FAR);
+  camera.calculateProjection = part || mirrored ? (matrix) => {
+    const [fullWidth, fullHeight, x, y, partWidth, partHeight] = part ?? [width, height, 0, 0, width, height], high = 2 * NEAR * Math.tan((fov * Math.PI) / 360), wide = (high * fullWidth) / fullHeight;
+    const left = wide * (x / fullWidth - 0.5), right = left + (wide * partWidth) / fullWidth, top = high * (0.5 - y / fullHeight);
+    matrix.setFrustum(mirrored ? right : left, mirrored ? left : right, top - (high * partHeight) / fullHeight, top, NEAR, FAR);
   } : null;
-  if (part) camera.calculateProjection(projection);
-  else projection.setPerspective(fov, (screen.width * box[2]) / (screen.height * box[3]), NEAR, FAR);
+  if (camera.calculateProjection) camera.calculateProjection(projection);
+  else projection.setPerspective(fov, width / height, NEAR, FAR);
   sight.setFromMat4(projection.mul(toView.copy(eye.getWorldTransform()).invert()));
 }
 

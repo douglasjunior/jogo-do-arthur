@@ -13,7 +13,7 @@ import { WORLDS } from './worlds.js';
 import { createSeededRandom } from './luck.js';
 import { race } from '../race/state.js';
 
-const SHADOW = { darkness: 0.6, size: 2048, far: 62 };
+const SHADOW = { darkness: 0.6, size: 2048, far: 62, tall: 20 }; // `tall` covers the slopes within `far` meters.
 
 // A soft grain that repeats without a seam, for the road and the ground.
 const GRAIN = 512, mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
@@ -91,6 +91,18 @@ function lightUp(atlas, light, place) {
   pointSun(sunlight(place));
 }
 const pointSun = (from) => sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, -1, 0), from.normalize().mulScalar(-1)));
+
+// Shadows follow the first view, which leaves the mirror without them. One shadow around the kart is drawn once and serves both.
+// Without a place, they follow the view again.
+let around;
+export function shadowAround(place) {
+  if (!sun) return;
+  if (place) {
+    around ??= new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(SHADOW.far, SHADOW.tall, SHADOW.far));
+    around.center.copy(place);
+  }
+  sun.light.shadowBounds = place ? around : null;
+}
 
 // Takes a photo in the same white light on every track, or the faces would be dark where the sun is behind them or it is night.
 // The sun itself becomes the flash, because another light would need shaders that the race does not use.

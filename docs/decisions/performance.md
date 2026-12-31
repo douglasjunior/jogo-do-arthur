@@ -13,6 +13,7 @@ The goal is 60 frames per second on an iPad 11 and on a mid-range phone in batte
 - **Repeated scenery is drawn in groups.** The graphics chip keeps one gumdrop and draws all its copies in one call. What does not fit in the picture or is hidden by the air is left out. Each view has its own groups. When they shared one, each half of a split screen also drew what only the other half saw.
 - **Scenery has a detailed version near the player and a simple one far away.** The change happens at 100 m. At 60 m the player could see it.
 - **The light of the ground is worked out in Blender** and kept in its colors, with the shade of the scenery. While the game runs, the scenery casts no shadow. Karts and items do, on a clear layer over the road, up to 62 m away.
+- **The rear-view mirror of a player alone reuses the second view**, with no third view and no picture kept aside. While it shows, one shadow around the kart (`shadowBounds`) is drawn once and serves both views.
 - **Tablets and phones draw at most 1.6 million pixels**, and the browser enlarges the picture. Buttons and texts stay sharp. More pixels cost more than anything else in the scene.
 - **A new track is built a little per frame, out of sight.** Building it at once stopped the menu and the music. Its materials are also drawn there first, with no size, for the same reason as the ones below.
 - **Pictures go to the graphics chip one per frame.** The seven of a kart went together, and the engine sent each one twice. That was the pause when the hero changed.

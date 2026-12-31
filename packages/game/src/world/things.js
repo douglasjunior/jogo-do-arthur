@@ -37,7 +37,7 @@ const turn = (axis, angle) => new pc.Quat().setFromAxisAngle(axis, angle * pc.ma
 // draws all of them where they move together. What is always far away has only the far version. Everything goes inside the entity `root`.
 export function createThings({ versions, lamps = {}, lights }, root) {
   const things = [], kinds = [], looks = [];
-  // Each view has its own crowds. Those of the second one wait until it looks at the world, because most races have a single view.
+  // Each view has its own crowds. Those of the second one wait until it looks at the world, in a mirror or in a duo.
   const crowdOf = (kind, j) => (kind.crowds[j] ??= createCrowd(j, kind.mesh, kind.look, kind.most, root));
   function kindOf(mesh, look, most) {
     const kind = { mesh, look, most, crowds: [] };
