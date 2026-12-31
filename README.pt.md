@@ -18,15 +18,15 @@ Disponível em português, inglês e espanhol.
 
 Uns correm mais na reta, outros arrancam mais rápido.
 
-| Macaco Noturno | Aventureiro | Dinoboy | Velocicar | Kartidátilo |
-|:---:|:---:|:---:|:---:|:---:|
-| ![Macaco Noturno](docs/screenshots/hero-night-monkey.jpg) | ![Aventureiro](docs/screenshots/hero-adventurer.jpg) | ![Dinoboy](docs/screenshots/hero-dinoboy.jpg) | ![Velocicar](docs/screenshots/hero-velocicar.jpg) | ![Kartidátilo](docs/screenshots/hero-kartidactyl.jpg) |
-| Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ |
-
-| Spinokart | Papai Noel | Nutella | Arthur | Chester | Astrocar |
+| Macaco Noturno | Aventureiro | Dinoboy | Velocicar | Kartidátilo | Spinokart |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| ![Spinokart](docs/screenshots/hero-spinokart.jpg) | ![Papai Noel](docs/screenshots/hero-santa.jpg) | ![Nutella](docs/screenshots/hero-nutella.jpg) | ![Arthur](docs/screenshots/hero-arthur.jpg) | ![Chester](docs/screenshots/hero-chester.jpg) | ![Astrocar](docs/screenshots/hero-astrocar.jpg) |
-| Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ |
+| ![Macaco Noturno](docs/screenshots/hero-night-monkey.jpg) | ![Aventureiro](docs/screenshots/hero-adventurer.jpg) | ![Dinoboy](docs/screenshots/hero-dinoboy.jpg) | ![Velocicar](docs/screenshots/hero-velocicar.jpg) | ![Kartidátilo](docs/screenshots/hero-kartidactyl.jpg) | ![Spinokart](docs/screenshots/hero-spinokart.jpg) |
+| Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 |
+
+| Papai Noel | Nutella | Arthur | Chester | Astrocar | Dartkart |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| ![Papai Noel](docs/screenshots/hero-santa.jpg) | ![Nutella](docs/screenshots/hero-nutella.jpg) | ![Arthur](docs/screenshots/hero-arthur.jpg) | ![Chester](docs/screenshots/hero-chester.jpg) | ![Astrocar](docs/screenshots/hero-astrocar.jpg) | ![Dartkart](docs/screenshots/hero-dartkart.jpg) |
+| Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩⬜⬜<br>Arrancada<br>🟧🟧🟧🟧🟧 | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩🟩🟩<br>Arrancada<br>🟧🟧🟧⬜⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ | Velocidade<br>🟩🟩🟩🟩⬜<br>Arrancada<br>🟧🟧🟧🟧⬜ |
 
 ## As pistas
 

@@ -74,6 +74,7 @@ const FILES = {
   'chester.glb': () => packModel('chester'),
   'arthur.glb': () => packModel('arthur'),
   'astrocar.glb': () => packModel('astrocar'),
+  'dartkart.glb': () => packModel('dartkart'),
   'nightMonkey.glb': () => packModel('nightMonkey'),
   'adventurer.glb': () => packModel('adventurer'),
   'items.glb': () => packModel('items'),

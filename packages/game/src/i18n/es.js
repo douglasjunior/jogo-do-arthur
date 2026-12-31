@@ -267,6 +267,7 @@ export default {
     arthur: "Arthur",
     chester: "Chester",
     astrocar: "Astrocar",
+    dartkart: "Dartkart",
   },
   powers: {
     missile: "Misil",

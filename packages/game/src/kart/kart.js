@@ -42,7 +42,7 @@ export function createKart(hero, { layers, beams = true } = {}) {
     const hub = new pc.Entity('hub');
     hub.setLocalPosition(x, r, z);
     group.addChild(hub);
-    // The sleigh has skis instead of wheels, but the webs still hold it by the same places.
+    // The sleigh and the ship have no wheels, but the webs still hold them by the same places.
     const wheel = parts.wheel && show(parts.wheel.mesh, parts.wheel.material, { parent: hub });
     wheel?.setLocalScale(1, r / WHEEL_RADIUS, r / WHEEL_RADIUS);
     return { wheel, hub, x, y: r, z, front: z > 0, turned: 0 };
