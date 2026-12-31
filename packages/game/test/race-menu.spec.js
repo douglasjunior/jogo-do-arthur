@@ -34,7 +34,7 @@ function element() {
     hidden: true, children: [], dataset: {}, style: { setProperty() {} },
     classList: { toggle: (c, on) => on ? classes.add(c) : classes.delete(c), contains: (c) => classes.has(c), add() {}, remove() {} },
     append(...items) { this.children.push(...items); this.lastChild = items.at(-1); },
-    querySelector: element, getAttribute() {}, insertAdjacentHTML() {}, scrollTo() {}, replaceChildren() {},
+    querySelector: element, getAttribute() {}, insertAdjacentHTML() {}, scrollTo() {}, replaceChildren(...items) { this.children = items; },
     addEventListener() {}, blur() {}, setAttribute() {}, removeAttribute() {},
   };
 }
@@ -72,7 +72,7 @@ beforeEach(() => {
   rs.stubGlobal('sessionStorage', { getItem: () => null, removeItem() {}, setItem() {} });
   rs.stubGlobal('location', { href: 'https://example.org/', reload: rs.fn() });
   rs.stubGlobal('history', { replaceState: rs.fn() });
-  Object.assign(race, { chosen: [0, 1], state: 'menu', powers: { reset() {}, beforeMove() {}, step() {} },
+  Object.assign(race, { chosen: [0, 1], karts: [], state: 'menu', powers: { reset() {}, beforeMove() {}, step() {} },
     effects: { reset() {}, draw() {}, showTouch() {} } });
   menu.showShowcase();
   tracks.initTrackPicker(() => {});
@@ -301,4 +301,38 @@ it('awards the earlier crossing in the same offline step to the second kart', ()
   expect(karts.map((k) => k.finished)).toEqual([2, 1]);
   expect(karts[1].time).toBeLessThan(karts[0].time);
   expect(karts[0].time).toBeCloseTo(90 + 0.4 / (30 * Math.exp(-0.9 / 60)), 6);
+});
+
+it('renumbers tapped tracks, discards a partial replacement and keeps the quick race separate', () => {
+  tracks.openTracks();
+  tracks.changeTrack(2);
+  const quick = tracks.selectedTrack();
+  tracks.changeMode('cup');
+  tracks.changeTrack(-1);
+  expect(tracks.confirmTrack()).toBe(false);
+  const cards = get('track-list').children;
+  for (const i of [0, 1, 2, 1]) cards[i].onclick();
+  expect(cards[2].lastChild.textContent).toBe(2);
+  expect(cards[1].lastChild.hidden).toBe(true);
+  cards[3].onclick();
+  cards[4].onclick();
+  const built = tracks.selectedCup();
+  expect(built).toEqual({ id: 'mine', tracks: ['clouds', 'blocks', 'northPole', 'stars'] });
+  expect(get('b-change-tracks').hidden).toBe(false);
+  get('b-change-tracks').onclick();
+  tracks.confirmTrack();
+  tracks.undoStop();
+  tracks.undoStop();
+  expect(tracks.selectedCup()).toEqual(built);
+  tracks.changeMode('quick');
+  expect(tracks.selectedTrack()).toBe(quick);
+});
+
+it('keeps the mode buttons hidden in a room', async () => {
+  const choose = await roomWithGuest();
+  choose(true);
+  online.updateOnline(0);
+  expect(get('track-modes').hidden).toBe(true);
+  tracks.changeMode('cup');
+  expect(tracks.selectedCup()).toBeNull();
 });

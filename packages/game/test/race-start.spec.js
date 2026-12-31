@@ -1,17 +1,20 @@
 import { afterAll, beforeAll, expect, it, rs } from '@rstest/core';
+import { CUPS } from '../src/race/cup.js';
+import { TRACKS } from '../src/world/tracks.js';
 import { race } from '../src/race/state.js';
 import { createFakeWindow } from './fakes.js';
 
 rs.mock('../src/analytics.js', () => ({ countRace() {} }));
 rs.mock('../src/i18n/i18n.js', () => ({ onLanguageChange() {}, number: String, t: (key) => key }));
 rs.mock('../src/sound/sound.js', () => ({ startSound() {}, playFrom() {}, sounds: { count() {}, go() {}, turbo() {} } }));
+rs.mock('../src/world/scenery.js', () => ({ showTrack: rs.fn(), worldReady: rs.fn(() => true) }));
 rs.mock('../src/world/particles.js', () => ({ clearPowerParticles() {} }));
-rs.mock('../src/kart/kart.js', () => ({ createKart: () => ({ remove() {} }) }));
+rs.mock('../src/kart/kart.js', () => ({ createKart: () => ({ group: {}, remove() {} }) }));
 rs.mock('../src/race/camera.js', () => ({ newCamera() {}, newMirror() {}, resizeViewports() {} }));
 rs.mock('../src/ui/menu.js', () => ({ removeShowcases() {} }));
 rs.mock('../src/ui/top-bar.js', () => ({ closeTopBar() {} }));
-rs.mock('../src/ui/podium.js', () => ({ closePodium() {} }));
-rs.mock('../src/ui/results.js', () => ({ closeResults() {} }));
+rs.mock('../src/ui/podium.js', () => ({ closePodium() {}, openPodium: rs.fn() }));
+rs.mock('../src/ui/results.js', () => ({ closeResults() {}, openResults: rs.fn(), openTable: rs.fn(), tableOpen: rs.fn() }));
 rs.mock('../src/ui/map.js', () => ({ createMinimap() {} }));
 rs.mock('../src/ui/name-tag.js', () => ({ removeNameTag() {} }));
 rs.mock('../src/ui/arrivals.js', () => ({ loadGrid: rs.fn(), showRaceLoading() {}, hideRaceLoading() {} }));
@@ -19,7 +22,7 @@ rs.mock('../src/ui/arrivals.js', () => ({ loadGrid: rs.fn(), showRaceLoading() {
 const keys = createFakeWindow();
 let physics, loadGrid;
 beforeAll(async () => {
-  const classList = { add() {}, remove() {}, toggle() {} };
+  const classList = { add() {}, group: {}, remove() {}, toggle() {} };
   const node = () => ({ classList, append() {}, replaceChildren() {}, querySelector: node,
     children: [{}, {}, { setAttribute() {} }, {}] });
   rs.stubGlobal('document', { body: node(), getElementById: node, createElement: node,
@@ -52,4 +55,54 @@ it.each([true, false])('drives after green only when the accelerator stayed down
   if (held) expect(player.s).toBeGreaterThan(start);
   else expect(player.s).toBe(start);
   keys.dispatch('keyup', { code: 'ArrowUp' });
+});
+
+it('loads the next world at the table, switches on continue and awards the cup podium only once', async () => {
+  const { showTrack, worldReady } = await import('../src/world/scenery.js');
+  const { tableOpen, openTable } = await import('../src/ui/results.js');
+  const { openPodium } = await import('../src/ui/podium.js');
+  const index = (id) => TRACKS.findIndex((track) => track.id === id);
+  loadGrid.mockReturnValue(1);
+  physics.prepareRace({ id: 'arthur', tracks: CUPS.arthur });
+  const grid = race.karts.map((k) => k.hero);
+  for (const [i, id] of CUPS.arthur.entries()) {
+    expect(race.state).toBe('countdown');
+    expect(showTrack).toHaveBeenLastCalledWith(index(id));
+    expect(race.karts.map((k) => k.hero)).toEqual(grid);
+    worldReady.mockClear();
+    showTrack.mockClear();
+    race.state = 'finished';
+    race.standings = [...race.karts];
+    if (i === 3) race.standings.reverse();
+    race.resultsDelay = 0;
+    physics.step(1 / 60);
+    expect(worldReady).not.toHaveBeenCalled();
+    tableOpen.mockReturnValue(false);
+    worldReady.mockReturnValue(false);
+    physics.advanceResults();
+    expect(openTable).toHaveBeenCalledTimes(i + 1);
+    expect(showTrack).not.toHaveBeenCalled();
+    expect(openPodium).not.toHaveBeenCalled();
+    tableOpen.mockReturnValue(true);
+    const next = CUPS.arthur[i + 1];
+    if (next) {
+      expect(worldReady).toHaveBeenCalledExactlyOnceWith(index(next));
+      physics.advanceResults();
+      expect(race.state).toBe('loading');
+      expect(showTrack).not.toHaveBeenCalled();
+      worldReady.mockReturnValue(true);
+      physics.startWhenReady();
+    } else {
+      expect(worldReady).not.toHaveBeenCalled();
+      physics.advanceResults();
+    }
+  }
+  const finalOrder = [0, 1, 2, 3, 5, 4].map((id) => race.karts[id]);
+  expect(openPodium).toHaveBeenCalledExactlyOnceWith(finalOrder, [5]);
+  expect(race.state).toBe('podium');
+  worldReady.mockReturnValue(true);
+  physics.prepareRace(race.cup);
+  expect(race.karts.map((k) => k.hero)).toEqual(grid);
+  expect(race.cup.entrants.every((k) => k.points === 0)).toBe(true);
+  expect(showTrack).toHaveBeenLastCalledWith(index('candy'));
 });

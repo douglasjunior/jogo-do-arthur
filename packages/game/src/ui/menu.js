@@ -7,6 +7,8 @@ import { duo, solo, needsController } from '../controls.js';
 import { viewLayer } from '../draw/screen.js';
 import { race } from '../race/state.js';
 import { sounds } from '../sound/sound.js';
+import { showTrack } from '../world/scenery.js';
+import { current } from '../world/track.js';
 import { reset } from '../race/race.js';
 import { celebrate } from '../race/animation.js';
 import { CELEBRATION_DURATION } from '../powers/transformations.js';
@@ -146,6 +148,10 @@ export function showShowcase() {
 }
 
 export function goToMenu() {
+  if (race.cup) {
+    showTrack(current); // Drop any next world that the table requested.
+    race.cup = null;
+  }
   if (race.hasUpdate && !race.inRoom) return location.reload();
   race.state = 'menu';
   hideRaceLoading();

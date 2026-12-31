@@ -12,6 +12,8 @@ Roda direto no navegador, sem instalar nada: computador, iPad, iPhone, tablet ou
 
 Disponível em português, inglês e espanhol.
 
+Sozinho ou em dupla na mesma tela, dispute uma copa de quatro pistas por pontos ou monte a sua.
+
 ![Escolha de personagem](docs/screenshots/character-selection.pt.jpg)
 
 ## Os personagens

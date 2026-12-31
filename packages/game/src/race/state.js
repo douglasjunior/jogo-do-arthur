@@ -16,6 +16,7 @@ export const race = {
   greenLightAt: 0, // Clock time when the start lights turned green.
   resultsDelay: 0, // Seconds until the next screen after the finish.
   minimap: null, // Function that updates the dots on the minimap.
+  cup: null, // Grid and scores going into the current race.
   standings: null, // Karts in finishing order for the results and podium.
   pending: null, // An online start committed while the track and heroes load.
   online: null, // The online race in progress, from net/online-race.js.

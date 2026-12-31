@@ -37,4 +37,5 @@ A 404 on a hashed file triggers the same guarded reload as a room update. Other 
 2. Add the track to `TRACKS` with its own `grass` settings and give its ID a name under `tracks.names` in all three dictionaries in `src/i18n/`.
 3. Model its world as in the `heroes-and-models` skill, with its sun in `src/world/suns.json` and its podium in `art/podium.py`. Add its files to `art/pack.mjs` and its world to `src/world/worlds.js`, and create its music in `src/sound/tracks/`.
 4. Set the loading-screen colors and the `--world` color behind the map on its card in `style.css`.
-5. Add the screenshot and description to the three READMEs.
+5. Capture a flyover for the card. Set the crop in `art/cards.mjs`, run `node art/cards.mjs` from the repository root and include the WebP in `public/cards/`. The track can join a cup in `src/race/cup.js`.
+6. Add the screenshot and description to the three READMEs.

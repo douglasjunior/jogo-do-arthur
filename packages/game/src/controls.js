@@ -35,6 +35,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') events.confirm('keyboard', 'keyboard');
   if (e.code === 'Escape') events.pause();
   if (e.code === 'KeyR') events.replay();
+  if (e.code === 'ArrowUp') events.choose('up', 'keyboard');
+  if (e.code === 'ArrowDown') events.choose('down', 'keyboard');
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') events.choose('left', 'keyboard');
   if (e.code === 'ArrowRight' || e.code === 'KeyD') events.choose('right', 'keyboard');
 });
@@ -250,7 +252,7 @@ export function pollControllers(inMenu) {
       if (justPressed.includes(true) || (pushed && !wasPushed)) events.used('controller');
       events.moved(g.index);
     }
-    const action = justPressed[9] || justPressed[0] || justPressed[1] || justPressed[8];
+    const action = [0, 1, 2, 4, 5, 8, 9].some((i) => justPressed[i]);
     readMenuInput(g, action);
     if (justPressed[9]) events.pause('controller', g.index);
     else if (justPressed[0]) events.confirm('controller', g.index);

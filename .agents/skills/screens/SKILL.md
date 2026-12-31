@@ -9,8 +9,16 @@ description: >
 Paths are relative to `packages/game`.
 
 - Touch players can steer with an on-screen analog stick or tilt the device like a steering wheel. Phones play only in landscape, menus included, so no layout needs to fit a phone in portrait. Tablets play in both, except when steered by tilt, which needs landscape. Where portrait does not work, the game pauses and asks the player to rotate the device.
-- Outside the race, the controller's stick and directional pad choose, A confirms, B goes back, Start opens options, and Select opens the controls. Heroes and tracks only change left or right. LB changes the kart count and RB changes laps on the track screen when those choices are available. Start and B resume a paused race. Start or Select closes the control diagram. On the podium, X replays or leaves the room for a guest.
+- Outside the race, the controller's stick and directional pad choose, A confirms, B goes back, Start opens options, and Select opens the controls. Left and right change heroes or cards. LB changes the kart count and RB changes laps on the track screen when those choices are available. Start and B resume a paused race. Start or Select closes the control diagram. On the podium, X replays or leaves the room for a guest.
 - The game supports Brazilian Portuguese, US English, and Spanish from Spain. The flag on the home screen opens the three flags (`src/ui/language.js`), which close by themselves after 5 seconds, and the choice is saved on the device. Before a choice, the game uses the first supported browser language or falls back to English. Keep all three versions short and easy for a child to understand.
+
+## Cups
+
+- After the heroes, Up or Down switches between Quick race and Cup. A starts the selected card. B returns to the heroes. In rooms only Quick race exists.
+- The device remembers the mode, cup, complete My Cup and quick track separately. A cup previews its first track. The pictures load when the picker opens.
+- A builds an empty My Cup. X replaces a complete one. Left and right move, A or a tap adds or removes the track, and B undoes the last pick. B with none left cancels. The fourth pick saves the cup.
+- A advances from times to points, then to the next race or final podium. B at the table asks to leave. A confirms and B stays. On the podium A returns to the heroes and X repeats the cup.
+- The keyboard uses arrows, Enter for A, Esc for B and R for X. Either player can navigate in duo.
 
 ## Files
 
@@ -29,6 +37,7 @@ Paths are relative to `packages/game`.
 | `src/draw/frame-rate.js`, `src/draw/frame-rate-test.js` | 30 or 60 frames per second. The first loading of a device measures a full start grid and keeps the result. The button at the top of the hero menu and in the controller options changes it, and the choice of the player always wins. It never changes during a race |
 | `src/ui/portrait.js` | Each character's face, photographed from its 3D model on idle menu frames, with a white flash that makes it the same on every track |
 | `src/ui/arrivals.js` | The loading screen before a race. Like the first one of the game, it shows the logo over a bar with the percentage. The logo of the first one stands where the opening will bring its wheel |
+| `src/ui/results.js` | Race times and cup standings in one window |
 | `src/ui/podium.js` | The podium, which stands on the race's own track just past the start line, with the gate behind it. Every track has its own model, with the same shape (see [the decisions](../../../docs/decisions/podium.md)) |
 | `src/ui/` | Menu, track selection, duo setup, podium, and help |
 | `public/brand/`, `public/manifest.webmanifest` | The logo, which takes the place of the game's name on every screen, and what a device needs to install the game |
