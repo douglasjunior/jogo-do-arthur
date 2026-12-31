@@ -34,7 +34,7 @@ import { clearSelection, selectButton, walkButtons } from './ui/navigation.js';
 import { initDuo, openDuo, closeDuo, duoOpen, moveDevice, updateDuo, rememberDuo, pollDuo } from './ui/duo.js';
 import { drawArrivals, raceLoading } from './ui/arrivals.js';
 import { initTrackPicker, openTracks, closeTracks, tracksOpen, selectedTrack, changeTrack, changeMode, undoStop, selectedCup, confirmTrack, updateTrackSelection } from './ui/tracks.js';
-import { cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveCodeSlot, onlineMain, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, startOnlineRace, updateOnline, updateOnlineInput } from './ui/online.js';
+import { advanceRoomCup, cancelOnlineRace, checkRoomReady, closeOnline, confirmOnline, initOnline, leaveRoom, moveCodeSlot, onlineMain, onlineOpen, returnFromPodium, roomGuest, shareRoomScreen, startOnlineRace, updateOnline, updateOnlineInput } from './ui/online.js';
 import { dismissEntry, entryMain, entryOpen, initEntry, openFirstEntry } from './ui/entry.js';
 import { initOpening, openingCovers, openingPhase, pressOpening, updateOpening } from './ui/opening.js';
 import { podiumTheme, canLeavePodium } from './ui/podium.js';
@@ -230,10 +230,17 @@ $('b-retry-race').onclick = () => runRace();
 $('b-track-confirm').onclick = raceOnTrack;
 $('b-track-back').onclick = returnFromTracks;
 initTrackPicker(raceOnTrack);
-$('b-cup-back').onclick = () => { $('leave-cup').hidden = false; };
-$('b-cup-stay').onclick = () => { $('leave-cup').hidden = true; };
-$('b-cup-end').onclick = goToMenu;
-$('b-podium').onclick = () => { if (!roomGuest() && canCloseResults()) advanceResults(); };
+$('b-cup-back').onclick = () => {
+  $('leave-cup').hidden = false;
+  $('b-cup-continue').focus({ preventScroll: true });
+};
+$('b-cup-continue').onclick = $('b-cup-stay').onclick = () => { $('leave-cup').hidden = true; };
+$('b-cup-end').onclick = leaveRace;
+$('b-podium').onclick = () => {
+  if (roomGuest() || !canCloseResults() || askingToLeave()) return;
+  if (race.online && race.cup) advanceRoomCup();
+  else advanceResults();
+};
 $('b-menu').onclick = leaveRace;
 $('b-leave-room').onclick = () => leaveRoom();
 $('b-menu2').onclick = returnFromPodium;
@@ -287,7 +294,7 @@ function controllerWindow() {
   if (helpOpen()) return ['help', $('b-help-ok')];
   if (optionsOpen()) return ['options', optionsMain()];
   if (pausePanelOpen()) return ['pause', $(race.online?.frozen ? 'b-leave-room' : 'b-resume')];
-  if (askingToLeave()) return ['leave-cup', $('b-cup-end'), '#b-cup-end'];
+  if (askingToLeave()) return ['leave-cup', $('b-cup-continue'), '.buttons button'];
   if (resultsOpen()) return ['results', $('b-podium'), '#b-podium'];
   if (entryOpen()) return ['entry', entryMain()];
   if (duoOpen()) return ['duo', duoMain(), duoActions];
@@ -344,6 +351,7 @@ C.events.choose = (direction, device) => {
   }
   if (!scope && tracksOpen() && !side) return changeMode();
   if (!side || optionsOpen()) return;
+  if (askingToLeave()) return moveFocus($('leave-cup').querySelector('.buttons'), $('b-cup-continue'), side);
   if (pausePanelOpen()) return moveFocus($('pause'), $('b-resume'), side);
   if (race.state !== 'menu') return;
   if (entryOpen()) return moveFocus($('entry'), entryMain(), side);
@@ -382,13 +390,13 @@ C.events.back = () => {
 C.events.confirm = (origin, device) => {
   // When help is open, pressing A on the controller only lights up the diagram.
   if (helpOpen()) { if (origin !== 'controller') closeHelp(); return; }
-  if (!optionsOpen() && resultsOpen() && !canCloseResults()) return;
+  if (!optionsOpen() && !askingToLeave() && resultsOpen() && !canCloseResults()) return;
   if (origin === 'controller' && controllerWindow()) return updateControllerFocus()?.click();
   if (optionsOpen()) optionsMain().click();
   else if (entryOpen()) entryMain().click();
   else if (duoOpen()) $('b-duo-ok').click();
   else if (onlineOpen()) confirmOnline();
-  else if (askingToLeave()) $('b-cup-end').click();
+  else if (askingToLeave()) $('b-cup-continue').click();
   else if (resultsOpen()) $('b-podium').click();
   else if (tracksOpen()) raceOnTrack(device);
   else if (race.state === 'menu') confirmHero(device);
@@ -412,11 +420,11 @@ document.addEventListener('click', (e) => {
   if (!button?.classList.contains('pad-focus')) button?.blur();
 });
 function backgroundRace() {
-  race.online?.hide();
+  (race.pending?.online ?? race.online)?.hide();
   if (race.online?.frozen) race.online.pause(true);
   else pause(true);
 }
-addEventListener('pagehide', () => { if (race.online) backgroundRace(); });
+addEventListener('pagehide', () => { if (race.online || race.pending?.online) backgroundRace(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) backgroundRace(); S.setAudioHidden(document.hidden); });
 addEventListener('pageshow', () => S.setAudioHidden(false));
 document.addEventListener('gesturestart', (e) => e.preventDefault());

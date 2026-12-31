@@ -12,7 +12,7 @@ It runs right in the browser, with nothing to install, on a computer, iPad, iPho
 
 Available in English, Portuguese, and Spanish.
 
-Alone or with a friend on the same screen, race for points in a four-track cup or build your own.
+Alone, on a shared screen or online, race for points in a four-track cup or build your own.
 
 ![Character selection](docs/screenshots/character-selection.jpg)
 

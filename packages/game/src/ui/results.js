@@ -45,7 +45,16 @@ export function openResults(finishOrder, elapsed) {
   document.body.classList.add('in-results');
   openedAt = performance.now();
 }
+export function labelCupExit(online, guest) {
+  const question = t(guest ? 'cups.leaveRoom' : online ? 'cups.endQuestion' : 'cups.leave');
+  const action = t(guest ? 'common.leaveRoom' : online ? 'cups.endAll' : 'cups.end');
+  if ($('cup-question').textContent !== question) $('cup-question').textContent = question;
+  if ($('b-cup-end').textContent !== action) $('b-cup-end').textContent = action;
+  if ($('b-cup-back').getAttribute('aria-label') !== question) $('b-cup-back').setAttribute('aria-label', question);
+}
+
 export function openTable(cup, scores, next) {
+  labelCupExit(false, false);
   table = { cup, scores, next };
   const byId = new Map(rows.map((row) => [row.kart.id, row]));
   rows = scores.map(({ id }, i) => {
@@ -94,7 +103,7 @@ export function closeResults() {
   rows = [];
   table = null;
   $('results').classList.remove('cup-table');
-  $('leave-cup').hidden = $('b-cup-back').hidden = $('cup-next').hidden = true;
+  $('cup-seconds').hidden = $('leave-cup').hidden = $('b-cup-back').hidden = $('cup-next').hidden = true;
   $('results').hidden = true;
   document.body.classList.remove('in-results');
 }

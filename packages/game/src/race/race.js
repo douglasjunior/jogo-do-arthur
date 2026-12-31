@@ -80,7 +80,7 @@ function waitForGrid(grid) {
   startWhenReady();
 }
 export function startWhenReady() {
-  if (race.state !== 'loading') return;
+  if (race.state !== 'loading' || race.pending) return;
   if (race.cup) {
     const track = cupTrack(race.cup);
     if (!worldReady(track)) return showRaceLoading(0);
@@ -119,9 +119,9 @@ export function startRace(grid) {
     k.arrivalPlace = k.hud.querySelector('.arrival p');
     labelHud(k);
     k.powerIcon.setAttribute('aria-label', t('race.noPower'));
-    $('huds').append(k.hud);
-    race.locals.push(k);
+    race.locals[seat] = k;
   }
+  for (const k of race.locals) $('huds').append(k.hud);
   race.humans = race.karts.filter((k) => k.human);
   if (race.online) {
     for (const k of race.humans) {
@@ -175,15 +175,11 @@ function finish(k) {
 }
 
 // Show the finish times before the trophy and podium.
-function afterFinish() {
-  if (!race.standings) {
-    race.standings = race.online?.order ?? [...race.karts].sort((a, b) => a.place - b.place);
-    race.resultsDelay = RESULTS_DURATION;
-    if (race.online) resultsUntil = performance.now() + RESULTS_DURATION * 1000;
-    openResults(race.standings, race.clock - race.greenLightAt);
-    return;
-  }
-  openRacePodium();
+export function showRaceTimes() {
+  race.standings = race.online?.order ?? [...race.karts].sort((a, b) => a.place - b.place);
+  race.resultsDelay = RESULTS_DURATION;
+  if (race.online) resultsUntil = performance.now() + RESULTS_DURATION * 1000;
+  openResults(race.standings, race.clock - race.greenLightAt);
 }
 
 export function openRacePodium() {
@@ -206,6 +202,7 @@ export function advanceResults() {
       openTable(race.cup, table, next?.tracks[next.index]);
       if (next) worldReady(cupTrack(next));
     } else if (next) {
+      if (race.online) return next;
       race.cup = next;
       waitForGrid(next.entrants);
     } else {
@@ -260,8 +257,14 @@ export function step(dt, roomHost = false) {
   }
   if (race.state === 'finished') {
     if (!race.standings || (!race.online && !race.cup)) {
-      if ((race.resultsDelay -= dt) <= 0) afterFinish();
-    } else if (race.online && roomHost && performance.now() >= resultsUntil) openRacePodium();
+      if ((race.resultsDelay -= dt) <= 0) {
+        if (race.standings) openRacePodium();
+        else showRaceTimes();
+      }
+    } else if (race.online && roomHost && performance.now() >= resultsUntil && !tableOpen()) {
+      if (race.cup) advanceResults();
+      else openRacePodium();
+    }
   }
   if (race.state !== 'menu' && race.state !== 'podium') {
     const inMotion = race.state === 'racing' || race.state === 'finished';

@@ -14,10 +14,11 @@ Paths are relative to `packages/game`.
 
 ## Cups
 
-- After the heroes, Up or Down switches between Quick race and Cup. A starts the selected card. B returns to the heroes. In rooms only Quick race exists.
+- After the heroes, Up or Down switches between Quick race and Cup. A starts the selected card. B returns to the heroes. In a room only the host chooses. Guests see the mode, selection and numbered picks live. Watching keeps their own settings intact.
 - The device remembers the mode, cup, complete My Cup and quick track separately. A cup previews its first track. The pictures load when the picker opens.
 - A builds an empty My Cup. X replaces a complete one. Left and right move, A or a tap adds or removes the track, and B undoes the last pick. B with none left cancels. The fourth pick saves the cup.
-- A advances from times to points, then to the next race or final podium. B at the table asks to leave. A confirms and B stays. On the podium A returns to the heroes and X repeats the cup.
+- A advances from times to points, then to the next race or final podium. B at the table asks to leave. Continue has focus. A or B stays. Move to the second button and press A, or tap it, to leave. The keyboard uses arrows, Enter and Esc. On the podium A returns to the heroes and X repeats the cup.
+- In a room the table shows 15 seconds until the next race or podium. The host can press A early. B asks the host to end the cup for everyone or a guest to leave the room. Only the host repeats or returns everyone to the heroes.
 - The keyboard uses arrows, Enter for A, Esc for B and R for X. Either player can navigate in duo.
 
 ## Files

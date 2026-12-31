@@ -252,14 +252,15 @@
   <header><button id="b-cup-back" hidden class="back icon" data-controller="B" data-keyboard="Esc" data-t-label="cups.leave"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2 id="results-title"></h2></header>
   <ol id="results-list"></ol>
   <div class="buttons">
+    <b id="cup-seconds" hidden></b>
     <div id="cup-next" hidden><img alt=""><span></span></div>
     <button id="b-podium" class="large" data-controller="A" data-t-keyboard="keys.enter"></button>
   </div>
 </section>
 
 <section id="leave-cup" class="panel window" hidden>
-  <header><button id="b-cup-stay" class="back icon" data-controller="B" data-keyboard="Esc" data-t-label="common.back"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2 data-t="cups.leave"></h2></header>
-  <div class="buttons"><button id="b-cup-end" class="large" data-controller="A" data-t-keyboard="keys.enter" data-t="cups.end"></button></div>
+  <header><button id="b-cup-stay" class="back icon" data-controller="B" data-keyboard="Esc" data-t-label="common.back"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 10 16l10 10"/></svg></button><h2 id="cup-question" data-t="cups.leave"></h2></header>
+  <div class="buttons"><button id="b-cup-continue" class="large" data-controller="A" data-t-keyboard="keys.enter" data-t="cups.stay"></button><button id="b-cup-end" data-t="cups.end"></button></div>
 </section>
 
 <section id="finish" class="panel" hidden>

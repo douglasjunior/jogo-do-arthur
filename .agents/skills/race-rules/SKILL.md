@@ -15,9 +15,9 @@ Paths are relative to `packages/game`.
 
 ## Cups
 
-- A cup runs four different tracks in order. The laps, grid size, people and rivals stay the same. A repeat keeps the grid and starts at zero.
+- A cup runs four different tracks in order. The laps and grid size stay the same. Only arrivals and departures in a room change the field (see `online-race`). A repeat keeps the grid and starts at zero.
 - Six karts earn 10, 7, 5, 3, 2, 1 points. Ten earn 15, 12, 10, 8, 6, 5, 4, 3, 2, 1. The latest finish breaks ties.
-- `race.cup` holds the cup id, track ids, race index and grid with points before the race. Only the device's memory holds the scores. Ending from pause or leaving the table ends the cup.
+- `race.cup` holds the cup id, track ids, race index and grid with points before the race. Scores stay in memory. In a room each committed start carries them to the other devices. Only the host can end the cup for everyone.
 - The next world starts loading when the table opens and appears when the players continue. Only the final table leads to a podium. Its top three take the steps.
 
 ## Files

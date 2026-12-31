@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from '@rstest/core';
+import { CUPS, scoreRace, seatCup, startCup } from '../src/race/cup.js';
 
 import { encodeClientMotion, encodeHostMotion } from '../src/net/motion-codec.js';
 import { START_DELAY_MS, createOnlineRace } from '../src/net/online-race.js';
@@ -29,7 +30,7 @@ function hostSamples(sample, overrides = [sample]) {
   return GRID.map(({ id }) => overrides.find((kart) => kart.id === id) ?? { ...sample, id, finished: 0 });
 }
 
-function createRoom(names = ['host', 'ana', 'bia'], startAt = 1000, { finishLine = 0, grid = GRID, delay = false, offsets = {}, drop } = {}) {
+function createRoom(names = ['host', 'ana', 'bia'], startAt = 1000, { finishLine = 0, grid = GRID, cup, delay = false, offsets = {}, drop } = {}) {
   let time = startAt;
   const reports = [], handovers = [], penalties = [];
   const devices = {}, offline = new Set();
@@ -51,7 +52,7 @@ function createRoom(names = ['host', 'ana', 'bia'], startAt = 1000, { finishLine
   function reload(name) {
     const calls = { results: 0, cancelled: 0, lost: 0 };
     devices[name] = { calls, karts: [], online: createOnlineRace({
-      number: 7, epoch: 1, grid, me: name, host: 'host', now: (id) => time + (offsets[id] ?? 0) + (devices[name]?.skew ?? 0), localNow: () => time, send: send(name),
+      number: 7, epoch: 1, grid, cup, me: name, host: 'host', now: (id) => time + (offsets[id] ?? 0) + (devices[name]?.skew ?? 0), localNow: () => time, send: send(name),
       track: { curvatureAt: () => 0, limitAt: () => 20, length: 1500, finishLine, topSpeed: () => 40 }, onPenalty: () => penalties.push(name),
       estimateTimes: (karts, elapsed) => karts.map((kart, i) => kart.time || elapsed + i),
       reportMissing: (epoch) => reports.push([name, epoch]), handover: (epoch) => handovers.push([name, epoch]),
@@ -971,4 +972,45 @@ it('recovers a ten-device race from a full backup after the host changes', () =>
     expect(devices[name].world.powers.boxes.at(-1).hiddenUntil).toBeCloseTo(powers.boxes.at(-1).hiddenUntil);
   }
   expect(devices[names[1]].world.karts[9].time).toBe(finishTime);
+});
+
+describe('online cup continuity', () => {
+  const cup = startCup({ id: 'stars', tracks: CUPS.stars }, GRID);
+  const pointsAfter = (online) => scoreRace(cup, online.results.map(({ id }) => id)).next;
+
+  it('retains the order received before a reloading device has the world', () => {
+    const { devices, attach } = createRoom(undefined, 1000, { cup });
+    const { online, calls } = devices.ana;
+    const standings = GRID.map(({ id }) => ({ id, finished: id + 1, time: 10 + id }));
+    online.receive('host', 'events', wrapRace(7, 1, 0, 'data', encodeEvent({ type: 'results', race: 7, standings })));
+    expect(online.ended).toBe(false);
+    attach('ana');
+    expect(online.results).toEqual(standings);
+    expect(calls.results).toBe(1);
+  });
+
+  it('hands a running cup over on a lossy link and preserves the departed hero through bot races and rejoin', () => {
+    const { devices, start, offline, run, elect } = createRoom(undefined, 1000, { cup, delay: true });
+    const { ana, bia } = devices;
+    start();
+    run(2);
+    offline.add('host');
+    run(4.2);
+    elect('ana', 2);
+    run(2.5);
+    expect(ana.karts[3].driver).toBe('bot');
+    ana.online.crossed(ana.karts[4], 0);
+    bia.online.crossed(bia.karts[5], 0);
+    run(32);
+    const next = pointsAfter(ana.online);
+    expect(next).toEqual(pointsAfter(bia.online));
+    const people = GRID.slice(4).map((e) => ({ ...e, number: e.id - 2 }));
+    const field = seatCup(next, people, 12);
+    expect(field.grid[3].bot).toBe(true);
+    const later = scoreRace(field.cup, [3, 5, 4, 0, 1, 2]).next;
+    for (const device of ['host', 'replacement']) {
+      const returned = seatCup(later, [...people, { ...GRID[3], device, number: 1 }], 12);
+      expect(returned.cup.entrants[3]).toMatchObject({ device, points: next.entrants[3].points + 10 });
+    }
+  });
 });

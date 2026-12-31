@@ -4,11 +4,13 @@
 import { isOrbitPower } from '../powers/types.js';
 import { HEROES } from '../heroes.js';
 import { TRACKS } from '../world/tracks.js';
+import { CUPS, CUP_LENGTH, maxCupPoints, validTracks } from '../race/cup.js';
 import { KART_COUNTS, MAX_KARTS } from '../race/grid.js';
 
 export const KIND_EVENT = 18;
 
-const MAX_EVENT_BYTES = 4096;
+// A table carries ten grid seats, their cup owners and the final order.
+const MAX_EVENT_BYTES = 12 * 1024;
 const MAX_RACE = 65535;
 const MAX_LAPS = 9;
 const MAX_DEVICE_ID = 64;
@@ -45,6 +47,31 @@ function validateChars(raw) {
   return { type: 'chars', chars, ready };
 }
 
+function validateCup(cup, grid, track) {
+  if (!isPlainObject(cup) || typeof cup.id !== 'string' || !Object.hasOwn(CUPS, cup.id)) return null;
+  const { id, tracks, index, entrants } = cup;
+  if (!Array.isArray(tracks) || !validTracks(tracks, [...TRACK_IDS]) || !isIntInRange(index, 0, CUP_LENGTH - 1) || tracks[index] !== track) return null;
+  if (id !== 'mine' && tracks.join() !== CUPS[id].join()) return null;
+  if (!Array.isArray(entrants) || entrants.length !== grid.length) return null;
+  const owners = new Set(), clean = [];
+  for (const kart of grid) {
+    const entry = entrants[kart.id];
+    if (!isPlainObject(entry) || entry.id !== kart.id || entry.character !== kart.character ||
+        !isIntInRange(entry.points, 0, maxCupPoints(grid.length, index))) return null;
+    const { device, seat, character, points } = entry;
+    const driver = { id: kart.id, character, points };
+    if (!kart.bot && (device !== kart.device || seat !== kart.seat)) return null;
+    if (device !== undefined || seat !== undefined) {
+      const key = `${device}:${seat}`;
+      if (!isValidDeviceId(device) || !isIntInRange(seat, 0, 1) || owners.has(key)) return null;
+      owners.add(key);
+      Object.assign(driver, { device, seat });
+    }
+    clean.push(driver);
+  }
+  return { id, tracks, index, entrants: clean };
+}
+
 function validateStart(raw, size) {
   if (!isIntInRange(raw.epoch, 1, Number.MAX_SAFE_INTEGER)) return null;
   if (!isIntInRange(raw.race, 1, MAX_RACE)) return null;
@@ -78,7 +105,12 @@ function validateStart(raw, size) {
     grid.push({ id: i, character: entry.character, device: entry.device, seat: entry.seat, number: entry.number });
   }
 
-  return { type: 'start', epoch: raw.epoch, race: raw.race, track: raw.track, laps: raw.laps, grid };
+  const start = { type: 'start', epoch: raw.epoch, race: raw.race, track: raw.track, laps: raw.laps, grid };
+  if (raw.cup !== undefined) {
+    start.cup = validateCup(raw.cup, grid, raw.track);
+    if (!start.cup || ![3, 6, 9].includes(start.laps)) return null;
+  }
+  return start;
 }
 
 function validateReady(raw) {
@@ -138,18 +170,37 @@ function validateRoomScreen(raw, size) {
   const { epoch, revision, screen, laps, raceHost, readyDeadline } = raw;
   if (!isIntInRange(epoch, 1, Number.MAX_SAFE_INTEGER) || !isIntInRange(revision, 1, Number.MAX_SAFE_INTEGER)) return null;
   if (![3, 6, 9].includes(laps)) return null;
-  if (readyDeadline !== undefined && (!isNonNegativeFinite(readyDeadline, Number.MAX_SAFE_INTEGER) || screen === 'results' || screen === 'podium')) return null;
+  if (raw.picker !== undefined && screen !== 'tracks') return null;
+  if (screen === 'table' ? !isNonNegativeFinite(raw.tableDeadline, Number.MAX_SAFE_INTEGER) : raw.tableDeadline !== undefined) return null;
+  if (readyDeadline !== undefined && (screen === 'table' || !isNonNegativeFinite(readyDeadline, Number.MAX_SAFE_INTEGER) || screen === 'results' || screen === 'podium')) return null;
   const base = { type: 'room-screen', epoch, revision, screen, laps };
   if (readyDeadline !== undefined) base.readyDeadline = readyDeadline;
   // 'loading' is the wait for someone who is still connecting, after the choice of the track.
   if (screen === 'menu' || screen === 'tracks' || screen === 'loading') {
     if (raw.start !== undefined || raw.results !== undefined || raceHost !== undefined) return null;
     if (screen === 'menu') return raw.track === undefined ? base : null;
+    if (raw.picker !== undefined) {
+      if (!isPlainObject(raw.picker)) return null;
+      const { id, mine, draft } = raw.picker;
+      if (typeof id !== 'string' || !Object.hasOwn(CUPS, id) || !Array.isArray(mine) || (mine.length && !validTracks(mine, [...TRACK_IDS]))) return null;
+      if (draft !== undefined && (id !== 'mine' || !Array.isArray(draft) || draft.length >= CUP_LENGTH ||
+          new Set(draft).size !== draft.length || draft.some((v) => !TRACK_IDS.has(v)))) return null;
+      const first = (id === 'mine' ? mine : CUPS[id])[0];
+      if (!draft && first && first !== raw.track) return null;
+      base.picker = { id, mine };
+      if (draft) base.picker.draft = draft;
+    }
     return TRACK_IDS.has(raw.track) ? { ...base, track: raw.track } : null;
   }
-  if (!['race', 'results', 'podium'].includes(screen) || !isValidDeviceId(raceHost) || !isPlainObject(raw.start)) return null;
+  if (!['race', 'results', 'table', 'podium'].includes(screen) || !isValidDeviceId(raceHost) || !isPlainObject(raw.start)) return null;
   const start = validateStart(raw.start, size);
   if (!start || start.epoch > epoch || start.laps !== laps || !start.grid.some(({ device }) => device === raceHost)) return null;
+  if (start.cup && readyDeadline !== undefined) return null;
+  if (screen === 'table') {
+    if (!start.cup) return null;
+    base.tableDeadline = raw.tableDeadline;
+  }
+  if (screen === 'podium' && start.cup && start.cup.index !== CUP_LENGTH - 1) return null;
   if (screen === 'race') return raw.results === undefined ? { ...base, raceHost, start } : null;
   const results = isPlainObject(raw.results) && validateResults(raw.results, start.grid.length);
   return results && results.race === start.race ? { ...base, raceHost, start, results } : null;

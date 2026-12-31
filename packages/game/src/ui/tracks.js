@@ -14,10 +14,10 @@ const custom = localStorage.getItem('my-cup')?.split(',') ?? [];
 let mine = validTracks(custom, ids) ? custom : [];
 let cup = cups.includes(saved) ? saved : cups[0];
 let mode, draft, quick, selected = current, cards = [], onStartRace, wantsToRace = null;
-let ownTrack = null; // A guest's own track, while it watches the host choose on the same screen.
+let ownPicker, watched, shared;
 
 export const tracksOpen = () => !$('tracks').hidden;
-export const watchingTracks = () => ownTrack !== null;
+export const watchingTracks = () => !!ownPicker;
 export const selectedTrack = () => ids[selected];
 const pickingCup = () => mode === 'cup' && !draft;
 const tracksOf = (id) => id === 'mine' ? mine : CUPS[id];
@@ -31,6 +31,7 @@ function scrollToSelected(behavior) {
 
 function mark(behavior = 'smooth') {
   wantsToRace = null;
+  shared = mode === 'cup' ? { id: cup, mine, ...(draft && { draft: [...draft] }) } : undefined;
   cards.forEach((card, i) => card.setAttribute('aria-pressed', i === cursor()));
   scrollToSelected(behavior);
   labelPicker();
@@ -73,19 +74,20 @@ function cupCard(id) {
   const stops = Array.from({ length: CUP_LENGTH }, (_, i) => {
     const track = tracks[i];
     return track ? `<div class="stop ${track}" style="background-image:url(cards/${track}.webp)" role="img" aria-label="${i + 1} ${t(`tracks.names.${track}`)}"><b>${i + 1}</b></div>`
-      : '<div class="stop"></div>';
+      : `<div class="stop empty"><b>${i + 1}</b></div>`;
   });
-  card.innerHTML = `<div class="stops">${stops.join('')}</div><div class="title"><svg aria-hidden="true"><use href="#trophy"/></svg><span>${t(`cups.names.${id}`)}</span></div>`;
+  card.innerHTML = `<div class="stops">${stops.join('')}</div><span class="title"><svg aria-hidden="true"><use href="#trophy"/></svg>${t(`cups.names.${id}`)}</span>`;
   return card;
 }
 
 function labelPicker() {
   const title = $('tracks-title'), editing = pickingCup() && cup === 'mine';
-  title.hidden = !race.inRoom && !draft;
+  title.hidden = !draft;
+  $('b-quick').disabled = $('b-cup').disabled = watchingTracks();
   $('track-modes').hidden = !title.hidden;
   $('b-quick').setAttribute('aria-pressed', mode === 'quick');
   $('b-cup').setAttribute('aria-pressed', mode === 'cup');
-  $('b-change-tracks').hidden = !editing || !mine.length;
+  $('b-change-tracks').hidden = watchingTracks() || !editing || !mine.length;
   const main = $('b-track-confirm');
   main.hidden = watchingTracks();
   if (draft) {
@@ -142,7 +144,7 @@ function showMode(next) {
 }
 
 export function changeMode(next = mode === 'quick' ? 'cup' : 'quick') {
-  if (race.inRoom || draft || mode === next) return;
+  if (watchingTracks() || draft || mode === next) return;
   localStorage.setItem('race-mode', next);
   showMode(next);
 }
@@ -163,7 +165,7 @@ function chooseStop() {
 }
 
 export function undoStop() {
-  if (!draft) return false;
+  if (watchingTracks() || !draft) return false;
   if (draft.length) { draft.pop(); mark(); }
   else showMode('cup');
   return true;
@@ -183,21 +185,34 @@ export function openTracks() {
   race.trackFlyover = race.clock;
   $('tracks').hidden = false;
   document.body.classList.add('choosing-track');
-  showMode(!race.inRoom && localStorage.getItem('race-mode') === 'cup' ? 'cup' : 'quick');
+  showMode(localStorage.getItem('race-mode') === 'cup' ? 'cup' : 'quick');
 }
 
-export function watchTracks(id) {
+export const pickerState = () => shared;
+
+export function watchTracks(id, picker) {
+  if (watchingTracks() && id === selectedTrack() && picker === watched) return;
+  const sameCards = watchingTracks() && !!picker === !!watched && !!picker?.draft === !!draft && picker?.mine.join() === watched?.mine.join();
   if (!watchingTracks()) {
     if (tracksOpen()) closeTracks();
-    ownTrack = chosenTrack();
-    openTracks();
+    ownPicker = { track: chosenTrack(), mode, cup, mine };
+    race.trackFlyover = race.clock;
+    $('tracks').hidden = false;
+    document.body.classList.add('choosing-track');
   }
-  if (id !== selectedTrack()) select(ids.indexOf(id));
+  watched = picker;
+  mode = picker ? 'cup' : 'quick';
+  draft = picker?.draft;
+  if (picker) { cup = picker.id; mine = picker.mine; }
+  selected = ids.indexOf(id);
+  if (sameCards) mark();
+  else showCards();
 }
 
 export function closeTracks() {
-  showTrack(ownTrack ?? chosenTrack());
-  ownTrack = wantsToRace = draft = null;
+  showTrack(ownPicker?.track ?? chosenTrack());
+  if (ownPicker) ({ mode, cup, mine } = ownPicker);
+  watched = ownPicker = shared = wantsToRace = draft = null;
   $('tracks').hidden = true;
   race.trackFlyover = null;
   document.body.classList.remove('choosing-track');

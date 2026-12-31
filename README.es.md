@@ -12,7 +12,7 @@ Funciona directamente en el navegador, sin instalar nada: ordenador, iPad, iPhon
 
 Disponible en español, inglés y portugués.
 
-A solas o con otra persona en la misma pantalla, compite por puntos en una copa de cuatro pistas o crea la tuya.
+A solas, en pantalla compartida o en línea, compite por puntos en una copa de cuatro pistas o crea la tuya.
 
 ![Selección de personaje](docs/screenshots/character-selection.es.jpg)
 

@@ -268,6 +268,7 @@ body.in-results :is(#touch, #huds, #countdown, #top #b-pause) { display: none; }
 #results.cup-table li { animation: none; }
 #results.cup-table header, #leave-cup header { grid-template-columns: 100px 1fr 100px; }
 #results-list small { opacity: .65; font-size: .75em; margin-right: .6em; }
+#cup-seconds { font-variant-numeric: tabular-nums; color: var(--grape); }
 #cup-next { display: flex; align-items: center; gap: 12px; white-space: pre-line; text-align: left; line-height: 1.15; font-size: 17px; }
 #cup-next img { width: 104px; height: 65px; border: 3px solid var(--ink); border-radius: 12px; }
 #results.cup-table .large { font-size: 24px; padding-inline: 22px; }
@@ -376,7 +377,7 @@ body:not(.in-menu) #top :is(#b-laps, #b-karts), body.duo #top #b-touch { display
 @media (max-height: 460px), (max-width: 640px) { .track[aria-pressed="true"] { transform: scale(1.02); } }
 @media (max-height: 460px) { #tracks { bottom: 16px; gap: 6px; } #track-list { padding-top: 18px; padding-bottom: 24px; } .track { padding: 8px; } #tracks .large { padding: 8px 26px; font-size: 24px; } }
 .track .minimap .road { stroke: white; }
-#track-modes, #track-modes button, .cup .title { display: flex; align-items: center; justify-content: center; gap: 10px; }
+#track-modes, #track-modes button { display: flex; align-items: center; justify-content: center; gap: 10px; }
 #track-modes { gap: 14px; }
 #track-modes button { font-size: 24px; font-weight: 900; padding: 8px 24px; min-height: 56px; border-radius: 20px; }
 #track-modes svg { width: 30px; height: 30px; }
@@ -390,11 +391,10 @@ body:not(.in-menu) #top :is(#b-laps, #b-karts), body.duo #top #b-touch { display
 .cup-mine { --metal: #c58bff; }
 .stops { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
 .stop { position: relative; aspect-ratio: 16/10; border: 3px solid var(--ink); border-radius: 12px; background: var(--world) center / cover; overflow: hidden; }
-.stop:empty { background: #e9e2f3; }
+.stop.empty { background: #e9e2f3; }
 .stop b { position: absolute; left: 0; top: 0; display: grid; place-items: center; min-width: 25px; height: 25px; border-radius: 0 0 10px 0; background: var(--ink); color: white; font-size: 16px; }
-.cup .title { gap: 8px; padding: 4px 0; }
-.cup .title svg { width: 32px; height: 32px; flex: none; }
-.cup .title span { min-height: 0; font-size: clamp(16px, 2.6vh, 22px); }
+.cup .title { padding: 4px 0; font-size: clamp(16px, 2.6vh, 22px); }
+.cup .title svg { width: 32px; height: 32px; margin-right: 8px; vertical-align: middle; }
 .track .number { position: absolute; display: grid; place-items: center; width: 48px; height: 48px; left: -8px; top: -8px; border-radius: 50%; background: var(--leaf); color: white; box-shadow: 0 0 0 3px var(--ink); font-size: 26px; }
 @media (max-height: 560px) {
   #tracks { gap: 2px; }

@@ -64,6 +64,10 @@ export default {
     roomHeroes: "Heróis da sala",
   },
   cups: {
+    leaveRoom: "Sair da sala?",
+    endQuestion: "Encerrar a copa para todos?",
+    endAll: "Encerrar para todos",
+    stay: "Continuar a copa",
     names: {
       arthur: "Copa do Arthur",
       clouds: "Copa das Nuvens",

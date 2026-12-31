@@ -24,7 +24,7 @@ const REPEAT_INTERVAL_MS = 1000; // News that decides the race is repeated, beca
 
 // The grid is the one in the start message. Send(device, channel, bytes) and now() come from the session.
 // Silence is measured with localNow() because now() shifts as the clocks synchronize.
-export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, localNow, send: transmit, reportMissing, handover, track, estimateTimes, onPenalty, onResults, onCancelled, onLost }) {
+export function createOnlineRace({ number, grid, cup, me, host, epoch, now: timeOf, localNow, send: transmit, reportMissing, handover, track, estimateTimes, onPenalty, onResults, onCancelled, onLost }) {
   const startedAt = localNow();
   const devices = [...new Set(grid.filter((entry) => !entry.bot).map((entry) => entry.device))];
   const others = devices.filter((device) => device !== me);
@@ -359,7 +359,8 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
       if (event.type === 'cancel' && !ended) { ended = true; onCancelled(); }
       if (event.type === 'results' && !ended) {
         if (world) applyResults(event.standings);
-        else ended = true; // The race finished before this device could join it.
+        else if (cup) standings = event.standings; // A slow device still needs the order for the next grid.
+        else ended = true;
       }
     }
   }
@@ -370,7 +371,7 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
     get isHost() { return recovery.isHost; },
     get frozen() { return !ended && recovery.frozen; },
     room(state) { recovery.room(state, !ended); },
-    hide() { if (!ended) recovery.hide(); },
+    hide() { if (!ended || cup) recovery.hide(); },
     lag: 0, // Seconds of this frame still to simulate, set before each step.
     get paused() { return paused; },
     get synced() { return !ended && greenLightAt !== null; },
@@ -397,7 +398,8 @@ export function createOnlineRace({ number, grid, me, host, epoch, now: timeOf, l
       world = scene;
       world.karts.forEach((kart) => { slots[kart.id].kart = kart; });
       configureDrivers();
-      if (recovery.isHost) gate.ready(me);
+      if (standings) applyResults(standings);
+      else if (recovery.isHost) gate.ready(me);
       else sayReady();
     },
 

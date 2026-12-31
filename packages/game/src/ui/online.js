@@ -6,7 +6,8 @@ import * as P from '../world/track.js';
 import { TRACKS } from '../world/tracks.js';
 import { chosenTrack, showTrack, worldReady } from '../world/scenery.js';
 import { race } from '../race/state.js';
-import { startRace, loadHeroes, finishOnline, openRacePodium, pause } from '../race/race.js';
+import { advanceResults, startRace, loadHeroes, finishOnline, showRaceTimes, openRacePodium, pause } from '../race/race.js';
+import { seatCup, startCup } from '../race/cup.js';
 import { DEFAULT_KARTS, buildGrid } from '../race/grid.js';
 import { GAME_VERSION } from '../version.js';
 import { createSession } from '../net/session.js';
@@ -18,16 +19,16 @@ import { startSound } from '../sound/sound.js';
 import { ASLEEP_MS } from '../net/race-recovery.js';
 import { createOnlineRace } from '../net/online-race.js';
 import { decodeEvent, encodeEvent } from '../net/race-events.js';
-import { readySeconds, roomReadyGate } from '../net/room-ready.js';
+import { ROOM_COUNTDOWN_MS, readySeconds, roomReadyGate } from '../net/room-ready.js';
 import { acceptRoomScreen, roomPlayers, roomScreenAction } from '../net/room-screen.js';
 import { hideRaceLoading, showRaceLoading } from './arrivals.js';
 import { createPing, updatePing } from './ping.js';
 import { renderPlayerList } from './player-list.js';
 import { createPortrait } from './portrait.js';
 import { giveWay, resolveCharacters } from '../net/host.js';
-import { finishTimes } from './results.js';
+import { closeResults, labelCupExit, tableOpen, finishTimes } from './results.js';
 import { clearReady, goToMenu, markReady, readyPlayers, replaceHeroes, showPlayersButton, showReadyCountdown } from './menu.js';
-import { closeTracks, openTracks, selectedTrack, tracksOpen, watchTracks, watchingTracks } from './tracks.js';
+import { closeTracks, openTracks, pickerState, selectedCup, selectedTrack, tracksOpen, watchTracks, watchingTracks } from './tracks.js';
 import { closeHelp, helpOpen, isUsingController } from './help.js';
 import { closeDuo, duoOpen } from './duo.js';
 import { showHint } from './fullscreen.js';
@@ -51,7 +52,7 @@ let lastNumber = 0;
 let invitation = null; // The host's choices while waiting for devices to connect.
 let previousStart = null, activeRace = null; // The start message and original host shared by all participants.
 let roomScreen = null, heardScreenAt = null, sentScreen = null, sentScreenAt = -Infinity;
-let updatedAt = null;
+let updatedAt = null, tableDeadline = null, heroChanged = false;
 let readyEpoch = null, readyDeadline = null, autoConfirmed = null;
 let sentChoicesAt = -Infinity, sentChoices = '';
 const characters = new Map(), readiness = new Map(); // By device.
@@ -311,7 +312,7 @@ function showKartChoice() {
 function updateRoomControls() {
   const guest = roomGuest(), laps = $('b-laps');
   document.body.classList.toggle('room-guest', guest);
-  laps.disabled = guest;
+  laps.disabled = guest || !!race.cup;
   if (guest) laps.removeAttribute('title');
   else {
     const title = t('top.changeLaps');
@@ -378,7 +379,7 @@ function followTracks() {
   const choosing = race.state === 'menu' && !race.pending && roomScreen?.epoch === session.state.epoch && roomScreen.screen === 'tracks' && readyPlayers().every(Boolean);
   if (!choosing) {
     if (tracksOpen()) closeTracks();
-  } else if (watchingTracks() || !(onlineOpen() || helpOpen() || duoOpen() || optionsOpen())) watchTracks(roomScreen.track);
+  } else if (watchingTracks() || !(onlineOpen() || helpOpen() || duoOpen() || optionsOpen())) watchTracks(roomScreen.track, roomScreen.picker);
 }
 // Someone can still arrive or change heroes while the host chooses the track.
 export function checkRoomReady(devices = session.info()) {
@@ -406,23 +407,37 @@ function shareCharacters(devices, now) {
   for (const { id, self, state, ping } of devices) if (!self && state === 'connected' && ping !== null) send(id, 'events', bytes);
 }
 
+// A successor can still be building the world when it inherits the final order.
+function inheritedResults() {
+  if (!race.cup || !roomScreen?.results) return;
+  if (roomScreenAction(roomScreen, roomScreen.epoch, activeRace, previousStart, session.deviceId, seats) === 'results') return roomScreen;
+}
+
 export function shareRoomScreen(now) {
   if (!session?.isHost) return;
-  const results = race.online?.results;
-  const screen = invitation ? 'loading' : results ? (race.state === 'podium' ? 'podium' : 'results')
+  const inherited = race.pending && inheritedResults();
+  const results = race.online?.results ?? inherited?.results.standings;
+  const screen = invitation ? 'loading' : inherited ? inherited.screen : results ? (race.state === 'podium' ? 'podium' : tableOpen() ? 'table' : 'results')
     : activeRace ? 'race' : tracksOpen() ? 'tracks' : 'menu';
   const epoch = session.state.epoch, laps = activeRace?.start.laps ?? invitation?.laps ?? LAPS;
   const track = invitation ? TRACKS[invitation.track].id : screen === 'tracks' ? selectedTrack() : undefined;
   const deadline = results ? undefined : readyDeadline ?? undefined;
+  const picker = screen === 'tracks' ? pickerState() : undefined;
   const previous = sentScreen;
-  const changed = previous?.epoch !== epoch || previous.screen !== screen || previous.laps !== laps || previous.track !== track || previous.readyDeadline !== deadline || previous.start !== activeRace?.start;
+  const changed = previous?.epoch !== epoch || previous.screen !== screen || previous.picker !== picker || previous.laps !== laps || previous.track !== track || previous.readyDeadline !== deadline || previous.start !== activeRace?.start;
   if (changed) {
-    sentScreen = { type: 'room-screen', epoch, revision: (previous?.revision ?? 0) + 1, screen, laps, track, readyDeadline: deadline, ...(invitation ? null : activeRace) };
+    sentScreen = { type: 'room-screen', epoch, revision: (previous?.revision ?? 0) + 1, screen, laps, track, picker, readyDeadline: deadline, ...(invitation ? null : activeRace) };
+    if (screen === 'table') sentScreen.tableDeadline = tableDeadline ??= now + ROOM_COUNTDOWN_MS;
     if (results && !invitation) sentScreen.results = { type: 'results', race: activeRace.start.race, standings: results };
   } else if (now - sentScreenAt < REPEAT_INTERVAL) return;
   sentScreenAt = now;
   const bytes = encodeEvent(sentScreen);
   for (const { id, self, state } of session.info()) if (!self && state === 'connected') send(id, 'events', bytes);
+}
+
+function localTableDeadline(host) {
+  const now = performance.now();
+  return now + Math.max(0, Math.min(ROOM_COUNTDOWN_MS, roomScreen.tableDeadline - session.timeOf(host)));
 }
 
 function receive(from, channel, bytes) {
@@ -435,7 +450,11 @@ function receive(from, channel, bytes) {
   } else if (event?.type === 'room-screen') {
     const { hostId, state } = session;
     if (from !== hostId || event.epoch !== state?.epoch) return;
-    if (acceptRoomScreen(roomScreen, event, from, hostId, state.epoch)) roomScreen = event;
+    if (acceptRoomScreen(roomScreen, event, from, hostId, state.epoch)) {
+      roomScreen = event;
+      // Keep the deadline in our clock before the departing peer takes its offset with it.
+      if (event.screen === 'table') tableDeadline = localTableDeadline(from);
+    }
     if (roomScreen.revision === event.revision) heardScreenAt = performance.now();
   } else {
     (race.pending?.online ?? race.online)?.receive(from, channel, bytes);
@@ -453,7 +472,7 @@ function updateToEnter(entering) {
   else leaveRoom('online.errors.version-mismatch');
 }
 function followVersion(devices) {
-  if (race.state !== 'menu' || race.pending || invitation) return;
+  if (race.state !== 'menu' || race.pending || invitation || race.cup) return;
   if (outdated()) {
     if (reloadGame()) showWaiting('online.updatingGame');
     else leaveRoom('online.errors.version-mismatch');
@@ -462,6 +481,9 @@ function followVersion(devices) {
 
 function endRace() {
   hideRaceLoading();
+  tableDeadline = null;
+  heroChanged = false;
+  race.cup = null;
   session?.reportSync(false);
   invitation = race.pending = race.online = activeRace = null;
   document.body.classList.remove('reconnecting');
@@ -478,8 +500,11 @@ export function startOnlineRace() {
   if (!session?.isHost || invitation || race.pending) return;
   // The replay from the podium would leave out whoever already has the new version.
   if (outdated()) return returnToMenu();
-  if (race.state === 'podium') readyDeadline = null;
-  invitation = { at: performance.now(), track: P.current, laps: LAPS };
+  if (race.state === 'podium') {
+    readyDeadline = null;
+    if (race.cup) return commitCup(startCup(race.cup, race.cup.entrants));
+  }
+  invitation = { at: performance.now(), track: P.current, laps: LAPS, cup: race.state === 'podium' ? null : selectedCup() };
 }
 
 function invite(devices) {
@@ -497,7 +522,43 @@ function invite(devices) {
   const grid = buildGrid(people.map((entry) => ({
     ...entry, number: players.find(({ device, seat }) => device === entry.device && seat === entry.seat).number,
   })), HEROES.length, session.state.karts);
-  prepare({ type: 'start', epoch: session.state.epoch, race: (lastNumber % 65535) + 1, track: TRACKS[track].id, laps, grid }, session.deviceId);
+  if (invitation.cup) return commitCup(startCup(invitation.cup, grid), laps);
+  commit({ track: TRACKS[track].id, laps, grid });
+}
+
+function commit(fields) {
+  prepare({ type: 'start', epoch: session.state.epoch, race: (lastNumber % 65535) + 1, ...fields }, session.deviceId);
+}
+
+function commitCup(cup, laps = activeRace.start.laps) {
+  const devices = session.info();
+  const players = roomPlayers(devices);
+  const people = players.filter(({ device }) => {
+    const peer = devices.find((d) => d.id === device);
+    return !peer.updating && (canJoin(peer) || peer.online && cup.entrants.filter((e) => e.device === device).length === peer.seats);
+  }).map(({ device, seat, number, self }) => ({
+    device, seat, number, character: (self ? ownCharacters() : characters.get(device))?.[seat],
+  }));
+  const field = seatCup(cup, people, HEROES.length);
+  commit({ ...field, track: cup.tracks[cup.index], laps });
+}
+
+export function advanceRoomCup() {
+  if (!session?.isHost || race.pending || !race.online?.results) return;
+  const next = advanceResults();
+  if (next) commitCup(next);
+}
+
+function updateTable(guest, now) {
+  if (!tableOpen()) return;
+  if (!guest) tableDeadline ??= now + ROOM_COUNTDOWN_MS;
+  if (tableDeadline === null) return;
+  const seconds = readySeconds(tableDeadline, now);
+  const count = $('cup-seconds');
+  count.hidden = false;
+  if (count.textContent !== String(seconds)) count.textContent = String(seconds);
+  labelCupExit(true, guest);
+  if (!guest && seconds === 0) advanceRoomCup();
 }
 
 function prepare(start, host) {
@@ -505,16 +566,35 @@ function prepare(start, host) {
   if (helpOpen()) closeHelp();
   if (duoOpen()) closeDuo();
   if (onlineOpen()) closeOnline();
-  if (race.state !== 'menu' && race.state !== 'podium') goToMenu();
-  endRace();
-  ownChoices = { track: chosenTrack(), laps: LAPS };
+  if (start.cup && race.cup) {
+    closeResults();
+    race.online = null;
+    race.state = 'loading';
+    invitation = null;
+    document.body.classList.remove('reconnecting');
+  } else {
+    if (race.state !== 'menu' && race.state !== 'podium') goToMenu();
+    endRace();
+    ownChoices = { track: chosenTrack(), laps: LAPS };
+  }
+  race.cup = start.cup ?? null;
+  if (start.cup) {
+    readyDeadline = null;
+    const local = start.grid.filter((e) => e.device === session.deviceId);
+    if (local.some((e) => race.chosen[e.seat] !== e.character)) {
+      for (const e of local) race.chosen[e.seat] = e.character;
+      heroChanged = true;
+    }
+  }
+  if (roomScreen?.start !== start || roomScreen.screen !== 'table') tableDeadline = null;
   lastNumber = start.race;
-  previousStart = activeRace = { start, raceHost: host };
+  activeRace = { start, raceHost: host };
+  previousStart = { start: { race: start.race, epoch: start.epoch }, raceHost: host };
   const current = session;
   race.pending = {
     loaded: 0, start, track: TRACKS.findIndex(({ id }) => id === start.track),
     online: createOnlineRace({
-      number: start.race, grid: start.grid, me: session.deviceId, track, send,
+      number: start.race, grid: start.grid, cup: start.cup, me: session.deviceId, track, send,
       epoch: current.state.epoch, host: current.hostId, reportMissing: current.reportMissing, handover: current.handover,
       now: (id) => current.timeOf(id), localNow: () => performance.now(), estimateTimes: finishTimes, onPenalty: explainPenalty, onResults: finishOnline, onCancelled: returnToMenu, onLost: lostHost,
     }),
@@ -527,6 +607,7 @@ function returnToMenu() {
   if (helpOpen()) closeHelp();
   goToMenu();
   endRace();
+  shareRoomScreen(performance.now());
 }
 
 export function returnFromPodium() {
@@ -562,6 +643,7 @@ function buildPending() {
     driver: entry.device === session.deviceId ? 'local' : entry.bot && online.isHost ? 'bot' : 'remote' })));
   $('countdown').hidden = true;
   online.attach(race);
+  if (session.isHost && inheritedResults()) followRoomScreen(roomScreen.epoch);
   if (helpOpen()) closeHelp();
   // The race does not wait for a hidden page or for a device that still has to be turned.
   if (document.hidden) online.hide();
@@ -574,7 +656,11 @@ function updateRaceLoading() {
   if (race.pending) showRaceLoading(race.pending.loaded * OWN_PART);
   else if (invitation || calledToRace) showRaceLoading(0);
   else if (race.online?.waiting) showRaceLoading(OWN_PART);
-  else hideRaceLoading();
+  else {
+    hideRaceLoading();
+    if (heroChanged) showHint('online.heroTaken');
+    heroChanged = false;
+  }
 }
 
 function updateRacePanel(online) {
@@ -582,21 +668,25 @@ function updateRacePanel(online) {
   if (frozen && helpOpen()) closeHelp();
   document.body.classList.toggle('reconnecting', frozen);
   $('pause').hidden = !frozen && !online.paused;
-  const label = isHost ? t('pause.endRace') : t('common.leaveRoom');
+  const label = isHost ? t(race.cup ? 'cups.endAll' : 'pause.endRace') : t('common.leaveRoom');
   if ($('b-menu').textContent !== label) $('b-menu').textContent = label;
   $('b-leave-room').hidden = !frozen && !isHost;
 }
 
-function followRoomScreen() {
-  const action = roomScreenAction(roomScreen, session.state.epoch, activeRace, previousStart, session.deviceId, seats);
+function followRoomScreen(epoch) {
+  const action = roomScreenAction(roomScreen, epoch, activeRace, previousStart, session.deviceId, seats);
   calledToRace = action === 'start' || (roomScreen?.epoch === session.state.epoch && roomScreen.screen === 'loading');
   if (action === 'menu') returnToMenu();
   // The race runs on the host's clock, which is only known after the first ping.
-  else if (action === 'start' && !session.info().some(({ host, ping }) => host && ping !== null)) return;
+  else if (action === 'start' && !session.isHost && !session.info().some(({ host, ping }) => host && ping !== null)) return;
   else if (action === 'start') prepare(roomScreen.start, roomScreen.raceHost);
   else if (action === 'results' && race.online) {
     race.online.followResults(roomScreen.results.standings);
-    if (roomScreen.screen === 'podium' && race.state === 'finished') {
+    if (race.cup && race.state === 'finished' && ['table', 'podium'].includes(roomScreen.screen)) {
+      if (!race.standings) showRaceTimes();
+      if (!tableOpen()) advanceResults();
+      if (roomScreen.screen === 'podium') advanceResults();
+    } else if (roomScreen.screen === 'podium' && race.state === 'finished') {
       if (helpOpen()) closeHelp();
       openRacePodium();
     }
@@ -623,10 +713,15 @@ export function updateOnline(frameTime) {
   if (guest) {
     seconds = updateGuestReady(devices);
     invitation = null;
-    followRoomScreen();
+    followRoomScreen(session.state.epoch);
     followTracks();
-    if (race.state === 'finished' && race.standings && performance.now() - (heardScreenAt ?? frameTime) > RESULTS_SILENCE_MS) {
-      return lostHost();
+    if (race.cup && roomScreen?.screen === 'table' && roomScreen.epoch === session.state.epoch && devices.some((d) => d.host && d.ping !== null))
+      tableDeadline = localTableDeadline(session.hostId);
+    if ((race.state === 'finished' || (race.cup && race.state === 'podium')) && race.standings && performance.now() - (heardScreenAt ?? frameTime) > RESULTS_SILENCE_MS) {
+      if (race.cup) {
+        session.reportMissing(session.state.epoch);
+        heardScreenAt = frameTime;
+      } else return lostHost();
     }
   }
   if (!guest && watchingTracks()) closeTracks(); // This device just became the host.
@@ -634,7 +729,8 @@ export function updateOnline(frameTime) {
   else if (race.pending) buildPending();
   else if (invitation) invite(devices);
   (race.pending?.online ?? race.online)?.update();
-  session.reportSync(!!race.online?.synced);
+  if (race.cup) updateTable(guest, frameTime);
+  session.reportSync(!!race.cup || !!race.online?.synced);
   if (!guest) {
     updateHostReady(devices, frameTime);
     seconds = readySeconds(readyDeadline, frameTime);
@@ -697,6 +793,9 @@ async function enter(action, code) {
     onState: (state) => {
       if (session !== entering) return;
       if (readyEpoch !== state.epoch) {
+        // The election can arrive between a committed screen and the frame that displays it.
+        if (session.isHost && roomScreen?.epoch === readyEpoch && race.cup) followRoomScreen(readyEpoch);
+        $('leave-cup').hidden = true;
         readyEpoch = state.epoch;
         readyDeadline = autoConfirmed = null;
       }
