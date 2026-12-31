@@ -3,7 +3,7 @@
 import { download, insist } from '../insist.js';
 
 const files = import.meta.webpackContext('./voices', { regExp: /\.mp3$/ });
-const VOLUME = 0.8; // About 6 dB over the music and the engine, and no louder than the rocket or the green light.
+const VOLUME = 1; // About 8 dB over the music and the engine.
 const AFTER_IMPACT = { hurt: 0.06, win: 0.25 }; // Seconds. The bang comes first, then who got hit, then who hit them.
 const FADE = 0.03;
 
