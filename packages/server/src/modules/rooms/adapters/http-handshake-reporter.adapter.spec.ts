@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 
+import { DashboardEventsClient } from './dashboard-events.client.js';
 import { HttpHandshakeReporterAdapter } from './http-handshake-reporter.adapter.js';
 
 
@@ -33,8 +34,9 @@ describe('HttpHandshakeReporterAdapter', () => {
   function start(enabled: string, url: string): HttpHandshakeReporterAdapter {
     rs.stubEnv('DASHBOARD_ENABLED', enabled);
     rs.stubEnv('DASHBOARD_URL', url);
-    adapter = new HttpHandshakeReporterAdapter();
-    adapter.onModuleInit();
+    const dashboard = new DashboardEventsClient();
+    dashboard.onModuleInit();
+    adapter = new HttpHandshakeReporterAdapter(dashboard);
     return adapter;
   }
 

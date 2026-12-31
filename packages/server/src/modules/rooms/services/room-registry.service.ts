@@ -133,13 +133,17 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
   /** The public rooms with someone connected. */
   openRooms(): RoomSummary[] {
     return [...this.rooms.values()]
-      .filter(room => room.isPublic && this.onlineDevices(room).length > 0)
+      .filter(room => room.isPublic && this.isActive(room))
       .map(room => ({ code: room.code, karts: room.karts, players: this.seatCount(room) }));
   }
 
   onRoomsChange(listener: () => void): () => void {
     this.changeListeners.add(listener);
     return () => this.changeListeners.delete(listener);
+  }
+
+  activeRoomCount(): number {
+    return [...this.rooms.values()].filter(room => this.isActive(room)).length;
   }
 
   roomCount(): number {
@@ -344,6 +348,10 @@ export class RoomRegistryService implements OnModuleInit, OnModuleDestroy {
     } catch (error) {
       this.logger.error('Could not update the stored rooms', error instanceof Error ? error.stack : undefined);
     }
+  }
+
+  private isActive(room: Room): boolean {
+    return room.devices.some(device => device.socket !== null);
   }
 
   private toStoredRoom(room: Room): StoredRoom {
