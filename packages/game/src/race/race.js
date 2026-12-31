@@ -81,7 +81,7 @@ export const loadHeroes = (grid) => loadGrid(grid.map(({ character }) => HEROES[
 export function startRace(grid) {
   if (race.hasUpdate && !race.inRoom) return location.reload();
   S.startSound();
-  C.releaseAll();
+  C.resetForStart();
   removeShowcases();
   reset();
   $('huds').replaceChildren();

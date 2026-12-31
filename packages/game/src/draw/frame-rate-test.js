@@ -9,31 +9,21 @@ import { lookAtWorld, shadowAround } from '../world/scenery.js';
 const BUDGET_MS = 2500;
 const PICTURES = 4, WARMUP = 2, SAMPLES = 7, MIN_SAMPLES = 3;
 
-async function readPixel(gl, remaining) {
-  const buffer = gl.createBuffer();
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
-  gl.bufferData(gl.PIXEL_PACK_BUFFER, 4, gl.STREAM_READ);
-  // A read from the canvas includes the resolve of its multisampled color buffer.
-  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0);
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+// A fence waits for the entire batch, even when the current framebuffer is multisampled.
+async function waitForWebGL(gl, remaining) {
   const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-  gl.flush();
+  if (!fence) throw new Error('WebGL could not create a fence');
   try {
-    while (fence && remaining() > 0) {
+    gl.flush();
+    while (remaining() > 0) {
       const status = gl.clientWaitSync(fence, 0, 0);
-      if (status === gl.WAIT_FAILED) break;
-      if (status !== gl.TIMEOUT_EXPIRED) {
-        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
-        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, new Uint8Array(4));
-        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-        return true;
-      }
+      if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) return true;
+      if (status !== gl.TIMEOUT_EXPIRED) throw new Error('WebGL fence wait failed');
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
     return false;
   } finally {
-    if (fence) gl.deleteSync(fence);
-    gl.deleteBuffer(buffer);
+    gl.deleteSync(fence);
   }
 }
 
@@ -73,7 +63,7 @@ export async function testFrameRate(progress) {
       if (remaining() <= 0) break;
       const drawn = device.isWebGPU
         ? await Promise.race([expired, device.wgpu.queue.onSubmittedWorkDone().then(() => true)])
-        : await readPixel(device.gl, remaining);
+        : await waitForWebGL(device.gl, remaining);
       if (!drawn || remaining() <= 0) break;
       if (batch >= WARMUP) samples.push((performance.now() - start) / PICTURES);
     }
