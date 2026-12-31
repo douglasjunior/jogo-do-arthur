@@ -1,4 +1,5 @@
 // The warning behind the kart at the bottom of the screen shows what is coming and from which side.
+// With a rear-view mirror the player sees it there, so only the sound remains.
 import { t } from '../../i18n/i18n.js';
 import * as P from '../../world/track.js';
 import { sounds } from '../../sound/sound.js';
@@ -30,7 +31,7 @@ export function labelThreat(el) {
 
 export function updateThreatWarning(k, karts, missiles, boomerang, dt, pulse) {
   const el = k.danger, threat = findThreat(k, karts, missiles, boomerang);
-  el.hidden = !threat;
+  el.hidden = !threat || !!k.mirror;
   if (!threat) return 1;
   const near = 1 - Math.min(threat.distance / RANGE, 1);
   if (el.dataset.kind !== threat.kind) {

@@ -17,8 +17,8 @@ export function assignRivalSkills(karts) {
     k.nextMistakeAt = timeToMistake(k);
   }
 }
-// A clumsy rival makes mistakes every few seconds. A skilled rival only makes an occasional mistake.
-const timeToMistake = (k) => (7 + 45 * k.skill ** 1.5) * between(0.7, 1.4);
+// In seconds. A clumsy rival makes about one mistake per lap, and a skilled one may finish a race without any.
+const timeToMistake = (k) => (45 + 115 * k.skill ** 1.5) * between(0.7, 1.4);
 
 export function rivalInput(k, { dt, clock, leader, powers }) {
   const h = k.skill;
@@ -50,10 +50,10 @@ export function rivalInput(k, { dt, clock, leader, powers }) {
     if (Math.abs(k.d) >= barrierWall - 0.05) { k.distracted = 0; k.v *= 0.35; }
   }
 
-  // Vary the pace gradually so rivals drive more like people.
-  let rhythm = 0.88 + 0.11 * h + 0.02 * Math.sin(clock * 0.09 + k.phase * 2);
-  // Rivals ease off with a big lead, especially the clumsy ones. Rivals far behind speed up a little.
-  rhythm -= (0.1 + 0.16 * (1 - h)) * limit((k.s - leader - 20) / 110, 0, 1);
-  rhythm += 0.03 * limit((leader - k.s - 40) / 80, 0, 1);
+  // Vary the pace gradually so rivals drive more like people, always close to all that the kart can do.
+  let rhythm = 0.95 + 0.04 * h + 0.01 * Math.sin(clock * 0.09 + k.phase * 2);
+  // Rivals ease off a little with a big lead, especially the clumsy ones. Rivals far behind speed up.
+  rhythm -= (0.03 + 0.05 * (1 - h)) * limit((k.s - leader - 40) / 110, 0, 1);
+  rhythm = Math.min(1, rhythm + 0.03 * limit((leader - k.s - 40) / 80, 0, 1));
   return { side: limit((target - k.d) * 0.35, -1, 1), throttle: true, brake: false, rhythm };
 }

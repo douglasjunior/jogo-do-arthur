@@ -9,6 +9,8 @@ description: >
 Paths are relative to `packages/game`.
 
 - Choose 6 or 10 karts on the track screen when playing offline, or when creating an online room. The game draws the rivals and varies their driving on its own, with no difficulty setting.
+- **Rivals drive close to the top speed of their kart**, 95% to 100%, and ease off only a little when far ahead. Leaving the road by themselves is rare: about one mistake per lap for the clumsiest, and almost none for the best. More than that looks silly instead of human.
+- What comes from behind shows as an icon at the bottom of the screen only without a rear-view mirror, as in split screen. The warning sound plays in both.
 - Karts start in two staggered columns, as in Formula 1, and every track has the starting slots painted on the asphalt. `Lap.start` in `art/lap.py` paints them in the places that `startPosition` in `src/race/grid.js` gives.
 
 ## Files
