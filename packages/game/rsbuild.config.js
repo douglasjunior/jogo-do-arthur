@@ -4,6 +4,8 @@ import { mixedColors } from './build/mixed-colors.js';
 
 // Devices share a room only when they run the same version, so each publish gets its own number.
 const version = Number(process.env.GAME_VERSION) || 1;
+// The number of the pull request, when the build is its preview, which lives in a folder of the site.
+const preview = process.env.PREVIEW || '';
 // The room server reads this file of the published site to know which version is the current one.
 const versionFile = {
   name: 'version-file',
@@ -34,8 +36,9 @@ export default defineConfig({
     assetsInclude: /\.(glb|ktx2)$|[\\/]models[\\/][^\\/]+\.json$/, // The models.
     define: {
       'import.meta.env.GAME_VERSION': JSON.stringify(version),
+      'import.meta.env.PREVIEW': JSON.stringify(preview),
       // Without the id, the game has no analytics.
-      'import.meta.env.FIREBASE_MEASUREMENT_ID': JSON.stringify(process.env.FIREBASE_MEASUREMENT_ID || ''),
+      'import.meta.env.FIREBASE_MEASUREMENT_ID': JSON.stringify(preview ? '' : process.env.FIREBASE_MEASUREMENT_ID || ''),
     },
   },
   html: {
@@ -45,7 +48,10 @@ export default defineConfig({
     meta: { charset: false, viewport: false },
   },
   // An iPhone 7 stops at iOS 15.8.
-  output: { overrideBrowserslist: ['chrome >= 107', 'edge >= 107', 'firefox >= 104', 'safari >= 15.4', 'ios_saf >= 15.4'] },
+  output: {
+    assetPrefix: preview ? `/${preview}/` : '/',
+    overrideBrowserslist: ['chrome >= 107', 'edge >= 107', 'firefox >= 104', 'safari >= 15.4', 'ios_saf >= 15.4'],
+  },
   tools: { postcss: { postcssOptions: { plugins: [mixedColors()] } } },
   // Listening on every address lets an iPad or phone of the home network open the game.
   server: { host: '0.0.0.0', port: Number(process.env.PORT) || 8080, strictPort: true, https },
