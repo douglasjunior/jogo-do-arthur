@@ -2,7 +2,7 @@
 // Only one world stays in the memory: a new one downloads when someone chooses it, is built out of sight, and
 // the one before leaves when the new one appears.
 import * as pc from 'playcanvas';
-import { app, device, litLayers, setAir, skyLayers } from '../draw/screen.js';
+import { app, device, litLayers, rehearseFlipped, setAir, skyLayers } from '../draw/screen.js';
 import { flat, show, textureOf } from '../draw/materials.js';
 import { moveTo } from '../draw/turns.js';
 import suns from './suns.json';
@@ -13,7 +13,7 @@ import { WORLDS } from './worlds.js';
 import { createSeededRandom } from './luck.js';
 import { race } from '../race/state.js';
 
-const SHADOW = { darkness: 0.6, size: 2048, far: 62 };
+const SHADOW = { darkness: 0.6, size: 2048, far: 62, tall: 20 }; // `tall` covers the slopes within `far` meters.
 
 // A soft grain that repeats without a seam, for the road and the ground.
 const GRAIN = 512, mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
@@ -91,6 +91,18 @@ function lightUp(atlas, light, place) {
   pointSun(sunlight(place));
 }
 const pointSun = (from) => sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, -1, 0), from.normalize().mulScalar(-1)));
+
+// Shadows follow the first view, which leaves the mirror without them. One shadow around the kart is drawn once and serves both.
+// Without a place, they follow the view again.
+let around;
+export function shadowAround(place) {
+  if (!sun) return;
+  if (place) {
+    around ??= new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(SHADOW.far, SHADOW.tall, SHADOW.far));
+    around.center.copy(place);
+  }
+  sun.light.shadowBounds = place ? around : null;
+}
 
 // Takes a photo in the same white light on every track, or the faces would be dark where the sun is behind them or it is night.
 // The sun itself becomes the flash, because another light would need shaders that the race does not use.
@@ -179,7 +191,8 @@ function* rehearse(root) {
       for (const { mi, count } of items) { mi.cull = false; if (count) mi.instancingCount = 1; }
       e.enabled = true;
     }
-    yield 'drawn';
+    rehearseFlipped(true);
+    try { yield 'drawn'; } finally { rehearseFlipped(false); }
     for (const { e, items } of now) {
       for (const { mi, cull, count } of items) { mi.cull = cull; if (count) mi.instancingCount = count; }
       e.enabled = false;
@@ -259,11 +272,11 @@ export const chosenTrack = () => (next?.wanted ? next.i : current);
 // The shapes of the podium of the track on the screen.
 export const podiumShapes = () => shown.world.podium;
 
-// Before each picture: where the views are and the point that each one looks at.
-export function lookAtWorld(cameras) {
+// Before each picture, after each view aims at its place. `whole` also shows the things that no view sees.
+export function lookAtWorld(cameras, whole) {
   const { things, heavens, shadows, move } = shown.world, places = cameras.map(({ from }) => from);
   move?.(race.clock, places);
-  things.show(cameras);
+  things.show(cameras, whole);
   places.forEach((place, j) => moveTo(heavens.entities[j], place));
   for (const { e, middle } of shadows.pieces) e.enabled = places.some(({ x, z }) => Math.hypot(middle.x - x, middle.z - z) < REACH);
 }

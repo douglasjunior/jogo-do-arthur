@@ -1,10 +1,10 @@
 import { chosenHero } from '../ui/chosen.js';
 import { aim, device, drawNow, showViews } from './screen.js';
-import { newCamera, resizeViewports, updateCamera } from '../race/camera.js';
+import { newCamera, newMirror, resizeViewports, updateCamera } from '../race/camera.js';
 import { placeKart } from '../race/animation.js';
 import { newKart } from '../race/race.js';
 import { MAX_KARTS } from '../race/grid.js';
-import { lookAtWorld } from '../world/scenery.js';
+import { lookAtWorld, shadowAround } from '../world/scenery.js';
 
 const BUDGET_MS = 2500;
 const PICTURES = 4, WARMUP = 2, SAMPLES = 7, MIN_SAMPLES = 3;
@@ -49,12 +49,13 @@ export async function testFrameRate(progress) {
   document.addEventListener('visibilitychange', onHide);
   try {
     resizeViewports();
-    showViews(1);
     const hero = chosenHero(0);
     for (let id = 0; id < MAX_KARTS && remaining() > 0; id++) karts.push(newKart(hero, id, { driver: 'bot' }));
     const viewer = karts.at(-1);
     const camera = viewer.camera = newCamera();
     camera.aspect = innerWidth / innerHeight;
+    const mirror = viewer.mirror = newMirror(), cameras = mirror ? [camera, mirror] : [camera];
+    showViews(cameras.length);
     for (let batch = 0; batch < WARMUP + SAMPLES && remaining() > 0; batch++) {
       // Paint the progress bar between batches, outside the measurement.
       progress((batch + 1) / (WARMUP + SAMPLES + 1));
@@ -63,8 +64,9 @@ export async function testFrameRate(progress) {
       for (let i = 0; i < PICTURES && remaining() > 0; i++) {
         for (const kart of karts) placeKart(kart, 0);
         updateCamera(viewer, 1 / 60);
-        lookAtWorld([camera]);
-        aim(0, camera);
+        cameras.forEach((view, j) => aim(j, view));
+        lookAtWorld(cameras);
+        shadowAround(mirror ? viewer.m.position : null);
         drawNow();
         pictures++;
       }
@@ -83,6 +85,8 @@ export async function testFrameRate(progress) {
     document.removeEventListener('visibilitychange', onHide);
     cancelAnimationFrame(repaint);
     for (const kart of karts) kart.m.remove();
+    shadowAround(null);
+    showViews(1);
     progress(1);
   }
   if (!seen) return null;
