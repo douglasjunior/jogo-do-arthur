@@ -58,7 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url }}
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -79,9 +79,22 @@ jobs:
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
+          # Running this job again uploads another one, and the deployment accepts a single artifact with its name
+          name: github-pages-${{ github.run_attempt }}
           path: ${{ runner.temp }}/site
-      - id: deployment
+      # GitHub can take a moment to find the uploaded artifact, and the action gives up at once without it
+      - id: first
+        continue-on-error: true
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - if: steps.first.outcome == 'failure'
+        run: sleep 30
+      - id: second
+        if: steps.first.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
   comment:
     needs: deploy
