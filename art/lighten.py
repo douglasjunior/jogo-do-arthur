@@ -120,17 +120,24 @@ def split(o, names, pivots):
     return out
 
 
-def shift(o, attribute, way):
-    """Moves the triangles of a shape. `way` gives the movement in the scene for the numbers of an attribute."""
+def vertex_numbers(o, attribute):
+    """Joined pieces have separate vertices. Each corner belongs to just one piece and one moving part."""
     import numpy as np
     number, corner, count = np.empty(len(o.data.polygons), 'i'), np.empty(len(o.data.loops), 'i'), np.empty(len(o.data.polygons), 'i')
     o.data.attributes[attribute].data.foreach_get('value', number)
     o.data.loops.foreach_get('vertex_index', corner)
     o.data.polygons.foreach_get('loop_total', count)
-    places, of = np.empty(len(o.data.vertices) * 3, 'f'), np.zeros(len(o.data.vertices), 'i')
-    o.data.vertices.foreach_get('co', places)
+    of = np.zeros(len(o.data.vertices), 'i')
     of[corner] = np.repeat(number, count)
-    places.reshape(-1, 3)[:] += way(of) @ np.array(o.matrix_world.to_3x3().inverted()).T
+    return of
+
+
+def shift(o, attribute, way):
+    """Moves the triangles of a shape. `way` gives the movement in the scene for the numbers of an attribute."""
+    import numpy as np
+    places = np.empty(len(o.data.vertices) * 3, 'f')
+    o.data.vertices.foreach_get('co', places)
+    places.reshape(-1, 3)[:] += way(vertex_numbers(o, attribute)) @ np.array(o.matrix_world.to_3x3().inverted()).T
     o.data.vertices.foreach_set('co', places)
     o.data.update()
 
@@ -148,15 +155,39 @@ def spread(o, apart):
     shift(o, 'piece', lambda of: np.stack((of % 16, of // 16, of * 0), 1) * apart)
 
 
-def unfold(o, size):
+def unfold(o, size, sources=()):
+    # Reserve extra pixels in the same atlas for painted details such as eyes.
+    scales = [piece.get('texture_scale', 1) for piece in sources]
+    if all(scale == 1 for scale in scales):
+        return project(o, size)
+    import numpy as np
+    mesh = o.data
+    places = np.empty(len(mesh.vertices) * 3, 'f')
+    mesh.vertices.foreach_get('co', places)
+    scale = np.array(scales, 'f')[vertex_numbers(o, 'piece')]
+    try:
+        mesh.vertices.foreach_set('co', places * scale.repeat(3))
+        mesh.update()
+        project(o, size)
+    finally:
+        mesh.vertices.foreach_set('co', places)
+        mesh.update()
+
+
+def project(o, size):
     active(o)
     while o.data.uv_layers:
         o.data.uv_layers.remove(o.data.uv_layers[0])
     o.data.uv_layers.new(name='map')
     bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=3 / size, scale_to_bounds=False)
-    bpy.ops.object.mode_set(mode='OBJECT')
+    try:
+        bpy.ops.mesh.select_all(action='SELECT')
+        result = bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=3 / size, scale_to_bounds=False)
+        if 'FINISHED' not in result:
+            raise RuntimeError(f'UV projection failed for {o.name}')
+    finally:
+        # Leave Edit Mode before unfold restores the original vertex positions.
+        bpy.ops.object.mode_set(mode='OBJECT')
 
 
 def bake(sources, light, size, folder, names=(), reach=0.03):
@@ -309,7 +340,7 @@ if __name__ == '__main__':
             drop_hidden(light, names)
         else:
             drop_hidden(light)
-        unfold(light, size)
+        unfold(light, size, sources)
         say(name, triangles(light), 'triangles from', sum(triangles(o) for o in sources))
         # Blender bakes once per source, and all parts share the same coordinates, so one source is enough.
         whole = join([copy(o) for o in sources], None, f'{name} whole')

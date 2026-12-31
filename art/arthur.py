@@ -2,25 +2,20 @@
 import sys, os
 sys.path.append(os.path.dirname(__file__))
 from hero import *
+import numpy as np
 from mathutils.bvhtree import BVHTree
 
-SKIN, BLUSH, LIP, THROAT = 0xF8C39B, 0xF0967C, 0xEE8477, 0x8E2C38
-HAIR, LOCK, BROW = 0x5C3517, 0x74461F, 0x86603F
+SKIN, BLUSH = 0xF5B28B, 0xE57254
+HAIR, LOCK = 0x271310, 0x673B26
 WHITE, COLLAR, BLUE, SUN, INK = 0xF6F8FD, 0xDFE5F2, 0x1F5FE0, 0xE8332A, 0x17171D
 BAMBOO, KNOT, LIME = 0xC9D45A, 0x7F9A2C, 0xC6FF1A
 
 
 def materials():
-    global skin, hair, brow, lips, enamel, lash, white, black, brown, cloth, lapel, belt, hull_paint, trim, sun, door, lamp, night, bamboo, knot, rubber, tread, dark, seat, metal
-    skin = finish('skin', SKIN, 0.45, subsurface=0.25, painted=True)
-    hair = finish('hair', HAIR, 0.5, painted=True)
-    brow = finish('brow', BROW, 0.55)
-    lips = finish('lips', LIP, 0.5)
-    lash = finish('lash', 0x35201A, 0.5)
-    enamel = finish('enamel', 0xFFF8EC, 0.2, coat=0.8, glow=0.4)  # Or the shade of the mouth would turn the teeth gray.
-    white = finish('white', 0xFFFFFF, 0.15, coat=1)
+    global skin, hair, black, cloth, lapel, belt, hull_paint, trim, sun, door, lamp, night, bamboo, knot, rubber, tread, dark, seat, metal
+    skin = finish('skin', SKIN, 0.58, subsurface=0.12, painted=True)
+    hair = finish('hair', HAIR, 0.44, painted=True)
     black = finish('black', 0x17121A, 0.1, coat=1)
-    brown = finish('brown', 0x4A2F22, 0.1, coat=1)
     cloth = finish('cloth', WHITE, 0.85, fuzz=0.3, bump=('scales', 0.017, 0.0016))  # The weave of a judo uniform.
     lapel = finish('lapel', COLLAR, 0.8, fuzz=0.3, bump=('noise', 0.02, 0.003))
     belt = finish('belt', BLUE, 0.65, fuzz=0.25, bump=('noise', 0.02, 0.003))
@@ -191,30 +186,108 @@ def wheels():
 
 
 # ---------- Arthur ----------
-# The head was measured over a drawing of it from the front, the side and the back, in points that go down from the
-# top. These turn a place on the drawing into meters.
-DOT, NECK = 0.0026, 328
-up = lambda y: 1.83 + (667 - y) * DOT
-deep = lambda z: -0.3 + (NECK - z) * DOT
+# The front and side silhouettes share the same vertical scale. The nose points
+# toward decreasing profile coordinates. Only this conversion works in meters.
+DOT = 0.00156
+up = lambda y: 1.88 + (1070 - y) * DOT
+deep = lambda z: -0.3 - z * DOT
 angles = lambda n: [2 * math.pi * i / n for i in range(n)]
-# Slices of the face: height, half the width, the front and the back.
-FACE = [(648, 12, 168, 190), (643, 56, 132, 235), (631, 88, 118, 275), (612, 115, 112, 310), (585, 140, 106, 345), (555, 161, 99, 390), (525, 177, 92, 430), (490, 188, 87, 470), (455, 190, 85, 500), (415, 188, 84, 530), (370, 184, 75, 548), (320, 178, 69, 555), (260, 168, 74, 550), (200, 146, 96, 520), (150, 112, 140, 470), (110, 62, 215, 420), (95, 15, 290, 350)]
-
-# Soft hills and valleys of each half of the face: across, height, how wide, how tall and how far out.
-RELIEF = [(112, 512, 56, 46, 20), (0, 562, 72, 40, 13), (84, 422, 50, 40, -8)]  # Cheeks, the mouth and the eyes.
-
-# The smile, drawn over a close picture of it, from the middle to one corner. Its lines, from the top: where the upper
-# lip starts, where it ends, where the lower lip starts and where it ends.
-SMILE = [
-    [(0, 292), (100, 284), (200, 268), (300, 244), (405, 219)],
-    [(0, 318), (100, 311), (200, 291), (300, 258), (405, 222)],
-    [(0, 424), (100, 415), (200, 382), (300, 321), (405, 224)],
-    [(0, 486), (100, 476), (200, 437), (300, 362), (405, 226)],
+# Crown to chin. Each row is height, radius across, front and back.
+FACE = [
+    (109, 5, -29, 30), (120, 87, -147, 139), (174, 190, -263, 241),
+    (253, 253, -354, 322), (341, 287, -389, 356), (437, 303, -416, 381),
+    (512, 307, -421, 387), (563, 306, -412, 382), (624, 304, -393, 364),
+    (672, 302, -390, 345), (735, 293, -385, 317), (799, 280, -379, 283),
+    (852, 270, -378, 239), (894, 257, -374, 188), (935, 232, -364, 116),
+    (974, 187, -356, 47), (1005, 133, -354, -55), (1034, 81, -347, -163),
+    (1058, 48, -332, -244), (1070, 5, -296, -290),
 ]
-# Two large front teeth and smaller ones beside them, each apart from the next: where each starts and ends, and how low it goes.
-TEETH = [(2, 122, 412), (125, 218, 388)]
-SMILE_SIZE, SMILE_AT = 0.00052, 555  # Meters for each point of that picture, and the height of its middle on the face.
-MOUTH_DEPTH, TEETH_DEPTH = 0.1, 0.02  # Meters behind the face.
+
+
+def ease(a, b, t):
+    u = np.clip((t - a) / (b - a), 0, 1)
+    return u * u * (3 - 2 * u)
+
+
+# Each row measures the profile from the bridge to the base of the nose.
+# Height, then depth at the center, along the tip, across the wing and at
+# the fold where the wing meets the cheek. Both sides share these sections.
+NOSE = [
+    (557, 416, 414, 411, 406, 401, 398, 395),
+    (600, 409, 404, 397, 387, 380, 377, 374),
+    (630, 408, 404, 392, 385, 378, 375, 372),
+    (660, 415, 410, 395, 386, 379, 375, 371),
+    (688, 421, 417, 401, 388, 380, 375, 371),
+    (713, 434, 430, 411, 395, 382, 378, 371),
+    (733, 454, 449, 428, 402, 390, 379, 369),
+    (751, 476, 470, 447, 419, 401, 386, 372),
+    (767, 485, 479, 459, 432, 416, 399, 376),
+    (780, 486, 481, 463, 437, 421, 404, 376),
+    (792, 480, 473, 456, 437, 419, 398, 376),
+    (799, 473, 462, 443, 421, 407, 388, 375),
+    (805, 462, 448, 426, 408, 395, 379, 375),
+    (812, 442, 430, 406, 396, 389, 381, 375),
+    (821, 417, 414, 403, 395, 388, 381, 374),
+    (839, 409, 409, 405, 398, 390, 383, 378),
+    (855, 412, 411, 406, 400, 391, 385, 380),
+]
+
+
+def nose_profile(u, y):
+    """Interpolate the cross sections in two directions with rounded edges."""
+    guide = np.array(smooth_line(NOSE, 10))
+    values = [np.interp(y, guide[:, 0], col) for col in guide.T[1:]]
+    xs = [0, 21, 39, 54, 68, 79, 89]
+    depth = values[-1]
+    for i in reversed(range(len(xs) - 1)):
+        a, b = values[max(0, i - 1)], values[i]
+        c, d = values[i + 1], values[min(i + 2, len(xs) - 1)]
+        t = np.clip((u - xs[i]) / (xs[i + 1] - xs[i]), 0, 1)
+        start = (c - a) / 2 if i else 0
+        finish = (d - b) / 2 if i < len(xs) - 2 else 0
+        depth = np.where(u < xs[i + 1], b + (c - b) * t * t * (3 - 2 * t)
+                         + t * (1 - t) * (start * (1 - t) - finish * t), depth)
+    return depth
+
+
+def sculpt(x, y, z, facing):
+    """Shape the eye sockets, cheeks and smile around the measured profile."""
+    u = np.abs(x)
+
+    def hill(cx, cy, w, h):
+        return np.exp(-(((u - cx) / w) ** 2 + ((y - cy) / h) ** 2))
+
+    # The upper and lower lids wrap over a rounded eye. A second fold
+    # above the rim catches the light even without the painted lash line.
+    a = (u - 146) / 74
+    span = np.clip(1 - a * a, 0, 1)
+    top = 636 - 5 * a - 41 * span ** 0.83
+    bottom = 636 - 5 * a + 16 * span ** 0.78
+    eye = (14 * hill(150, 524, 92, 38) - 39 * hill(139, 618, 102, 59)
+           + 39 * hill(142, 624, 53, 40) + 14 * hill(145, top - 6, 60, 11)
+           - 6 * hill(145, top - 24, 59, 8) + 9 * hill(145, bottom + 10, 59, 14)
+           - 5 * hill(140, bottom + 34, 61, 12))
+    cheek = (32 * hill(194, 768, 82, 94) + 19 * hill(214, 818, 74, 82)
+             - 13 * hill(145, 868 - x * 0.015, 20, 31)
+             - 9 * hill(113 + (y - 819) * 0.8, 828, 17, 60)
+             - 12 * hill(109, 759, 57, 64))
+    # The upper lip projects ahead of the lower one. Both wrap back into
+    # a dimple at each end. The painted teeth sit in the recessed strip.
+    arc = 883 - 0.019 * x - 12 * (u / 128) ** 1.5
+    gap = 31 * np.maximum(0, 1 - (u / 137) ** 2)
+    mouth = (26 * hill(0, 858, 81, 64) - 21 * hill(111, 883, 47, 52)
+             + 11 * hill(0, arc - 12, 94, 19) - 4 * hill(0, 845, 11, 21)
+             - 11 * hill(0, arc + gap * 0.43, 110, 7 + gap * 0.47) * ease(150, 118, u)
+             + 13 * hill(0, arc + gap + 14, 86, 20) - 9 * hill(0, 961, 83, 25)
+             + 9 * hill(0, 1010, 79, 43))
+    face = z - eye - cheek - mouth
+    # The alar crease curls around the wing. The nostril has depth in
+    # the underside of the tip, with a narrow septum between the openings.
+    wing = np.exp(-((y - 778) / 33) ** 2)
+    nose = (nose_profile(u, y) - 28 * hill(45, 801 - (u - 45) * 0.2, 14, 6.8)
+            + 9 * hill(66, 778, 13, 19) - 5 * hill(53, 772, 9, 19))
+    weight = ease(77 + 25 * wing, 28 + 47 * wing, u) * ease(557, 615, y) * ease(862, 825, y)
+    return z + ease(0, 0.56, facing) * (face - z - (nose + face) * weight)
 
 
 def shell(rows, material, name):
@@ -232,245 +305,178 @@ def shell(rows, material, name):
     return from_bmesh(bm, material, name)
 
 
-def slice_(y, wide, front, back):
-    ring, middle = [], (front + back) / 2 + 30 * (1 - smoothstep(480, 640, y))
-    for a in angles(160):
-        c, reach = math.cos(a), (middle - front) if math.cos(a) > 0 else (back - middle)
-        x, z = wide * math.sin(a), middle - reach * c
-        for cx, cy, wide_, tall, out in RELIEF if c > 0 else ():
-            z -= out * smoothstep(0, 0.4, c) * math.exp(-((abs(x) - cx) / wide_) ** 2 - ((y - cy) / tall) ** 2)
-        ring.append(Vector((x * DOT, up(y), deep(z))))
-    return ring
-
-
 def ear(s, tone, blush):
     """A large ear that stands out, with a rolled rim."""
     rim = [(-0.106, 0.043), (-0.089, 0.144), (-0.025, 0.198), (0.062, 0.186), (0.118, 0.11), (0.122, 0.008), (0.082, -0.108), (0.012, -0.186), (-0.055, -0.181)]
-    clay = [ball((0, 0.011, -0.027), (0.149, 0.215, 0.059)), ball((-0.028, -0.151, 0.004), (0.089, 0.081, 0.066)), tube([(x, y, 0.021) for x, y in rim], 0.034, steps=4), tube([(0.01, 0.13, 0.004), (0.058, 0.076, 0.017), (0.05, 0.006, 0.013), (0.005, -0.075, 0.016)], 0.025), ball((-0.09, -0.033, 0.018), (0.04, 0.05, 0.04))]
-    o = fuse(clay, skin, 0.007, 12, 'ear')
-    paint(o, lambda p, n: mix(tone, blush, 0.12 + 0.5 * math.exp(-((p.x + 0.022) / 0.093) ** 2 - (p.y / 0.125) ** 2)))
-    o.data.transform(Matrix.Translation((s * 0.545, up(446), deep(368))) @ Matrix.Rotation(s * 0.85, 4, 'Y') @ Matrix.Rotation(-s * 0.2, 4, 'Z') @ Matrix.Scale(1.0, 4) @ Matrix.Scale(s, 4, (1, 0, 0)))
+    clay = [ball((0, 0.011, -0.027), (0.149, 0.215, 0.048)), ball((-0.028, -0.151, 0.004), (0.079, 0.078, 0.058)), tube([(x, y, 0.025) for x, y in rim], 0.032, steps=4), tube([(0.01, 0.13, 0.004), (-0.037, 0.07, 0.018), (0.027, 0.025, 0.025), (0.032, -0.046, 0.021), (-0.013, -0.099, 0.011)], 0.02), ball((-0.09, -0.033, 0.018), (0.036, 0.046, 0.033))]
+    o = fuse(clay, skin, 0.0045, 6, 'ear')
+    paint(o, lambda p, n: mix(tone, blush, 0.12 + 0.68 * math.exp(-((p.x + 0.022) / 0.093) ** 2 - (p.y / 0.125) ** 2)))
+    o.data.transform(Matrix.Translation((s * 0.506, up(731), deep(54))) @ Matrix.Rotation(-s * 0.14, 4, 'Z') @ Matrix.Rotation(s * 0.87, 4, 'Y') @ Matrix.Rotation(-s * 0.20, 4, 'Z') @ Matrix.Scale(0.91, 4) @ Matrix.Scale(s, 4, (1, 0, 0)))
+    o['fine'] = 2.4
     if s < 0:
         o.data.flip_normals()
 
 
-def solid(loops, material=None):
-    """A closed piece through loops of points, whichever way they turn."""
-    o = shell(loops, material, 'solid')
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    bm.to_mesh(o.data)
-    bm.free()
-    return o
-
-
-def smile(face, surface):
-    """Opens the mouth in the face. The lips roll into it, and the teeth stand well behind them."""
-    lines = [smooth_line([(-x, y, 0) for x, y in reversed(line[1:])] + [(x, y, 0) for x, y in line], 12) for line in SMILE]
-
-    def height(k, x):
-        for a, b in zip(lines[k], lines[k][1:]):
-            if x <= b.x:
-                return a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x)
-        return lines[k][-1].y
-    at = lambda x, y, out: surface.front(x * SMILE_SIZE, up(SMILE_AT) - (y - 340) * SMILE_SIZE, out)
-    full = lambda x: max(0, 1 - (x / 405) ** 2) ** 0.6
-    across = lambda half, n: [half * math.sin(math.pi / 2 * (i / n - 1)) for i in range(2 * n + 1)]
-
-    # The hollow is taller inside than at the lips.
-    hollow, depths = [], (0.05, 0, -0.008, -0.016, -0.024, -0.034, -0.05, -0.07, -MOUTH_DEPTH)
-    for x in across(388, 36):
-        room = lambda d: 22 * full(x) * smoothstep(0.014, 0.034, -d)
-        hollow.append([at(x, height(1, x) - room(d), d) for d in depths] + [at(x, height(2, x) + room(d), d) for d in reversed(depths)])
-    carve(face, [solid(hollow)])
-    assert Skin(face).front(0, up(SMILE_AT) - 0.02).z < at(0, 380, -0.05).z, 'the mouth did not open'
-
-    steps = [i / 12 for i in range(13)]
-    for inner, outer, swell in ((1, 0, 0.007), (2, 3, 0.022)):
-        rows = []
-        for x in across(403, 36):
-            edge = height(inner, x) + (4 if inner == 1 else -4) * full(x)
-            out = lambda t: 0.001 + full(x) * (swell * math.sin(math.pi * min(1, 0.15 + 0.85 * t)) ** 0.7 - 0.016 * max(0, 1 - t / 0.25) ** 2)
-            front = [at(x, edge + (height(outer, x) - edge) * t, out(t)) for t in steps]
-            rows.append(front + [q - Vector((0, 0, 0.012)) for q in reversed(front)])
-        solid(rows, lips)['fine'] = 3
-
-    # Few, thick and round teeth. The whole row of the picture looked like dentures at this size.
-    for start, end, low in TEETH:
-        middle, half = (start + end) / 2, (end - start) / 2
-        for s in (-1, 1):
-            rows = []
-            for i in range(21):
-                u = 0.995 * math.sin(math.pi / 2 * (i / 10 - 1))
-                x = middle + half * u
-                top = height(1, x) - 14 * full(x)
-                bottom = top + (low - top) * (1 - abs(u) ** 8) ** 0.3
-                back = TEETH_DEPTH + 0.035 * (x / 260) ** 2
-                front = [at(s * x, top + (bottom - top) * t, 0.01 * (1 - u ** 6) * (1 - max(0, t - 0.6) ** 2 * 5) - back) for t in steps]
-                rows.append(front + [q - Vector((0, 0, 0.022)) for q in reversed(front)])
-            solid(rows, enamel)['fine'] = 8
-
-
 def head():
-    base = shell([slice_(*r) for r in smooth_line(FACE, 8)], None, 'skull')
-    # A round nose that points forward.
-    clay = [base, tube([(0, up(440), deep(110)), (0, up(468), deep(98)), (0, up(490), deep(84))], 0.044, None, lambda t: 0.8 + 0.4 * t, around=20, steps=5), ball((0, up(497), deep(74)), (0.068, 0.058, 0.066))]
-    for s in (-1, 1):
-        clay.append(ball((s * 0.058, up(505), deep(88)), (0.038, 0.034, 0.04)))
-    face = fuse(clay, skin, 0.01, 22, 'face')
-    face['fine'] = 5
-    smooth = Skin(face)
+    # Rings get denser near the smile and eyes. The paint layer stores an
+    # sRGB triple for each vertex, in the same order as the rings.
+    with np.load(os.path.join(os.path.dirname(__file__), 'arthur-paint.npz')) as paint_layer:
+        height, angle = paint_layer['height'], paint_layer['angle']
+        rgb = paint_layer['rgb'] / 255
+        if rgb.shape != (height.size, angle.size, 3):
+            raise ValueError('Arthur needs one RGB color per vertex, ordered by height then angle.')
+        colors = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    guide = np.array(smooth_line(FACE, 32))
+    radius, front, back = [np.interp(height, guide[:, 0], column)[:, None] for column in guide.T[1:]]
+    y = height[:, None]
+    x, c = radius * np.sin(angle), np.cos(angle)
+    center = (front + back) / 2 + 42 * ease(1040, 819, y)
+    z = np.where(c > 0, center - (center - front) * np.maximum(c, 0) ** 0.79, center - (back - center) * c)
+    z = sculpt(x, y, z, c)
+    rows = [zip(xs * DOT, [up(h)] * len(xs), deep(zs)) for xs, zs, h in zip(x, z, height)]
+    face = shell(rows, skin, 'face')
+    face['fine'] = 6.5
+    face['texture_scale'] = 2.7
+    rgba = np.ones((x.size, 4), 'f')
+    rgba[:, :3] = colors.reshape(-1, 3)
+    face.data.color_attributes.new('paint', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', rgba.ravel())
     tone, blush = linear(SKIN), linear(BLUSH)
-
-    def color(p, n):
-        rosy = lambda cx, cy, sx, sy: math.exp(-((abs(p.x) - cx) / sx) ** 2 - ((p.y - cy) / sy) ** 2)
-        if abs(p.x) < 0.24 and up(602) < p.y < up(525):
-            inside = smooth.front(p.x, p.y).z - p.z
-            if 0.004 < inside < MOUTH_DEPTH + 0.02:
-                return mix(linear(LIP), linear(THROAT), smoothstep(0.004, 0.02, inside))
-        return mix(tone, blush, (0.6 * rosy(0.31, up(505), 0.12, 0.09) + 0.3 * rosy(0, up(505), 0.09, 0.06)) * (p.z > -0.1))
-    smile(face, smooth)
-    paint(face, color)
-    paint(tube([(0, 1.62, -0.31), (0, 1.8, -0.31), (0, 2.1, -0.36)], 0.235, skin, None, around=40, steps=4), lambda p, n: tone)
-
+    paint(tube([(0, 1.6, -0.31), (0, 1.85, -0.31), (0, 2.16, -0.34)], 0.234, skin, lambda t: 0.76 + 0.24 * smoothstep(0.07, 0.75, t), around=40, steps=4), lambda p, n: tone)
     for s in (-1, 1):
         ear(s, tone, blush)
-        at = lambda x, y, out=0.0: smooth.front(s * x, y, out)
-        cx, cy, w, tall = 0.218, up(420), 0.134, 0.122
-        eye, yaw = at(cx, cy), s * 0.42
-        white_of_eye = ball(eye - Vector((s * 0.012, 0, 0.028)), (w, tall, 0.066), white, rot=(0, yaw, 0), detail=48)
-        white_of_eye['fine'] = 3
-        dome = Skin(white_of_eye)
-
-        def disk(x, y, r, lift, material):
-            """A round piece that lies on the eye."""
-            rings = [[dome.front(x + r * i / 8 * math.sin(a), y + r * i / 8 * math.cos(a), lift) for a in angles(40)] for i in range(1, 9)]
-            shell(rings + [[p - Vector((0, 0, 0.03)) for p in rings[-1]]], material, 'disk')['fine'] = 4
-        x, y = s * (cx - 0.012), cy - 0.002
-        disk(x, y, 0.09, 0.004, brown)
-        disk(x, y, 0.056, 0.007, black)
-        disk(x + 0.03, y + 0.037, 0.025, 0.011, white)
-        disk(x - 0.03, y - 0.035, 0.012, 0.009, white)
-        # The lid and the lashes follow the top of the eye.
-        rim = lambda k, a: (cx - 0.012 + math.cos(a) * w * k * 0.9, cy + math.sin(a) * tall * k * 0.9)
-        arc = [math.radians(d) for d in (172, 150, 125, 100, 75, 50, 28, 8)]
-        lid = tube([at(*rim(1.13, a), -0.004) for a in arc], 0.026, skin, lambda t: 0.35 + 0.65 * math.sin(math.pi * t), around=14, steps=5)
-        lid['fine'] = 3
-        paint(lid, lambda p, n: mix(tone, blush, 0.12))
-        tube([at(*rim(1.0, a), 0.014) for a in arc], 0.0105, lash, lambda t: 0.3 + 0.65 * min(1, t * 1.6) * (1 - 0.5 * t ** 4), around=10, steps=5)
-        tube([at(x, y, -0.004) for x, y in ((0.125, up(347)), (0.195, up(337)), (0.28, up(340)), (0.35, up(356)))], 0.021, brow, lambda t: (0.85 + 0.25 * math.sin(math.pi * min(1, t * 1.3))) * (1 - 0.65 * t ** 3), around=14, steps=5)
 
 
 # ---------- Hair ----------
-# The outside of the hair: height, half the width, the front and the back.
-HAIR_SHAPE = [(24, 18, 300, 360), (32, 62, 250, 412), (45, 88, 228, 442), (60, 112, 198, 478), (80, 140, 161, 503), (100, 163, 134, 532), (120, 184, 113, 553), (140, 200, 92, 568), (160, 212, 78, 579), (180, 220, 68, 587), (200, 227, 61, 596), (220, 231, 56, 602), (260, 233, 53, 610), (300, 230, 55, 611), (340, 222, 58, 602), (380, 210, 62, 588), (420, 197, 66, 572), (460, 190, 70, 548), (500, 176, 74, 520), (540, 158, 82, 492), (590, 136, 95, 466)]
-# How low the hair goes, from the forehead around to the nape.
-HAIRLINE = [(0, 212), (9, 238), (25, 238), (45, 250), (62, 325), (72, 405), (80, 438), (87, 415), (95, 368), (104, 380), (113, 520), (128, 562), (180, 570)]
-# Every lock was drawn over the picture, from its root to its tip, with half its width at the end.
-FRONT = [
-    [(620, 110), (740, 190), (830, 275), (900, 350), (930, 400), 46], [(700, 80), (800, 150), (880, 235), (925, 320), 42],
-    [(780, 320), (850, 385), (905, 450), (915, 520), (880, 545), 40], [(410, 120), (320, 180), (240, 260), (195, 350), (180, 450), (195, 560), 48],
-    [(400, 220), (345, 330), (265, 420), (240, 490), (262, 570), (300, 575), 50], [(470, 240), (440, 350), (420, 430), (440, 510), (510, 545), (580, 512), 50],
-    [(500, 190), (560, 280), (645, 350), (670, 430), (615, 490), (530, 465), 50], [(520, 110), (630, 190), (700, 280), (760, 355), (850, 350), 52],
-    [(710, 390), (790, 430), (850, 480), (850, 540), (797, 535), 40], [(410, 440), (330, 465), (300, 530), (335, 590), (292, 612), 34],
-    [(505, 135), (435, 160), (415, 225), (440, 290), 40], [(560, 70), (500, 60), (430, 85), (380, 125), 40], [(520, 75), (600, 50), (680, 80), (740, 120), 40],
+# The edge runs from the forehead to the nape, passing over the ears.
+HAIRLINE = [(0, 297), (15, 312), (26, 348), (39, 427), (53, 481), (63, 547),
+            (73, 682), (82, 609), (91, 579), (101, 593), (115, 676),
+            (124, 788), (143, 861), (162, 884), (180, 878)]
+CAP = [
+    (55, 5, -95, -84), (67, 99, -192, 90), (94, 189, -263, 167),
+    (149, 267, -340, 261), (236, 333, -396, 371), (341, 380, -435, 424),
+    (422, 388, -463, 445), (526, 360, -461, 434), (617, 331, -420, 402),
+    (705, 312, -395, 371), (787, 286, -380, 319), (836, 259, -335, 279),
+    (895, 232, -268, 203), (940, 186, -248, 132),
 ]
-SIDE = [
-    [(380, 490), (480, 530), (550, 590), (590, 640), 46], [(420, 520), (460, 600), (515, 680), (515, 765), 44], [(640, 460), (740, 540), (755, 650), (800, 740), (760, 850), (700, 960), 50],
-    [(850, 590), (890, 700), (840, 820), (780, 920), (740, 995), 46], [(890, 270), (950, 380), (930, 500), (880, 600), (910, 700), 46], [(780, 190), (860, 300), (890, 400), (830, 500), (815, 600), 50],
-    [(520, 360), (620, 420), (700, 480), (715, 580), 46], [(650, 160), (660, 250), (750, 320), (800, 410), (770, 510), (790, 630), 50], [(230, 390), (290, 430), (335, 480), (320, 545), (272, 530), 38],
-    [(270, 180), (245, 270), (280, 345), (380, 390), (480, 440), (550, 530), 52], [(510, 170), (510, 265), (580, 340), (670, 365), (730, 405), 46], [(470, 120), (405, 200), (420, 290), (480, 370), (500, 410), 50],
-    [(520, 85), (580, 140), (605, 210), (625, 275), 42], [(700, 100), (800, 160), (870, 230), (900, 290), 44], [(980, 320), (1015, 450), (985, 580), (940, 700), (890, 800), 46],
-]
-BACK = [
-    [(180, 330), (160, 450), (180, 570), (215, 690), 46], [(920, 430), (915, 560), (880, 690), 44], [(250, 600), (290, 720), (360, 830), (405, 985), 46], [(850, 560), (835, 680), (755, 780), (705, 870), (692, 985), 46],
-    [(390, 560), (350, 660), (400, 760), (455, 860), (470, 995), 48], [(480, 620), (450, 700), (500, 800), (535, 870), 42], [(520, 400), (480, 480), (560, 560), (605, 650), (550, 740), (520, 810), (555, 900), (545, 1005), 50],
-    [(700, 370), (690, 470), (780, 540), (780, 630), (700, 760), (640, 860), (625, 998), 48], [(280, 340), (260, 430), (300, 520), (322, 580), (297, 650), 42], [(810, 260), (870, 370), (855, 480), (800, 580), 44],
-    [(350, 290), (335, 420), (420, 530), 42], [(790, 210), (885, 320), (930, 430), 42], [(660, 200), (690, 290), (610, 380), (590, 480), (690, 560), (755, 640), (742, 690), 48],
-    [(600, 190), (580, 280), (530, 340), (503, 405), 40], [(540, 180), (500, 270), (400, 300), (380, 400), (450, 500), (472, 580), (442, 650), 48], [(600, 180), (700, 200), (762, 280), (755, 380), (768, 440), 42],
-    [(500, 175), (420, 185), (345, 220), (300, 290), (295, 340), 42], [(460, 160), (370, 140), (280, 185), (210, 265), 42], [(500, 155), (480, 90), (420, 70), (350, 125), 38],
-    [(540, 140), (560, 70), (640, 60), (715, 105), 38], [(760, 110), (850, 190), (920, 285), 40], [(530, 165), (600, 112), (690, 130), (760, 190), (782, 235), 44],
-]
-PICTURE = 1.719  # Points of the pictures for each point of the measures.
 
 
-def outside(y):
-    """Half the width of the hair at a height, and how far it goes ahead of the neck and behind it."""
-    for a, b in zip(HAIR_SHAPE, HAIR_SHAPE[1:]):
-        if y <= b[0]:
-            t = max(0, (y - a[0]) / (b[0] - a[0]))
-            wide, front, back = (p + (q - p) * t for p, q in zip(a[1:], b[1:]))
-            break
-    else:
-        _, wide, front, back = HAIR_SHAPE[-1]
-    return wide, NECK - front, back - NECK
-
-
-def on_hair(view, x, y):
-    """Where a point of a picture lies on the hair."""
-    x, y = x / PICTURE, max(25, y / PICTURE)
-    wide, ahead, behind = outside(y)
-    if view == 'side':
-        z = NECK - x
-        c = max(-0.985, min(0.985, z / (ahead if z > 0 else behind)))
-        return Vector((wide * math.sqrt(1 - c * c) * DOT, up(y), deep(NECK - z)))
-    s = max(-0.985, min(0.985, (x - 323) / wide))
-    c = math.sqrt(1 - s * s)
-    return Vector((s * wide * DOT, up(y), deep(NECK - ahead * c))) if view == 'front' else Vector((-s * wide * DOT, up(y), deep(NECK + behind * c)))
-
-
-def lock(points, half, color, flip=1):
-    """A thick lock that swells after the root and ends in a point."""
-    rows, path = [], smooth_line(points, 6)
-    n = len(path) - 1
-    for i, p in enumerate(path):
-        t = i / n
-        way = (path[min(n, i + 1)] - path[max(0, i - 1)]).normalized()
-        out = Vector((p.x * 1.1, (p.y - 2.78) * 0.9, (p.z + 0.3) * 0.75)).normalized()
-        across = way.cross(out).normalized()
-        out = across.cross(way)
-        w = half * (0.4 + 0.6 * smoothstep(0, 0.3, t)) * (1 - 0.88 * smoothstep(0.5, 1, t) ** 1.3)
-        middle = p - out * half * 0.25
-        rows.append([Vector(((q := middle + across * w * math.sin(a) + out * w * 0.8 * (1 + 0.07 * math.cos(6 * a)) * math.cos(a)).x * flip, q.y, q.z)) for a in angles(24)])
-    o = shell(rows, None, 'lock')
-    if flip < 0:
-        o.data.flip_normals()
-    o['color'] = color
-    return o
+def hair_color(o, values):
+    layer = o.data.color_attributes.new('paint', 'FLOAT_COLOR', 'POINT')
+    dark, light = linear(HAIR), linear(LOCK)
+    layer.data.foreach_set('color', [k for value in values for k in (*mix(dark, light, value), 1)])
 
 
 def waves():
-    line = lambda a: next(p + (q - p) * (d - c) / (e - c) for (c, p), (e, q) in zip(HAIRLINE, HAIRLINE[1:]) if (d := min(180, abs(math.degrees(math.atan2(math.sin(a), math.cos(a)))))) <= e)
+    # A broad wave runs from the part down the back. Narrow grooves and
+    # variations in the color follow it all the way to the nape.
+    cuts = np.array(smooth_line(CAP, 12))
+    edge = np.array(smooth_line(HAIRLINE, 10))
+    rows, colors = [], []
+    around = 832
+    a = np.linspace(0, 2 * math.pi, around, endpoint=False)
+    end = np.interp(np.degrees(np.arccos(np.cos(a))), *edge.T)
+    for t in np.linspace(0, 1, 176):
+        y = 55 + (end - 55) * t ** 1.6
+        sweep = 0.046 * np.sin(y * 0.015 + a * 3) + 0.115 * np.cos(y * 0.006 + a)
+        phase = 17 * (a + sweep * ease(62, 305, y)) + 0.52 * np.sin(7 * a + y * 0.014)
+        group = (0.5 + 0.5 * np.cos(phase)) ** 0.48
+        groove = np.cos(phase * 4 + np.sin(phase + 3 * a))
+        grain = np.cos(phase * 11 + np.sin(2 * phase) + 5 * a)
+        y += (31 * group - 7) * t ** 10
+        w, front, back = [np.interp(y, cuts[:, 0], column) for column in cuts.T[1:]]
+        delta = (21 * group + 0.9 * groove + 5 * np.sin(5 * a + y / 120) - 35 * t ** 52) * ease(55, 160, y)
+        x = (w + delta) * np.sin(a)
+        z = (front + back) / 2 - ((back - front) / 2 + delta) * np.cos(a)
+        rows.append([Vector(p) for p in zip(x * DOT, up(y), deep(z))])
+        colors.extend(0.12 + 0.36 * group + 0.085 * groove + 0.15 * grain + 0.082 * np.cos(4 * a + y / 118))
+    rows.append([Vector((p.x * 0.69, p.y + 0.076, (p.z + 0.3) * 0.64 - 0.3)) for p in rows[-1]])
+    rows.append([Vector((0.06 * math.sin(a), up(400), -0.3 + 0.06 * math.cos(a))) for a in angles(around)])
+    hair_color(shell(rows, hair, 'waves'), colors + [0] * (2 * around))
+    for index, stroke in enumerate(LOCKS):
+        lock(stroke, index)
+    for index, stroke in enumerate(SIDES):
+        for side in (-1, 1):
+            lock([(side * x, y, z, w) for x, y, z, w in stroke], index + side)
 
-    def under(a, y, thick):
-        wide, ahead, behind = outside(y)
-        c = math.cos(a)
-        return Vector(((max(4, wide - thick)) * math.sin(a) * DOT, up(y + thick * 0.5), deep(NECK - c * max(4, (ahead if c > 0 else behind) - thick))))
-    cap = [[under(a, 26 + (line(a) - 26) * (i / 40) ** 1.6, 13) for a in angles(120)] for i in range(41)]
-    cap += [[under(a, line(a) - 6, 50) for a in angles(120)], [Vector((0.05 * math.sin(a), up(200), -0.3 + 0.05 * math.cos(a))) for a in angles(120)]]
-    made = [shell(cap, None, 'cap')]
-    made[0]['color'] = HAIR
-    k = 0
-    for view, drawn in (('side', SIDE), ('back', BACK), ('front', FRONT)):
-        for *points, half in drawn:
-            k += 1
-            for flip in ((1, -1) if view == 'side' else (1,)):
-                made.append(lock([on_hair(view, *p) for p in points], half / PICTURE * DOT * 1.12, LOCK if k % 3 == 0 else HAIR, flip))
-    # Each lock keeps its color after they melt together.
-    colors = [linear(o['color']) for o in made for _ in o.data.polygons]
-    points, faces = [], []
-    for o in made:
-        faces += [[len(points) + v for v in p.vertices] for p in o.data.polygons]
-        points += [v.co.copy() for v in o.data.vertices]
-    tree = BVHTree.FromPolygons(points, faces)
-    o = fuse(made, hair, 0.009, 4, 'hair')
 
-    def color(p, n):
-        around = [colors[i] for _, _, i, _ in tree.find_nearest_range(p, 0.02)] or [colors[tree.find_nearest(p)[2]]]
-        return [sum(c) / len(around) for c in zip(*around)]
-    paint(o, color)
-    o['fine'] = 1.6
+def lock(stroke, index):
+    # Vary the width and the thickness independently along each lock.
+    path = smooth_line(stroke, 12)
+    rows, colors = [], []
+    for i, (x, y, z, size) in enumerate(path):
+        p = Vector((x * DOT, up(y), deep(z)))
+        tangent = path[min(len(path) - 1, i + 1)] - path[max(0, i - 1)]
+        way = Vector((tangent.x, -tangent.y, -tangent.z)).normalized()
+        out = Vector((x, 475 - y, -z)).normalized()
+        across = way.cross(out).normalized()
+        out = across.cross(way)
+        row = []
+        for a in angles(92):
+            t = i / len(path)
+            groove = 15 * a + 1.1 * math.sin(3 * a + t * 4 + index)
+            stripe = math.cos(groove)
+            relief = 0.009 * stripe + 0.019 * math.cos(6 * a + 4 * t) + 0.005 * math.sin(groove * 2.5)
+            row.append(p + (across * math.sin(a) + out * 0.58 * math.cos(a)) * DOT * max(1, size) * (1 + relief))
+            colors.append(0.32 + 0.23 * math.cos(a) + 0.12 * math.sin(index * 15) + 0.09 * stripe + 0.20 * math.cos(a * 36 + 2 * t + math.sin(6 * a)))
+        rows.append(row)
+    hair_color(shell(rows, hair, 'lock'), colors)
+
+
+# Points on each lock from root to tip. The last number is its half width.
+LOCKS = [
+    # Loose strands on the forehead and the tiny upturned hook.
+    [(-40, 204, -364, 30), (-44, 260, -400, 63), (-76, 332, -426, 46), (-116, 401, -426, 26), (-154, 453, -395, 3)],
+    [(-45, 267, -386, 28), (-92, 327, -425, 38), (-146, 375, -407, 17), (-163, 403, -394, 9), (-169, 446, -374, 2)],
+    [(49, 260, -393, 29), (102, 329, -424, 26), (137, 400, -407, 13), (127, 452, -405, 10), (87, 483, -414, 8), (51, 484, -416, 4), (25, 469, -422, 1)],
+    [(1, 258, -381, 40), (14, 331, -422, 22), (41, 410, -418, 7), (76, 445, -411, 2)],
+    # Layered sweep to the right.
+    [(33, 191, -313, 34), (95, 243, -393, 77), (162, 309, -392, 68), (222, 399, -362, 58), (266, 461, -320, 29), (309, 489, -275, 2)],
+    [(-46, 98, -313, 28), (-92, 164, -420, 55), (-34, 240, -445, 71), (94, 290, -451, 58), (188, 327, -429, 37), (246, 361, -387, 14), (298, 400, -313, 2)],
+    [(-111, 229, -337, 32), (-72, 135, -384, 65), (33, 136, -412, 74), (140, 207, -433, 77), (222, 248, -374, 62), (307, 333, -293, 39), (348, 431, -258, 4)],
+    [(-68, 123, -281, 29), (-29, 64, -249, 53), (55, 96, -310, 67), (168, 135, -317, 64), (270, 203, -245, 57), (355, 296, -211, 29), (398, 359, -162, 2)],
+    [(20, 251, -297, 30), (158, 277, -365, 65), (253, 355, -335, 63), (339, 436, -217, 38), (354, 516, -145, 2)],
+    # Swept left from the crown.
+    [(10, 130, -259, 52), (-94, 172, -351, 90), (-152, 243, -373, 76), (-199, 293, -390, 43), (-218, 346, -354, 3)],
+    [(-4, 107, -224, 44), (-108, 79, -225, 62), (-190, 129, -287, 75), (-247, 206, -314, 74), (-253, 282, -365, 56), (-222, 341, -365, 31), (-184, 374, -354, 3)],
+    [(-123, 162, -230, 37), (-213, 228, -279, 56), (-272, 327, -309, 70), (-296, 410, -273, 45), (-318, 461, -249, 25), (-361, 471, -219, 2)],
+    [(-99, 81, -148, 20), (-206, 130, -214, 62), (-320, 230, -212, 55), (-359, 334, -183, 45), (-345, 424, -191, 31), (-360, 486, -184, 3)],
+    # Short flyaways and the part.
+    [(-246, 227, -160, 39), (-329, 198, -130, 38), (-395, 241, -126, 24), (-414, 306, -149, 2)],
+    [(-137, 148, -117, 25), (-201, 99, -137, 27), (-263, 87, -141, 17), (-310, 124, -123, 2)],
+    [(39, 130, -153, 41), (110, 72, -149, 52), (208, 94, -143, 50), (282, 167, -86, 6)],
+    [(96, 144, -108, 37), (206, 104, -143, 39), (274, 118, -99, 27), (325, 174, -124, 2)],
+    [(105, 83, -184, 34), (23, 39, -141, 33), (-8, 30, -90, 14), (-24, 4, -75, 2)],
+    [(-62, 90, -123, 49), (-142, 52, -104, 33), (-225, 63, -76, 3)],
+    [(234, 169, -159, 58), (341, 241, -113, 54), (383, 334, -143, 37), (402, 424, -142, 2)],
+    # The combed top crosses the seam at the crown.
+    [(-197, 124, -144, 32), (-151, 87, -184, 46), (-56, 59, -170, 53), (40, 71, -172, 52), (146, 126, -173, 33), (226, 202, -160, 3)],
+    [(-45, 130, -232, 31), (-132, 72, -196, 48), (-193, 97, -82, 63), (-228, 147, 69, 67), (-261, 162, 114, 34), (-298, 241, 149, 4)],
+    [(10, 90, -269, 31), (-49, 50, -179, 58), (-92, 59, -57, 66), (-111, 91, 93, 67), (-161, 160, 219, 65), (-171, 214, 316, 29), (-224, 309, 340, 3)],
+    [(-36, 86, -126, 35), (18, 49, -36, 72), (4, 80, 123, 79), (-26, 158, 266, 87), (-17, 239, 373, 61), (-51, 355, 446, 22), (-96, 421, 439, 3)],
+    [(41, 120, -237, 35), (119, 73, -136, 61), (146, 85, -25, 74), (104, 108, 131, 74), (84, 167, 268, 82), (138, 257, 373, 52), (146, 362, 413, 25), (112, 433, 435, 2)],
+    [(152, 111, -141, 45), (218, 130, -88, 52), (243, 144, 25, 76), (186, 176, 193, 64), (217, 249, 304, 70), (271, 355, 333, 44), (260, 473, 338, 3)],
+]
+
+SIDES = [
+    [(160, 107, -135, 26), (245, 135, -70, 57), (294, 186, 54, 60), (291, 239, 176, 65), (323, 338, 252, 59), (337, 463, 244, 39), (297, 571, 240, 2)],
+    [(194, 174, -161, 31), (285, 179, -109, 57), (337, 245, 3, 57), (339, 299, 123, 59), (365, 380, 170, 52), (369, 469, 147, 39), (350, 552, 90, 2)],
+    [(253, 193, -173, 41), (324, 240, -98, 61), (372, 320, -32, 58), (395, 432, 48, 51), (378, 504, 52, 37), (343, 583, 17, 3)],
+    [(286, 304, -183, 38), (351, 336, -147, 47), (387, 399, -67, 54), (375, 483, -41, 46), (337, 539, -68, 31), (320, 645, -95, 2)],
+    [(291, 379, -245, 31), (340, 422, -210, 53), (358, 482, -135, 50), (323, 573, -103, 38), (303, 633, -109, 14), (294, 688, -134, 2)],
+    [(264, 140, 63, 22), (276, 195, 176, 58), (245, 229, 269, 52), (276, 315, 314, 53), (318, 418, 275, 48), (301, 540, 273, 19), (263, 591, 255, 2)],
+]
+
+
+def driving_head():
+    # The menu camera is above the kart. Arthur raises his chin a little to
+    # look ahead. The steering and celebration pivots stay at the neck.
+    before = set(bpy.data.objects)
+    head()
+    waves()
+    pivot = Vector((0, 2.22, -0.30))
+    pose = Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(-5.8), 4, 'X') @ Matrix.Translation(-pivot)
+    for piece in set(bpy.data.objects) - before:
+        piece.data.transform(pose)
 
 
 def body():
@@ -484,7 +490,7 @@ def body():
     belongs(fuse(sleeve(-1), cloth, 0.02, 6, 'right sleeve'), 'arm')
     tone, blush = linear(SKIN), linear(BLUSH)
     chest = fuse([tube([(0, 1.6, -0.32), (0, 1.9, -0.34), (0, 2.1, -0.32)], 0.195, around=28), ball((0, 1.66, -0.17), (0.25, 0.26, 0.2))], skin, 0.014, 6, 'neck')
-    paint(chest, lambda p, n: mix(tone, blush, 0.35))
+    paint(chest, lambda p, n: mix(tone, blush, 0.14 * smoothstep(1.86, 1.54, p.y)))
     on = Skin(jacket)
     for x, lift in ((-1, 0.03), (1, 0.065)):  # The left side goes over the right one.
         line = [Vector((x * 0.2, 1.88, -0.5)), Vector((x * 0.27, 1.88, -0.3)), Vector((x * 0.24, 1.8, -0.1))]
@@ -522,4 +528,4 @@ def socket():
 
 if __name__ == '__main__':
 
-    run('arthur', materials, [(kart, 'kart'), (jacket_back, 'kart'), (wheels, 'wheels'), (head, 'head'), (waves, 'head'), (body, 'body'), (raised_arm, 'raised'), (socket, 'kart')])
+    run('arthur', materials, [(kart, 'kart'), (jacket_back, 'kart'), (wheels, 'wheels'), (driving_head, 'head'), (body, 'body'), (raised_arm, 'raised'), (socket, 'kart')])
