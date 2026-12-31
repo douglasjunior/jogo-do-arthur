@@ -6,6 +6,7 @@ import { race } from './state.js';
 import { rivalInput } from './rivals.js';
 import { stepTumble } from '../powers/transformations.js';
 import { skid } from './collisions.js';
+import { DRIFT_BOOST_ACCELERATION, DRIFT_NOTE, DRIFT_WHOOSH, driftBoostSpeed, updateDriftBoost } from './drift-boost.js';
 
 const q = P.newFrame();
 
@@ -46,7 +47,14 @@ function steer(k, dt) {
   if (k.driver === 'bot') cmd.side *= 1 - 0.85 * Math.min(1, Math.abs(k.knockback) / 5);
   if (k.finished) cmd.rhythm = 0.6;
   const throttle = k.accelerating = !cmd.brake && cmd.throttle;
+  k.steering += (cmd.side - k.steering) * smooth(14, dt);
+  const drift = updateDriftBoost(k, q.k, dt, cmd.brake, race.online);
+  if (k.local && drift?.level) S.sounds.driftLevel(DRIFT_NOTE.pitches[drift.level - 1], DRIFT_NOTE);
+  if (k.local && drift?.released) S.sounds.driftBoost(DRIFT_WHOOSH);
   let max = poweredTopSpeed(k, k.turbo > 0, cmd.rhythm);
+  const driftSpeed = driftBoostSpeed(k), driftWins = driftSpeed > max;
+  const drive = throttle || driftWins;
+  max = Math.max(max, driftSpeed);
   // Grass slows the kart. Turbo, comet, and giant powers carry it across grass at full speed for shortcuts.
   if (Math.abs(k.d) > P.ROAD_HALF_WIDTH + 1.2 && !(k.turbo > 0 || k.comet > 0 || k.giant > 0)) max *= 0.5;
   if (k.dizzy > 0) max = 9;
@@ -56,16 +64,15 @@ function steer(k, dt) {
   k.dizzy = Math.max(0, k.dizzy - dt);
 
   if (cmd.brake) k.v = Math.max(-10, k.v - 42 * dt);
-  else if (throttle && k.v <= max) {
+  else if (drive && k.v <= max) {
     // Acceleration starts strong and tapers as the kart approaches top speed.
     const force = launchForce(k.hero) * (k.comet > 0 || k.giant > 0 ? 2.5 : 1);
-    k.v = Math.min(max, k.v + (k.turbo > 0 ? 60 : force * (max * 1.04 - k.v)) * dt);
+    k.v = Math.min(max, k.v + (k.turbo > 0 ? 60 : driftWins ? DRIFT_BOOST_ACCELERATION : force * (max * 1.04 - k.v)) * dt);
   }
-  else k.v += (throttle ? max - k.v : -k.v) * smooth(throttle ? 2.5 : 0.9, dt);
+  else k.v += (drive ? max - k.v : -k.v) * smooth(drive ? 2.5 : 0.9, dt);
   if (k.stuck > 0) k.v = Math.min(k.v, 8);
   if (k.squashed > 0) k.v = Math.max(-10, Math.min(k.v, 10));
 
-  k.steering += (cmd.side - k.steering) * smooth(14, dt);
   if (isLocallyDriven) {
     // Free steering lets players point the kart anywhere, including the wrong way around the track.
     // The kart cannot turn while stopped, and steering reverses when backing up.
