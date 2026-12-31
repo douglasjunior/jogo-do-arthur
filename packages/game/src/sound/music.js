@@ -4,10 +4,11 @@ import blocks from './tracks/blocks.js';
 import northPole from './tracks/north-pole.js';
 import stars from './tracks/stars.js';
 import motherboard from './tracks/motherboard.js';
+import waterfalls from './tracks/waterfalls.js';
 import { JINGLES, arrival, comet, happy, menu, sad } from './themes.js';
 import { createBand, hasInstruments, prepareInstruments } from './band/band.js';
 
-const TRACK_MUSIC = { clouds, candy, blocks, northPole, stars, motherboard }; // Each track's song uses its ID as the key.
+const TRACK_MUSIC = { clouds, candy, blocks, northPole, stars, motherboard, waterfalls }; // Each track's song uses its ID as the key.
 const THEMES = { menu, comet, happy, sad, arrival, ...TRACK_MUSIC };
 // Track previews use separate themes: they play the calm opening, and the race goes straight to the full band.
 for (const [id, song] of Object.entries(TRACK_MUSIC)) THEMES[`preview-${id}`] = song;

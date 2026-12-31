@@ -339,6 +339,7 @@ body:not(.in-menu) #top :is(#b-laps, #b-karts), body.duo #top #b-touch { display
 .track { --world: #8fd3ff; justify-content: space-between; gap: 8px; flex: 0 0 clamp(172px, 19vw, 250px); padding: 12px; touch-action: pan-x; }
 .track.candy { --world: #ff9fca; } .track.blocks { --world: #f58a66; } .track.northPole { --world: #5f7fd6; } .track.stars { --world: #d98a4e; }
 .track.motherboard { --world: #35b185; }
+.track.waterfalls { --world: #36c5cd; }
 .track .minimap { width: 100%; padding: 6px; border: 3px solid var(--ink); border-radius: 18px; background: var(--world); height: clamp(84px, 24vh, 190px); }
 .track span { max-width: 100%; min-height: 2.4em; align-content: center; font-size: clamp(16px, 2.6vh, 24px); line-height: 1.2; text-wrap: balance; }
 /* The selected card grows, glows, and shows a checkered flag. The others stay smaller. */
@@ -360,6 +361,7 @@ body:not(.in-menu) #top :is(#b-laps, #b-karts), body.duo #top #b-touch { display
 #tracks-loading[data-track="northPole"] { background: radial-gradient(circle at 50% 25%, #5f7fd6 0, #14225c 60%); }
 #tracks-loading[data-track="stars"] { background: radial-gradient(circle at 50% 25%, #d98a4e 0, #0d132e 62%); }
 #tracks-loading[data-track="motherboard"] { background: radial-gradient(circle at 50% 25%, #35b185 0, #392365 64%); }
+#tracks-loading[data-track="waterfalls"] { background: radial-gradient(circle at 50% 25%, #36c5cd 0, #203b69 64%); }
 
 /* The opening covers everything from the first moment, before the scripts arrive. The logo of the screen behind shows when the flying one lands on it. */
 #opening, #race-loading { position: fixed; inset: 0; background: radial-gradient(circle farthest-corner, #d8f1ff 4%, #7fd0ff 45%, #2f8fe6); }

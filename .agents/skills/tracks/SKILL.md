@@ -13,7 +13,7 @@ How a track is modeled is in the `heroes-and-models` skill.
 | Path | Contents |
 |---|---|
 | `src/world/` | Track layouts, what surrounds the tracks, and particles. `worlds.js` lists what each track downloads and its light and air, `scenery.js` builds it, and `things.js` draws the copies of the scenery |
-| `src/world/morning.js`, `meadow.js`, `winter.js`, `battle.js`, `computer.js` | What moves in the world of each track |
+| `src/world/morning.js`, `meadow.js`, `winter.js`, `battle.js`, `computer.js`, `waterfalls.js` | What moves in the world of each track |
 
 Track definitions live in `src/world/tracks.js`. Layout calculations live in `src/world/track.js`.
 

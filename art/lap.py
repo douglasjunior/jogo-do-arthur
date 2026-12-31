@@ -283,7 +283,7 @@ class Lap:
             # The far floor starts under the near one, in the dark, so it takes the usual light of open ground.
             if HORIZON in pile.chunk:
                 light[np.repeat(pile.chunk == HORIZON, 3)] = np.median(light[np.repeat(pile.chunk >= 100, 3)], 0)
-            if darkest and HORIZON in pile.chunk:
+            if darkest and np.any(pile.chunk >= 100):
                 land = np.repeat(pile.chunk >= 100, 3)
                 light[land] = np.maximum(light[land], np.median(light[land], 0) * darkest)
             say(o.name, 'light from', light.min(0).round(2), 'to', light.max(0).round(2), 'usual', np.median(light, 0).round(2))

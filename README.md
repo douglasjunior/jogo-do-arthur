@@ -70,6 +70,12 @@ Drawn by Arthur, inside a gaming computer full of lights.
 
 ![Gamer Circuit](docs/screenshots/gamer-circuit.jpg)
 
+### Jai Falls
+
+Arthur drew this track through a waterfall in a city above the mist.
+
+![Jai Falls](docs/screenshots/jai-falls.jpg)
+
 ## The powers
 
 Pick up the boxes on the track to get a power. Players further behind get the strongest ones.

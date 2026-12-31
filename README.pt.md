@@ -70,6 +70,12 @@ Desenhada pelo Arthur, dentro de um computador gamer cheio de luzes.
 
 ![Circuito Gamer](docs/screenshots/gamer-circuit.jpg)
 
+### Cachoeiras de Jai
+
+Arthur desenhou esta pista que atravessa uma cachoeira numa cidade acima da névoa.
+
+![Cachoeiras de Jai](docs/screenshots/jai-falls.jpg)
+
 ## Os poderes
 
 Pegue as caixas na pista para ganhar um poder. Quem está atrás ganha os mais fortes.

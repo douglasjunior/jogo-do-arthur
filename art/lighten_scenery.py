@@ -1,6 +1,6 @@
 """Two light versions of the scenery of a track: one to see up close and one to see from far away. The things of each version share one
 picture that already holds their shine and small shadows.
-blender -b -P art/lighten_scenery.py -- folder sweets|outpost|computer|village|kingdom|meadow near|far"""
+blender -b -P art/lighten_scenery.py -- folder sweets|outpost|computer|village|kingdom|meadow|citadel near|far"""
 import sys, os
 sys.path.append(os.path.dirname(__file__))
 import lighten
@@ -9,6 +9,10 @@ import numpy as np
 
 # Triangles of each thing, in the near version and in the far one. A thing that is always far away is only in the far one.
 BUDGETS = {
+    'citadel': {
+        'near': {'palace': 8600, 'turret': 5600, 'spire': 3500, 'tree': 1100, 'lantern': 250, 'arcade': 850, 'portal': 1800, 'brick': 600},
+        'far': {'palace': 2400, 'turret': 1500, 'spire': 900, 'tree': 580, 'lantern': 58, 'arcade': 260, 'portal': 470, 'brick': 44},
+    },
     'sweets': {
         'near': {'lollipop': 5600, 'chocolate': 3000, 'wrapped': 4000, 'cane': 3000, 'donut': 4000, 'iceCream': 8000, 'cotton': 4500, 'cupcake': 6500, 'gumdrop': 900, 'pebble': 560, 'post': 6000, 'brick': 600},
         'far': {'lollipop': 1300, 'chocolate': 700, 'wrapped': 900, 'cane': 800, 'donut': 1000, 'iceCream': 1500, 'cotton': 700, 'cupcake': 1300, 'gumdrop': 900, 'pebble': 90, 'post': 1500, 'brick': 44},
@@ -34,7 +38,7 @@ BUDGETS = {
 }
 SIZES = {'near': 4096, 'far': 2048}  # Of the picture.
 # The share of the picture that a thing takes, when it appears larger or smaller than the others of its size.
-SHARES = {'gumdrop0': 6, 'pebble0': 2.5, 'cruiser': 0.32, 'raider0': 0.7, 'raider1': 0.7, 'hangar': 0.8, 'soldier0': 3, 'soldier1': 3, 'thigh': 3, 'shin0': 3, 'shin1': 3, 'boot': 3, 'cover': 1.6, 'crate': 1.4, 'boulder0': 1.8, 'boulder1': 1.8, 'boulder2': 1.8, 'bollard': 1.6,
+SHARES = {'lantern': 3.5, 'portal': 1.5, 'palace': 0.85, 'gumdrop0': 6, 'pebble0': 2.5, 'cruiser': 0.32, 'raider0': 0.7, 'raider1': 0.7, 'hangar': 0.8, 'soldier0': 3, 'soldier1': 3, 'thigh': 3, 'shin0': 3, 'shin1': 3, 'boot': 3, 'cover': 1.6, 'crate': 1.4, 'boulder0': 1.8, 'boulder1': 1.8, 'boulder2': 1.8, 'bollard': 1.6,
           'processor': 0.26, 'graphicsCard': 0.3, 'backPanel': 0.2, 'battery': 0.35, 'arch': 0.36, 'blueBank': 0.42, 'aquaBank': 0.42, 'redMemory': 0.5, 'powerSink': 0.4, 'rotor': 0.9,
           'blueCan': 1.6, 'redCan': 1.7, 'wineCap': 1.6, 'navyCap': 1.7, 'choke': 1.6, 'gateTower': 1.6, 'latch': 1.6, 'limeJack': 1.3, 'pinkJack': 1.3,
           'house0': 0.75, 'house1': 0.75, 'house2': 0.75, 'greatTree': 0.42, 'pine0': 0.9, 'pine1': 0.9, 'peak0': 5, 'peak1': 5, 'peak2': 5, 'bank': 1.4, 'canePost': 0.6, 'sleigh': 0.9, 'leg': 1.6,

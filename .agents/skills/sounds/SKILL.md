@@ -28,7 +28,9 @@ The sound of the engines is made in `engine-synth.js` and driven by `engine-driv
 
 - `src/sound/band/` is the band. `instruments.js` draws every instrument by code as short samples, `score.js` turns written music into notes, and `band.js` plays them through one shared reverb. All samples are drawn in the menu, one per frame, so that the music starts with the green light.
 - Each track has its own song in `src/sound/tracks/`, named after the track ID in kebab-case. The menu, comet, podium, arrival and short fanfares are in `src/sound/themes.js`.
-- **Race music is fast from the first note.** A song may open calmly, but only the track selection plays that opening (`loopFrom` marks where it ends). From there on, no section goes without drums, not even the softer ones. Keep the tempo of a new song close to the others.
+- **Race music is fast from the first note.** A song may open calmly, but only the track selection plays that opening (`loopFrom` marks where it ends). From there on, no section goes without drums, not even the softer ones.
+- **A race song runs from 133 to 150 beats per minute**, which is a `step` from 0.113 down to 0.100 (a beat has four steps, so the tempo is 15 / `step`). The drums push every beat. A half-time beat or long held chords make a song feel slow even inside this range.
+- **A reference gives the style, never the tempo.** Film music is often near 95, too still for a race. Whoever asks for a song writes the range above in the request, and checks `step` and the drums before the family listens.
 - Every race starts with `kickoff.js`: the same call, 5 1 2 3 of the key, played by the trumpet and an instrument of that world. The menu, last lap and arrival share the call too.
 - A song lasts about two minutes and has verses, a chorus, a bridge and at least one solo.
 - On the last lap, a fanfare in the key of the song leads into the section marked `chorus`, and the music speeds up by 18%, goes up a whole tone and gains the parts in `finalLap`.

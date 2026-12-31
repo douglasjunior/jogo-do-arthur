@@ -1,7 +1,7 @@
 import { bass, beat, comp, hit, section, tune } from '../band/score.js';
 
 // Every race opens at full speed with the same call, 5 1 2 3 of its key, played by the trumpet together with an instrument of that world.
-// It gives six different songs one signature. It also closes the circle each time the song starts again.
+// It gives every song the same signature. It also closes the circle each time the song starts again.
 export function kickoff(chords, call, lead, drums, { bar = 16 } = {}) {
   const [stabs, run, roll] = bar === 12
     ? ['X..X....X... | X..X....X.x.', 'R.RR.RR.RR.R', 'x..x..xxxXXX']

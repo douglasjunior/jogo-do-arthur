@@ -5,6 +5,7 @@ import { createBattle } from './battle.js';
 import { createComputer, createLights } from './computer.js';
 import { createMeadow } from './meadow.js';
 import { createMorning } from './morning.js';
+import { createWater } from './waterfalls.js';
 import { createStrings, createWinter } from './winter.js';
 
 // Every file goes on the list `kept`, so that the track can leave the memory.
@@ -64,6 +65,20 @@ export const WORLDS = {
       return { ...ground, ...things, lamps, lights };
     },
     furnish: createComputer,
+  },
+  waterfalls: {
+    light: { color: new pc.Color(1, 0.94, 0.82), sun: 3, sky: 1.4 },
+    air: { color: new pc.Color(0.808, 0.941, 0.98), near: 125, far: 520 },
+    async load(kept) {
+      const [ground, things, lamps, current, sheet, haze, threads] = await Promise.all([loadGround('waterfalls', kept), loadThings('citadel', 'waterfalls-things', kept), loadModel('citadel-lamps.glb', kept), ...['current', 'sheet', 'haze', 'threads'].map((name) => loadTexture(`waterfalls-${name}.ktx2`, kept, 'repeat'))]);
+      const lights = createWater(current, sheet, haze, threads);
+      kept.keep(lights.free);
+      return { ...ground, ...things, lamps, lights };
+    },
+    * furnish(things, { places, lights }) {
+      yield* things.stand(places);
+      return { move: lights.move };
+    },
   },
   northPole: {
     light: { color: new pc.Color(0.93, 0.95, 1), sun: 3.6, sky: 2.4 },

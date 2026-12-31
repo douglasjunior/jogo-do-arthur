@@ -70,6 +70,12 @@ Dibujada por Arthur, dentro de un ordenador gamer lleno de luces.
 
 ![Circuito Gamer](docs/screenshots/gamer-circuit.jpg)
 
+### Cascadas de Jai
+
+Arthur dibujó este circuito que atraviesa una cascada en una ciudad sobre la niebla.
+
+![Cascadas de Jai](docs/screenshots/jai-falls.jpg)
+
 ## Los poderes
 
 Coge las cajas de la pista para conseguir un poder. Los que van detrás consiguen los más fuertes.

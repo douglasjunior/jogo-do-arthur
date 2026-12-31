@@ -74,6 +74,7 @@ export default {
       northPole: "Noche en el Polo Norte",
       stars: "Carrera en las Estrellas",
       motherboard: "Circuito Gamer",
+      waterfalls: "Cascadas de Jai",
     },
   },
   pause: {
