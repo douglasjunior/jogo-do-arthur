@@ -8,7 +8,7 @@ description: >
 
 Paths are relative to `packages/game`.
 
-- Touch players can steer with an on-screen analog stick or tilt the device like a steering wheel. Phones play only in landscape, menus included, and tilt steering needs landscape on tablets too. In portrait, the game pauses and asks the player to rotate the device.
+- Touch players can steer with an on-screen analog stick or tilt the device like a steering wheel. The game is made for landscape only, menus included, so no layout needs to fit portrait. In portrait, phones and tablets steered by tilt pause and ask the player to rotate the device. Other tablets and computer windows are not stopped.
 - Outside the race, the controller's stick and directional pad choose, A confirms, B goes back, Start opens options, and Select opens the controls. Heroes and tracks only change left or right. LB changes the kart count and RB changes laps on the track screen when those choices are available. Start and B resume a paused race. Start or Select closes the control diagram. On the podium, X replays or leaves the room for a guest.
 - The game supports Brazilian Portuguese, US English, and Spanish from Spain. The flag on the home screen opens the three flags (`src/ui/language.js`), which close by themselves after 5 seconds, and the choice is saved on the device. Before a choice, the game uses the first supported browser language or falls back to English. Keep all three versions short and easy for a child to understand.
 
@@ -37,6 +37,6 @@ The logo and the app icons are drawn by code, and `public/cover.jpg` is shown wh
 
 ## Checking
 
-- Check desktop, portrait phone and landscape phone (844×390) by resizing the window, in the three languages.
+- Check desktop and landscape phone (844×390) by resizing the window, in the three languages.
 - Use an emulator, one at a time, only for touch, the tilt sensor or the on-screen keyboard.
 - Check every screen with a controller too: nobody on a sofa should need a mouse.
