@@ -36,7 +36,7 @@ export async function rehearse(progress) {
   const kart = (change, options) => () => { const k = createKart(hero, options); at(k.group); change?.(k); k.flag(1 / 60, 30, 0.2); return () => k.remove(); };
   const viewer = { slot: 0, camera: { from: eye, aspect: 1 } };
   const scenes = [
-    () => {},
+    () => { lookAtWorld([camera, camera], true); return () => lookAtWorld([camera, camera]); },
     kart(), kart(null, { layers: [viewLayer(0)] }), kart((k) => k.glow(0.3)), kart((k) => k.celebrate(1, 0.2)),
     () => at(createBox(false)), () => at(createBox(true)), () => at(createWeb()), () => at(createStrand()),
     () => at(createMissile(color, root).mesh), () => at(createBoomerang(color, root).mesh), () => at(createRocket(hero).mesh), () => at(createBubble(color).e),
@@ -52,12 +52,11 @@ export async function rehearse(progress) {
   const steps = scenes.length + 2;
   let step = 0;
   const next = async () => { await settle(); progress(++step / steps); };
-  lookAtWorld([camera, camera]);
+  aim(0, { ...camera, box: [0, 0.5, 1, 0.5] }); aim(1, { ...camera, box: [0, 0, 1, 0.5] });
   for (const scene of scenes) {
     const clear = scene();
     // Two views, as in a duo.
     showViews(2);
-    aim(0, { ...camera, box: [0, 0.5, 1, 0.5] }); aim(1, { ...camera, box: [0, 0, 1, 0.5] });
     drawNow();
     await next();
     clear?.();
@@ -65,8 +64,8 @@ export async function rehearse(progress) {
   showViews(1);
   openPodium([{ hero }, { hero }, { hero }], [1], true);
   const seen = podiumCamera(0, innerWidth / innerHeight);
-  lookAtWorld([seen]);
   aim(0, seen);
+  lookAtWorld([seen]);
   drawNow();
   await next();
   closePodium();

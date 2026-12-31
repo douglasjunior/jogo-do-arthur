@@ -259,11 +259,11 @@ export const chosenTrack = () => (next?.wanted ? next.i : current);
 // The shapes of the podium of the track on the screen.
 export const podiumShapes = () => shown.world.podium;
 
-// Before each picture: where the views are and the point that each one looks at.
-export function lookAtWorld(cameras) {
+// Before each picture, after each view aims at its place. `whole` also shows the things that no view sees.
+export function lookAtWorld(cameras, whole) {
   const { things, heavens, shadows, move } = shown.world, places = cameras.map(({ from }) => from);
   move?.(race.clock, places);
-  things.show(cameras);
+  things.show(cameras, whole);
   places.forEach((place, j) => moveTo(heavens.entities[j], place));
   for (const { e, middle } of shadows.pieces) e.enabled = places.some(({ x, z }) => Math.hypot(middle.x - x, middle.z - z) < REACH);
 }

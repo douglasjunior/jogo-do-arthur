@@ -63,8 +63,8 @@ export async function testFrameRate(progress) {
       for (let i = 0; i < PICTURES && remaining() > 0; i++) {
         for (const kart of karts) placeKart(kart, 0);
         updateCamera(viewer, 1 / 60);
-        lookAtWorld([camera]);
         aim(0, camera);
+        lookAtWorld([camera]);
         drawNow();
         pictures++;
       }

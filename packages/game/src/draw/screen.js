@@ -44,11 +44,18 @@ function createView(j) {
   const sky = new pc.Layer({ name: `sky ${j}` }), own = new pc.Layer({ name: `view ${j}` });
   app.scene.layers.insert(sky, 0);
   app.scene.layers.push(own);
-  return { eye: createEye(`view ${j}`, [sky.id, pc.LAYERID_WORLD, own.id]), sky: sky.id, layer: own.id };
+  return { eye: createEye(`view ${j}`, [sky.id, pc.LAYERID_WORLD, own.id]), sky: sky.id, layer: own.id, sight: new pc.Frustum() };
 }
 export const viewLayer = (j) => views[j].layer;
 export const skyLayers = () => views.map((v) => v.sky);
 export const viewRotation = (j) => views[j].eye.getRotation();
+// What fits in the picture of a view, since its last `aim`.
+export const viewSight = (j) => views[j].sight;
+// Makes only one view draw a shape of the world.
+export function showOnlyIn(j, mi) {
+  const { camera } = views[j].eye.camera;
+  mi.isVisibleFunc = (seer) => seer === camera;
+}
 export const litLayers = () => [pc.LAYERID_WORLD, ...views.map((v) => v.layer), studio.layer];
 export const showViews = (count) => views.forEach(({ eye }, j) => { eye.enabled = j < count; });
 
@@ -67,9 +74,9 @@ export function resizeScreen(width, height, ratio) {
 
 // `box` is the place of the view on the screen: left, bottom, width and height, from 0 to 1.
 // `window` draws only a part of a larger picture, or more than it: the size of that picture, then the left, top, width and height of the part.
-const target = new pc.Vec3();
+const target = new pc.Vec3(), projection = new pc.Mat4(), toView = new pc.Mat4();
 export function aim(j, { from, to, fov, box = [0, 0, 1, 1], window: part }) {
-  const { eye } = views[j], { camera } = eye;
+  const { eye, sight } = views[j], { camera } = eye;
   camera.fov = fov;
   camera.rect = new pc.Vec4(...box);
   eye.setPosition(from.x, from.y, from.z);
@@ -79,6 +86,9 @@ export function aim(j, { from, to, fov, box = [0, 0, 1, 1], window: part }) {
     const left = wide * (x / fullWidth - 0.5), top = high * (0.5 - y / fullHeight);
     matrix.setFrustum(left, left + (wide * width) / fullWidth, top - (high * height) / fullHeight, top, NEAR, FAR);
   } : null;
+  if (part) camera.calculateProjection(projection);
+  else projection.setPerspective(fov, (screen.width * box[2]) / (screen.height * box[3]), NEAR, FAR);
+  sight.setFromMat4(projection.mul(toView.copy(eye.getWorldTransform()).invert()));
 }
 
 export const drawNextFrame = () => { app.renderNextFrame = true; };
