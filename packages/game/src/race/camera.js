@@ -182,6 +182,7 @@ function updateRaceText(k) {
   info.querySelector('.lap').textContent = t('race.lap', { lap: k.lap, total: LAPS });
   k.hud.classList.toggle('arrived', arrived);
   k.arrivalPlace.textContent = arrived ? t('race.place', { place: ordinal(k.place) }) : '';
+  placeMirror(k); // On a narrow screen, a longer text moves it.
 }
 onLanguageChange(() => race.locals.forEach(updateRaceText));
 
@@ -209,5 +210,6 @@ export function draw(dt) {
   // Playing alone, the second view is free, and it becomes the mirror until the player arrives.
   const [first] = race.locals, mirrors = first.mirror && !hasArrived(first);
   if (mirrors) cameras.push(first.mirror);
-  drawViews(cameras, mirrors ? first.m.position : null);
+  // The shadow stays the same after the mirror leaves, because the engine makes a new shadow map to change it.
+  drawViews(cameras, first.mirror ? first.m.position : null);
 }

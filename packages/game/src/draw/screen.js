@@ -69,7 +69,8 @@ export const litLayers = () => [pc.LAYERID_WORLD, ...views.map((v) => v.layer), 
 export const showViews = (count) => views.forEach(({ eye }, j) => { eye.enabled = j < count; });
 
 export function setAir({ color, near, far }) {
-  for (const { eye } of views) {
+  // The air is part of the shader, so whoever rehearses the world needs the same air as whoever draws it in a race.
+  for (const eye of [...views.map((v) => v.eye), ...(flipped ? [flipped] : [])]) {
     const fog = eye.camera.fog = new pc.FogParams();
     Object.assign(fog, { type: pc.FOG_LINEAR, start: near, end: far });
     fog.color.copy(color);

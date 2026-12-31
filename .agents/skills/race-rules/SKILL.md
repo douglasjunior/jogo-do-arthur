@@ -17,7 +17,7 @@ Paths are relative to `packages/game`.
 |---|---|
 | `src/race/` | Start, steering, collisions, rivals, and camera |
 | `src/race/camera-follow.js` | How the view behind a kart follows it: only where the kart points, never the road, and slowly when it zigzags |
-| `src/race/camera.js` | What each player sees. Past the finish line the kart drives on by itself, the camera circles it inside the track limits, large loose letters show the place, and the touch controls leave once everyone on the device has arrived. Alone on a device, until arriving, the second view is a rear-view mirror: swapped left and right, placed by `.mirror` in `style.css`. `HAS_MIRROR` in `src/race/mirror.js` turns it off |
+| `src/race/camera.js` | What each player sees. Past the finish line the kart drives on by itself, the camera circles it inside the track limits, large loose letters show the place, and the touch controls leave once everyone on the device has arrived. Alone on a device, until arriving, the second view is a rear-view mirror: swapped left and right, placed by `.mirror` in `style.css`, never over the place, the lap, the minimap or the buttons. `HAS_MIRROR` in `src/race/mirror.js` turns it off |
 | `src/race/drift.js` | When the tires slip, with smoke and a squeal: a hard turn held for a moment, above 70% of the top speed and on the asphalt. It never changes how the kart drives, and each device works it out for every kart |
 | `src/race/burnout.js` | Holding the accelerator before the green light spins the back wheels in place, with smoke, a squeal and vibration. It never moves the kart or changes the launch boost. Only people do it, and online everyone sees it |
 | `src/race/grid.js` | Kart counts, start positions and the draw of the rivals |
