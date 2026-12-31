@@ -14,6 +14,12 @@ description: >
 - The domain is set in the Pages settings of the repository, and `ALLOWED_ORIGINS` of the room server must include it.
 - The room server is deployed by its own workflow (see the `room-server` skill).
 
+## Pull request previews
+
+- Open pull requests from this repository get `https://karthurgame.com/<number>/`. Preview builds use `PREVIEW=<number>` for their asset paths and disable online play and analytics. Fork pull requests are excluded because previews share the game's origin.
+- Pages replaces the whole site. The deploy job assembles it from the latest unexpired official build from `main` and eligible previews, without running pull request code. Preview-only deployments reuse the official files and version so open games keep playing.
+- Artifacts last 90 days. The assembly script leaves out closed pull requests and missing or failed previews, and gives recently updated pull requests first use of the 900 MB site budget. If the official artifact is missing, run “Publish to GitHub Pages” from `main`.
+
 ## Analytics
 
 `packages/game/src/analytics.js` counts visits and race starts in Google Analytics, through the Firebase project `karthur-80225`. The number of people online is in the Firebase console, under Analytics, in the real-time view. It counts devices, so a duo is one.
