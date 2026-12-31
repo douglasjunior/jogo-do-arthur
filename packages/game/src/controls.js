@@ -40,6 +40,13 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 
+// A held accelerator will not get another keydown when the grid finishes loading.
+export function resetForStart() {
+  const held = KEYS.throttleKey.filter((code) => keys.has(code));
+  releaseAll();
+  for (const code of held) keys.add(code);
+}
+
 export function releaseAll() {
   keys.clear(); pressedThisFrame.clear(); touches.clear(); newTouches.clear();
   mouse.active = false;
