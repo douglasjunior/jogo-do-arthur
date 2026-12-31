@@ -14,6 +14,7 @@ import { race } from './state.js';
 import { HAS_MIRROR } from './mirror.js';
 import { burnRubber, placeKart } from './animation.js';
 import { newView, followView } from './camera-follow.js';
+import { DRIFT_BOOST_FOV, isDriftBoosting } from './drift-boost.js';
 
 const ORBIT_SPEED = (2 * Math.PI) / 10; // Once around the kart every ten seconds.
 const ORBIT_DISTANCE = 7.2, ORBIT_HEIGHT = 2.8, MIN_CLEARANCE = 1.6; // Meters.
@@ -87,7 +88,7 @@ export function updateCamera(k, dt) {
   cam.to.set(g.x + forward.x * ahead, g.y - k.h * 0.6 + 1.6 + 1.8 * k.extra + forward.y * ahead, g.z + forward.z * ahead);
   if (k.mirror) lookBack(k, g);
   orbitKart(k, g, dt);
-  const target = (cam.aspect < 1 ? 78 : cam.aspect > 2.2 ? 58 : 68) + (k.rocket > 0 ? 20 : k.turbo > 0 ? 12 : 0);
+  const target = (cam.aspect < 1 ? 78 : cam.aspect > 2.2 ? 58 : 68) + (k.rocket > 0 ? 20 : k.turbo > 0 ? 12 : isDriftBoosting(k) ? DRIFT_BOOST_FOV : 0);
   cam.fov += (target - cam.fov) * smooth(5, dt);
 }
 

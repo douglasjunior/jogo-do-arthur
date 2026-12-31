@@ -11,8 +11,10 @@ import { createGroundSounds } from './ground.js';
 import { createVoices } from './voices.js';
 import { distanceToPlayers, loudness } from './distance.js';
 import { LATENCY_HINT, soundManager } from './manager.js';
+import { createHiss } from './hiss.js';
+import { follow } from './parts.js';
 
-let ctx, exit, output, saber, turbo, releases, nearby, rivalEngines, ground, music, speak, engineBank, preparingBank, bankWarned = false;
+let ctx, exit, output, saber, turbo, driftNoise, releases, nearby, rivalEngines, ground, music, speak, engineBank, preparingBank, bankWarned = false;
 const engines = []; // One per player.
 export let on = true;
 
@@ -42,6 +44,7 @@ function buildSound() {
   music = createMusic(ctx, exit);
   saber = createSaber(ctx, () => output);
   turbo = createTurbo(ctx, () => output);
+  driftNoise = createHiss(ctx);
   releases = createReleases(ctx, () => output);
   speak = createVoices(ctx, () => output);
   nearby = createNearbySounds(ctx, exit);
@@ -132,6 +135,18 @@ function note(f, dur, { kind = 'square', vol = 0.12, until = f, at = 0 } = {}) {
 }
 export const sounds = {
   turbo: () => turbo?.(),
+  driftLevel: (f, { rise, duration, volume }) => note(f, duration, { until: f * rise, kind: 'triangle', vol: volume }),
+  driftBoost: ({ from, to, attack, duration, volume }) => {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const wind = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    wind.buffer = driftNoise;
+    filter.type = 'lowpass';
+    follow(filter.frequency, [[0, from], [duration, to]], t);
+    follow(gain.gain, [[0, 0.001], [attack, volume], [duration, 0.001]], t);
+    wind.connect(filter).connect(gain).connect(output);
+    wind.start(t); wind.stop(t + duration);
+  },
   box: () => note(410, 0.2, { until: 1240, kind: 'triangle', vol: 0.24 }),
   launchMissile: () => note(220, 0.34, { until: 720, kind: 'sawtooth', vol: 0.12 }),
   rocket: () => {

@@ -1,0 +1,45 @@
+name: Preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    if: github.event.pull_request.head.repo.id == github.event.repository.id
+    runs-on: ubuntu-latest
+    steps:
+      - if: github.event.action == 'closed'
+        run: echo 'The pull request is closed.'
+      - if: github.event.action != 'closed'
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - if: github.event.action != 'closed'
+        run: corepack enable
+      - if: github.event.action != 'closed'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - if: github.event.action != 'closed'
+        run: pnpm install --frozen-lockfile --filter @jogo-do-arthur/game
+      - if: github.event.action != 'closed'
+        run: pnpm --filter @jogo-do-arthur/game build
+        env:
+          PREVIEW: ${{ github.event.pull_request.number }}
+      - if: github.event.action != 'closed'
+        uses: actions/upload-artifact@v7
+        with:
+          name: preview-${{ github.event.pull_request.number }}
+          path: packages/game/dist
+          retention-days: 90
+          if-no-files-found: error
+          overwrite: true

@@ -16,6 +16,7 @@ import { race } from './state.js';
 import { buildGrid, startPosition } from './grid.js';
 import { moveKart } from './steering.js';
 import { handleCollisions } from './collisions.js';
+import { cancelInvalidDriftBoost } from './drift-boost.js';
 import { assignRivalSkills } from './rivals.js';
 import { prepareCountdown, stepCountdown } from './start-line.js';
 import { newCamera, newMirror, resizeViewports } from './camera.js';
@@ -234,6 +235,7 @@ export function step(dt, roomHost = false) {
   if (race.state !== 'menu' && race.state !== 'podium') {
     const inMotion = race.state === 'racing' || race.state === 'finished';
     race.powers.step(dt, inMotion);
+    if (inMotion && !race.online) race.karts.forEach(cancelInvalidDriftBoost);
     if (race.state === 'racing') race.online?.powerInput();
     race.effects.draw(race.powers, dt, inMotion);
     race.effects.showTouch(race.locals[0], race.state === 'racing');

@@ -4,22 +4,22 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Preview]
+    types: [completed]
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-# Run one deployment at a time and let any active deployment finish
-concurrency:
-  group: pages
-  cancel-in-progress: false
+permissions: {}
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - run: corepack enable
       - uses: actions/setup-node@v4
         with:
@@ -31,18 +31,82 @@ jobs:
         env:
           GAME_VERSION: ${{ github.run_number }}
           FIREBASE_MEASUREMENT_ID: ${{ vars.FIREBASE_MEASUREMENT_ID }}
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
+          name: game
           path: packages/game/dist
+          retention-days: 90
+          if-no-files-found: error
+          overwrite: true
 
-  # A separate job gives GitHub time to list the uploaded artifact, and can run again without uploading a second one
   deploy:
     needs: build
+    if: >-
+      !cancelled() && (
+        needs.build.result == 'success' ||
+        (needs.build.result == 'skipped' &&
+          github.event_name == 'workflow_run' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_repository.id == github.event.repository.id)
+      )
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    outputs:
+      previews: ${{ steps.assemble.outputs.previews }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - id: assemble
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The build of this run, or a newer one, must be the official game that goes out
+          OLDEST_RUN: ${{ needs.build.result == 'success' && github.run_id || 0 }}
+        run: bash .github/scripts/assemble-site.sh "$RUNNER_TEMP/site"
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  comment:
+    needs: deploy
+    # Without a status function, GitHub would skip this job whenever it skips the build
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.deploy.outputs.previews != '[]' }}
+    permissions:
+      pull-requests: write
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages-preview-comments
+      cancel-in-progress: false
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEWS: ${{ needs.deploy.outputs.previews }}
+        shell: bash
+        run: |
+          marker='<!-- karthur-pages-preview -->'
+          numbers=$(jq -r '.[]' <<< "$PREVIEWS")
+          while IFS= read -r number; do
+            endpoint="repos/$GITHUB_REPOSITORY/issues/$number/comments"
+            exists=$(gh api --paginate "$endpoint?per_page=100" |
+              jq -rs --arg marker "$marker" 'any(.[][]; .user.login == "github-actions[bot]" and (.body | contains($marker)))')
+            if [[ "$exists" == 'false' ]]; then
+              gh api --method POST "$endpoint" --raw-field "body=$marker
+          Play this pull request at https://karthurgame.com/$number/. Online play is off in this preview." > /dev/null
+            fi
+          done <<< "$numbers"

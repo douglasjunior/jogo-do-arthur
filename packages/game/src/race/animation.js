@@ -2,13 +2,14 @@ import * as pc from 'playcanvas';
 import * as THREE from 'three';
 import * as P from '../world/track.js';
 import { WHEEL_HEIGHT } from '../util.js';
-import { release } from '../world/particles.js';
+import { release, releaseDriftParticles } from '../world/particles.js';
 import { CELEBRATION_DURATION, giantScale, recoveryScale } from '../powers/transformations.js';
 import { puff } from '../world/smoke.js';
 import { face, moveTo, turn } from '../draw/turns.js';
 import { race } from './state.js';
 import { updateDrift } from './drift.js';
 import { SPIN, updateBurnout } from './burnout.js';
+import { DRIFT_BOOST_COLORS, DRIFT_FLAME, DRIFT_SPARKS, driftLevel, isDriftBoosting } from './drift-boost.js';
 
 const q = P.newFrame(), forward = new THREE.Vector3(), normal = new THREE.Vector3(), turboPosition = new THREE.Vector3();
 const tire = new THREE.Vector3(), velocity = new THREE.Vector3(), spot = new pc.Vec3();
@@ -53,13 +54,33 @@ function wheelRotation(v, radius, dt) {
 
 // Smoke comes out from under the two back wheels.
 const SMOKE_RATE = 50, BACK_WHEEL = { side: 1.3, back: 1.5 }; // Puffs per second from each wheel, and meters.
+function backWheelPosition(world, side) {
+  world.transformPoint(spot.set(side * BACK_WHEEL.side, 0.3, -BACK_WHEEL.back), spot);
+  return tire.set(spot.x, spot.y, spot.z);
+}
+
 function smokeTires(k, level, dt, speed = k.v) {
   const scale = giantScale(k), world = k.m.group.getWorldTransform();
   velocity.copy(forward).multiplyScalar(speed);
   for (const side of [-1, 1]) {
     if (Math.random() > SMOKE_RATE * level * dt) continue;
-    world.transformPoint(spot.set(side * BACK_WHEEL.side, 0.3, -BACK_WHEEL.back), spot);
-    puff(tire.set(spot.x, spot.y, spot.z), velocity, 0.8 * scale);
+    puff(backWheelPosition(world, side), velocity, 0.8 * scale);
+  }
+}
+
+function showDriftBoost(k, dt) {
+  const level = driftLevel(k);
+  if (!level || race.state === 'paused') return;
+  const color = DRIFT_BOOST_COLORS[level - 1];
+  velocity.copy(forward).multiplyScalar(k.v);
+  if (isDriftBoosting(k)) {
+    turboPosition.copy(k.m.position).addScaledVector(forward, -DRIFT_FLAME.back);
+    turboPosition.y += DRIFT_FLAME.height;
+    releaseDriftParticles(turboPosition, color, DRIFT_FLAME.rate, DRIFT_FLAME, velocity, dt);
+  } else {
+    const world = k.m.group.getWorldTransform();
+    for (const side of [-1, 1])
+      releaseDriftParticles(backWheelPosition(world, side), color, DRIFT_SPARKS.rates[level - 1], DRIFT_SPARKS, velocity, dt);
   }
 }
 
@@ -97,6 +118,7 @@ export function placeKart(k, dt) {
   celebrate(k.m, CELEBRATION_DURATION - k.celebration, k.celebration);
   const drift = updateDrift(k, q.k, dt);
   if (drift) smokeTires(k, drift, dt);
+  showDriftBoost(k, dt);
   if (k.turbo > 0 && race.state !== 'paused') {
     turboPosition.copy(position).addScaledVector(forward, -2.4);
     turboPosition.y += 0.8;

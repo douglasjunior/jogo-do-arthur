@@ -80,6 +80,7 @@ function followKeyboard() {
 export const onlineOpen = () => !$('online').hidden;
 let onBack = null; // Runs when the window closes without a room.
 export function openOnline(back = null) {
+  if (import.meta.env.PREVIEW) return;
   onBack = back;
   $('online').hidden = false;
   document.body.classList.add('choosing-online');
@@ -818,6 +819,17 @@ export function confirmOnline() {
 
 // Returns true when the address leads to a room. Otherwise, or when the player gives up on it, the first window opens.
 export function initOnline(back) {
+  $('b-karts').onclick = (event) => {
+    if (event.currentTarget.disabled) return;
+    changeKarts();
+    showKartChoice();
+  };
+  showKartChoice();
+  if (import.meta.env.PREVIEW) {
+    $('b-mode-online').hidden = true;
+    return null;
+  }
+  $('b-online-karts').onclick = $('b-karts').onclick;
   const input = $('online-code-input');
   // Typing the code must not drive the menu.
   for (const type of ['keydown', 'keyup']) {
@@ -828,12 +840,6 @@ export function initOnline(back) {
     if (e.key === 'Enter' && !$('b-online-join').disabled) joinTyped();
     else if (e.key === 'Escape') closeOnline();
   });
-  $('b-karts').onclick = $('b-online-karts').onclick = (event) => {
-    if (event.currentTarget.disabled) return;
-    changeKarts();
-    showKartChoice();
-  };
-  showKartChoice();
   $('b-online-ok').onclick = closeOnline;
   $('b-online-close').onclick = () => {
     if (!typingCode()) return closeOnline();
