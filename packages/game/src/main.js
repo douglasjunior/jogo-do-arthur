@@ -3,8 +3,8 @@
 import 'canvas-roundrect-polyfill'; // Safari only has roundRect since version 16.
 import { fillPage } from './i18n/i18n.js';
 import '../style.css';
-import { recordFrameTest, shouldTestFrameRate } from './draw/frame-rate.js';
-import { openScreen } from './draw/screen.js';
+import { recordFrameTest, selectRenderer, shouldTestFrameRate } from './draw/frame-rate.js';
+import { device, openScreen } from './draw/screen.js';
 import { loadItems } from './draw/models.js';
 import { loadWorld } from './world/scenery.js';
 import { loadHero } from './kart/kart.js';
@@ -17,6 +17,7 @@ const progress = (part) => showLoaded($('loading'), part);
 async function start() {
   fillPage();
   await openScreen();
+  selectRenderer(device.isWebGPU ? 'webgpu' : 'webgl');
   const jobs = [loadItems(), loadHero(chosenHero(0)), loadWorld()];
   let done = 0;
   await Promise.all(jobs.map((job) => job.then(() => progress((++done / jobs.length) * LOADED))));

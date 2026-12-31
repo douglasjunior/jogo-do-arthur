@@ -2,13 +2,15 @@ import { afterAll, beforeAll, beforeEach, expect, it, rs } from '@rstest/core';
 
 const pad = { index: 0, connected: true, axes: [0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false })) };
 const choose = rs.fn(), shoulder = rs.fn(), back = rs.fn(), replay = rs.fn();
+const listeners = {};
 let controls, context, time;
 
 beforeAll(async () => {
   rs.stubGlobal('navigator', { userAgent: '', languages: ['en'], getGamepads: () => [pad] });
   rs.stubGlobal('localStorage', { getItem: () => null });
   rs.stubGlobal('matchMedia', () => ({ matches: false }));
-  rs.stubGlobal('addEventListener', () => {});
+  rs.stubGlobal('addEventListener', (name, fn) => { listeners[name] = fn; });
+  rs.stubGlobal('document', { querySelectorAll: () => [], querySelector: () => ({ style: {}, parentElement: { classList: { toggle() {} } } }) });
   rs.stubGlobal('performance', { now: () => time });
   controls = await import('../src/controls.js');
   Object.assign(controls.events, { choose, shoulder, back, replay, directionContext: () => context });
@@ -24,6 +26,30 @@ beforeEach(() => {
 });
 
 afterAll(() => rs.unstubAllGlobals());
+
+const down = (code) => listeners.keydown({ code, preventDefault() {} });
+
+it.each(['KeyW', 'ArrowUp'])('keeps %s held across loading but clears other commands', (code) => {
+  down(code);
+  down('Space');
+  down('KeyS');
+  down('KeyD');
+  controls.resetForStart();
+  expect(controls.input(0)).toEqual({ throttle: true, side: 0, brake: false, power: false, aim: 0 });
+  listeners.keyup({ code });
+  expect(controls.input(0).throttle).toBe(false);
+});
+
+it('never restores an accelerator released during loading or on blur', () => {
+  down('KeyW');
+  listeners.keyup({ code: 'KeyW' });
+  controls.resetForStart();
+  expect(controls.input(0).throttle).toBe(false);
+  down('ArrowUp');
+  listeners.blur();
+  controls.resetForStart();
+  expect(controls.input(0).throttle).toBe(false);
+});
 
 it('needs a fresh push after a window opens over held steering', () => {
   context = null;
