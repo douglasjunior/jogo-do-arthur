@@ -18,9 +18,9 @@ A restarted server loads the rooms with every device away and gives them the usu
 |---|---|
 | `src/main.ts`, `src/app.module.ts`, `src/app.controller.ts` | Bootstrap (default port `3200`) and `GET /health` |
 | `src/modules/rooms/models/` | Domain types (`room.model.ts`) and zod message schemas (`room-message.model.ts`) |
-| `src/modules/rooms/ports/` | Transport (`IRoomTransportPort`, `IRoomSocket`), saved rooms (`IRoomStorePort`), the version of the published game (`IPublishedGamePort`) and the handshakes for the dashboard (`IHandshakeReporterPort`) |
-| `src/modules/rooms/adapters/` | `ws` transport on `/rooms` with origin check, heartbeat, and rate limits, the SQLite store, the HTTP sender of handshakes, and the reader of the published version |
-| `src/modules/rooms/services/` | In-memory room registry, host election, and STUN/TURN `IceServersService` |
+| `src/modules/rooms/ports/` | Transport (`IRoomTransportPort`, `IRoomSocket`), saved rooms (`IRoomStorePort`), the version of the published game (`IPublishedGamePort`) and dashboard reports (`IHandshakeReporterPort`, `IRoomsReporterPort`) |
+| `src/modules/rooms/adapters/` | `ws` transport on `/rooms` with origin check, heartbeat, and rate limits, the SQLite store, the shared dashboard HTTP client and its reporters, and the reader of the published version |
+| `src/modules/rooms/services/` | In-memory room registry, host election, active room reporting, and STUN/TURN `IceServersService` |
 | `src/modules/rooms/use-cases/` | One use case per room action (`create`, `join`, `rejoin`, `leave`, `disconnect`, `relay-signal`, `report-peers`, `report-race-sync`, `report-host-missing`, `handover-host`, `request-turn`) |
 | `src/modules/rooms/handlers/` | `RoomConnectionHandler` validating frames and dispatching to use cases |
 | `src/modules/rooms/testing/` | `FakeRoomSocket` and `FakeRoomTransport` fakes for unit tests |
@@ -48,9 +48,11 @@ What these limits do not cover, accepted while the game is small:
 - Addresses are never saved, only written in the log when one is limited. After a restart nobody is blocked, and rooms opened before it count for nobody.
 - An attack from many addresses at once can still take the 100 rooms or the network. That needs a protection service in front of the server.
 
-## Handshakes for the dashboard
+## Dashboard events
 
 A private dashboard, in the repository `webrtc-dashboard`, counts the WebRTC connections that opened. When a device lists a peer in two `peers.report` in a row, the server sends `POST <DASHBOARD_URL>/events` with the path (`direct` or `relay`), the time and an id. The id is a hash of the two devices and their `page`, so both sides, a resend and a short drop count once, and a reloaded page counts again. The event carries no room, device or address. Sending never holds a room: what the dashboard does not take waits in memory (up to 500 events, one attempt every 30 s).
+
+The server also posts `{ "type": "rooms", "project": "game", "active": <integer> }` to the same endpoint and expects 204. The dashboard stamps the time on arrival. A public or private room counts once if at least one device is connected. Rooms with only seats held in the grace period do not count. The server sends the count at startup, including zero, on changes and every minute. It sends one count at a time, at least 5 seconds apart, and reads the current count at send time. Failed readings are discarded. A change or the next minute brings a fresh reading, and each period of failure logs one warning. With the dashboard off, the count reporter starts no timer.
 
 ## Environment variables
 
@@ -65,7 +67,7 @@ A private dashboard, in the repository `webrtc-dashboard`, counts the WebRTC con
 | `TURN_SECRET` | *(empty)* | Shared coturn `use-auth-secret` key for HMAC-SHA1 credentials |
 | `TURN_TTL_SECONDS` | `7200` | Lifetime of issued TURN credentials in seconds |
 | `GAME_VERSION_URL` | `https://karthurgame.com/version.json` (nothing outside `NODE_ENV=production`) | File with the version of the published game, read once a minute and when a device claims a version above it |
-| `DASHBOARD_ENABLED` | *(empty)* | `true` sends the handshakes to the dashboard. Any other value sends nothing |
+| `DASHBOARD_ENABLED` | *(empty)* | `true` sends handshakes and active room counts to the dashboard. Any other value sends nothing |
 | `DASHBOARD_URL` | *(empty)* | Address of the dashboard's event port, such as `http://webrtc-dashboard:3301` |
 
 ## Deployment
