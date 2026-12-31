@@ -25,8 +25,10 @@ const menuHeight = new THREE.Vector3(0, 3.6, 0);
 // ---------- Rendering, one viewport per player ----------
 // `from` is where a camera is and `to` is the point it looks at. The field of view goes from top to bottom, in degrees.
 export const newCamera = (fov = 62) => ({ from: new THREE.Vector3(), to: new THREE.Vector3(), fov, aspect: 1 });
-// The rear view of a player alone. The screen gives its place (`resizeViewports`), and this one serves until then.
-export const newMirror = () => ({ ...newCamera(30), mirrored: true, box: [0.35, 0.82, 0.3, 0.14] });
+// Whether a player alone has a rear-view mirror. With `false`, nothing of it is created, drawn or measured.
+export const HAS_MIRROR = true;
+// The screen gives the place of the mirror (`resizeViewports`), and this one serves until then.
+export const newMirror = () => (HAS_MIRROR ? { ...newCamera(30), mirrored: true, box: [0.35, 0.82, 0.3, 0.14] } : null);
 const menuCamera = newCamera(45);
 let L = 1, A = 1;
 // In duo, the two viewports are stacked vertically.
@@ -206,7 +208,7 @@ export function draw(dt) {
   // Player one is at the top.
   const cameras = race.locals.map((k) => ({ ...k.camera, box: [0, 1 - (k.slot + 1) / PLAYERS, 1, 1 / PLAYERS] }));
   // Playing alone, the second view is free, and it becomes the mirror until the player arrives.
-  const [alone] = race.locals, mirrors = PLAYERS === 1 && !hasArrived(alone);
-  if (mirrors) cameras.push(alone.mirror);
-  drawViews(cameras, mirrors ? alone.m.position : null);
+  const [first] = race.locals, mirrors = first.mirror && !hasArrived(first);
+  if (mirrors) cameras.push(first.mirror);
+  drawViews(cameras, mirrors ? first.m.position : null);
 }

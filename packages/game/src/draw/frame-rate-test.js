@@ -49,13 +49,13 @@ export async function testFrameRate(progress) {
   document.addEventListener('visibilitychange', onHide);
   try {
     resizeViewports();
-    showViews(2); // The view of a player alone and the mirror.
     const hero = chosenHero(0);
     for (let id = 0; id < MAX_KARTS && remaining() > 0; id++) karts.push(newKart(hero, id, { driver: 'bot' }));
     const viewer = karts.at(-1);
     const camera = viewer.camera = newCamera();
     camera.aspect = innerWidth / innerHeight;
-    const mirror = viewer.mirror = newMirror();
+    const mirror = viewer.mirror = newMirror(), cameras = mirror ? [camera, mirror] : [camera];
+    showViews(cameras.length);
     for (let batch = 0; batch < WARMUP + SAMPLES && remaining() > 0; batch++) {
       // Paint the progress bar between batches, outside the measurement.
       progress((batch + 1) / (WARMUP + SAMPLES + 1));
@@ -64,10 +64,9 @@ export async function testFrameRate(progress) {
       for (let i = 0; i < PICTURES && remaining() > 0; i++) {
         for (const kart of karts) placeKart(kart, 0);
         updateCamera(viewer, 1 / 60);
-        aim(0, camera);
-        aim(1, mirror);
-        lookAtWorld([camera, mirror]);
-        shadowAround(viewer.m.position);
+        cameras.forEach((view, j) => aim(j, view));
+        lookAtWorld(cameras);
+        shadowAround(mirror ? viewer.m.position : null);
         drawNow();
         pictures++;
       }

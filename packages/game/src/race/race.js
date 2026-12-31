@@ -92,11 +92,11 @@ export function startRace(grid) {
     if (!local) continue;
     k.slot = seat;
     k.camera = newCamera();
-    if (PLAYERS === 1) k.mirror = newMirror();
+    k.mirror = PLAYERS === 1 ? newMirror() : null;
     if (PLAYERS > 1 && !race.online) createNameTag(k);
     k.hud = document.createElement('div');
     k.hud.className = 'hud';
-    k.hud.innerHTML = '<div class="place"></div><div class="info">' + (PLAYERS > 1 ? '<span class="player-tag"></span>' : '') + '<span class="lap"></span></div><div class="power" role="img"></div><div class="danger" role="img" hidden></div><div class="arrival"><h2></h2><p role="status"></p></div>' + (PLAYERS === 1 ? '<div class="mirror" aria-hidden="true"></div>' : '');
+    k.hud.innerHTML = '<div class="place"></div><div class="info">' + (PLAYERS > 1 ? '<span class="player-tag"></span>' : '') + '<span class="lap"></span></div><div class="power" role="img"></div><div class="danger" role="img" hidden></div><div class="arrival"><h2></h2><p role="status"></p></div>' + (k.mirror ? '<div class="mirror" aria-hidden="true"></div>' : '');
     [, , k.powerIcon, k.danger] = k.hud.children;
     k.arrivalPlace = k.hud.querySelector('.arrival p');
     labelHud(k);
