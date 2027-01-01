@@ -633,18 +633,19 @@ def driving_head():
 
 
 def neck():
-    # One continuous neck widens into the chest under the lapels.
-    # Its upper rings sit inside the rotating jaw even during the victory pose.
+    # It belongs to the torso. It curves out into the jaw above and into the shoulders below,
+    # around the axis that the head turns on, so the joint looks the same at every steering angle.
     sections = [
-        (2.235, 0.13, -0.426, -0.16),
-        (2.18, 0.192, -0.5, -0.116),
-        (2.06, 0.209, -0.522, -0.105),
-        (1.957, 0.205, -0.525, -0.100),
-        (1.89, 0.206, -0.519, -0.084),
-        (1.835, 0.213, -0.512, -0.047),
-        (1.768, 0.227, -0.488, 0.004),
-        (1.688, 0.243, -0.433, 0.029),
-        (1.605, 0.232, -0.397, 0.024),
+        (2.235, 0.262, -0.560, -0.040),
+        (2.17, 0.246, -0.546, -0.056),
+        (2.11, 0.222, -0.526, -0.080),
+        (2.05, 0.206, -0.512, -0.096),
+        (1.99, 0.206, -0.512, -0.094),
+        (1.93, 0.220, -0.526, -0.078),
+        (1.87, 0.242, -0.540, -0.046),
+        (1.80, 0.262, -0.530, -0.004),
+        (1.70, 0.262, -0.460, 0.026),
+        (1.605, 0.240, -0.400, 0.024),
         (1.528, 0.200, -0.354, -0.002),
         (1.44, 0.14, -0.308, -0.052),
     ]
@@ -673,10 +674,9 @@ def body():
     chest = neck()
     paint(chest, lambda p, n: mix(tone, blush, 0.14 * smoothstep(1.86, 1.54, p.y)))
     on = Skin(jacket)
-    for x, lift in ((-1, 0.03), (1, 0.065)):  # The left side goes over the right one.
-        line = [Vector((x * 0.2, 1.88, -0.5)), Vector((x * 0.27, 1.88, -0.3)), Vector((x * 0.24, 1.8, -0.1))]
-        line += [on.front(x * a, b, lift) for a, b in ((0.15, 1.62), (0.02, 1.42), (-0.15, 1.22))]
-        ribbon(line, 0.17, 0.07, lapel, lambda p: p - Vector((0, p.y - 0.08, -0.38)))
+    # One band goes around the nape and crosses over the chest, the left side over the right one.
+    side_of = lambda x, lift: [Vector((x * 0.2, 1.935, -0.49)), Vector((x * 0.272, 1.91, -0.31)), Vector((x * 0.24, 1.82, -0.1))] + [on.front(x * a, b, lift) for a, b in ((0.15, 1.62), (0.02, 1.42), (-0.15, 1.22))]
+    ribbon(side_of(-1, 0.03)[::-1] + [Vector((0, 1.945, -0.57))] + side_of(1, 0.065), 0.17, 0.07, lapel, lambda p: p - Vector((0, p.y - 0.08, -0.38)))
     around = lambda a, r=1.0: Vector((0.52 * r * math.sin(a), 1.17, -0.33 + 0.45 * r * math.cos(a)))
     ribbon([around(2 * math.pi * k / 24) for k in range(25)], 0.15, 0.08, belt, lambda p: p - Vector((0, p.y, -0.33)))
     belt_knot(Matrix.Translation(around(0)) @ Matrix.Rotation(-0.5, 4, 'X'), 0.72, belt, 0.36)
