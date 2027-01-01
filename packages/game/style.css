@@ -64,10 +64,10 @@ body.reconnecting :is(#top, #touch, #countdown, #pause h2:not(#reconnecting), #p
 body.in-podium #huds, body.in-podium #countdown, body.in-podium #b-touch { display: none; }
 
 .hud { position: absolute; padding: 12px; pointer-events: none; color: #fff; text-shadow: 0 3px 0 var(--ink); }
-.hud .place { font-size: clamp(44px, 8vh, 72px); font-weight: 900; line-height: 1; }
+.hud .place { font-size: var(--place-size); font-weight: 900; line-height: 1; }
 .hud .info { font-size: 20px; }
 .hud .power { display: grid; place-items: center; border: solid #e6ccff; background: #49237ec9; }
-.hud { --minimap: clamp(104px, 17vw, 190px); }
+.hud { --place-size: clamp(44px, 8vh, 72px); --mirror-width: clamp(150px, 32vw, 420px); --mirror-ratio: 3.4; --minimap: clamp(104px, 17vw, 190px); }
 /* Alone, the place and the lap sit beside the minimap, and the mirror in the middle of the screen, or right after them when they need the room. */
 body:not(.duo) .hud { display: grid; grid-template: auto 1fr / minmax(max-content, 1fr) auto minmax(0, 1fr); column-gap: 14px; box-sizing: border-box; width: calc(var(--viewport-width) - 2 * (8px + env(safe-area-inset-left))); }
 body:not(.duo) .hud > :is(.place, .info) { grid-column: 1; margin-left: calc(var(--minimap) + 2px); }
@@ -197,17 +197,30 @@ body:not(.duo) .player .wheel { display: none; }
 .hud .power svg { width: 78%; height: 78%; }
 body.with-touch .hud:first-child .power { display: none; }
 /* The picture of the rear view is drawn inside the border, whose round corners cover its square ones. */
-.hud .mirror { grid-area: 1 / 2 / span 2; align-self: start; margin-top: -8px; width: clamp(150px, 32vw, 420px); aspect-ratio: 3.4; border: 6px solid var(--cream); border-radius: 18px; box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 2px var(--ink), 0 7px 0 1px #2b245666; }
+.hud .mirror { grid-area: 1 / 2 / span 2; align-self: start; margin-top: -8px; width: var(--mirror-width); aspect-ratio: var(--mirror-ratio); border: 6px solid var(--cream); border-radius: 18px; box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 2px var(--ink), 0 7px 0 1px #2b245666; }
 /* After the finish line, the place grows in the middle, in the same loose letters as the countdown, instead of the numbers and the power. */
 .hud .arrival { --size: clamp(44px, calc(var(--viewport-height) * .17), 128px); --edge: calc(var(--size) * .035); display: none; position: absolute; left: calc(var(--viewport-width) / 2 - 8px); top: calc(var(--viewport-height) * .03); width: max-content; line-height: 1; text-align: center; transform: translateX(-50%) rotate(-3deg); animation: arrival .6s cubic-bezier(.3, 1.7, .6, 1) both; }
 .hud.arrived .arrival { display: block; }
-.hud.arrived > :is(.place, .info, .power, .danger, .mirror) { display: none; }
-.arrival :is(h2, p) { margin: 0; font-weight: 900; -webkit-text-stroke: calc(var(--edge) * 2) var(--ink); paint-order: stroke fill; text-shadow: 0 calc(var(--edge) * 2) 0 var(--ink); }
+.hud.arrived > :is(.place, .info, .power, .danger, .mirror, .race-notice) { display: none; }
+.arrival :is(h2, p), .race-notice span { margin: 0; font-weight: 900; -webkit-text-stroke: calc(var(--edge) * 2) var(--ink); paint-order: stroke fill; text-shadow: 0 calc(var(--edge) * 2) 0 var(--ink); }
 .arrival h2 { color: #fff; font-size: calc(var(--size) * .34); }
 .arrival p { color: var(--sun); font-size: var(--size); letter-spacing: -.02em; }
 /* The kart needs the little height that half of a phone's screen has. */
 @media (max-height: 460px) { .duo .hud .arrival { --size: 38px; } }
 @keyframes arrival { from { opacity: 0; transform: translateX(-50%) rotate(-12deg) scale(.2); } }
+
+.race-notice { position: absolute; top: 0; left: calc(var(--viewport-width) / 2 - 8px - env(safe-area-inset-left)); translate: -50%; display: flex; align-items: center; gap: .22em; width: max-content; white-space: nowrap; line-height: 1; font-size: min(5vw, calc(var(--viewport-height) * .115), 62px); --edge: .055em; color: var(--sun); }
+/* On tall tablets the place and lap extend below the mirror. */
+.mirror + .race-notice { top: max(14px + var(--mirror-width) / var(--mirror-ratio), var(--place-size) + 44px); }
+.race-notice svg { display: none; width: 2.1em; height: 2.1em; overflow: visible; fill: #e8384f; stroke: white; stroke-width: 7; stroke-linejoin: round; paint-order: stroke fill; filter: drop-shadow(0 2px 1px var(--ink)); }
+.race-notice.right svg { transform: scaleX(-1); }
+.race-notice[data-message="wrongWay"] { color: white; font-size: clamp(20px, min(3.6vw, calc(var(--viewport-height) * .075)), 44px); }
+.race-notice[data-message="wrongWay"] svg { display: block; }
+@media (prefers-reduced-motion: no-preference) {
+  .race-notice[data-message="lastLap"] span, .race-notice[data-message="wrongWay"] { animation: notice-pop .22s ease-out; }
+  body:has(#pause:not([hidden])) :is(.race-notice, .race-notice span) { animation-play-state: paused; }
+}
+@keyframes notice-pop { from { scale: .55; } }
 
 /* The smaller adjacent button launches missiles, webs, and traps in the opposite direction. */
 #touch [data-action="power"].split { right: auto; width: calc(66% - 4px); }

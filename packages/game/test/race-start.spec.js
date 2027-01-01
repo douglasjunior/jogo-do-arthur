@@ -6,7 +6,7 @@ import { createFakeWindow } from './fakes.js';
 
 rs.mock('../src/analytics.js', () => ({ countRace() {} }));
 rs.mock('../src/i18n/i18n.js', () => ({ onLanguageChange() {}, number: String, t: (key) => key }));
-rs.mock('../src/sound/sound.js', () => ({ startSound() {}, playFrom() {}, sounds: { count() {}, go() {}, turbo() {} } }));
+rs.mock('../src/sound/sound.js', () => ({ startSound() {}, playFrom() {}, sounds: { lastLap() {}, count() {}, go() {}, turbo() {} } }));
 rs.mock('../src/world/scenery.js', () => ({ showTrack: rs.fn(), worldReady: rs.fn(() => true) }));
 rs.mock('../src/world/particles.js', () => ({ clearPowerParticles() {} }));
 rs.mock('../src/kart/kart.js', () => ({ createKart: () => ({ group: {}, remove() {} }) }));
@@ -23,7 +23,7 @@ const keys = createFakeWindow();
 let physics, loadGrid;
 beforeAll(async () => {
   const classList = { add() {}, group: {}, remove() {}, toggle() {} };
-  const node = () => ({ classList, append() {}, replaceChildren() {}, querySelector: node,
+  const node = () => ({ classList, dataset: {}, lastElementChild: {}, setAttribute() {}, append() {}, replaceChildren() {}, querySelector: node,
     children: [{}, {}, { setAttribute() {} }, {}] });
   rs.stubGlobal('document', { body: node(), getElementById: node, createElement: node,
     querySelectorAll: () => [], querySelector: () => ({ style: {}, parentElement: node() }) });
@@ -105,4 +105,34 @@ it('loads the next world at the table, switches on continue and awards the cup p
   expect(race.karts.map((k) => k.hero)).toEqual(grid);
   expect(race.cup.entrants.every((k) => k.points === 0)).toBe(true);
   expect(showTrack).toHaveBeenLastCalledWith(index('candy'));
+});
+
+it('shows the final lap for two seconds of driving and skips a one-lap race', async () => {
+  const { LENGTH } = await import('../src/world/track.js');
+  const { setLaps, LAPS } = await import('../src/util.js');
+  try {
+    for (const laps of [3, 1]) {
+      setLaps(laps);
+      physics.startRace([{ id: 0, character: 0, seat: 0, driver: 'local' }]);
+      race.state = 'racing';
+      const [player] = race.locals;
+      player.s = (laps - 1) * LENGTH + 1;
+      physics.step(1 / 60);
+      const label = player.notice.lastElementChild;
+      if (laps === 1) {
+        expect(player.notice.dataset.message).toBe('');
+        continue;
+      }
+      expect(label.textContent).toBe('race.lastLap');
+      physics.pause();
+      physics.step(3);
+      physics.pause();
+      for (let i = 0; i < 119; i++) physics.step(1 / 60);
+      expect(label.textContent).toBe('race.lastLap');
+      physics.step(0.04);
+      expect(label.textContent).toBe('');
+    }
+  } finally {
+    setLaps(LAPS);
+  }
 });

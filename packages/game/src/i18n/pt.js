@@ -249,6 +249,8 @@ export default {
     },
   },
   race: {
+    lastLap: "Última volta!",
+    wrongWay: "Contramão!",
     go: "Já!",
     finished: "Fim da corrida!",
     ranking: "Posições dos jogadores",
