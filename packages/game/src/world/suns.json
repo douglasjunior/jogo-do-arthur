@@ -1,4 +1,5 @@
 {
+  "mushrooms": { "around": 38, "up": 24, "lightUp": 49 },
   "waterfalls": { "around": -147, "up": 18, "lightUp": 48 },
   "candy": { "around": -145, "up": 12, "lightUp": 42 },
   "stars": { "around": -80, "up": 9, "lightUp": 38 },

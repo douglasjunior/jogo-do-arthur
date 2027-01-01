@@ -15,6 +15,7 @@ STEPS = {1: (0, 2.75), 2: (-FLAT - RAMP, 1.9), 3: (FLAT + RAMP, 1.45)}  # Middle
 
 # The colors come from art/<track>_lap.py. "around" and "floor" are only for the photo.
 LOOKS = {
+    'mushrooms': dict(road=0x514B65, side=0xFFF0CA, line=0xFFCA35, around=0x6EE5FD, floor=0x514B65),
     'waterfalls': dict(road=0x506690, side=0xF3DAB0, line=0xFFDA50, joint=0xBA855D, around=0xCEF0FA, floor=0x506690),
     'clouds': dict(road=0x6A6FB0, side=0x8CCBFF, line=0xFFE27A, around=0x9FD6FF, floor=0x6A6FB0),
     'candy': dict(road=0x9C6242, side=0x7A4429, line=0xFFF3DC, joint=0x54301F, course=0.8, stone=0.95, straight=True, around=0xFFB3D4, floor=0x9C6242),
@@ -257,7 +258,7 @@ def numbers():
 
 def podium(track):
     look = LOOKS[track]
-    edge = {'clouds': cloud, 'candy': cane, 'northPole': snow, 'motherboard': rail,
+    edge = {'mushrooms': lambda z: pieces(z, 0xFF5252, 0xFFF0CA), 'clouds': cloud, 'candy': cane, 'northPole': snow, 'motherboard': rail,
             'waterfalls': lambda z: pieces(z, 0x17BEAE, WHITE), 'blocks': lambda z: pieces(z, 0xE8503C, WHITE), 'stars': lambda z: pieces(z, 0x5C6B82, 0xF2B02E)}[track]
     parts, sides = [road(look), *dashes(look['line'])], (DEEP / 2 - 0.12, 0.12 - DEEP / 2)
     for z in sides:

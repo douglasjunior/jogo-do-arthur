@@ -100,6 +100,7 @@ export default {
       northPole: "North Pole Night",
       stars: "Race in the Stars",
       motherboard: "Gamer Circuit",
+      mushrooms: "Mushroom Town",
       waterfalls: "Jai Falls",
     },
   },

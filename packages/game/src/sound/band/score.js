@@ -44,13 +44,13 @@ function eachHit(section, rhythm, visit) {
 }
 // Extra options of every part: `vol`, `up` (semitones), `from` and `to` (bars of the section), and `late` (steps).
 export const tune = (instrument, text, { length = 0.92, ...options } = {}) => ({ options, write(section, play) {
-  section.melody(text, (key, step, duration) => play(instrument, key, step, duration * length, 1));
+  section.melody(text, (key, step, duration, bend) => play(instrument, key, step, duration * length, 1, bend));
 } });
 // A second voice that follows a melody on the closest chord tone at least a third below it.
 export const harmony = (instrument, text, { length = 0.92, ...options } = {}) => ({ options, write(section, play) {
-  section.melody(text, (key, step, duration) => {
+  section.melody(text, (key, step, duration, bend) => {
     const { tones } = section.chordAt(step), below = Math.max(...tones.map((tone) => key - 3 - ((key - 3 - tone) % 12 + 12) % 12));
-    play(instrument, below, step, duration * length, 1);
+    play(instrument, below, step, duration * length, 1, bend);
   });
 } });
 export const comp = (instrument, rhythm, { at = 55, length = 0.9, ...options } = {}) => ({ options, write(section, play) {
@@ -101,7 +101,10 @@ function readSection({ chords, parts }, bar) {
         let p = 0;
         for (const token of notes.split(/\s+/)) {
           const [name, length] = token.split(':');
-          if (name !== '-') visit(keyOf(name), n * bar + p, Number(length));
+          if (name !== '-') {
+            const [pitch, bend] = name.split('^');
+            visit(keyOf(pitch), n * bar + p, Number(length), bend ? -Number(bend) : 0);
+          }
           p += Number(length);
         }
         if (p !== bar) throw new Error(`Bar ${n + 1} has ${p} steps, not ${bar}: ${notes}`);
@@ -122,10 +125,12 @@ export function compose({ step, bar = 16, swing = 0, key = 'C4', volume = 1, loo
     if (written.chorus) chorusStart = start;
     const write = (part, last) => {
       const { vol = 1, up = 0, from = 0, to = read.bars, late = 0 } = part.options;
-      part.write(read, (instrument, note, at, length, strength) => {
+      part.write(read, (instrument, note, at, length, strength, bend = 0) => {
         if (at < from * bar || at >= to * bar || at >= read.steps) return;
         instruments.add(instrument);
-        (events[start + at] ??= []).push({ instrument, key: note + up, length, volume: vol * strength, late: late + (at % 2 ? swing : 0), last });
+        const event = { instrument, key: note + up, length, volume: vol * strength, late: late + (at % 2 ? swing : 0), last };
+        if (bend) event.bend = bend;
+        (events[start + at] ??= []).push(event);
       });
     };
     for (const part of read.parts) write(part, false);

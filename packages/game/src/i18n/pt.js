@@ -102,6 +102,7 @@ export default {
       northPole: "Noite no Polo Norte",
       stars: "Corrida nas Estrelas",
       motherboard: "Circuito Gamer",
+      mushrooms: "Cidade dos Cogumelos",
       waterfalls: "Cachoeiras de Jai",
     },
   },

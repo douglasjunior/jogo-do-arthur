@@ -9,7 +9,7 @@ const originals = new URL('../privado/copa/hd/', import.meta.url);
 const cards = new URL('../packages/game/public/cards/', import.meta.url);
 const crops = {
   clouds: [180, 0], candy: [0, 60], blocks: [0, 120], northPole: [90, 60],
-  stars: [0, 0], motherboard: [672, 0], waterfalls: [180, 0],
+  stars: [0, 0], motherboard: [672, 0], waterfalls: [180, 0], mushrooms: [0, 0],
 };
 
 mkdirSync(cards, { recursive: true });

@@ -78,6 +78,12 @@ Arthur dibujó este circuito que atraviesa una cascada en una ciudad sobre la ni
 
 ![Cascadas de Jai](docs/screenshots/jai-falls.jpg)
 
+### Ciudad de las Setas
+
+Arthur dibujó este circuito con forma de seta. Rodea una ciudad llena de color, con nubes en forma de corazón.
+
+![Ciudad de las Setas](docs/screenshots/mushroom-town.jpg)
+
 ## Los poderes
 
 Coge las cajas de la pista para conseguir un poder. Los que van detrás consiguen los más fuertes.

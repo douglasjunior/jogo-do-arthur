@@ -33,7 +33,7 @@ function createCrowd(j, mesh, look, most, parent) {
 }
 
 const turn = (axis, angle) => new pc.Quat().setFromAxisAngle(axis, angle * pc.math.RAD_TO_DEG);
-// `versions` has the shapes and the picture of the near version and of the far one. `lamps` has the shapes that shine, and `lights`
+// `versions` has the shapes and the paint or picture of the near version and of the far one. `lamps` has the shapes that shine, and `lights`
 // draws all of them where they move together. What is always far away has only the far version. Everything goes inside the entity `root`.
 export function createThings({ versions, lamps = {}, lights }, root) {
   const things = [], kinds = [], looks = [];
@@ -49,7 +49,9 @@ export function createThings({ versions, lamps = {}, lights }, root) {
   // Room for `most` copies of a thing. `look` changes how its lamps are drawn, and `fog` says whether the air covers it.
   function group(name, most, { tint = 0xffffff, fog = true, look = {} } = {}) {
     const lamp = lamps[`${name}-lamps`] ?? lamps[name], solids = versions.filter(({ shapes }) => shapes[name]);
-    const [far, near = far] = solids.map(({ shapes, picture }) => kindOf(shapes[name].mesh, own(matte(picture, colorOf(tint).mulScalar(SHADE), { useFog: fog })), most)).reverse();
+    // The glow of the paint follows the tint too, or a strong color would turn pale.
+    const { r, g, b } = colorOf(tint), painted = (paint) => paint && { ...paint, emissive: new pc.Color(r * paint.emissive.r, g * paint.emissive.g, b * paint.emissive.b) };
+    const [far, near = far] = solids.map(({ shapes, picture, paint, shade = SHADE }) => kindOf(shapes[name].mesh, own(matte(picture, colorOf(tint).mulScalar(shade), { useFog: fog, ...painted(paint) })), most)).reverse();
     const light = lamp && kindOf(lamp.mesh, lights?.lamp ?? own(flat({ emissiveVertexColor: true, emissive: colorOf(tint), useFog: fog, ...look })), most);
     const { center, halfExtents } = (solids[0]?.shapes[name] ?? lamp).mesh.aabb, reach = center.length() + halfExtents.length();
     // The ball around all the versions and lamps of the thing.

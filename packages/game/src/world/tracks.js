@@ -1,4 +1,4 @@
-import { HEART, ARTHUR, NORTH_POLE, NORTH_POLE_CROSSINGS, STARS, MOTHERBOARD, WATERFALLS } from './layouts.js';
+import { HEART, ARTHUR, NORTH_POLE, NORTH_POLE_CROSSINGS, STARS, MOTHERBOARD, WATERFALLS, MUSHROOMS } from './layouts.js';
 
 // The usual lap, so races take about the same time. A track whose drawing needs more room sets its own length.
 export const LAP = 1550; // Meters.
@@ -72,6 +72,14 @@ export const TRACKS = [
     length: 2100, // Four tips and long sides between them.
     grass: { base: 2.5, outside: 20, shortcut: 22, wave: 12 },
     shape: WATERFALLS,
+    height: (u) => 1.6 * wave(u, 3) + 0.9 * wave(u, 5),
+    start: 0,
+  },
+  {
+    id: 'mushrooms', // Arthur drew this mushroom, and the road goes around a town of mushrooms.
+    length: 1700, // The stem needs the room to turn around at its foot.
+    grass: { base: 2.5, outside: 20, shortcut: 22, wave: 12 },
+    shape: MUSHROOMS,
     height: (u) => 1.6 * wave(u, 3) + 0.9 * wave(u, 5),
     start: 0,
   },

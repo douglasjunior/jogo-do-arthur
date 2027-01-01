@@ -78,6 +78,12 @@ Arthur desenhou esta pista que atravessa uma cachoeira numa cidade acima da név
 
 ![Cachoeiras de Jai](docs/screenshots/jai-falls.jpg)
 
+### Cidade dos Cogumelos
+
+Arthur desenhou esta pista em forma de cogumelo. Ela dá a volta numa cidade colorida, com nuvens em forma de coração.
+
+![Cidade dos Cogumelos](docs/screenshots/mushroom-town.jpg)
+
 ## Os poderes
 
 Pegue as caixas na pista para ganhar um poder. Quem está atrás ganha os mais fortes.

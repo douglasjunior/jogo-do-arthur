@@ -29,6 +29,8 @@ The live synthesizer and the race loops share `playerWind` for the local kart. W
 ## Music
 
 - `src/sound/band/` is the band. `instruments.js` draws every instrument by code as short samples, `score.js` turns written music into notes, and `band.js` plays them through one shared reverb. All samples are drawn in the menu, one per frame, so that the music starts with the green light.
+- An instrument with an `amp` is drawn nearly clean, and everything on the same `bus` plays through one live amplifier in `band.js`. Repeated values in `keys` are variants of one note, played in turn. In a melody, `C5^2` bends up into the note from two semitones below.
+- Judge a song by what the browser plays. A render made outside it may differ, for example because Web Audio reads the Q of low-pass and high-pass filters in decibels.
 - Each track has its own song in `src/sound/tracks/`, named after the track ID in kebab-case. The menu, comet, podium, arrival and short fanfares are in `src/sound/themes.js`.
 - **Race music is fast from the first note.** A song may open calmly, but only the track selection plays that opening (`loopFrom` marks where it ends). From there on, no section goes without drums, not even the softer ones.
 - **A race song runs from 133 to 150 beats per minute**, which is a `step` from 0.113 down to 0.100 (a beat has four steps, so the tempo is 15 / `step`). The drums push every beat. A half-time beat or long held chords make a song feel slow even inside this range.
