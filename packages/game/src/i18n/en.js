@@ -247,6 +247,8 @@ export default {
     },
   },
   race: {
+    lastLap: "Final lap!",
+    wrongWay: "Wrong way!",
     go: "Go!",
     finished: "Race over!",
     ranking: "Player standings",

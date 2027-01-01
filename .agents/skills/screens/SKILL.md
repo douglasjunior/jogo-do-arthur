@@ -11,6 +11,7 @@ Paths are relative to `packages/game`.
 - Touch players can steer with an on-screen analog stick or tilt the device like a steering wheel. Phones play only in landscape, menus included, so no layout needs to fit a phone in portrait. Tablets play in both, except when steered by tilt, which needs landscape. Where portrait does not work, the game pauses and asks the player to rotate the device.
 - Outside the race, the controller's stick and directional pad choose, A confirms, B goes back, Start opens options, and Select opens the controls. Left and right change heroes or cards. LB changes the kart count and RB changes laps on the track screen when those choices are available. Start and B resume a paused race. Start or Select closes the control diagram. On the podium, X replays or leaves the room for a guest.
 - The game supports Brazilian Portuguese, US English, and Spanish from Spain. The flag on the home screen opens the three flags (`src/ui/language.js`), which close by themselves after 5 seconds, and the choice is saved on the device. Before a choice, the game uses the first supported browser language or falls back to English. Keep all three versions short and easy for a child to understand.
+- Each local HUD shows notices below the mirror or at the top of its half. Wrong way takes priority over the two seconds of final lap text measured in race time.
 
 ## Cups
 

@@ -17,6 +17,7 @@ import { scoreRace, startCup } from './cup.js';
 import { showTrack, worldReady } from '../world/scenery.js';
 import { TRACKS } from '../world/tracks.js';
 import { buildGrid, startPosition } from './grid.js';
+import { raceNotice, wrongWay } from './notices.js';
 import { moveKart } from './steering.js';
 import { handleCollisions } from './collisions.js';
 import { cancelInvalidDriftBoost } from './drift-boost.js';
@@ -53,7 +54,25 @@ export function reset() {
 // This device's players against rivals drawn from the characters nobody picked.
 const localGrid = () => buildGrid(race.chosen.slice(0, PLAYERS).map((character, seat) => ({ character, seat, driver: 'local' })), HEROES.length, KARTS);
 
+function labelNotice(k) {
+  const { message } = k.notice.dataset;
+  const label = k.notice.lastElementChild;
+  const text = message ? t(`race.${message}`) : '';
+  if (label.textContent !== text) label.textContent = text;
+}
+
+function updateNotice(k, dt) {
+  const racing = race.state === 'racing';
+  k.wrongWay = wrongWay(k.wrongWay, k, dt, racing);
+  const message = racing ? raceNotice(k, race.clock) : '';
+  if (message === k.notice.dataset.message) return;
+  k.notice.dataset.message = message;
+  k.notice.classList.toggle('right', k.wrongWay.turn === 'right');
+  labelNotice(k);
+}
+
 function labelHud(k) {
+  labelNotice(k);
   const tag = k.hud.querySelector('.player-tag');
   if (tag) tag.textContent = t('common.player', { player: k.slot + 1 });
   k.hud.querySelector('.arrival h2').textContent = t('race.finished');
@@ -117,6 +136,14 @@ export function startRace(grid) {
     k.hud.innerHTML = '<div class="place"></div><div class="info">' + (PLAYERS > 1 ? '<span class="player-tag"></span>' : '') + '<span class="lap"></span></div><div class="power" role="img"></div><div class="danger" role="img" hidden></div><div class="arrival"><h2></h2><p role="status"></p></div>' + (k.mirror ? '<div class="mirror" aria-hidden="true"></div>' : '');
     [, , k.powerIcon, k.danger] = k.hud.children;
     k.arrivalPlace = k.hud.querySelector('.arrival p');
+    k.notice = document.createElement('div');
+    k.notice.className = 'race-notice';
+    k.notice.dataset.message = '';
+    k.notice.setAttribute('role', 'status');
+    k.notice.innerHTML = `<svg aria-hidden="true" viewBox="0 0 64 64">
+      <path d="M58 55H44V25a9 9 0 0 0-18 0v9h10L19 57 2 34h10v-9a23 23 0 0 1 46 0Z"/>
+    </svg><span></span>`;
+    k.hud.append(k.notice);
     labelHud(k);
     k.powerIcon.setAttribute('aria-label', t('race.noPower'));
     race.locals[seat] = k;
@@ -271,6 +298,7 @@ export function step(dt, roomHost = false) {
     race.powers.step(dt, inMotion);
     if (inMotion) race.karts.forEach(cancelInvalidDriftBoost);
     if (race.state === 'racing') race.online?.powerInput();
+    for (const k of race.locals) updateNotice(k, dt);
     race.effects.draw(race.powers, dt, inMotion);
     race.effects.showTouch(race.locals[0], race.state === 'racing');
   }

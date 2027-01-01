@@ -97,7 +97,13 @@ function steer(k, dt) {
 
 function countLaps(k, before, dt, crossings) {
   const lap = limit(Math.floor(k.s / P.LENGTH) + 1, 1, LAPS);
-  if (lap > k.lap) { k.lap = lap; if (k.local) S.sounds[lap === LAPS ? 'lastLap' : 'lap'](); }
+  if (lap > k.lap) {
+    k.lap = lap;
+    if (k.local) {
+      if (lap === LAPS && k.driver === 'local') k.lastLapUntil = race.clock + 2;
+      S.sounds[lap === LAPS ? 'lastLap' : 'lap']();
+    }
+  }
   if (!k.finished && k.s >= LAPS * P.LENGTH) {
     const ago = before < LAPS * P.LENGTH ? dt * (k.s - LAPS * P.LENGTH) / (k.s - before) : dt;
     crossings.push({ k, ago });
