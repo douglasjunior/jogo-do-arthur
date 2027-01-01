@@ -11,10 +11,10 @@ import { release, clearPowerParticles } from '../world/particles.js';
 import { createNameTag, removeNameTag } from '../ui/name-tag.js';
 import { createMinimap } from '../ui/map.js';
 import { openPodium, closePodium } from '../ui/podium.js';
-import { openResults, closeResults, resultsOpen, openTable, tableOpen } from '../ui/results.js';
+import { openResults, closeResults, resultsOpen, openTable, tableOpen, dismissCupExit } from '../ui/results.js';
 import { race } from './state.js';
 import { scoreRace, startCup } from './cup.js';
-import { showTrack, worldReady } from '../world/scenery.js';
+import { chosenTrack, showTrack, worldReady } from '../world/scenery.js';
 import { TRACKS } from '../world/tracks.js';
 import { buildGrid, startPosition } from './grid.js';
 import { raceNotice, wrongWay } from './notices.js';
@@ -86,6 +86,12 @@ onLanguageChange(() => {
 const cupTrack = (cup) => TRACKS.findIndex(({ id }) => id === cup.tracks[cup.index]);
 let waitingGrid = null;
 
+export function dropWaitingGrid() {
+  const waiting = waitingGrid !== null;
+  waitingGrid = null;
+  return waiting;
+}
+
 export function prepareRace(selection) {
   const grid = selection?.entrants ?? localGrid();
   race.cup = selection ? startCup(selection, grid) : null;
@@ -99,18 +105,16 @@ function waitForGrid(grid) {
   startWhenReady();
 }
 export function startWhenReady() {
-  if (race.state !== 'loading' || race.pending) return;
-  if (race.cup) {
-    const track = cupTrack(race.cup);
-    if (!worldReady(track)) return showRaceLoading(0);
-    showTrack(track);
-  }
-  const loaded = loadHeroes(waitingGrid);
-  showRaceLoading(loaded);
-  if (loaded < 1) return;
+  if (!waitingGrid || race.state !== 'loading' || race.pending) return;
+  const track = race.cup ? cupTrack(race.cup) : chosenTrack();
+  const world = worldReady(track), heroes = loadHeroes(waitingGrid);
+  showRaceLoading((heroes + world) / 2);
+  if (!world || heroes < 1) return;
+  const grid = waitingGrid;
+  dropWaitingGrid();
+  showTrack(track);
   hideRaceLoading();
-  startRace(waitingGrid);
-  waitingGrid = null;
+  startRace(grid);
 }
 export const loadHeroes = (grid) => loadGrid(grid.map(({ character }) => HEROES[character]));
 
@@ -118,7 +122,7 @@ export const loadHeroes = (grid) => loadGrid(grid.map(({ character }) => HEROES[
 export function startRace(grid) {
   if (race.hasUpdate && !race.inRoom) return location.reload();
   S.startSound();
-  C.resetForStart();
+  C.keepHeldAccelerators();
   removeShowcases();
   reset();
   $('huds').replaceChildren();
@@ -180,7 +184,7 @@ export const isPaused = () => race.state === 'paused' || !!race.online?.paused;
 
 export function pause(force) {
   if (race.online) return pauseOnline(force);
-  if (race.state === 'paused' && !force) { race.state = race.before; $('pause').hidden = true; C.releaseAll(); }
+  if (race.state === 'paused' && !force) { race.state = race.before; $('pause').hidden = true; C.keepHeldAccelerators(); }
   else if (race.state === 'racing' || race.state === 'countdown') { race.before = race.state; race.state = 'paused'; $('pause').hidden = false; }
   race.effects.showTouch(race.locals[0], race.state === 'racing');
 }
@@ -191,7 +195,7 @@ function pauseOnline(force) {
   const on = force || !race.online.paused;
   race.online.pause(on);
   $('pause').hidden = !on;
-  if (!on) C.releaseAll();
+  if (!on) C.keepHeldAccelerators();
 }
 
 function finish(k) {
@@ -250,6 +254,7 @@ function onlineCountdownStep() {
 
 // The host sends the final order, which may include karts that never crossed the line.
 export function finishOnline() {
+  dismissCupExit();
   race.state = 'finished';
   race.resultsDelay = ARRIVAL_DURATION;
   race.online.pause(false);

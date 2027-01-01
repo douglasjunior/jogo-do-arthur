@@ -34,7 +34,7 @@ it.each(['KeyW', 'ArrowUp'])('keeps %s held across loading but clears other comm
   down('Space');
   down('KeyS');
   down('KeyD');
-  controls.resetForStart();
+  controls.keepHeldAccelerators();
   expect(controls.input(0)).toEqual({ throttle: true, side: 0, brake: false, power: false, aim: 0 });
   listeners.keyup({ code });
   expect(controls.input(0).throttle).toBe(false);
@@ -43,11 +43,11 @@ it.each(['KeyW', 'ArrowUp'])('keeps %s held across loading but clears other comm
 it('never restores an accelerator released during loading or on blur', () => {
   down('KeyW');
   listeners.keyup({ code: 'KeyW' });
-  controls.resetForStart();
+  controls.keepHeldAccelerators();
   expect(controls.input(0).throttle).toBe(false);
   down('ArrowUp');
   listeners.blur();
-  controls.resetForStart();
+  controls.keepHeldAccelerators();
   expect(controls.input(0).throttle).toBe(false);
 });
 
@@ -93,4 +93,12 @@ it('repeats room-code directions after 120 ms', () => {
   time = 120;
   controls.pollControllers(true);
   expect(choose.mock.calls).toEqual([['up', 0], ['up', 0]]);
+});
+
+it('keeps reading a controller held through the start or a resume', () => {
+  pad.buttons[0].pressed = true;
+  pad.axes[0] = -1;
+  controls.pollControllers(false);
+  controls.keepHeldAccelerators();
+  expect(controls.input(0)).toMatchObject({ throttle: true, side: -1 });
 });

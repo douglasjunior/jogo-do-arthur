@@ -8,6 +8,7 @@ const keys = new Set(), pressedThisFrame = new Set();
 const mouse = { active: false, x: 0 };
 const touches = new Map(); // Maps each finger ID to an action.
 const newTouches = new Set();
+const over = new Map(), launched = new Set();
 const thumb = { finger: null, side: 0 }; // The on-screen stick.
 const previousButtons = new Map(), previousSticks = new Map();
 // Tracks whether someone used the keyboard or a controller.
@@ -42,21 +43,32 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 
-// A held accelerator will not get another keydown when the grid finishes loading.
-export function resetForStart() {
-  const held = KEYS.throttleKey.filter((code) => keys.has(code));
-  releaseAll();
-  for (const code of held) keys.add(code);
+// A held accelerator has no new press when the countdown starts or the player resumes.
+export function keepHeldAccelerators() {
+  for (const code of keys) if (!KEYS.throttleKey.includes(code)) keys.delete(code);
+  pressedThisFrame.clear();
+  mouse.x = 0;
+  for (const [finger, action] of touches) if (action !== 'accelerate') touches.delete(finger);
+  clearTouchCommands();
 }
 
 export function releaseAll() {
-  keys.clear(); pressedThisFrame.clear(); touches.clear(); newTouches.clear();
+  keys.clear();
+  pressedThisFrame.clear();
   mouse.active = false;
-  releaseStick();
-  document.querySelectorAll('[data-action]').forEach((b) => b.classList.remove('pressed'));
+  releaseTouches();
 }
-// Clear held touches when the on-screen buttons disappear.
-export function releaseTouches() { touches.clear(); newTouches.clear(); releaseStick(); }
+export function releaseTouches() {
+  touches.clear();
+  clearTouchCommands();
+}
+function clearTouchCommands() {
+  newTouches.clear();
+  over.clear();
+  for (const finger of launched) if (!touches.has(finger)) launched.delete(finger);
+  releaseStick();
+  paintTouch();
+}
 addEventListener('blur', releaseAll);
 
 export function enableMouse(screen) {
@@ -114,12 +126,13 @@ function enableStick() {
 }
 
 const LAUNCH_ACTIONS = ['power', 'forward', 'backward'];
+function paintTouch() {
+  const held = [...touches.values(), ...over.values()];
+  document.querySelectorAll('#touch [data-action]').forEach((b) => b.classList.toggle('pressed', held.includes(b.dataset.action)));
+}
 export function enableTouch() {
   enableStick();
-  const area = document.getElementById('touch'), over = new Map(); // Maps each finger ID to the button beneath it.
-  const launched = new Set(); // Fingers that already launched and have not gone back to a pedal.
-  const paint = () => area.querySelectorAll('[data-action]').forEach((b) =>
-    b.classList.toggle('pressed', [...touches.values(), ...over.values()].includes(b.dataset.action)));
+  const area = document.getElementById('touch');
   const actionAtPointer = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-action]')?.dataset.action;
   const updateTouchInput = (e, action) => {
     if (over.get(e.pointerId) === action) return;
@@ -133,7 +146,7 @@ export function enableTouch() {
       // Sliding from the pedals onto the power button fires without letting go of the pedal.
       if (!launches || !touches.has(e.pointerId)) touches.set(e.pointerId, action);
     }
-    paint();
+    paintTouch();
   };
   area.addEventListener('pointerdown', (e) => {
     const action = e.target.closest('[data-action]')?.dataset.action;
@@ -145,7 +158,7 @@ export function enableTouch() {
   });
   area.addEventListener('pointermove', (e) => { if (touches.has(e.pointerId)) updateTouchInput(e, actionAtPointer(e)); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
-    area.addEventListener(t, (e) => { touches.delete(e.pointerId); over.delete(e.pointerId); launched.delete(e.pointerId); paint(); });
+    area.addEventListener(t, (e) => { touches.delete(e.pointerId); over.delete(e.pointerId); launched.delete(e.pointerId); paintTouch(); });
 }
 
 // The browser reveals all controllers after the first button press.

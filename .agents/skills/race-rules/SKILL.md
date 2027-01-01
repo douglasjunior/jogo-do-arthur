@@ -14,6 +14,8 @@ Paths are relative to `packages/game`.
 - What comes from behind shows as an icon at the bottom of the screen only without a rear-view mirror, as in split screen. The warning sound plays in both.
 - Karts start in two staggered columns, as in Formula 1, and every track has the starting slots painted on the asphalt. `Lap.start` in `art/lap.py` paints them in the places that `startPosition` in `src/race/grid.js` gives.
 
+- Confirming a track opens the loading curtain. The world and the grid’s heroes download together. Starting or resuming keeps the accelerator that is still held and clears the other keys and touches.
+
 ## Cups
 
 - A cup runs four different tracks in order. The laps and grid size stay the same. Only arrivals and departures in a room change the field (see `online-race`). A repeat keeps the grid and starts at zero.

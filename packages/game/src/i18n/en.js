@@ -103,7 +103,13 @@ export default {
       waterfalls: "Jai Falls",
     },
   },
+  loading: {
+    slow: "This is taking a little while. We’re still trying…",
+    waiting: "Waiting for the other players…",
+  },
   pause: {
+    onlineTitle: "The race goes on",
+    onlineNote: "The game is driving for you.",
     title: "Paused",
     reconnecting: "Trying to reconnect…",
     endRace: "End the race",

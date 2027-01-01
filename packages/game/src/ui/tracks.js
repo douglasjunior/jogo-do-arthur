@@ -13,7 +13,7 @@ const saved = localStorage.getItem('cup');
 const custom = localStorage.getItem('my-cup')?.split(',') ?? [];
 let mine = validTracks(custom, ids) ? custom : [];
 let cup = cups.includes(saved) ? saved : cups[0];
-let mode, draft, quick, selected = current, cards = [], onStartRace, wantsToRace = null;
+let mode, draft, quick, selected = current, cards = [], onStartRace;
 let ownPicker, watched, shared;
 
 export const tracksOpen = () => !$('tracks').hidden;
@@ -30,7 +30,6 @@ function scrollToSelected(behavior) {
 }
 
 function mark(behavior = 'smooth') {
-  wantsToRace = null;
   shared = mode === 'cup' ? { id: cup, mine, ...(draft && { draft: [...draft] }) } : undefined;
   cards.forEach((card, i) => card.setAttribute('aria-pressed', i === cursor()));
   scrollToSelected(behavior);
@@ -212,7 +211,7 @@ export function watchTracks(id, picker) {
 export function closeTracks() {
   showTrack(ownPicker?.track ?? chosenTrack());
   if (ownPicker) ({ mode, cup, mine } = ownPicker);
-  watched = ownPicker = shared = wantsToRace = draft = null;
+  watched = ownPicker = shared = draft = null;
   $('tracks').hidden = true;
   race.trackFlyover = null;
   document.body.classList.remove('choosing-track');
@@ -227,15 +226,13 @@ export function updateTrackSelection() {
   showTrack(selected);
   race.trackFlyover = race.clock;
   showLoading();
-  const start = wantsToRace;
-  wantsToRace = null;
-  if (start) onStartRace(...start);
 }
 
-export function confirmTrack(...data) {
+export function confirmTrack() {
+  if (!tracksOpen() || watchingTracks()) return false;
   if (draft) { chooseStop(); return false; }
   if (pickingCup() && !tracksOf(cup).length) { editCup(); return false; }
-  if (selected !== current) { wantsToRace = data; return false; }
+  showTrack(selected);
   closeTracks();
   return true;
 }
