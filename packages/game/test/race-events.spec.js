@@ -278,3 +278,47 @@ it('validates ten-kart screens, standings and race events against their own grid
   expect(decodeEvent(encodeEvent(effect), 10)).toEqual(effect);
   expect(decodeEvent(encodeEvent(effect), 6)).toBeNull();
 });
+
+function cupScreen() {
+  const state = { ...roomScreen('table'), tableDeadline: 17000 };
+  const entrants = state.start.grid.map(({ id, character, device, seat }) => ({ id, character, points: 0, ...(device ? { device, seat } : {}) }));
+  state.start.cup = { id: 'arthur', index: 0, tracks: ['candy', 'motherboard', 'waterfalls', 'blocks'], entrants };
+  return state;
+}
+
+it('validates the live draft and its matching preview', () => {
+  const state = roomScreen('tracks');
+  const picker = { id: 'mine', mine: [], draft: ['blocks', 'stars'] };
+  expect(decodeEvent(encodeEvent({ ...state, picker })).picker).toEqual(picker);
+  for (const bad of [null, {}, { ...picker, id: 'arthur' }, { ...picker, mine: ['stars'] }, { ...picker, draft: ['stars', 'stars'] },
+    { ...picker, draft: ['bad'] }, { id: 'stars', mine: [] }]) expect(validateEvent({ ...state, picker: bad })).toBeNull();
+  expect(validateEvent({ ...roomScreen('menu'), picker })).toBeNull();
+  expect(validateEvent({ ...state, picker: { id: 'arthur', mine: [] } })).toBeTruthy();
+});
+
+it('validates the table against the start and limits points, tracks and owners', () => {
+  const state = cupScreen();
+  expect(decodeEvent(encodeEvent(state))).toEqual(state);
+  for (const change of [
+    (s) => { delete s.tableDeadline; delete s.results; s.screen = 'race'; s.readyDeadline = 1000; },
+    (s) => { s.tableDeadline = -1; }, (s) => { delete s.start.cup; }, (s) => { s.start.cup = null; },
+    (s) => { s.start.track = 'stars'; }, (s) => { s.start.cup.tracks[2] = 'stars'; },
+    (s) => { s.start.cup.entrants.pop(); }, (s) => { s.start.cup.entrants[0].points = 1; },
+    (s) => { s.start.cup.entrants[5].seat = 0; }, (s) => { Object.assign(s.start.cup.entrants[0], { device: 'dev-1', seat: 0 }); },
+    (s) => { delete s.tableDeadline; s.screen = 'podium'; }, (s) => { s.start.laps = 2; },
+  ]) {
+    const invalid = cupScreen();
+    change(invalid);
+    expect(validateEvent(invalid)).toBeNull();
+  }
+});
+
+it('carries a full ten-seat table with maximum length device ids', () => {
+  const state = cupScreen();
+  const grid = state.start.grid = Array.from({ length: 10 }, (_, id) => ({ id, character: id, device: String.fromCharCode(id).repeat(64), seat: 0, number: id + 1 }));
+  state.raceHost = grid[0].device;
+  state.start.cup.entrants = grid.map(({ id, character, device, seat }) => ({ id, character, device, seat, points: 0 }));
+  state.results.standings = grid.map(({ id }) => ({ id, finished: id + 1, time: 100 + id }));
+  expect(decodeEvent(encodeEvent(state), 10)).toEqual(state);
+  expect(decodeEvent(new Uint8Array(13000))).toBeNull();
+});

@@ -12,6 +12,7 @@ import { createCubes } from '../draw/cubes.js';
 import { moveTo, resize, turn } from '../draw/turns.js';
 import { createKart } from '../kart/kart.js';
 import { podiumShapes } from '../world/scenery.js';
+import { race } from '../race/state.js';
 import { sounds } from '../sound/sound.js';
 
 const TROPHY_DURATION = 3.4; // Seconds to show the trophy by itself.
@@ -103,17 +104,23 @@ function setPodiumPhase(nextPhase) {
 function showPodiumText() {
   if (!phase) return;
   const title = $('finish-title'), text = $('finish-text');
+  $('b-retry-race').textContent = t(race.cup ? 'cups.replay' : 'results.replay');
   if (phase === 'trophy') {
     title.textContent = t(TROPHY_NAMES[playerPlace]);
-    text.textContent = '';
+    text.textContent = race.cup ? t(`cups.names.${race.cup.id}`) : '';
     return;
   }
-  const won = playerPlace <= 3;
-  title.textContent = playerPlace === 1 ? t('results.victory')
-    : t(won ? 'results.podiumPlace' : 'race.place', { place: ordinal(playerPlace) });
-  text.textContent = localPlaces.length > 1 ? t('results.duoPlaces', {
+  const won = playerPlace <= 3, place = ordinal(playerPlace);
+  if (race.cup) {
+    title.textContent = t(`cups.names.${race.cup.id}`);
+    text.textContent = t('race.place', { place });
+  } else {
+    title.textContent = playerPlace === 1 ? t('results.victory') : t(won ? 'results.podiumPlace' : 'race.place', { place });
+    text.textContent = t(playerPlace === 1 ? 'results.fastest' : won ? 'results.onPodium' : 'results.tryAgain');
+  }
+  if (localPlaces.length > 1) text.textContent = t('results.duoPlaces', {
     first: 1, firstPlace: ordinal(localPlaces[0]), second: 2, secondPlace: ordinal(localPlaces[1]),
-  }) : playerPlace === 1 ? t('results.fastest') : won ? t('results.onPodium') : t('results.tryAgain');
+  });
 }
 onLanguageChange(showPodiumText);
 
@@ -137,7 +144,7 @@ function animate(p, dt) {
   p.at.lerp(spot.set(raised ? 0 : x, raised ? TROPHY_START_HEIGHT : onTop(p) + 3.3 + hop * 0.4 + Math.sin(time * 2.4 + p.place) * 0.14, 0), step);
   p.trophy.setLocalPosition(p.at.x, p.at.y, p.at.z);
   p.size += ((raised ? 1.15 * entry * (2 - entry) : p.mine ? 0.62 : 0.5) - p.size) * step;
-  resize(p.trophy, p.size);
+  resize(p.trophy, p.size * (race.cup ? 1.25 : 1));
   turn(p.trophy, 0, time * (raised ? 2.2 : 1.5));
 }
 

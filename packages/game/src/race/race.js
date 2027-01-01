@@ -11,8 +11,11 @@ import { release, clearPowerParticles } from '../world/particles.js';
 import { createNameTag, removeNameTag } from '../ui/name-tag.js';
 import { createMinimap } from '../ui/map.js';
 import { openPodium, closePodium } from '../ui/podium.js';
-import { openResults, closeResults, resultsOpen } from '../ui/results.js';
+import { openResults, closeResults, resultsOpen, openTable, tableOpen } from '../ui/results.js';
 import { race } from './state.js';
+import { scoreRace, startCup } from './cup.js';
+import { showTrack, worldReady } from '../world/scenery.js';
+import { TRACKS } from '../world/tracks.js';
 import { buildGrid, startPosition } from './grid.js';
 import { moveKart } from './steering.js';
 import { handleCollisions } from './collisions.js';
@@ -61,20 +64,34 @@ onLanguageChange(() => {
   $('live-ranking')?.setAttribute('aria-label', t('race.ranking'));
 });
 
-// Offline, the race waits here for the heroes of its grid.
+const cupTrack = (cup) => TRACKS.findIndex(({ id }) => id === cup.tracks[cup.index]);
 let waitingGrid = null;
-export function prepareRace() {
-  waitingGrid = localGrid();
+
+export function prepareRace(selection) {
+  const grid = selection?.entrants ?? localGrid();
+  race.cup = selection ? startCup(selection, grid) : null;
+  waitForGrid(grid);
+}
+
+function waitForGrid(grid) {
+  waitingGrid = grid;
+  closeResults();
   race.state = 'loading';
   startWhenReady();
 }
 export function startWhenReady() {
-  if (race.state !== 'loading') return;
+  if (race.state !== 'loading' || race.pending) return;
+  if (race.cup) {
+    const track = cupTrack(race.cup);
+    if (!worldReady(track)) return showRaceLoading(0);
+    showTrack(track);
+  }
   const loaded = loadHeroes(waitingGrid);
   showRaceLoading(loaded);
   if (loaded < 1) return;
   hideRaceLoading();
   startRace(waitingGrid);
+  waitingGrid = null;
 }
 export const loadHeroes = (grid) => loadGrid(grid.map(({ character }) => HEROES[character]));
 
@@ -102,9 +119,9 @@ export function startRace(grid) {
     k.arrivalPlace = k.hud.querySelector('.arrival p');
     labelHud(k);
     k.powerIcon.setAttribute('aria-label', t('race.noPower'));
-    $('huds').append(k.hud);
-    race.locals.push(k);
+    race.locals[seat] = k;
   }
+  for (const k of race.locals) $('huds').append(k.hud);
   race.humans = race.karts.filter((k) => k.human);
   if (race.online) {
     for (const k of race.humans) {
@@ -158,15 +175,11 @@ function finish(k) {
 }
 
 // Show the finish times before the trophy and podium.
-function afterFinish() {
-  if (!race.standings) {
-    race.standings = race.online?.order ?? [...race.karts].sort((a, b) => a.place - b.place);
-    race.resultsDelay = RESULTS_DURATION;
-    if (race.online) resultsUntil = performance.now() + RESULTS_DURATION * 1000;
-    openResults(race.standings, race.clock - race.greenLightAt);
-    return;
-  }
-  openRacePodium();
+export function showRaceTimes() {
+  race.standings = race.online?.order ?? [...race.karts].sort((a, b) => a.place - b.place);
+  race.resultsDelay = RESULTS_DURATION;
+  if (race.online) resultsUntil = performance.now() + RESULTS_DURATION * 1000;
+  openResults(race.standings, race.clock - race.greenLightAt);
 }
 
 export function openRacePodium() {
@@ -182,7 +195,22 @@ export function openRacePodium() {
   }
   openPodium(race.standings, race.locals.map((k) => race.standings.indexOf(k) + 1));
 }
-export function showPodium() {
+export function advanceResults() {
+  if (race.cup) {
+    const { table, next } = scoreRace(race.cup, race.standings.map((k) => k.id));
+    if (!tableOpen()) {
+      openTable(race.cup, table, next?.tracks[next.index]);
+      if (next) worldReady(cupTrack(next));
+    } else if (next) {
+      if (race.online) return next;
+      race.cup = next;
+      waitForGrid(next.entrants);
+    } else {
+      race.standings = table.map(({ id }) => race.karts[id]);
+      openRacePodium();
+    }
+    return;
+  }
   if (!race.online) race.resultsDelay = 0;
   else if (resultsOpen()) resultsUntil = 0;
 }
@@ -228,9 +256,15 @@ export function step(dt, roomHost = false) {
       });
   }
   if (race.state === 'finished') {
-    if (!race.online || !race.standings) {
-      if ((race.resultsDelay -= dt) <= 0) afterFinish();
-    } else if (roomHost && performance.now() >= resultsUntil) openRacePodium();
+    if (!race.standings || (!race.online && !race.cup)) {
+      if ((race.resultsDelay -= dt) <= 0) {
+        if (race.standings) openRacePodium();
+        else showRaceTimes();
+      }
+    } else if (race.online && roomHost && performance.now() >= resultsUntil && !tableOpen()) {
+      if (race.cup) advanceResults();
+      else openRacePodium();
+    }
   }
   if (race.state !== 'menu' && race.state !== 'podium') {
     const inMotion = race.state === 'racing' || race.state === 'finished';

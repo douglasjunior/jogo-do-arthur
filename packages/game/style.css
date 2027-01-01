@@ -265,7 +265,32 @@ body:has(#help:not([hidden])) #top #language { display: none; }
 #results-list .self { background: #7138bb; color: #fff; } #results-list .self .result-place { color: var(--ink); }
 @keyframes arrive { from { transform: translateX(60px); opacity: 0; } }
 body.in-results :is(#touch, #huds, #countdown, #top #b-pause) { display: none; }
-@media (max-height: 460px) { #results { gap: 7px; padding-bottom: 14px; } #results .large { font-size: 20px; padding: 4px 24px; } #results-list { gap: 3px; } #results-list li { font-size: 17px; padding: 2px 14px 2px 4px; } #results-list .result-place { height: 30px; } #results-list { --portrait: 28px; } }
+#results.cup-table li { animation: none; }
+#results.cup-table header, #leave-cup header { grid-template-columns: 100px 1fr 100px; }
+#results-list small { opacity: .65; font-size: .75em; margin-right: .6em; }
+#cup-seconds { font-variant-numeric: tabular-nums; color: var(--grape); }
+#cup-next { display: flex; align-items: center; gap: 12px; white-space: pre-line; text-align: left; line-height: 1.15; font-size: 17px; }
+#cup-next img { width: 104px; height: 65px; border: 3px solid var(--ink); border-radius: 12px; }
+#results.cup-table .large { font-size: 24px; padding-inline: 22px; }
+#leave-cup { z-index: 7; }
+#leave-cup::before { content: ""; position: fixed; inset: 0; z-index: -1; }
+@media (max-height: 600px), (max-width: 900px) {
+  #results-list.two-columns li { font-size: 16px; padding-inline: 4px 10px; }
+  #results.cup-table header h2 { font-size: 23px; }
+  #cup-next { font-size: 14px; gap: 8px; }
+  #cup-next img { width: 58px; height: 36px; border-width: 2px; border-radius: 8px; }
+  #results.cup-table .large { font-size: 18px; }
+}
+@media (max-height: 600px) {
+  #results { gap: 6px; padding-bottom: 12px; }
+  #results header { min-height: 60px; padding-bottom: 14px; }
+  #results .back { min-height: 34px; }
+  #results-list { gap: 3px; --portrait: 28px; }
+  #results-list li { font-size: 17px; padding: 1px 14px 1px 4px; }
+  #results-list .result-place { height: 28px; }
+  #results-list.two-columns li { font-size: 15px; }
+  #results .large { min-height: 42px; font-size: 20px; padding: 4px 24px; }
+}
 @media (prefers-reduced-motion: reduce) { #results-list li { animation: none; } }
 
 /* Explain how to play fullscreen when the browser blocks it. */
@@ -337,10 +362,10 @@ body:not(.in-menu) #top :is(#b-laps, #b-karts), body.duo #top #b-touch { display
 #track-list { position: relative; display: flex; justify-content: safe center; gap: clamp(14px, 1.8vw, 26px); width: 100%; padding: 40px calc(32px + env(safe-area-inset-right)) 34px calc(32px + env(safe-area-inset-left)); overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; }
 #track-list::-webkit-scrollbar { display: none; }
 .track { --world: #8fd3ff; justify-content: space-between; gap: 8px; flex: 0 0 clamp(172px, 19vw, 250px); padding: 12px; touch-action: pan-x; }
-.track.candy { --world: #ff9fca; } .track.blocks { --world: #f58a66; } .track.northPole { --world: #5f7fd6; } .track.stars { --world: #d98a4e; }
-.track.motherboard { --world: #35b185; }
-.track.waterfalls { --world: #36c5cd; }
-.track .minimap { width: 100%; padding: 6px; border: 3px solid var(--ink); border-radius: 18px; background: var(--world); height: clamp(84px, 24vh, 190px); }
+:is(.track, .stop).candy { --world: #ff9fca; } :is(.track, .stop).blocks { --world: #f58a66; } :is(.track, .stop).northPole { --world: #5f7fd6; } :is(.track, .stop).stars { --world: #d98a4e; }
+:is(.track, .stop).motherboard { --world: #35b185; }
+:is(.track, .stop).waterfalls { --world: #36c5cd; }
+.track .minimap { width: 100%; padding: 6px; border: 3px solid var(--ink); border-radius: 18px; background: var(--world) center / cover; height: clamp(84px, 24vh, 190px); }
 .track span { max-width: 100%; min-height: 2.4em; align-content: center; font-size: clamp(16px, 2.6vh, 24px); line-height: 1.2; text-wrap: balance; }
 /* The selected card grows, glows, and shows a checkered flag. The others stay smaller. */
 .track { position: relative; transition: transform .2s; }
@@ -351,6 +376,52 @@ body:not(.in-menu) #top :is(#b-laps, #b-karts), body.duo #top #b-touch { display
 @keyframes selected-track-glow { from { box-shadow: var(--solid), 0 0 14px 6px var(--sun); } to { box-shadow: var(--solid), 0 0 34px 16px var(--sun); } }
 @media (max-height: 460px), (max-width: 640px) { .track[aria-pressed="true"] { transform: scale(1.02); } }
 @media (max-height: 460px) { #tracks { bottom: 16px; gap: 6px; } #track-list { padding-top: 18px; padding-bottom: 24px; } .track { padding: 8px; } #tracks .large { padding: 8px 26px; font-size: 24px; } }
+.track .minimap .road { stroke: white; }
+#track-modes, #track-modes button { display: flex; align-items: center; justify-content: center; gap: 10px; }
+#track-modes { gap: 14px; }
+#track-modes button { font-size: 24px; font-weight: 900; padding: 8px 24px; min-height: 56px; border-radius: 20px; }
+#track-modes svg { width: 30px; height: 30px; }
+#track-modes i { display: none; font-style: normal; }
+:is(.with-controller, .with-keyboard) #track-modes i { display: flex; }
+#track-modes i::after { width: 34px; height: 46px; margin: 0; padding: 0; border-radius: 12px; font-size: 13px; writing-mode: vertical-rl; text-orientation: upright; }
+.cup { flex-basis: clamp(236px, 25vw, 300px); }
+.cup-arthur { --metal: var(--fire); }
+.cup-clouds { --metal: #8fd3ff; }
+.cup-dinosaurs { --metal: var(--leaf); }
+.cup-mine { --metal: #c58bff; }
+.stops { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+.stop { position: relative; aspect-ratio: 16/10; border: 3px solid var(--ink); border-radius: 12px; background: var(--world) center / cover; overflow: hidden; }
+.stop.empty { background: #e9e2f3; }
+.stop b { position: absolute; left: 0; top: 0; display: grid; place-items: center; min-width: 25px; height: 25px; border-radius: 0 0 10px 0; background: var(--ink); color: white; font-size: 16px; }
+.cup .title { padding: 4px 0; font-size: clamp(16px, 2.6vh, 22px); }
+.cup .title svg { width: 32px; height: 32px; margin-right: 8px; vertical-align: middle; }
+.track .number { position: absolute; display: grid; place-items: center; width: 48px; height: 48px; left: -8px; top: -8px; border-radius: 50%; background: var(--leaf); color: white; box-shadow: 0 0 0 3px var(--ink); font-size: 26px; }
+@media (max-height: 560px) {
+  #tracks { gap: 2px; }
+  #track-modes, #tracks h2 { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: calc(80px + env(safe-area-inset-left)); gap: 10px; }
+  :is(.with-controller, .with-keyboard) #tracks :is(#track-modes, h2) { left: calc(114px + env(safe-area-inset-left)); }
+  #tracks h2 { font-size: 23px; line-height: 48px; }
+  #track-modes button { font-size: 16px; padding: 6px 12px; min-height: 48px; gap: 6px; }
+  #track-modes svg { width: 22px; height: 22px; }
+  #track-modes i::after { width: 22px; height: 34px; font-size: 10px; }
+  .cup { flex-basis: 214px; }
+  .stop { aspect-ratio: 16/8.6; }
+  .cup .title { padding: 0; }
+  .cup .title svg { width: 22px; height: 22px; }
+  .stops { gap: 5px; }
+}
+@media (max-height: 560px) and (max-width: 920px) {
+  .choosing-track #top button { padding-inline: 8px; font-size: 15px; }
+  #track-modes { max-width: calc(100vw - 492px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  #track-modes button { padding-inline: 8px; font-size: 15px; line-height: 1.1; }
+}
+@media (max-height: 560px) and (max-width: 759px) {
+  #track-modes { max-width: calc(100vw - 451px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  #track-modes button { font-size: 14px; }
+  #track-modes svg { display: none; }
+  .choosing-track #top button { padding-inline: 5px; font-size: 13px; }
+  #tracks h2 { font-size: 18px; }
+}
 /* A track-colored overlay and a kart circling the course indicate that the world is loading. */
 #tracks-loading { position: fixed; inset: 0; z-index: -1; display: grid; justify-items: center; align-items: start; padding-top: 7vh; opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; background: radial-gradient(circle at 50% 25%, #fff 0, #8fd3ff 60%); }
 #tracks-loading.show { opacity: 1; visibility: visible; }

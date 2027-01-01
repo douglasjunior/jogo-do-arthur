@@ -1,12 +1,14 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, rs } from '@rstest/core';
 import { createFakePeerConnectionClass, createFakeWebSocketClass, createFakeWindow } from './fakes.js';
-import { encodeEvent } from '../src/net/race-events.js';
+import { createBadNetwork } from './bad-network.js';
+import { CUPS, seatCup, startCup } from '../src/race/cup.js';
+import { decodeEvent, encodeEvent } from '../src/net/race-events.js';
 import { race } from '../src/race/state.js';
 import { HEROES } from '../src/heroes.js';
 import { initialPowers } from './power-fixture.js';
 
 rs.mock('../src/version.js', () => ({ GAME_VERSION: 1 }));
-rs.mock('../src/i18n/i18n.js', () => ({ onLanguageChange() {}, t: (key) => key }));
+rs.mock('../src/i18n/i18n.js', () => ({ onLanguageChange() {}, number: String, ordinal: String, t: (key) => key }));
 rs.mock('../src/controls.js', () => ({ duo: {}, solo: {}, needsController: () => false, input: () => ({ side: 0, rhythm: 1 }) }));
 rs.mock('../src/draw/screen.js', () => ({ viewLayer() {} }));
 rs.mock('../src/sound/sound.js', () => ({ startSound() {}, sounds: { chosen: rs.fn(), hero() {}, finished() {} } }));
@@ -15,7 +17,7 @@ rs.mock('../src/race/animation.js', () => ({ celebrate: (kart, time) => kart.cel
 rs.mock('../src/race/camera.js', () => ({}));
 rs.mock('../src/ui/portrait.js', () => ({ createPortrait: () => document.createElement('i'), buildPortrait() {}, hasPortrait: () => false }));
 rs.mock('../src/ui/player-list.js', () => ({ renderPlayerList() {} }));
-rs.mock('../src/ui/podium.js', () => ({ closePodium() {} }));
+rs.mock('../src/ui/podium.js', () => ({ closePodium() {}, openPodium() {} }));
 rs.mock('../src/ui/name-tag.js', () => ({ removeNameTag() {} }));
 rs.mock('../src/ui/top-bar.js', () => ({}));
 rs.mock('../src/ui/map.js', () => ({ drawTrackOutline: (parent) => parent }));
@@ -34,7 +36,7 @@ function element() {
     hidden: true, children: [], dataset: {}, style: { setProperty() {} },
     classList: { toggle: (c, on) => on ? classes.add(c) : classes.delete(c), contains: (c) => classes.has(c), add() {}, remove() {} },
     append(...items) { this.children.push(...items); this.lastChild = items.at(-1); },
-    querySelector: element, getAttribute() {}, insertAdjacentHTML() {}, scrollTo() {}, replaceChildren() {},
+    querySelectorAll: () => [], querySelector: element, getAttribute() {}, insertAdjacentHTML() {}, scrollTo() {}, replaceChildren(...items) { this.children = items; },
     addEventListener() {}, blur() {}, setAttribute() {}, removeAttribute() {},
   };
 }
@@ -72,7 +74,7 @@ beforeEach(() => {
   rs.stubGlobal('sessionStorage', { getItem: () => null, removeItem() {}, setItem() {} });
   rs.stubGlobal('location', { href: 'https://example.org/', reload: rs.fn() });
   rs.stubGlobal('history', { replaceState: rs.fn() });
-  Object.assign(race, { chosen: [0, 1], state: 'menu', powers: { reset() {}, beforeMove() {}, step() {} },
+  Object.assign(race, { chosen: [0, 1], karts: [], state: 'menu', powers: { reset() {}, beforeMove() {}, step() {} },
     effects: { reset() {}, draw() {}, showTouch() {} } });
   menu.showShowcase();
   tracks.initTrackPicker(() => {});
@@ -187,7 +189,7 @@ it('starts the race without an online guest whose hero never arrived', async () 
   expect(race.pending.start.grid.some((entry) => entry.device === 'guest')).toBe(false);
 });
 
-it('shows the remaining host time and celebrates once when a guest is confirmed automatically', async () => {
+async function joinAsGuest() {
   get('online-code-input').value = 'BCDFGH';
   const joining = get('b-online-join').onclick();
   const [socket] = sockets.instances;
@@ -202,6 +204,12 @@ it('shows the remaining host time and celebrates once when a guest is confirmed 
   pong.setUint8(0, 2);
   pong.setFloat64(9, 5000, true);
   peer.channels.state.triggerMessage(pong.buffer);
+  get('online').hidden = true;
+  return { socket, peer };
+}
+
+it('shows the remaining host time and celebrates once when a guest is confirmed automatically', async () => {
+  const { peer } = await joinAsGuest();
   const screen = { type: 'room-screen', screen: 'menu', epoch: 1, revision: 1, laps: 3, readyDeadline: 13_000 };
   get('online').hidden = true;
   peer.channels.events.triggerMessage(encodeEvent(screen));
@@ -301,4 +309,157 @@ it('awards the earlier crossing in the same offline step to the second kart', ()
   expect(karts.map((k) => k.finished)).toEqual([2, 1]);
   expect(karts[1].time).toBeLessThan(karts[0].time);
   expect(karts[0].time).toBeCloseTo(90 + 0.4 / (30 * Math.exp(-0.9 / 60)), 6);
+});
+
+it('renumbers tapped tracks, discards a partial replacement and keeps the quick race separate', () => {
+  tracks.openTracks();
+  tracks.changeTrack(2);
+  const quick = tracks.selectedTrack();
+  tracks.changeMode('cup');
+  tracks.changeTrack(-1);
+  expect(tracks.confirmTrack()).toBe(false);
+  const cards = get('track-list').children;
+  for (const i of [0, 1, 2, 1]) cards[i].onclick();
+  expect(cards[2].lastChild.textContent).toBe(2);
+  expect(cards[1].lastChild.hidden).toBe(true);
+  cards[3].onclick();
+  cards[4].onclick();
+  const built = tracks.selectedCup();
+  expect(built).toEqual({ id: 'mine', tracks: ['clouds', 'blocks', 'northPole', 'stars'] });
+  expect(get('b-change-tracks').hidden).toBe(false);
+  get('b-change-tracks').onclick();
+  tracks.confirmTrack();
+  tracks.undoStop();
+  tracks.undoStop();
+  expect(tracks.selectedCup()).toEqual(built);
+  tracks.changeMode('quick');
+  expect(tracks.selectedTrack()).toBe(quick);
+});
+
+it('lets the room host select a cup', async () => {
+  const choose = await roomWithGuest();
+  choose(true);
+  online.updateOnline(0);
+  expect(get('track-modes').hidden).toBe(false);
+  tracks.changeMode('cup');
+  expect(tracks.selectedCup()).toBeTruthy();
+});
+
+it('follows the live draft without changing this device’s cup', () => {
+  tracks.openTracks();
+  tracks.changeMode('cup');
+  const own = tracks.selectedCup();
+  tracks.watchTracks('blocks', { id: 'mine', mine: [], draft: ['clouds', 'blocks'] });
+  expect(get('track-list').children[2].lastChild.textContent).toBe(2);
+  tracks.watchTracks('candy', { id: 'mine', mine: CUPS.arthur });
+  expect(tracks.selectedCup().tracks).toEqual(CUPS.arthur);
+  tracks.closeTracks();
+  expect(tracks.selectedCup()).toEqual(own);
+});
+
+async function guestCup(index) {
+  const { socket, peer } = await joinAsGuest();
+  const grid = Array.from({ length: 6 }, (_, id) => ({ id, character: id }));
+  const players = ['guest', 'host'].map((device, id) => ({ device, character: id, seat: 0, number: 2 - id }));
+  const field = seatCup({ ...startCup({ id: 'arthur', tracks: CUPS.arthur }, grid), index }, players, HEROES.length);
+  const start = { type: 'start', race: 8, epoch: 1, track: CUPS.arthur[index], laps: 6, ...field };
+  const results = { type: 'results', race: 8, standings: grid.map(({ id }) => ({ id, finished: id + 1, time: 90 + id })) };
+  const link = createBadNetwork({ delay: 40, now: () => performance.now() });
+  let revision = 0;
+  const show = (screen, fields = {}) => {
+    const event = { type: 'room-screen', epoch: 1, revision: ++revision, screen, raceHost: 'host', start, laps: 6, ...fields };
+    link.send('events', () => peer.channels.events.triggerMessage(encodeEvent(event)));
+    rs.advanceTimersByTime(40);
+    online.updateOnline(performance.now());
+  };
+  scenery.worldReady.mockReturnValue(false);
+  show('race');
+  const elect = (version = 1) => {
+    const devices = ['host', 'guest'].map((id) => ({ id, seats: 1, online: true, version: 1, page: 1 }));
+    if (version > 1) devices.push({ id: 'new', seats: 1, online: true, version, page: 1 });
+    socket.triggerMessage({ type: 'room.state', code: 'BCDFGH', hostId: 'guest', epoch: 2, version, devices, isPublic: true, karts: 6 });
+    online.updateOnline(performance.now());
+    online.shareRoomScreen(performance.now());
+  };
+  const latest = () => peer.channels.events.sent.map((bytes) => decodeEvent(new Uint8Array(bytes))).filter((e) => e?.type === 'room-screen').at(-1);
+  function finish() {
+    const karts = grid.map(({ id }) => ({ id, hero: HEROES[id], s: 10, m: { group: {}, remove() {} } }));
+    Object.assign(race, { online: race.pending.online, pending: null, state: 'racing', karts, locals: [karts[0]], humans: karts.slice(0, 2), standings: null });
+    race.online.attach({ karts, powers: { follow() {}, boxes: [] } });
+    show('results', { results });
+    physics.showRaceTimes();
+  }
+  return { elect, latest, finish, show, start, results };
+}
+
+it('keeps the committed start through election while the next world loads', async () => {
+  const { elect, start, latest } = await guestCup(1);
+  elect();
+  expect(race.pending.online.isHost).toBe(true);
+  expect(latest()).toMatchObject({ epoch: 2, screen: 'race', start });
+});
+
+it.each(['results', 'table', 'podium'])('takes over the cup on the %s screen with the same order', async (screen) => {
+  const { elect, latest, finish, show, start, results } = await guestCup(screen === 'podium' ? 3 : 1);
+  finish();
+  if (screen === 'table') show(screen, { results, tableDeadline: 20000 });
+  if (screen === 'podium') show(screen, { results });
+  elect();
+  expect(latest()).toMatchObject({ epoch: 2, screen, start, results });
+  if (screen === 'table') {
+    expect(latest().tableDeadline).toBe(15000);
+    rs.advanceTimersByTime(15000 - performance.now());
+    online.updateOnline(performance.now());
+    expect(race.pending.start.cup.index).toBe(2);
+    expect(race.pending.start.cup.entrants[0].points).toBe(10);
+    expect(race.pending.start.laps).toBe(6);
+  }
+  if (screen === 'podium') {
+    online.startOnlineRace();
+    expect(race.pending.start.cup.index).toBe(0);
+    expect(race.pending.start.grid).toEqual(start.grid);
+    expect(race.pending.start.cup.entrants.every((e) => !e.points)).toBe(true);
+  }
+});
+
+it('keeps a different version out until the last countdown and podium end', async () => {
+  const { elect, finish, show, results } = await guestCup(3);
+  finish();
+  show('table', { results, tableDeadline: 20000 });
+  elect(2);
+  rs.advanceTimersByTime(15000 - performance.now());
+  online.updateOnline(performance.now());
+  expect(race.state).toBe('podium');
+  expect(location.reload).not.toHaveBeenCalled();
+  online.returnFromPodium();
+  online.updateOnline(performance.now());
+  expect(location.reload).toHaveBeenCalledOnce();
+});
+
+it('seats a new unready guest at zero while another version waits outside the cup', async () => {
+  const { finish, show, results } = await guestCup(1);
+  finish();
+  show('table', { results, tableDeadline: 20000 });
+  const devices = ['guest', 'new', 'updating'].map((id) =>
+    ({ id, online: true, seats: 1, page: 1, version: id === 'updating' ? 2 : 1 }));
+  sockets.instances[0].triggerMessage({ type: 'room.state', code: 'BCDFGH', hostId: 'guest', epoch: 2, version: 2, devices, isPublic: true, karts: 6 });
+  const peer = peers.instances.at(-1);
+  peer.openChannels();
+  peer.channels.events.triggerMessage(encodeEvent({ type: 'chars', chars: [2], ready: [false] }));
+  online.updateOnline(performance.now());
+  online.advanceRoomCup();
+  const { cup, grid } = race.pending.start;
+  expect(grid.filter((e) => !e.bot).map((e) => e.device)).toEqual(['guest', 'new']);
+  expect(cup.entrants[1]).toMatchObject({ device: 'host', points: 7 });
+  expect(grid[1].bot).toBe(true);
+  expect(cup.entrants[2]).toMatchObject({ device: 'new', points: 0 });
+  expect(location.reload).not.toHaveBeenCalled();
+});
+
+it('relays the table immediately if the successor is still loading on rejoin', async () => {
+  const { elect, latest, show, results } = await guestCup(2);
+  show('table', { results, tableDeadline: 20000 });
+  elect();
+  expect(race.pending.online.isHost).toBe(true);
+  expect(latest()).toMatchObject({ screen: 'table', results, tableDeadline: 15000 });
 });

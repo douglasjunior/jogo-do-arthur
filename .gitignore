@@ -11,7 +11,7 @@ coverage/
 # Keep backups, photos, and references out of the repository
 /privado/
 
-# Standalone images and videos are reference material because the game loads none
+# Reference images and videos
 *.jpg
 *.jpeg
 *.png
@@ -22,9 +22,10 @@ coverage/
 *.mp4
 *.zip
 
-# Allow the README screenshots, the cover shown when the page is shared, the app icons, and the pictures of the models
+# Allow the README screenshots, the cover shown when the page is shared, track cards, the app icons, and the pictures of the models
 !/docs/screenshots/*.jpg
 !/packages/game/public/cover.jpg
+!/packages/game/public/cards/*.webp
 !/packages/game/public/brand/*.png
 !/packages/game/src/models/*.webp
 

@@ -13,6 +13,13 @@ Paths are relative to `packages/game`.
 - What comes from behind shows as an icon at the bottom of the screen only without a rear-view mirror, as in split screen. The warning sound plays in both.
 - Karts start in two staggered columns, as in Formula 1, and every track has the starting slots painted on the asphalt. `Lap.start` in `art/lap.py` paints them in the places that `startPosition` in `src/race/grid.js` gives.
 
+## Cups
+
+- A cup runs four different tracks in order. The laps and grid size stay the same. Only arrivals and departures in a room change the field (see `online-race`). A repeat keeps the grid and starts at zero.
+- Six karts earn 10, 7, 5, 3, 2, 1 points. Ten earn 15, 12, 10, 8, 6, 5, 4, 3, 2, 1. The latest finish breaks ties.
+- `race.cup` holds the cup id, track ids, race index and grid with points before the race. Scores stay in memory. In a room each committed start carries them to the other devices. Only the host can end the cup for everyone.
+- The next world starts loading when the table opens and appears when the players continue. Only the final table leads to a podium. Its top three take the steps.
+
 ## Files
 
 | Path | Contents |
@@ -23,6 +30,7 @@ Paths are relative to `packages/game`.
 | `src/race/drift.js` | When the tires slip, with smoke and a squeal: a hard turn held for a moment, above 70% of the top speed and on the asphalt. It never changes how the kart drives, and each device works it out for every kart |
 | `src/race/drift-boost.js` | Offline drift boost. Turning with a bend charges up to three levels. Straightening releases the push. Leaving the asphalt or losing control cancels it. The state belongs to each kart for one race |
 | `src/race/burnout.js` | Holding the accelerator before the green light spins the back wheels in place, with smoke, a squeal and vibration. It never moves the kart or changes the launch boost. Only people do it, and online everyone sees it |
+| `src/race/cup.js` | Cup routes, entrants, points and standings. See [cup decisions](../../../docs/decisions/cup.md). |
 | `src/race/grid.js` | Kart counts, start positions and the draw of the rivals |
 | `src/race/snapshot.js` | Capturing and restoring race state |
 | `src/kart/` | `kart.js` puts a kart together from the parts of its model, so that they can move. The flag and the headlights are beside it |
