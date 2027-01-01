@@ -76,6 +76,8 @@ export function createRemoteMotion({
       steering: predicted.steering,
       h: Math.max(0, predicted.h + error.h),
       turbo: predicted.turbo,
+      driftLevel: predicted.driftLevel,
+      driftBoost: predicted.driftBoost,
     };
   }
 
@@ -102,6 +104,9 @@ export function createRemoteMotion({
         turbo: Boolean(sample.turbo),
         guided: Boolean(sample.guided),
         burnout: Boolean(sample.burnout),
+        // The host's backup has no drift, so the last one reported goes on.
+        driftLevel: sample.driftLevel ?? predicted?.driftLevel ?? 0,
+        driftBoost: sample.driftBoost ?? predicted?.driftBoost ?? false,
       };
 
       if (hostNow !== undefined) {

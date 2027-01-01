@@ -8,6 +8,7 @@ import { chosenTrack, showTrack, worldReady } from '../world/scenery.js';
 import { race } from '../race/state.js';
 import { advanceResults, startRace, loadHeroes, finishOnline, showRaceTimes, openRacePodium, pause } from '../race/race.js';
 import { seatCup, startCup } from '../race/cup.js';
+import { driftTopSpeed } from '../race/drift-boost.js';
 import { DEFAULT_KARTS, buildGrid } from '../race/grid.js';
 import { GAME_VERSION } from '../version.js';
 import { createSession } from '../net/session.js';
@@ -63,7 +64,7 @@ const track = {
   steeringRate: STEERING_RATE,
   get length() { return P.LENGTH; },
   get finishLine() { return LAPS * P.LENGTH; },
-  topSpeed: poweredTopSpeed,
+  topSpeed: (k, turbo, drifting) => Math.max(poweredTopSpeed(k, turbo), drifting ? driftTopSpeed(k) : 0),
 };
 
 // A phone on its side has little room left above its keyboard, so typing the code there uses a thin bar at the top.

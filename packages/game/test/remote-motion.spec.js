@@ -28,6 +28,16 @@ describe('remote-motion', () => {
     expect(motion.state().s).toBeCloseTo(100, 5);
   });
 
+  it('keeps the last drift reported through a sample that does not carry it', () => {
+    const motion = createRemoteMotion();
+    const drift = () => { const { driftLevel, driftBoost } = motion.state(); return [driftLevel, driftBoost]; };
+    motion.push(makeSample({ driftLevel: 2, driftBoost: true }));
+    motion.push(makeSample({ time: 1050 }));
+    expect(drift()).toEqual([2, true]);
+    motion.push(makeSample({ time: 1100, driftLevel: 0, driftBoost: false }));
+    expect(drift()).toEqual([0, false]);
+  });
+
   it('predicts forward from sample time using track curvature and stays inside track limits', () => {
     const motion = createRemoteMotion({
       curvatureAt: () => 0.01,

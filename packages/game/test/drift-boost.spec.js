@@ -13,10 +13,10 @@ afterAll(() => rs.unstubAllGlobals());
 
 const kart = (state) => ({ id: 0, hero: { speed: 1 }, d: 0, h: 0, v: 37, steering: 1, driver: 'local', knockback: 0, ...state });
 
-function steps(k, count, { bend = BEND, brake = false, online = null } = {}) {
+function steps(k, count, { bend = BEND, brake = false } = {}) {
   const events = [];
   for (let i = 0; i < count; i++) {
-    const event = updateDriftBoost(k, bend, DT, brake, online);
+    const event = updateDriftBoost(k, bend, DT, brake);
     if (event) events.push(event);
   }
   return events;
@@ -132,25 +132,33 @@ describe('drift boost', () => {
   it('lets skilled rivals build charge from curvature with little steering', () => {
     const skilled = kart({ driver: 'bot', skill: 1, steering: 0 });
     const clumsy = kart({ driver: 'bot', skill: 0.1, steering: 0 });
-    steps(skilled, 80);
-    steps(clumsy, 80);
+    steps(skilled, 80, { bend: 1 / 35 });
+    steps(clumsy, 80, { bend: 1 / 35 });
     expect(driftLevel(skilled)).toBe(3);
     expect(driftLevel(clumsy)).toBe(0);
     expect(steps(skilled, 19, { bend: 0 })).toEqual([{ released: true }]);
     expect(steps(clumsy, 19, { bend: 0 })).toEqual([]);
   });
 
-  it('gives neither charge nor a push online', () => {
-    const k = kart();
-    const online = {};
-    expect(steps(k, 100, { online })).toEqual([]);
-    expect(driftLevel(k)).toBe(0);
-    steps(k, 32);
-    k.steering = -1;
-    steps(k, 1);
+  it('keeps rivals from drifting where the road is almost straight', () => {
+    const k = kart({ driver: 'bot', skill: 1, steering: 0 });
+    expect(steps(k, 300, { bend: 1 / 60 })).toEqual([]);
+    steps(k, 32, { bend: -1 / 35 });
+    expect(driftLevel(k)).toBe(1);
+    expect(steps(k, 6, { bend: -1 / 60 })).toEqual([{ released: true }]);
+  });
+
+  it('leaves the end of a reported drift to the device that drives the kart', () => {
+    const k = kart({ driver: 'remote', d: 20.1, drift: { reported: true, level: 2, remaining: 0.1 } });
+    cancelInvalidDriftBoost(k);
     expect(isDriftBoosting(k)).toBe(true);
-    expect(steps(k, 1, { online })).toEqual([]);
-    expect(isDriftBoosting(k)).toBe(false);
+  });
+
+  it('starts over when this device takes a kart from another one', () => {
+    const k = kart({ driver: 'bot', skill: 1, drift: { reported: true, level: 3, remaining: 0.1 } });
+    expect(isDriftBoosting(k)).toBe(true);
+    expect(steps(k, 1, { bend: 0 })).toEqual([]);
+    expect(driftLevel(k)).toBe(0);
   });
 
   it('starts fresh with a new kart in the same grid slot', () => {

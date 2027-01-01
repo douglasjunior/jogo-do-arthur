@@ -269,7 +269,7 @@ export function step(dt, roomHost = false) {
   if (race.state !== 'menu' && race.state !== 'podium') {
     const inMotion = race.state === 'racing' || race.state === 'finished';
     race.powers.step(dt, inMotion);
-    if (inMotion && !race.online) race.karts.forEach(cancelInvalidDriftBoost);
+    if (inMotion) race.karts.forEach(cancelInvalidDriftBoost);
     if (race.state === 'racing') race.online?.powerInput();
     race.effects.draw(race.powers, dt, inMotion);
     race.effects.showTouch(race.locals[0], race.state === 'racing');

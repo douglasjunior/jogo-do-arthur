@@ -113,6 +113,7 @@ export function createOnlineRace({ number, grid, cup, me, host, epoch, now: time
       if (mine(id) && slot.latest && isNewer(slot.latest.control, slot.control)) {
         place(k, slot.latest);
         k.lap = slot.latest.lap;
+        k.drift = null;
       }
       const pendingFinish = mine(id) && k.finished && k.time > 0 && !prior?.finished && !isNewer(slot.latest?.control ?? slot.control, slot.control);
       if (prior) {
@@ -180,7 +181,10 @@ export function createOnlineRace({ number, grid, cup, me, host, epoch, now: time
     checkpoint = state;
     greenLightAt = state.at + state.remaining;
     applySnapshot(state.snapshot, world);
-    slots.forEach((slot, id) => { slot.control = state.controls[id]; });
+    slots.forEach((slot, id) => {
+      slot.control = state.controls[id];
+      slot.kart.drift = null;
+    });
     configureDrivers();
   }
 
@@ -277,6 +281,7 @@ export function createOnlineRace({ number, grid, cup, me, host, epoch, now: time
     motion.push(latest, now());
     place(kart, motion.state());
     kart.turbo = kart.knockback = 0;
+    kart.drift = null;
     // A finish the host has not confirmed did not happen in the race it was driving.
     kart.lap = latest.lap;
     kart.finished = latest.finished;
@@ -292,8 +297,9 @@ export function createOnlineRace({ number, grid, cup, me, host, epoch, now: time
     const { lap, finished, driver, rocket } = slot.kart;
     const remote = driver === 'remote' ? slot.motion.target() : null;
     const { s, d, a, v, h, turbo, steering, burnout } = remote ?? slot.kart;
+    const { driftLevel, driftBoost } = remote ?? { driftLevel: slot.kart.drift?.level ?? 0, driftBoost: slot.kart.drift?.remaining > 0 };
     const guided = rocket > 0 || (driver === 'remote' ? remote?.guided ?? true : driver === 'bot' || finished > 0);
-    return { id, control: recovery.isHost ? control.control(id) : slot.control, s, d, a, v, h: slot.kart.tumble ? 0 : h, turbo: turbo > 0, burnout: !!burnout, steering, guided, lap, finished };
+    return { id, control: recovery.isHost ? control.control(id) : slot.control, s, d, a, v, h: slot.kart.tumble ? 0 : h, turbo: turbo > 0, burnout: !!burnout, driftLevel, driftBoost, steering, guided, lap, finished };
   }
 
   function receiveDevice(from, { time, karts }) {
@@ -312,7 +318,7 @@ export function createOnlineRace({ number, grid, cup, me, host, epoch, now: time
         slots[received.id].advance.reset(kart.s);
       }
       if (time > (motion.time ?? -Infinity) && !kart.finished && raceTime() > 0) {
-        const furthest = slots[received.id].advance.move({ ...received, time }, track.topSpeed(kart, received.turbo));
+        const furthest = slots[received.id].advance.move({ ...received, time }, track.topSpeed(kart, received.turbo, received.driftBoost));
         if (passedSomeone(received.id, furthest, received.s)) { penalize(received.id); continue; }
       }
       if (motion.push({ ...received, time }, now())) kart.lap = received.lap;
@@ -452,6 +458,8 @@ export function createOnlineRace({ number, grid, cup, me, host, epoch, now: time
       if (kart.tumble > 0 && recovery.isHost) stepTumble(kart, dt);
       if (!motion) return;
       kart.turbo = motion.turbo ? FLAME : Math.max(0, kart.turbo - dt);
+      const { driftLevel: level, driftBoost } = motion;
+      kart.drift = level ? { reported: true, level, remaining: driftBoost ? FLAME : 0 } : null;
     },
 
     // Whether the wheels of a kart from another device spin in place before the green light.
