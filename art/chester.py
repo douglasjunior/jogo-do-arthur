@@ -2,9 +2,10 @@
 import sys, os
 sys.path.append(os.path.dirname(__file__))
 from hero import *
+import numpy as np
 
-SKIN, BLUSH, LIP, SHAVED = 0xF3C3A0, 0xE2A183, 0xDB9C86, 0x8B6A55
-ROOT, HAIR, TIP, BROW = 0xD9A83C, 0xFFE07A, 0xFFF8D2, 0x6B4A36
+SKIN, BLUSH, SHAVED = 0xF6BC93, 0xE98762, 0x452D28
+ROOT, HAIR, TIP, BROW = 0xCE8538, 0xFFD678, 0xFFF5C4, 0x583425
 GRAPHITE, NIGHT, RED, CHROME = 0x4A4E60, 0x23242E, 0xD8262C, 0xD5DAE6
 FLAMES = [(0.46, 0xFFD23C), (0.74, 0xFF7A1C), (1, 0xD9281C)]
 # His head is a little higher than the others.
@@ -13,13 +14,11 @@ g = lambda x, y, z: (x, TOP.y + y, TOP.z + z)
 
 
 def materials():
-    global skin, cloth, hair, brow, lips, wine, hull_paint, flames, night, red, chrome, white, black, brown, gold, tolex, grille, lamp, vinyl, groove, rubber, tread, dark, seat, metal, bolt
+    global skin, cloth, hair, brow, hull_paint, flames, night, red, chrome, white, black, brown, gold, tolex, grille, lamp, vinyl, groove, rubber, tread, dark, seat, metal, bolt
     skin = finish('skin', SKIN, 0.45, subsurface=0.25, painted=True)
     cloth = finish('cloth', 0x1B1B22, 0.8, fuzz=0.3, bump=('noise', 0.02, 0.004))
     hair = finish('hair', HAIR, 0.4, painted=True)
-    brow = finish('brow', BROW, 0.5, bump=('noise', 0.03, 0.006))
-    lips = finish('lips', LIP, 0.4)
-    wine = finish('wine', 0x6E3530, 0.6)
+    brow = finish('brow', BROW, 0.5)
     hull_paint = finish('hull', GRAPHITE, 0.22, coat=0.8, bump=('noise', 0.2, 0.001))
     flames = finish('flames', RED, 0.25, coat=0.7, painted=True)
     night = finish('night', NIGHT, 0.4, coat=0.3)
@@ -27,7 +26,7 @@ def materials():
     chrome = finish('chrome', CHROME, 0.15, metal=0.9)
     white = finish('white', 0xFFFFFF, 0.15, coat=1)
     black = finish('black', 0x15151B, 0.12, coat=1)
-    brown = finish('brown', 0x4A2D1C, 0.1, coat=1)
+    brown = finish('brown', 0x613316, 0.38, coat=1)
     gold = finish('gold', 0xE0B24A, 0.3, metal=0.6)
     bolt = finish('bolt', 0xFFD93B, 0.25, coat=0.6)
     tolex = finish('tolex', 0x2A2B35, 0.7, bump=('scales', 0.02, 0.002))
@@ -183,142 +182,580 @@ def wheels():
 
 
 # ---------- Chester ----------
-# The face at each height, measured on photographs: half its width, how far it comes forward, how far it goes back and
-# how square its front is. The forehead is tall and slopes back, and the jaw stays wide down to a strong chin.
-OUTLINE = [(0.59, 0.0, 0.0, 0.0), (0.579, 0.21, 0.2, 0.2), (0.522, 0.404, 0.36, 0.38), (0.417, 0.52, 0.47, 0.5), (0.275, 0.572, 0.535, 0.57), (0.14, 0.578, 0.57, 0.6), (-0.05, 0.572, 0.56, 0.58), (-0.25, 0.557, 0.555, 0.51), (-0.43, 0.54, 0.56, 0.42), (-0.55, 0.51, 0.56, 0.34), (-0.64, 0.452, 0.56, 0.26), (-0.721, 0.355, 0.565, 0.19), (-0.78, 0.245, 0.52, 0.12), (-0.811, 0.125, 0.36, 0.05), (-0.82, 0.0, 0.0, 0.0)]
-# Soft hills and valleys of each half of the face: x, y, how wide, how tall and how deep. Deeper ones, or folds in the
-# skin, make a toy look like a wax figure.
-RELIEF = [
-    (0.27, 0.0, 0.16, 0.1, -0.03),  # The eyes,
-    (0.4, -0.14, 0.14, 0.1, 0.022),  # the cheekbones,
-    (0.0, -0.45, 0.2, 0.12, 0.016),  # the mouth
-    (0.0, -0.715, 0.15, 0.07, 0.026),  # and a strong chin.
+def shell(rows, material, name):
+    """A closed skin over rings of points."""
+    bm, last = bmesh.new(), None
+    for points in rows:
+        row = [bm.verts.new(p) for p in points]
+        if last is None:
+            bm.faces.new(row[::-1])
+        else:
+            for j in range(len(row)):
+                bm.faces.new((last[j - 1], last[j], row[j], row[j - 1]))
+        last = row
+    bm.faces.new(last)
+    return from_bmesh(bm, material, name)
+
+
+# Height relative to the eyes, half width, forward depth, rear depth.
+SECTIONS = [
+    (0.746, 0.009, 0.012, 0.012),
+    (0.734, 0.14, 0.143, 0.153),
+    (0.695, 0.274, 0.267, 0.297),
+    (0.637, 0.382, 0.361, 0.411),
+    (0.543, 0.48, 0.455, 0.51),
+    (0.437, 0.55, 0.524, 0.57),
+    (0.288, 0.578, 0.563, 0.609),
+    (0.146, 0.577, 0.576, 0.616),
+    (-0.021, 0.572, 0.569, 0.59),
+    (-0.155, 0.561, 0.568, 0.557),
+    (-0.25, 0.557, 0.555, 0.51),
+    (-0.43, 0.54, 0.56, 0.42),
+    (-0.55, 0.51, 0.56, 0.34),
+    (-0.64, 0.452, 0.56, 0.26),
+    (-0.721, 0.355, 0.565, 0.19),
+    (-0.78, 0.245, 0.52, 0.12),
+    (-0.811, 0.125, 0.36, 0.05),
+    (-0.820, 0.007, 0.027, 0.005),
+]
+
+# Sections across the bridge, tip, nostrils and wings.
+NOSE = [
+    (0.14, 0.008, 0.006, 0.003, 0, 0, 0),
+    (0.078, 0.022, 0.014, 0.006, 0, 0, 0),
+    (0.023, 0.043, 0.031, 0.01, 0.001, 0, 0),
+    (-0.064, 0.073, 0.053, 0.017, 0.004, 0.001, 0),
+    (-0.153, 0.117, 0.091, 0.041, 0.013, 0.004, 0),
+    (-0.213, 0.148, 0.128, 0.074, 0.05, 0.017, 0),
+    (-0.255, 0.171, 0.152, 0.105, 0.099, 0.06, 0.004),
+    (-0.28, 0.180, 0.161, 0.115, 0.114, 0.079, 0.005),
+    (-0.302, 0.181, 0.161, 0.085, 0.093, 0.066, 0.004),
+    (-0.318, 0.175, 0.146, 0.042, 0.038, 0.016, 0),
+    (-0.334, 0.16, 0.116, 0.021, 0.008, 0.002, 0),
+    (-0.347, 0.127, 0.082, 0.009, 0.002, 0.001, 0),
+    (-0.356, 0.079, 0.04, 0.007, 0, 0, 0),
+    (-0.374, 0.016, 0.009, 0.003, 0, 0, 0),
+    (-0.4, 0, 0, 0, 0, 0, 0),
 ]
 
 
+def curve(a, b, v):
+    t = np.clip((v - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def relief(x, y):
+    u = np.abs(x)
+
+    def mound(cx, cy, rx, ry):
+        return np.exp(-(((u - cx) / rx) ** 2 + ((y - cy) / ry) ** 2))
+
+    # Raised brows and cheeks frame two recessed sockets.
+    z = 0.023 * mound(0.239, 0.122, 0.176, 0.071) - 0.045 * mound(0.255, 0.002, 0.156, 0.078)
+    z += 0.042 * mound(0.348, -0.182, 0.152, 0.124) + 0.019 * mound(0.218, -0.144, 0.137, 0.071)
+    z -= 0.016 * mound(0.427, -0.352, 0.114, 0.129)
+    z += 0.030 * mound(0, -0.707, 0.159, 0.076)
+    z += 0.013 * mound(0, -0.395, 0.089, 0.057) + 0.006 * mound(0.031, -0.406, 0.023, 0.047)
+    z += 0.032 * mound(0.25, -0.068 + 0.019 * ((u - 0.25) / 0.124) ** 2, 0.117, 0.044)
+    z += 0.026 * mound(0.333, -0.307, 0.139, 0.121)
+    z += lip_relief(u, y)
+    points = np.array(smooth_line(NOSE, 10))[::-1]
+    depth = [np.interp(y, points[:, 0], p) for p in points.T[1:]]
+    offsets = [0, 0.043, 0.077, 0.105, 0.131, 0.158]
+    wing = depth[-1]
+    for i in range(len(offsets) - 2, -1, -1):
+        b, c = depth[i], depth[i + 1]
+        start = (c - depth[i - 1]) * 0.5 if i else 0
+        end = (depth[i + 2] - b) * 0.5 if i + 2 < len(depth) else 0
+        t = np.clip((u - offsets[i]) / (offsets[i + 1] - offsets[i]), 0, 1)
+        wing = np.where(u < offsets[i + 1], b + (c - b) * t * t * (3 - 2 * t) + t * (1 - t) * (start * (1 - t) - end * t), wing)
+    return z + wing * curve(0.185, 0.124, u) * curve(0.247, 0.088, y) - 0.023 * mound(0.085, -0.312, 0.023, 0.012)
+
+
 def skull():
-    bm, lap, rows = bmesh.new(), 150, []
-    for y, wide, front, back in smooth_line(OUTLINE, 7)[1:-1]:
-        row = []
-        square = 2.6 - 0.75 * smoothstep(-0.2, -0.7, y)
-        for j in range(lap):
-            a = 2 * math.pi * j / lap
-            x, depth = max(0.002, wide) * math.sin(a), math.cos(a)
-            z = front * max(0, 1 - abs(math.sin(a)) ** square) ** 0.5 if depth > 0 else back * depth
-            if depth > 0:
-                z += sum(deep * math.exp(-((abs(x) - cx) / sx) ** 2 - ((y - cy) / sy) ** 2) for cx, cy, sx, sy, deep in RELIEF)
-            row.append(bm.verts.new(g(x, y, z)))
-        rows.append(row)
-    for a, b in zip(rows, rows[1:]):
-        for j in range(lap):
-            bm.faces.new((a[j], b[j], b[(j + 1) % lap], a[(j + 1) % lap]))
-    bm.faces.new(rows[0])
-    bm.faces.new(rows[-1][::-1])
-    return from_bmesh(bm, None, 'skull')
+    section = np.array(smooth_line(SECTIONS, 17))
+    y, w, front, back = (a[:, None] for a in section.T)
+    # Denser horizontal sections around the lips retain the crease after smoothing.
+    close = np.linspace(-0.405, -0.575, 64)[:, None]
+
+    def sample(column):
+        return np.interp(close, y[::-1, 0], column[::-1, 0])
+
+    region = y[:, 0] > -0.405
+    below = y[:, 0] < -0.575
+    y, w, front, back = [np.vstack((col[region], sample(col), col[below])) for col in (y, w, front, back)]
+    a = np.linspace(-math.pi, math.pi, 352, endpoint=False)[None, :]
+    x = w * np.sin(a) * (1 - 0.115 * curve(-0.071, -0.475, y) - 0.17 * curve(-0.5, -0.81, y))
+    c = np.cos(a)
+    # Let the lower jaw sweep forward from below the ears to a broad chin.
+    power = 2 + 0.6 * curve(0.69, 0.31, y) - 0.75 * curve(-0.2, -0.7, y)
+    front_shape = np.sqrt(np.maximum(0, 1 - np.abs(np.sin(a)) ** power))
+    z = np.where(c >= 0, front * front_shape, back * c)
+    z += curve(0.16, 0.72, c) * curve(-0.83, -0.74, y) * relief(x, y)
+    # The chin ends in front of the neck. Raise the underside toward the ear.
+    z += 0.345 * curve(-0.674, -0.821, y) * (1 - z / 0.558)
+    lifted = y + 0.172 * np.maximum(0.43 - z, 0) * curve(-0.376, -0.795, y)
+
+    def outline(height):
+        width = np.interp(height, section[::-1, 0], section[::-1, 1])
+        return width * (1 - 0.115 * curve(-0.071, -0.475, height) - 0.17 * curve(-0.5, -0.81, height))
+
+    x += np.sin(a) * (0.83 * (outline(lifted) - outline(y))) * curve(-0.819, -0.715, y)
+    rows = [zip(xx, TOP.y + yy, TOP.z + zz) for xx, yy, zz in zip(x, lifted, z)]
+    face = shell(rows, skin, 'face')
+    modify(face, 'SMOOTH', factor=0.63, iterations=5)
+    return face
 
 
-def ear(s):
-    """A large ear that stands away from the head, with a rim, a hollow and a black plug in the lobe."""
-    place = Matrix.Translation(g(s * 0.635, -0.2, 0.0)) @ Matrix.Rotation(s * 0.7, 4, 'Y') @ Matrix.Rotation(-s * 0.14, 4, 'Z') @ Matrix.Scale(1.13, 4)
-    at = lambda o: (o.data.transform(place), o)[1]
-    rim = [(-0.05, 0.06), (-0.02, 0.17), (0.05, 0.215), (0.11, 0.17), (0.125, 0.07), (0.1, -0.05), (0.06, -0.14), (0.01, -0.21), (-0.05, -0.2)]
-    shell = [at(ball((s * 0.03, 0.03, -0.015), (0.105, 0.19, 0.035))), at(ball((s * 0.0, -0.17, 0.0), (0.066, 0.07, 0.034))), at(tube([(s * x, y, 0.012) for x, y in rim], 0.024, None, lambda t: 1.1 - 0.35 * t, around=12))]
-    shell.append(at(tube([(s * 0.07, 0.12, 0.0), (s * 0.075, 0.03, 0.01), (s * 0.03, -0.07, 0.008)], 0.02, None, around=10)))
-    shell.append(at(ball((-s * 0.035, -0.02, 0.012), (0.025, 0.035, 0.02))))
-    flesh = fuse(shell, None, 0.009, 3, 'ear')
-    carve(flesh, [at(ball((s * 0.022, -0.02, 0.035), (0.04, 0.075, 0.036)))])
-    o = fuse([flesh], skin, 0.009, 2, 'ear')
-    tone, blush, back = linear(SKIN), linear(BLUSH), place.inverted()
-
-    def color(p, n):
-        q = back @ p
-        return mix(tone, blush, 0.25 + 0.65 * math.exp(-(((q.x - s * 0.022) / 0.05) ** 2 + ((q.y + 0.02) / 0.09) ** 2)) * (q.z > -0.02))
-    paint(o, color)
-    at(turn([(-0.04, 0), (-0.04, 0.046), (0.03, 0.05), (0.046, 0.044), (0.044, 0.034), (0.034, 0.0)], black, (s * 0.0, -0.175, 0), 'z', 36))
-
-
-def head():
-    # A simple nose with a narrow bridge and a wide round tip.
-    clay = [skull(), tube([g(0, 0.07, 0.535), g(0, -0.06, 0.575), g(0, -0.17, 0.625), g(0, -0.235, 0.645)], 0.056, None, lambda t: 0.75 + 0.4 * t, around=20, steps=5), ball(g(0, -0.245, 0.645), (0.094, 0.07, 0.074))]
-    clay += [ball(g(s * 0.075, -0.258, 0.6), (0.058, 0.048, 0.06)) for s in (-1, 1)]
-    face = fuse(clay, skin, 0.009, 16, 'face')
-    face['fine'] = 5
-    smooth = Skin(face)
-    tone, blush, shaved, stubble, beard = linear(SKIN), linear(BLUSH), linear(SHAVED), linear(0x6F5140), linear(0xB08A74)
+def skin_tones(face):
+    tone, rose = linear(SKIN), linear(BLUSH)
+    shadow, beard, stubble = linear(0x8C4330), linear(0xA37E6B), linear(SHAVED)
 
     def color(p, n):
         q = p - TOP
-        x, c = abs(q.x), tone
-        near = lambda cx, cy, sx, sy: math.exp(-((x - cx) / sx) ** 2 - ((q.y - cy) / sy) ** 2)
-        if q.z > 0:
-            c = mix(c, blush, 0.4 * near(0.0, -0.25, 0.12, 0.06) + 0.4 * near(0.4, -0.27, 0.12, 0.1))
-            # The shadow of a beard, over the lip and on the chin.
-            c = mix(c, beard, 0.8 * max(near(0.09, -0.375, 0.1, 0.03), near(0.0, -0.74, 0.3, 0.09), 0.8 * near(0.42, -0.6, 0.14, 0.12)))
-        # The sides are shaved, from the temples to the nape.
-        line = 0.13 + 0.2 * max(0, min(1, q.y / 0.48))
-        floor = -0.02 - 0.42 * smoothstep(-0.1, -0.26, q.z) - 0.2 * smoothstep(0.03, 0.07, q.z) * smoothstep(0.13, 0.09, q.z)
-        return mix(c, mix(shaved, stubble, 0.7 * smoothstep(-0.4, 0.5, noise.noise(p * 75))), min(smoothstep(-0.012, 0.012, line - q.z), smoothstep(-0.015, 0.015, q.y - floor)))
-    paint(face, color)
+        x, y, z = abs(q.x), q.y, q.z
+        c = tone
 
-    # A closed mouth with half a smile, over a soft lower lip.
-    spot = lambda x, y, out=0.0: smooth.front(x, TOP.y + y, out)
-    ends = lambda t: 0.45 + 0.55 * math.sin(math.pi * t) ** 0.6
-    tube([spot(x, y, -0.012) for x, y in ((-0.12, -0.478), (-0.06, -0.494), (0.005, -0.498), (0.075, -0.49), (0.135, -0.466))], 0.03, lips, ends, around=16, steps=5)
-    tube([spot(x, y, -0.012) for x, y in ((-0.13, -0.447), (-0.045, -0.438), (0.005, -0.446), (0.055, -0.434), (0.145, -0.425))], 0.022, lips, ends, around=14, steps=5)
-    tube([spot(x, y, 0.006) for x, y in ((-0.175, -0.45), (-0.09, -0.464), (0.0, -0.468), (0.1, -0.458), (0.195, -0.42))], 0.0105, wine, ends, around=12, steps=5)
-    ball(spot(0, -0.572, 0.006), 0.017, chrome, detail=20)
+        def near(cx, cy, w, h):
+            return math.exp(-(((x - cx) / w) ** 2 + ((y - cy) / h) ** 2))
+
+        if z > 0 and y < 0.4:
+            c = mix(c, rose, 0.31 * near(0.366, -0.22, 0.123, 0.105) + 0.40 * near(0.012, -0.254, 0.125, 0.085))
+            c = mix(
+                c,
+                shadow,
+                0.28 * near(0.261, 0.03, 0.178, 0.094)
+                + 0.85 * near(0.085, -0.311, 0.033, 0.012)
+                + 0.26 * near(0.012, -0.353, 0.088, 0.024)
+                + 0.24 * near(0.26, -0.098, 0.123, 0.018),
+            )
+            amount = (
+                0.10 * near(0.06, -0.415, 0.149, 0.046)
+                + 0.105 * near(0.051, -0.716, 0.26, 0.108)
+                + 0.11 * near(0.383, -0.561, 0.174, 0.123)
+            )
+            c = mix(c, beard, amount * (0.84 + 0.29 * noise.noise(p * 89)))
+            c = mouth_tint(c, x, y)
+            c = mix(tone, c, smoothstep(0, 0.23, z))
+        # Taper the short hair at the temples and around each ear.
+        a = math.atan2(x, z)
+        top = 0.593 + 0.023 * math.exp(-(((a - 0.48) / 0.29) ** 2)) - 0.166 * smoothstep(0.52, 1.04, a)
+        side = 0.017 + 0.379 * smoothstep(1.36, 0.95, a) - 0.108 * math.exp(-(((a - 1.33) / 0.087) ** 2))
+        side -= 0.50 * smoothstep(1.74, 2.59, a)
+        limit = top + (side - top) * smoothstep(0.79, 1.12, a)
+        grain = noise.noise(Vector((q.x * 152, q.y * 71, q.z * 152)))
+        amount = smoothstep(-0.015, 0.017, y - limit + 0.005 * grain)
+        shade = 0.87 + 0.121 * smoothstep(limit, limit + 0.202, y) + 0.105 * grain
+        return mix(c, stubble, amount * shade)
+
+    paint(face, color)
+    face['fine'] = 5.35
+    face['texture_scale'] = 1.42
+
+
+def collar():
+    steps = [
+        (2.247, 0.163, -0.468, -0.142),
+        (2.157, 0.208, -0.518, -0.124),
+        (2.046, 0.211, -0.54, -0.113),
+        (1.954, 0.213, -0.554, -0.124),
+        (1.862, 0.22, -0.562, -0.138),
+        (1.76, 0.237, -0.571, -0.148),
+        (1.68, 0.198, -0.524, -0.179),
+    ]
+    return shell(
+        [
+            [(w * math.sin(a), y, (lo + hi + (hi - lo) * math.cos(a)) / 2) for a in angles(48)]
+            for y, w, lo, hi in smooth_line(steps, 6)
+        ],
+        skin,
+        'neck',
+    )
+
+
+def angles(n):
+    return [2 * math.pi * i / n for i in range(n)]
+
+
+# Relaxed lip line. Use the frontal study's distance between the pupils as the scale.
+MOUTH_WIDTH = 0.188
+
+
+def lip_join(x):
+    t = x / MOUTH_WIDTH
+    return -0.501 + 0.005 * (1 - np.exp(-((t / 0.205) ** 2))) - 0.0028 * np.exp(-(((t - 0.70) / 0.26) ** 2))
+
+
+def lip_relief(x, y):
+    t = x / MOUTH_WIDTH
+    h = y - lip_join(x)
+    bow = np.exp(-(((x - 0.053) / 0.035) ** 2))
+    fade = curve(1.04, 0.24, t)
+    # A narrow upper border and a padded middle on the lower lip.
+    top = 0.019 * np.exp(-(((h - 0.012 - 0.003 * bow) / (0.016 + 0.005 * bow)) ** 2))
+    lower = 0.023 * np.exp(-(((h + 0.024) / 0.026) ** 2)) * np.exp(-((x / 0.14) ** 2))
+    seam = 0.011 * np.exp(-((h / 0.008) ** 2))
+    support = 0.037 * np.exp(-((x / 0.171) ** 2 + ((y + 0.48) / 0.111) ** 2))
+    under = 0.009 * np.exp(-((x / 0.112) ** 2 + ((y + 0.568) / 0.031) ** 2))
+    # Tuck the ends in without lifting the cheek.
+    corners = 0.009 * np.exp(-(((x - 0.185) / 0.026) ** 2 + ((y + 0.496) / 0.023) ** 2))
+    return support + fade * (top + lower) - seam * curve(1.06, 0.68, t) - corners - under
+
+
+def mouth_tint(c, x, y):
+    if x > 0.235 or y > -0.398 or y < -0.59:
+        return c
+    t = x / MOUTH_WIDTH
+    h = y - lip_join(x)
+    f = smoothstep(1.08, 0.22, t)
+    bow = math.exp(-(((x - 0.053) / 0.038) ** 2))
+    top = (0.019 + 0.011 * bow) * f
+    bottom = 0.048 * f
+    c = mix(
+        c, linear(0xC36753), 0.81 * smoothstep(top + 0.013, top - 0.008, h) * smoothstep(-0.013, 0.001, h) * smoothstep(1.05, 0.55, t)
+    )
+    c = mix(
+        c,
+        linear(0xE88975),
+        0.90 * smoothstep(-bottom - 0.013, -bottom + 0.014, h) * smoothstep(0.011, -0.007, h) * smoothstep(1.08, 0.65, t),
+    )
+    c = mix(c, linear(0xFFB39A), 0.39 * math.exp(-((x / 0.093) ** 2 + ((h + 0.027) / 0.014) ** 2)))
+    c = mix(c, linear(0xAD634B), 0.22 * math.exp(-((x / 0.11) ** 2 + ((h + 0.058) / 0.012) ** 2)))
+    shade = linear(0x763328)
+    c = mix(c, shade, 0.27 * math.exp(-(((x - 0.181) / 0.019) ** 2 + ((h + 0.002) / 0.013) ** 2)))
+    return mix(c, shade, 0.92 * math.exp(-((h / 0.0053) ** 2)) * smoothstep(1.045, 0.871, t))
+
+
+def eyes(surface):
+    light = finish('catchlight', 0xFFFFFF, 0.10, coat=0.9, glow=0.2)
+    rim = finish('lash', 0x3C231F, 0.53)
+    lid_mat = finish('eyelid', 0xE4A17E, 0.52, subsurface=0.16)
+    for s in (-1, 1):
+        # Keep the upper lid close to the iris. Use a curved dome for the visible eye.
+        x0 = 0.25
+
+        def point(dx, dy, z=0):
+            x = x0 + dx
+            p = surface.front(s * x, TOP.y + dy)
+            return p + Vector((0, 0, z + 0.039 * (1 - (dx / 0.143) ** 2 - (dy / 0.081) ** 2)))
+
+        def contour(t, up):
+            rise = (0.058 if up else -0.018) * (1 - t * t) ** (0.88 if up else 0.65)
+            return rise - 0.015 + 0.002 * t - 0.006 * t * t
+
+        def patch(label, mat, outline, h, detail=1.85):
+            # Close each dome inside the socket. Clip the iris at the eyelid.
+            rings = []
+            for scale, offset in [
+                (0.018, 0),
+                (0.2, 0),
+                (0.4, 0),
+                (0.56, 0),
+                (0.74, 0),
+                (0.89, 0),
+                (0.96, 0),
+                (0.995, -0.0007),
+                (1, -0.002),
+                (0.995, -0.006),
+                (0.86, -0.035),
+                (0.5, -0.060),
+                (0.07, -0.064),
+            ]:
+                row = []
+                for px, py in outline:
+                    dx = px * scale - 0.006 * (1 - scale)
+                    dy = py * scale
+                    row.append(point(dx, dy, h + offset))
+                rings.append(row)
+            o = shell(rings, mat, label)
+            o['fine'] = detail
+            o['texture_scale'] = 1.72
+
+        white_outline = [(0.14 * math.cos(a), contour(math.cos(a), math.sin(a) > 0)) for a in angles(80)]
+        patch('eye', white, white_outline, 0, 2.25)
+
+        def lens(name, material, r, h):
+            profile = []
+            for a in angles(80):
+                dx = -0.004 + r * math.cos(a)
+                dy = 0.005 + 1.03 * r * math.sin(a)
+                t = dx / 0.14
+                dy = min(contour(t, True) - 0.002, max(contour(t, False) + 0.001, dy))
+                profile.append((dx, dy))
+            patch(name, material, profile, h)
+
+        lens('iris', brown, 0.054, 0.004)
+        lens('pupil', black, 0.032, 0.009)
+        for dx, dy, r in [(-0.004 - s * 0.018, 0.019, 0.012), (-0.004 + s * 0.021, 0.023, 0.005)]:
+            dot = ball(point(dx, dy, 0.011), (r, r, 0.007), light, rot=(0, s * 0.3, 0), detail=24)
+            dot.name = 'glint'
+            dot['fine'] = 1.65
+        ts = np.linspace(-1, 1, 27)
+
+        def taper(t):
+            return 0.18 + 0.93 * math.sin(math.pi * t) ** 0.6
+
+        top = tube([point(0.14 * t, contour(t, True), 0.004) for t in ts], 0.010, rim, taper, around=14, steps=2)
+        top.name = 'upper rim'
+        top['fine'] = 1.95
+        for up in (True, False):
+            points = [
+                point(0.14 * t, contour(t, up), -0.015 if up else -0.017)
+                + Vector((0, (0.016 if up else -0.012) * (1 - t * t) ** 0.68, 0))
+                for t in ts
+            ]
+            lid = tube(points, 0.020 if up else 0.019, lid_mat, taper, around=18, steps=2)
+            lid.name = 'lid'
+            lid['fine'] = 1.45
+        path = [(0.076, 0.085), (0.144, 0.109), (0.259, 0.133), (0.342, 0.134), (0.401, 0.124), (0.46, 0.094)]
+        arch = tube(
+            [surface.front(s * x, TOP.y + y + s * 0.006, 0.007) for x, y in path],
+            0.026,
+            brow,
+            lambda t: (0.07 + 1.01 * math.sin(math.pi * t) ** 0.53) * (1.26 - 0.68 * t),
+            around=18,
+            steps=7,
+        )
+        arch.name = 'brow'
+        arch['fine'] = 2
+
+
+def ear(s):
+    # Open bowl, thick rolled helix and the lobe holding the plug.
+    levels = [
+        (0.015, -0.048),
+        (0.61, -0.059),
+        (0.90, -0.031),
+        (1, 0.006),
+        (0.963, 0.041),
+        (0.844, 0.068),
+        (0.719, 0.051),
+        (0.60, 0.015),
+        (0.41, -0.006),
+        (0.26, -0.013),
+        (0.02, -0.020),
+    ]
+    center = Vector(g(s * 0.622, -0.151, 0.014))
+    rot = Matrix.Rotation(s * 0.49, 3, 'Y') @ Matrix.Rotation(-s * 0.26, 3, 'Z')
+
+    def at(x, y, z):
+        return center + rot @ Vector((s * x, y, z))
+
+    rows = []
+    for r, d in smooth_line(levels, 5):
+        row = []
+        for a in angles(60):
+            x = 0.14 * r * math.cos(a) * (1 + 0.21 * math.sin(a))
+            y = 0.285 * r * math.sin(a)
+            fold = (
+                0.049 * math.exp(-(((x + 0.026 - 0.26 * y) / 0.074) ** 2) - ((y - 0.022) / 0.061) ** 2) * smoothstep(0.045, -0.014, d)
+                if r < 0.7
+                else 0
+            )
+            row.append(at(x, y, d + 0.011 * math.sin(a) + fold * smoothstep(-0.042, -0.019, d)))
+        rows.append(row)
+    o = shell(rows, skin, 'ear')
+    inverse = rot.inverted()
+
+    def ear_color(p, n):
+        q = inverse @ (p - center)
+        return mix(linear(SKIN), linear(BLUSH), 0.08 + 0.7 * math.exp(-((q.x / 0.083) ** 2 + (q.y / 0.172) ** 2)) * (q.z > -0.04))
+
+    paint(o, ear_color)
+    o['fine'] = 1.95
+    plug_mat = finish('ebony', 0x1C1920, 0.45)
+    plug = turn(
+        [
+            (-0.054, 0),
+            (-0.053, 0.050),
+            (-0.047, 0.059),
+            (0.041, 0.062),
+            (0.055, 0.058),
+            (0.059, 0.049),
+            (0.058, 0.036),
+            (0.057, 0.002),
+        ],
+        plug_mat,
+        (0, 0, 0),
+        'z',
+        44,
+    )
+    plug.data.transform(Matrix.Translation(at(-0.012, -0.202, 0.031)) @ rot.to_4x4())
+    plug.name = 'plug'
+    plug['fine'] = 1.9
+
+
+def glasses():
+    # A shallow wrap keeps the outer corners close to the temples.
+    def front(x, y):
+        return Vector(g(x, y, 0.632 - 0.402 * x * x + 0.016 * y))
+
+    outline = [
+        (0.067, 0.03),
+        (0.098, 0.063),
+        (0.226, 0.083),
+        (0.383, 0.085),
+        (0.479, 0.078),
+        (0.5, 0.055),
+        (0.487, -0.032),
+        (0.457, -0.117),
+        (0.410, -0.150),
+        (0.305, -0.163),
+        (0.163, -0.155),
+        (0.106, -0.123),
+        (0.076, -0.046),
+    ]
+    base = finish('acetate', 0x191A22, 0.23, coat=0.84)
+    for s in (-1, 1):
+        frame = tube(
+            [front(s * x, y) for x, y in outline],
+            0.0115,
+            base,
+            lambda t: 0.83 + 0.52 * math.exp(-(((t - 0.18) / 0.21) ** 4)),
+            closed=True,
+            around=16,
+            steps=5,
+        )
+        frame['fine'] = 2.85
+        frame.name = 'rim'
+        arm = tube(
+            [
+                front(s * 0.480, 0.062),
+                front(s * 0.520, 0.058),
+                g(s * 0.566, 0.055, 0.456),
+                g(s * 0.59, 0.053, 0.282),
+                g(s * 0.60, 0.050, 0.125),
+                g(s * 0.605, 0.04, 0.036),
+                g(s * 0.606, -0.049, -0.046),
+            ],
+            0.023,
+            base,
+            lambda t: 1.14 - 0.40 * t,
+            around=16,
+            steps=5,
+        )
+        arm.name = 'temple'
+        arm['fine'] = 2
+        hinge = ball(front(s * 0.505, 0.059) + Vector((0, 0, 0.016)), (0.012, 0.007, 0.005), chrome, detail=18)
+        hinge.name = 'pin'
+        pad = tube([front(s * 0.080, -0.039), g(s * 0.084, -0.055, 0.62), g(s * 0.074, -0.07, 0.587)], 0.009, base, around=14, steps=5)
+        pad.name = 'pad'
+    bridge = tube(
+        [front(x, y) for x, y in [(-0.094, 0.065), (-0.059, 0.046), (0, 0.042), (0.059, 0.046), (0.094, 0.065)]],
+        0.018,
+        base,
+        lambda t: 0.83 + 0.20 * math.sin(math.pi * t),
+        around=16,
+        steps=6,
+    )
+    bridge.name = 'bridge'
+    bridge['fine'] = 1.9
+
+
+def head():
+    face = skull()
+    surface = Skin(face)
+    ball(surface.front(0, TOP.y - 0.602, 0.006), 0.018, chrome, detail=28).name = 'stud'
+    skin_tones(face)
+    eyes(surface)
     for s in (-1, 1):
         ear(s)
-        # Dark eyes, half under the lid.
-        spot = lambda x, y, out=0.0: smooth.front(s * x, TOP.y + y, out)
-        eye, yaw = spot(0.258, -0.005), s * 0.28
-        ball(eye - Vector((0, 0, 0.026)), (0.128, 0.084, 0.056), white, rot=(0, yaw, 0), detail=44)
-        look = eye + Vector((-s * 0.004, 0.004, 0.014))
-        ball(look, (0.074, 0.076, 0.024), brown, rot=(0, yaw, 0))
-        ball(look + Vector((s * 0.002, 0, 0.01)), (0.045, 0.048, 0.022), black, rot=(0, yaw, 0))
-        ball(look + Vector((0.026, 0.026, 0.026)), (0.019, 0.02, 0.012), white, detail=16)
-        ball(look + Vector((-0.02, -0.03, 0.025)), (0.009, 0.01, 0.007), white, detail=12)
-        upper = [(0.13, 0.002), (0.18, 0.052), (0.258, 0.072), (0.34, 0.052), (0.39, 0.0)]
-        lid = tube([spot(x, y + 0.012, 0.012) for x, y in upper], 0.028, skin, lambda t: 0.4 + 0.6 * math.sin(math.pi * t), around=14, steps=5)
-        paint(lid, lambda p, n: mix(tone, blush, 0.3))
-        tube([spot(x, y - 0.008, 0.032) for x, y in upper], 0.011, black, lambda t: 0.5 + 0.6 * math.sin(math.pi * t), around=10, steps=5)
-        # The brow rises from the nose and drops at the end.
-        tube([spot(x, y, -0.004) for x, y in ((0.1, 0.148), (0.17, 0.167), (0.27, 0.182), (0.36, 0.168), (0.44, 0.122))], 0.034, brow, lambda t: (0.8 + 0.35 * math.sin(math.pi * min(1, t * 1.3))) * (1 - 0.5 * t ** 3), around=14, steps=5)
-        # The narrow black glasses of his blond years.
-        front = lambda x, y: Vector((s * x, TOP.y + y, TOP.z + 0.665 - 0.5 * x * x))
-        rim = [(0.09, 0.082), (0.17, 0.094), (0.27, 0.098), (0.39, 0.096), (0.462, 0.084), (0.462, 0.0), (0.445, -0.085), (0.37, -0.11), (0.25, -0.112), (0.135, -0.1), (0.094, -0.035)]
-        tube([front(x, y) for x, y in rim], 0.016, black, closed=True, around=12, steps=4)['fine'] = 2
-        tube([front(x, y) for x, y in rim[:5]], 0.025, black, around=12, steps=4)
-        tube([front(0.095, 0.035), front(0.05, 0.048), front(0, 0.05)], 0.019, black, around=12)
-        tube([front(0.455, 0.07), g(s * 0.54, 0.055, 0.5), g(s * 0.595, 0.045, 0.3), g(s * 0.625, 0.02, 0.02)], 0.02, black, around=12)
+
+
+def driving_head():
+    before = set(bpy.data.objects)
+    head()
+    glasses()
+    mohawk()
+    center = Vector((0, 2.28, -0.30))
+    pose = Matrix.Translation(center) @ Matrix.Rotation(math.radians(-2.3), 4, 'X') @ Matrix.Translation(-center)
+    for o in set(bpy.data.objects) - before:
+        o.data.transform(pose)
 
 
 def mohawk():
-    """Thick spikes that fan from the forehead to the nape, with dark roots and almost white tips."""
-    center, spikes, count = Vector(g(0, 0.02, -0.08)), [], 10
+    """Broad swept locks follow the skull, ending just above the nape."""
+    root, body, light = linear(ROOT), linear(HAIR), linear(TIP)
 
-    def spike(a, side_, long, thick, offset, lean):
-        way = Vector((side_, math.cos(a), math.sin(a))).normalized()
-        back = Vector((0, -math.sin(a), math.cos(a))) * lean
-        spikes.append(tube([center + way * offset, center + way * (offset + long * 0.4) + back * long * 0.02, center + way * (offset + long * 0.75) + back * long * 0.08, center + way * (offset + long) + back * long * 0.2], thick, None, lambda t: (1 - t ** 1.35) * 0.94 + 0.06, around=16, steps=5))
-    for i in range(count):
-        t = i / (count - 1)
-        a = 0.86 - t * 2.76
-        high = (0.54 if i else 0.42) + 0.2 * math.sin(math.pi * min(1, t * 1.25 + 0.12))
-        spike(a, 0, high, 0.15 if i else 0.11, 0.48, -1)
-        for s in (-1, 1):
-            spike(a - 0.14, s * 0.19, high * 0.82, 0.125, 0.48, -1)
-            spike(a - 0.04, s * 0.26, high * 0.42, 0.12, 0.47, -1)
-    o = fuse(spikes, hair, 0.014, 2, 'mohawk')
-    root_, middle, tip = linear(ROOT), linear(HAIR), linear(TIP)
+    def lock(path):
+        rows = []
+        colors = []
+        spine = smooth_line(path, 7)
+        for i, (x, y, z, width, thick) in enumerate(spine):
+            left = spine[max(i - 1, 0)]
+            right = spine[min(i + 1, len(spine) - 1)]
+            side = Vector((0, right[2] - left[2], left[1] - right[1])).normalized()
+            t = i / (len(spine) - 1)
+            middle = Vector(g(x, y, z))
+            row = []
+            for a in angles(32):
+                groove = math.cos(7 * a - 1.4 * t)
+                row.append(middle + (Vector((width * math.cos(a), 0, 0)) + side * (thick * math.sin(a))) * (1 + 0.018 * groove))
+                color = mix(mix(root, body, smoothstep(0.03, 0.58, t)), light, smoothstep(0.56, 1, t) * 0.87)
+                colors.append(mix(color, root, 0.07 * (1 - groove)))
+            rows.append(row)
+        hairpiece = shell(rows, hair, 'lock')
+        hairpiece['fine'] = 1.55
+        tones = iter(colors)
+        paint(hairpiece, lambda p, n: next(tones))
 
-    def color(p, n):
-        far = (p - center).length + 0.05 * noise.noise(p * 7)
-        # Fine strands from the root to the tip.
-        way = (p - center).normalized()
-        strand = 0.5 + 0.5 * math.sin(math.atan2(way.z, way.y) * 90 + way.x * 60)
-        return mix(mix(mix(root_, middle, smoothstep(0.55, 0.85, far)), tip, smoothstep(0.9, 1.25, far)), root_, 0.18 * strand)
-    paint(o, color)
+    # The fringe starts low on the forehead and sweeps to one side.
+    for x, y, shift, z, w in [
+        (-0.172, 0.858, 0.095, 0.298, 0.073),
+        (-0.105, 0.912, 0.137, 0.354, 0.091),
+        (-0.008, 0.97, 0.161, 0.384, 0.101),
+        (0.106, 0.871, 0.115, 0.371, 0.094),
+        (0.185, 0.817, 0.072, 0.287, 0.075),
+    ]:
+        bottom = 0.561 + 0.435 * abs(x)
+        lock(
+            [
+                (x, bottom - 0.089, z - 0.078, 0.042, 0.029),
+                (x, bottom + 0.016, z, w * 0.83, 0.078),
+                (x + 0.010, bottom + (y - bottom) * 0.46, z - 0.014, w, 0.085),
+                (x + shift * 0.46, y - 0.063, z - 0.086, w * 0.752, 0.071),
+                (x + shift * 0.86, y - 0.014, z - 0.173, w * 0.34, 0.036),
+                (x + shift, y, z - 0.195, 0.005, 0.007),
+            ]
+        )
+    # Keep a connected ridge from the crown to the back.
+    for i, (a, height, length) in enumerate(
+        [
+            (0.21, 0.16, 0.39),
+            (-0.085, 0.165, 0.375),
+            (-0.39, 0.143, 0.369),
+            (-0.69, 0.137, 0.36),
+            (-0.98, 0.119, 0.33),
+            (-1.26, 0.095, 0.32),
+            (-1.53, 0.072, 0.28),
+            (-1.775, 0.059, 0.235),
+            (-1.99, 0.038, 0.199),
+        ]
+    ):
+        for j in (-1, 0, 1):
+            path = []
+            for t, h, r in [
+                (0, -0.094, 0.665),
+                (0.17, -0.029, 0.93),
+                (0.46, 0.46, 1),
+                (0.76, 0.86, 0.66),
+                (0.935, 0.979, 0.299),
+                (1, 0.957, 0.042),
+            ]:
+                angle = a - t * t * length * 1.45 + (0.06 if j else 0)
+                d = h * height * (1 - 0.26 * abs(j)) - 0.041 * abs(j) - 0.073 * smoothstep(4, 8, i)
+                x = j * (0.138 - 0.036 * t) + (0.044 if j == 0 else 0.021) * math.sin(t * 1.95)
+                end = 1 - 0.468 * smoothstep(3, 9, i)
+                path.append(
+                    (
+                        x * end,
+                        (0.739 + d) * math.cos(angle),
+                        (0.609 + d) * math.sin(angle),
+                        r * 0.107 * end,
+                        r * 0.136 * (0.52 + 0.48 * end),
+                    )
+                )
+            lock(path)
 
 
 TALL = (0.42, 0.3, 0.45, 0.33, 0.4, 0.28)
@@ -346,8 +783,8 @@ def body():
         trunk.append(tube([(s * 0.27, 1.02, 0), (s * 0.35, 1.12, 0.35), (s * 0.35, 0.95, 0.62)], 0.18, around=18))
     shirt = fuse(trunk, cloth, 0.02, 8, 'shirt')
     belongs(fuse(sleeve(-1), cloth, 0.02, 6, 'right sleeve'), 'arm')
-    neck = tube([(0, 1.7, -0.36), (0, 1.95, -0.35), (0, 2.12, -0.33)], 0.2, skin, around=28)
-    paint(neck, lambda p, n: mix(linear(SKIN), linear(BLUSH), 0.4))
+    neck = collar()
+    paint(neck, lambda p, n: mix(linear(SKIN), linear(BLUSH), 0.13))
     tube([Vector((0.225 * math.cos(a), 1.885 + 0.05 * -math.sin(a), -0.35 + 0.225 * math.sin(a))) for a in (2 * math.pi * k / 20 for k in range(20))], 0.04, cloth, closed=True, around=12, steps=2)
     # The bolt on the shirt.
     on = Skin(shirt)
@@ -388,4 +825,4 @@ def socket():
 
 
 if __name__ == '__main__':
-    run('chester', materials, [(kart, 'kart'), (amplifier, 'kart'), (wheels, 'wheels'), (head, 'head'), (mohawk, 'head'), (body, 'body'), (raised_arm, 'raised'), (socket, 'kart')])
+    run('chester', materials, [(kart, 'kart'), (amplifier, 'kart'), (wheels, 'wheels'), (driving_head, 'head'), (body, 'body'), (raised_arm, 'raised'), (socket, 'kart')])
