@@ -16,9 +16,9 @@ DUST, CLAY, ASH = C(0xC79468), C(0xA06A50), C(0x7D6166)
 STRATA = [C(c) for c in (0x9A5540, 0xC9804F, 0xAC6547, 0xDDA067, 0xA35C48, 0xE8B981)]
 
 # ---------- Road: metal plates, seven across, so that no point hides under the line in the middle and turns it dark ----------
-PLATES, SEAM, ACROSS = [C(c) for c in (0x6E7280, 0x676B79, 0x757988, 0x626673)], C(0x4B4F5C), 21
+PLATES, ACROSS = [C(c) for c in (0x6E7280, 0x676B79, 0x757988, 0x626673)], 21
 shades = [luck.randrange(4) for _ in range(997)]
-ribbon([(d, 0, False) for d in np.linspace(-HALF, HALF, ACROSS + 1)], lambda r, c: SEAM if r % 9 == 0 else PLATES[shades[(r // 9 * 13 + c // 3 * 7) % 997]])
+ribbon([(d, 0, False) for d in np.linspace(-HALF, HALF, ACROSS + 1)], lambda r, c: PLATES[shades[(r // 9 * 13 + c // 3 * 7) % 997]])
 CURB, WARNING, WALL, CAP = [C(0xC9362C), C(0xF6EFE2)], [C(0x2B303B), C(0xF2B02E)], [C(0xB3A594), C(0xA39584)], C(0x5C6B82)
 for s in (-1, 1):
     order = lambda items: items if s > 0 else items[::-1]
@@ -32,14 +32,16 @@ for s in (-1, 1):
     foot = np.minimum(POS[:, 1] - 1.0, FLOOR + 1.2)
     ribbon(order([(s * (edge + 1.05), -0.3, False), (s * (edge + 1.5), np.maximum(foot, FLOOR + 0.5), True), (s * (edge + 2.8), FLOOR - 0.3, True)]), lambda r, c: STRATA[0 if flip(c, 2) else 2] * (0.95 if (r >> 4) % 2 else 1.05))
 for k in range(8, N - 6, 8):
-    ribbon([(-0.24, 0.03, False), (0.24, 0.03, False)], lambda r, c: WARNING[1], k, k + 4)
+    ribbon([(-0.24, 0.03, False), (0.24, 0.03, False)], lambda r, c: WARNING[1], k, k + 4, paint=True)
 lap.start(0xF6EFE2, 0x2B303B)
 for _ in range(34):  # Where shots have hit the road.
     s0, d0, r0, turn_ = luck.uniform(30, lap.length - 60), luck.uniform(-15, 15), luck.uniform(1, 2.4), luck.random() * 6
     for size, up, tint in ((1, 0.02, 0x565A66), (0.62, 0.03, 0x3C3F4A)):
         reach = [r0 * size * (1 + 0.16 * math.sin(3 * a + turn_) + 0.1 * math.sin(5 * a + 2 * turn_)) for a in (2 * math.pi * k / 24 for k in range(24))]
-        rim = [lap.spot(s0 + math.cos(2 * math.pi * k / 24) * reach[k] * 1.3, d0 + math.sin(2 * math.pi * k / 24) * reach[k], up) for k in range(24)]
-        ground.add([lap.spot(s0, d0, up), *rim], [(0, 1 + (k + 1) % 24, 1 + k) for k in range(24)], C(tint), int(s0 / STEP) // CHUNK)
+        spots = [(s0, d0), *((s0 + math.cos(2 * math.pi * k / 24) * reach[k] * 1.3, d0 + math.sin(2 * math.pi * k / 24) * reach[k]) for k in range(24))]
+        faces = np.array([(0, 1 + (k + 1) % 24, 1 + k) for k in range(24)])
+        along, side = np.array(spots).T
+        lap.paint.add([lap.spot(s, d, up) for s, d in spots], faces, C(tint), int(s0 / STEP) // CHUNK, lap.atlas.strip(along[faces] / STEP, side[faces]).reshape(-1, 2))
 say('road', ground.count)
 
 # ---------- Dust, clay and ash ----------
@@ -106,7 +108,7 @@ def column(place, rings, around, chunk, square=2.0, wobble=0.0, seed=0, shelf=0)
         flat = [(top, last + (k + 1) % around, last + k) for k in range(around)]
     faces += flat
     tints += [rings[-1][2]] * len(flat)
-    ground.add(points, faces, np.array(tints), chunk)
+    ground.add(points, faces, np.array(tints), chunk, top=bool(shelf))
 
 
 def bands(layers, seed, flat=1.0):
@@ -164,6 +166,13 @@ say('land', ground.count)
 
 # ---------- What stands on it ----------
 lap.bring('outpost')
+
+
+def still(name, x, y, z, size, yaw):
+    """A thing that the game draws by itself but that never leaves its place, so it casts a clear shadow too."""
+    lap.caster(lap.scenery, name, x, y, z, size, yaw, (0, 0), 0xFFFFFF)
+
+
 STILL = ['landing', 'fighter', 'gunship', 'bomber', 'wreck', 'hangar', 'bunker', 'radarMast', 'radarDish', 'shieldTower', 'fuelTanks', 'guns', 'floodlight', 'antenna', 'trap', 'sandbags', 'barrier', 'beacon', 'fire']
 for name in STILL:
     for x, y, z, w, h, d, yaw, *lean in PLACES[name]:
@@ -184,12 +193,12 @@ for x, y, z, *_, yaw in PLACES['ledge']:
     for u, v, _ in PLACES['post']:
         for s, team in ((-1, 0), (1, 1)):
             face = yaw - s * math.pi / 2
-            lap.shade(f'soldier{team}', *at(s * u, 0.62 * 1.77, v), STAGE * 1.77, face)
+            still(f'soldier{team}', *at(s * u, 0.62 * 1.77, v), STAGE * 1.77, face)
             for foot in (-1, 1):
                 ahead, aside = -foot * 0.2, foot * 0.17
                 where = at(s * u - s * ahead * 1.77, 0.14 * 1.77, v + aside * 1.77)
-                lap.shade('boot', *where, STAGE * 1.77, face)
-                lap.shade(f'shin{team}', *(where + [0, 0.3 * STAGE * 1.77, 0]), STAGE * 1.77, face)
+                still('boot', *where, STAGE * 1.77, face)
+                still(f'shin{team}', *(where + [0, 0.3 * STAGE * 1.77, 0]), STAGE * 1.77, face)
 lap.standing['post'] = PLACES['post']
 
 # Posts along the wall, with a lamp on one of every three, and lamps in the road.

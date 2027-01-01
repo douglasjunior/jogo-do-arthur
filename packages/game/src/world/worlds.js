@@ -17,7 +17,7 @@ async function loadGround(track, kept) {
   const [lap, podium, sky, reflection, shade] = await Promise.all([
     loadModel(`${track}-lap.glb`, kept), loadModel(`podium-${track}.glb`, kept),
     loadTexture(`${track}-sky.ktx2`, kept), loadPicture(`${track}-reflection.webp`, kept),
-    track === 'waterfalls' ? loadTexture(`${track}-shade.ktx2`, kept, 'clamp', false) : null,
+    ['waterfalls', 'stars'].includes(track) ? loadTexture(`${track}-shade.ktx2`, kept, 'clamp', false) : null,
   ]);
   return { lap, podium, sky, reflection, shade };
 }

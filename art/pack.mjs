@@ -93,6 +93,7 @@ const FILES = {
   'sweets-far.ktx2': () => pack('sweets-far', 'color'),
   'candy-sky.ktx2': () => pack('candy-sky', 'smooth'),
   'candy-reflection.webp': () => copy('candy-sky', 1024, 512), // What the karts reflect.
+  'stars-shade.ktx2': () => pack('stars-shade', 'shade'),
   'stars-lap.glb': () => packModel('stars-lap'),
   'stars-things.json': () => readFileSync(join(folder, 'stars-things.json')),
   'outpost-near.glb': () => packModel('outpost-near'),
