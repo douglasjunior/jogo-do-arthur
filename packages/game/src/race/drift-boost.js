@@ -12,7 +12,6 @@ const LEVEL_TIMES = [0.4, 0.8, 1.2], BOOST_TIMES = [0.3, 0.6, 0.9];
 const RIVAL_MIN_RATE = 0.04, RIVAL_SKILL_EXPONENT = 2;
 const SPEED_FACTOR = 1.18;
 export const DRIFT_BOOST_ACCELERATION = 45;
-export const DRIFT_BOOST_FOV = 5;
 export const DRIFT_BOOST_COLORS = [0x39baff, 0xff8d27, 0xc66bff];
 export const DRIFT_SPARKS = { rates: [16, 32, 60], force: 7, life: 0.32, size: 0.85, follow: 0.88 };
 export const DRIFT_FLAME = { rate: 55, back: 2.4, height: 0.8, force: 3.5, life: 0.22, size: 0.9, follow: 0.8 };

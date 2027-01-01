@@ -24,6 +24,8 @@ The game has a single `AudioContext`, created in `sound.js` and handed to PlayCa
 
 The sound of the engines is made in `engine-synth.js` and driven by `engine-drive.js` (gears, revolutions). `engine.js` records it when the game opens and plays the loops in the race, while the opening of the game uses the synthesizer directly. A change to the synthesizer therefore reaches both. Change pitch and volume through the audio parameters with a short glide, because the setters of PlayCanvas jump and the steps are heard at 30 updates per second.
 
+The live synthesizer and the race loops share `playerWind` for the local kart. Wind stays quiet below half speed and rises through turbo. Keep the motor mix separate. Rivals only use the wind layer for the rocket jet.
+
 ## Music
 
 - `src/sound/band/` is the band. `instruments.js` draws every instrument by code as short samples, `score.js` turns written music into notes, and `band.js` plays them through one shared reverb. All samples are drawn in the menu, one per frame, so that the music starts with the green light.

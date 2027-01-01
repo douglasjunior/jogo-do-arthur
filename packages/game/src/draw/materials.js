@@ -74,3 +74,9 @@ export const hue = (turn, light) => new pc.Color().fromArray([0, 8, 4].map((n) =
   const k = (n + turn * 12) % 12; // The usual formula for a fully saturated color.
   return light - Math.min(light, 1 - light) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
 }));
+
+// The transparent rim softens a streak without sampling a texture.
+export const wind = () => once('wind', () => flat({
+  emissive: colorOf(0xe1f6ff), opacityVertexColor: true, opacityVertexColorChannel: 'a',
+  blendType: pc.BLEND_NORMAL, cull: pc.CULLFACE_NONE, depthWrite: false, useFog: false,
+}));

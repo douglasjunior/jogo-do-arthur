@@ -3,6 +3,7 @@ import * as pc from 'playcanvas';
 
 import { GameSoundManager, LATENCY_HINT } from '../src/sound/manager.js';
 import { bandWeights, createEngine } from '../src/sound/engine.js';
+import { playerWind } from '../src/sound/engine-synth.js';
 import { playArrival } from '../src/sound/opening.js';
 
 function fakeParam(initial = 0) {
@@ -327,4 +328,12 @@ describe('opening arrival and sound startup', () => {
       else globalThis.OfflineAudioContext = prevOffline;
     }
   });
+});
+
+it('keeps low-speed wind quiet and adds about 6 dB at cruising speed and more in turbo', () => {
+  const change = (speed) => 20 * Math.log10(playerWind(speed) / (0.2 * (speed / 40) ** 2));
+  expect(playerWind(0)).toBe(0);
+  expect(change(19)).toBeLessThan(0);
+  for (const speed of [37, 39.4]) expect(change(speed)).toBeCloseTo(6, 1);
+  expect(change(53)).toBeGreaterThan(6);
 });

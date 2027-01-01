@@ -2,6 +2,13 @@
 import { createHiss } from './hiss.js';
 import { createEngineDrive, MAX_RPM, SLOW } from './engine-drive.js';
 
+const WIND_SPEED = 40, WIND_LEVEL = 0.4, WIND_LIMIT = 1.5;
+export function playerWind(speed) {
+  const f = Math.min(WIND_LIMIT, speed / WIND_SPEED);
+  // Keep the wind under the motor at low speed and let it rise past cruising speed.
+  return WIND_LEVEL * f ** 2 * Math.min(1, (f / 0.9) ** 2) * Math.max(1, f);
+}
+
 let cachedHarmonics;
 // Four cylinders make up an engine cycle. Slight differences keep it from sounding like a keyboard.
 function engineHarmonics() {
@@ -77,7 +84,7 @@ export function createEngineSynth(ctx, destination, { detune = 1.006, noiseOffse
     put(pulse.gain, (0.03 + 0.07 * foot) * (0.4 + 0.6 * high01));
     put(breath.gain, 0.006 + 0.016 * foot);
     put(windTone.frequency, rocket ? 330 : 350 + v * 14);
-    put(wind.gain, unitVolume ? 0 : rocket ? 1.1 : 0.2 * Math.min(1.5, v / 40) ** 2);
+    put(wind.gain, unitVolume ? 0 : rocket ? 1.1 : playerWind(v));
     put(force.gain, rocket ? 0 : 0.5 + 0.5 * foot + 0.25 * high01);
     put(volume.gain, unitVolume ? 1 : active ? high * (rocket ? 0.2 : (0.055 + 0.022 * foot) * (giant ? 1.9 : 1)) : 0, 0.06);
   }

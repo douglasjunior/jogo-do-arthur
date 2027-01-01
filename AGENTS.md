@@ -35,7 +35,7 @@ Read the skill of a part before changing it. Codes, limits and exceptions are th
 | The published site, its version and analytics | `publishing` |
 | Any TypeScript in `packages/server` | `clean-architecture-nestjs`, `code-organization`, `code-comments`, `tests-best-practices` |
 
-`docs/decisions/` has one file for each hero and each track, and one for [cups](docs/decisions/cup.md), the podium, the voices and [performance](docs/decisions/performance.md). Read the file before changing what it covers, and add to it when a decision is made or changes.
+`docs/decisions/` has one file for each hero and each track, and one for [cups](docs/decisions/cup.md), the podium, the voices, [performance](docs/decisions/performance.md) and [the sense of speed](docs/decisions/speed.md). Read the file before changing what it covers, and add to it when a decision is made or changes.
 
 ## Game decisions
 

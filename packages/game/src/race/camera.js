@@ -1,8 +1,9 @@
 import { language, onLanguageChange, ordinal, t } from '../i18n/i18n.js';
 import * as THREE from 'three';
 import * as P from '../world/track.js';
-import { $, LAPS, PLAYERS, WHEEL_HEIGHT, limit, smooth, topSpeed } from '../util.js';
+import { $, LAPS, PLAYERS, WHEEL_HEIGHT, smooth, topSpeed } from '../util.js';
 import { aim, drawNextFrame, resizeScreen, showViews } from '../draw/screen.js';
+import { drawWind, hideWind } from '../draw/wind.js';
 import { face } from '../draw/turns.js';
 import { lookAtWorld, shadowAround } from '../world/scenery.js';
 import { moveParts } from '../world/particles.js';
@@ -14,8 +15,10 @@ import { race } from './state.js';
 import { HAS_MIRROR } from './mirror.js';
 import { burnRubber, placeKart } from './animation.js';
 import { newView, followView } from './camera-follow.js';
-import { DRIFT_BOOST_FOV, isDriftBoosting } from './drift-boost.js';
+import { boostFov, followSpeed, newChase } from './camera-speed.js';
+import { isDriftBoosting } from './drift-boost.js';
 
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const ORBIT_SPEED = (2 * Math.PI) / 10; // Once around the kart every ten seconds.
 const ORBIT_DISTANCE = 7.2, ORBIT_HEIGHT = 2.8, MIN_CLEARANCE = 1.6; // Meters.
 
@@ -76,20 +79,20 @@ export function updateCamera(k, dt) {
   k.slope = (k.slope ?? forward.y) + (forward.y - (k.slope ?? forward.y)) * smooth(6, dt);
   const flat = Math.sqrt(1 - k.slope ** 2);
   forward.set(Math.sin(k.view.yaw) * flat, k.slope, Math.cos(k.view.yaw) * flat);
-  // The camera moves back as the kart speeds up.
-  const back = 7.6 + 1.6 * limit(k.v / topSpeed(k.hero), 0, 1);
-  k.back = (k.back ?? back) + (back - (k.back ?? back)) * smooth(5, dt);
+  const chase = k.chase ??= newChase(cam.aspect);
+  const speed = k.v / topSpeed(k.hero), arrived = hasArrived(k);
+  const boost = arrived ? 0 : boostFov(k.rocket > 0, k.turbo > 0, isDriftBoosting(k));
+  followSpeed(chase, cam.aspect, speed, boost, dt, reducedMotion.matches, arrived);
+  cam.fov = chase.fov;
   // Pull back when the kart grows or turns into a rocket.
   const extra = k.rocket > 0 ? 0.7 : giantScale(k) - 1;
   k.extra = (k.extra ?? 0) + (extra - (k.extra ?? 0)) * smooth(6, dt);
   const ahead = 9 + 3 * k.extra;
-  cam.from.copy(g).addScaledVector(forward, -k.back - 5 * k.extra);
-  cam.from.y = g.y - k.h * 0.6 + 4.2 + 3.4 * k.extra - forward.y * 2;
+  cam.from.copy(g).addScaledVector(forward, -chase.back - 5 * k.extra);
+  cam.from.y = g.y - k.h * 0.6 + chase.height + 3.4 * k.extra - forward.y * 2;
   cam.to.set(g.x + forward.x * ahead, g.y - k.h * 0.6 + 1.6 + 1.8 * k.extra + forward.y * ahead, g.z + forward.z * ahead);
   if (k.mirror) lookBack(k, g);
   orbitKart(k, g, dt);
-  const target = (cam.aspect < 1 ? 78 : cam.aspect > 2.2 ? 58 : 68) + (k.rocket > 0 ? 20 : k.turbo > 0 ? 12 : isDriftBoosting(k) ? DRIFT_BOOST_FOV : 0);
-  cam.fov += (target - cam.fov) * smooth(5, dt);
 }
 
 // The mirror looks back from above the back of the kart, which stays behind it and so out of the picture.
@@ -188,6 +191,8 @@ function updateRaceText(k) {
 onLanguageChange(() => race.locals.forEach(updateRaceText));
 
 export function draw(dt) {
+  const showWind = race.state === 'racing' && !reducedMotion.matches;
+  if (!showWind) hideWind();
   moveParts(race.state === 'paused' ? 0 : dt);
   moveSmoke(race.state === 'paused' ? 0 : dt);
   if (race.state === 'podium') return drawViews([podiumCamera(dt, L / A)]);
@@ -201,6 +206,7 @@ export function draw(dt) {
   document.body.classList.toggle('arrived', race.locals.every(hasArrived));
   for (const k of race.locals) {
     updateCamera(k, race.state === 'paused' ? 0 : dt);
+    if (showWind) drawWind(k.slot, k.camera, hasArrived(k) ? 0 : k.v / topSpeed(k.hero), k.turbo > 0 || k.rocket > 0, isDriftBoosting(k));
     for (const other of race.online ? race.humans : race.locals) {
       if (other !== k && other.nameTag) scaleNameTag(other, k);
     }
