@@ -5,16 +5,16 @@ from hero import *
 import numpy as np
 from mathutils.bvhtree import BVHTree
 
-SKIN, BLUSH = 0xF5B28B, 0xE57254
-HAIR, LOCK = 0x271310, 0x673B26
+SKIN, BLUSH, BLUSH_FACE = 0xF9B988, 0xE97853, 0xFF8969
+HAIR, LOCK = 0x3D1F13, 0x794427
 WHITE, COLLAR, BLUE, SUN, INK = 0xF6F8FD, 0xDFE5F2, 0x1F5FE0, 0xE8332A, 0x17171D
 BAMBOO, KNOT, LIME = 0xC9D45A, 0x7F9A2C, 0xC6FF1A
 
 
 def materials():
     global skin, hair, black, cloth, lapel, belt, hull_paint, trim, sun, door, lamp, night, bamboo, knot, rubber, tread, dark, seat, metal
-    skin = finish('skin', SKIN, 0.58, subsurface=0.12, painted=True)
-    hair = finish('hair', HAIR, 0.44, painted=True)
+    skin = finish('skin', SKIN, 0.45, subsurface=0.25, painted=True)
+    hair = finish('hair', HAIR, 0.46, painted=True)
     black = finish('black', 0x17121A, 0.1, coat=1)
     cloth = finish('cloth', WHITE, 0.85, fuzz=0.3, bump=('scales', 0.017, 0.0016))  # The weave of a judo uniform.
     lapel = finish('lapel', COLLAR, 0.8, fuzz=0.3, bump=('noise', 0.02, 0.003))
@@ -250,46 +250,6 @@ def nose_profile(u, y):
     return depth
 
 
-def sculpt(x, y, z, facing):
-    """Shape the eye sockets, cheeks and smile around the measured profile."""
-    u = np.abs(x)
-
-    def hill(cx, cy, w, h):
-        return np.exp(-(((u - cx) / w) ** 2 + ((y - cy) / h) ** 2))
-
-    # The upper and lower lids wrap over a rounded eye. A second fold
-    # above the rim catches the light even without the painted lash line.
-    a = (u - 146) / 74
-    span = np.clip(1 - a * a, 0, 1)
-    top = 636 - 5 * a - 41 * span ** 0.83
-    bottom = 636 - 5 * a + 16 * span ** 0.78
-    eye = (14 * hill(150, 524, 92, 38) - 39 * hill(139, 618, 102, 59)
-           + 39 * hill(142, 624, 53, 40) + 14 * hill(145, top - 6, 60, 11)
-           - 6 * hill(145, top - 24, 59, 8) + 9 * hill(145, bottom + 10, 59, 14)
-           - 5 * hill(140, bottom + 34, 61, 12))
-    cheek = (32 * hill(194, 768, 82, 94) + 19 * hill(214, 818, 74, 82)
-             - 13 * hill(145, 868 - x * 0.015, 20, 31)
-             - 9 * hill(113 + (y - 819) * 0.8, 828, 17, 60)
-             - 12 * hill(109, 759, 57, 64))
-    # The upper lip projects ahead of the lower one. Both wrap back into
-    # a dimple at each end. The painted teeth sit in the recessed strip.
-    arc = 883 - 0.019 * x - 12 * (u / 128) ** 1.5
-    gap = 31 * np.maximum(0, 1 - (u / 137) ** 2)
-    mouth = (26 * hill(0, 858, 81, 64) - 21 * hill(111, 883, 47, 52)
-             + 11 * hill(0, arc - 12, 94, 19) - 4 * hill(0, 845, 11, 21)
-             - 11 * hill(0, arc + gap * 0.43, 110, 7 + gap * 0.47) * ease(150, 118, u)
-             + 13 * hill(0, arc + gap + 14, 86, 20) - 9 * hill(0, 961, 83, 25)
-             + 9 * hill(0, 1010, 79, 43))
-    face = z - eye - cheek - mouth
-    # The alar crease curls around the wing. The nostril has depth in
-    # the underside of the tip, with a narrow septum between the openings.
-    wing = np.exp(-((y - 778) / 33) ** 2)
-    nose = (nose_profile(u, y) - 28 * hill(45, 801 - (u - 45) * 0.2, 14, 6.8)
-            + 9 * hill(66, 778, 13, 19) - 5 * hill(53, 772, 9, 19))
-    weight = ease(77 + 25 * wing, 28 + 47 * wing, u) * ease(557, 615, y) * ease(862, 825, y)
-    return z + ease(0, 0.56, facing) * (face - z - (nose + face) * weight)
-
-
 def shell(rows, material, name):
     """A closed skin over rings of points."""
     bm, last = bmesh.new(), None
@@ -305,45 +265,252 @@ def shell(rows, material, name):
     return from_bmesh(bm, material, name)
 
 
-def ear(s, tone, blush):
-    """A large ear that stands out, with a rolled rim."""
-    rim = [(-0.106, 0.043), (-0.089, 0.144), (-0.025, 0.198), (0.062, 0.186), (0.118, 0.11), (0.122, 0.008), (0.082, -0.108), (0.012, -0.186), (-0.055, -0.181)]
-    clay = [ball((0, 0.011, -0.027), (0.149, 0.215, 0.048)), ball((-0.028, -0.151, 0.004), (0.079, 0.078, 0.058)), tube([(x, y, 0.025) for x, y in rim], 0.032, steps=4), tube([(0.01, 0.13, 0.004), (-0.037, 0.07, 0.018), (0.027, 0.025, 0.025), (0.032, -0.046, 0.021), (-0.013, -0.099, 0.011)], 0.02), ball((-0.09, -0.033, 0.018), (0.036, 0.046, 0.033))]
-    o = fuse(clay, skin, 0.0045, 6, 'ear')
-    paint(o, lambda p, n: mix(tone, blush, 0.12 + 0.68 * math.exp(-((p.x + 0.022) / 0.093) ** 2 - (p.y / 0.125) ** 2)))
-    o.data.transform(Matrix.Translation((s * 0.506, up(731), deep(54))) @ Matrix.Rotation(-s * 0.14, 4, 'Z') @ Matrix.Rotation(s * 0.87, 4, 'Y') @ Matrix.Rotation(-s * 0.20, 4, 'Z') @ Matrix.Scale(0.91, 4) @ Matrix.Scale(s, 4, (1, 0, 0)))
-    o['fine'] = 2.4
-    if s < 0:
-        o.data.flip_normals()
-
-
 def head():
-    # Rings get denser near the smile and eyes. The paint layer stores an
-    # sRGB triple for each vertex, in the same order as the rings.
-    with np.load(os.path.join(os.path.dirname(__file__), 'arthur-paint.npz')) as paint_layer:
-        height, angle = paint_layer['height'], paint_layer['angle']
-        rgb = paint_layer['rgb'] / 255
-        if rgb.shape != (height.size, angle.size, 3):
-            raise ValueError('Arthur needs one RGB color per vertex, ordered by height then angle.')
-        colors = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
-    guide = np.array(smooth_line(FACE, 32))
-    radius, front, back = [np.interp(height, guide[:, 0], column)[:, None] for column in guide.T[1:]]
-    y = height[:, None]
-    x, c = radius * np.sin(angle), np.cos(angle)
+    face = face_shell()
+    # Sample the uncut surface so that teeth, lips and the tint inside the mouth
+    # follow the same cheek contour, even after cutting and remeshing.
+    surface = Skin(face)
+    cut_smile(face, surface)
+    paint_face(face, surface)
+    smile(surface)
+    eyes_and_ears(surface)
+
+
+def face_shell():
+    # Keep the landmarks in drawing units until we close the rings.
+    guide = np.array(smooth_line(FACE, 24))
+    heights = np.linspace(109, 1070, 258)
+    radius, front, back = [np.interp(heights, guide[:, 0], col)[:, None] for col in guide.T[1:]]
+    a = np.linspace(-math.pi, math.pi, 320, endpoint=False)
+    y = heights[:, None]
+    u = np.abs(radius * np.sin(a))
+    c = np.cos(a)
     center = (front + back) / 2 + 42 * ease(1040, 819, y)
-    z = np.where(c > 0, center - (center - front) * np.maximum(c, 0) ** 0.79, center - (back - center) * c)
-    z = sculpt(x, y, z, c)
-    rows = [zip(xs * DOT, [up(h)] * len(xs), deep(zs)) for xs, zs, h in zip(x, z, height)]
+    z = np.where(c > 0, center - (center - front) * np.maximum(c, 0) ** 0.72, center - (back - center) * c)
+
+    def bump(x0, y0, w, h):
+        return np.exp(-(((u - x0) / w) ** 2 + ((y - y0) / h) ** 2))
+
+    # Smooth cheek volumes and a little lift below each eye. No painted shadows.
+    brow = 7 * bump(150, 507, 118, 54) - 11 * bump(145, 618, 108, 78)
+    cheek = 39 * bump(202, 751, 85, 104) + 22 * bump(212, 820, 83, 100) - 11 * bump(147, 855, 23, 27)
+    smile = 25 * bump(0, 860, 121, 72) - 14 * bump(133, 883, 56, 69) + 13 * bump(0, 1007, 97, 52)
+    smile += 8 * bump(0, 857 - 0.00095 * u * u, 100, 25) + 11 * bump(0, 945 - 0.0018 * u * u, 90, 24)
+    plane = z - brow - cheek - smile
+    # Blend away the tiny creases while keeping the nose bridge and the turned-up tip.
+    tip = nose_profile(u * 0.98, 775 + (y - 775) * 1.02)
+    influence = ease(118, 22, u) * ease(538, 666, y) * ease(858, 814, y)
+    tip += 6 * bump(64, 779, 20, 25) - 6 * bump(46, 804, 18, 10)
+    relief = plane - 0.955 * influence * (tip + plane)
+    z += ease(0.08, 0.62, c) * (relief - z)
+    width = 1.025 + 0.036 * ease(955, 800, y) + 0.039 * ease(970, 1053, y)
+    x = radius * np.sin(a) * width
+    rows = [zip(xs * DOT, [up(h)] * len(xs), deep(zs)) for xs, zs, h in zip(x, z, heights)]
     face = shell(rows, skin, 'face')
-    face['fine'] = 6.5
-    face['texture_scale'] = 2.7
-    rgba = np.ones((x.size, 4), 'f')
-    rgba[:, :3] = colors.reshape(-1, 3)
-    face.data.color_attributes.new('paint', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', rgba.ravel())
-    tone, blush = linear(SKIN), linear(BLUSH)
-    paint(tube([(0, 1.6, -0.31), (0, 1.85, -0.31), (0, 2.16, -0.34)], 0.234, skin, lambda t: 0.76 + 0.24 * smoothstep(0.07, 0.75, t), around=40, steps=4), lambda p, n: tone)
+    # Round the contour to keep only the large planes of the nose.
+    modify(face, 'SMOOTH', factor=0.67, iterations=11)
+    return face
+
+
+def lip(t):
+    # The smile rises a little more on one side.
+    return 0.239 * t + 0.005, up(874) + 0.042 * t * t + 0.012 * t
+
+
+def cut_smile(face, surface):
+    def opening(t):
+        return 0.090 * (max(0, 1 - t * t)) ** 0.74
+
+    # Sweep the opening around the cheek at both corners.
+    rim = []
+    for a in angles(80):
+        t = math.cos(a)
+        xx, yy = lip(t)
+        if math.sin(a) < 0:
+            yy -= opening(t)
+        rim.append(surface.front(xx, yy))
+    bm = bmesh.new()
+    near = [bm.verts.new(v + Vector((0, 0, 0.064))) for v in rim]
+    far = [bm.verts.new(v - Vector((0, 0, 0.116))) for v in rim]
+    for i in range(len(rim)):
+        bm.faces.new((near[i - 1], near[i], far[i], far[i - 1]))
+    bm.faces.new(near)
+    bm.faces.new(far[::-1])
+    tool = from_bmesh(bm, None)
+    modify(tool, 'TRIANGULATE')
+    carve(face, [tool])
+    modify(face, 'REMESH', mode='VOXEL', voxel_size=0.008, use_smooth_shade=True)
+    modify(face, 'SMOOTH', factor=0.61, iterations=7)
+    if Skin(face).front(0, up(903)).z >= surface.front(0, up(903)).z - 0.08:
+        raise ValueError('The mouth needs room behind the lip for the teeth.')
+
+
+def paint_face(face, surface):
+    tone, rose, cavity = linear(SKIN), linear(BLUSH_FACE), linear(0x7A2230)
+
+    def tint(p, n):
+        if p.z < -0.1:
+            return tone
+        xx = abs(p.x)
+        c = mix(tone, rose, 0.51 * math.exp(-(((xx - 0.34) / 0.135) ** 2 + ((p.y - up(765)) / 0.095) ** 2)))
+        c = mix(c, rose, 0.33 * math.exp(-((p.x / 0.117) ** 2 + ((p.y - up(769)) / 0.081) ** 2)))
+        if p.z > 0.10:
+            c = mix(c, linear(0xC96751), 0.36 * math.exp(-(((xx - 0.068) / 0.025) ** 2 + ((p.y - up(802)) / 0.012) ** 2)))
+            c = mix(
+                c,
+                linear(0xEC7A65),
+                0.42 * math.exp(-((p.x / 0.154) ** 4 + ((p.y - up(938 - 65 * (p.x / 0.24) ** 2)) / 0.018) ** 2)),
+            )
+        if xx < 0.26 and p.z > 0.095 and up(973) < p.y < up(815):
+            q = surface.front(p.x, p.y)
+            if q is not None:
+                return mix(c, cavity, smoothstep(0.006, 0.028, q.z - p.z))
+        return c
+
+    paint(face, tint)
+    face['fine'] = 4.35
+    face['texture_scale'] = 1.5
+
+
+def smile(surface):
+    enamel = finish('enamel', 0xFFFAF2, 0.20, coat=0.75)
+    inner = finish('tongue', 0xF16C70, 0.38)
+    # A continuous arc follows the mouth, set behind the lip.
+    arc = []
+    for i in range(13):
+        t = 0.82 * (i / 6 - 1)
+        xx, yy = lip(t)
+        arc.append(surface.front(xx, yy) + Vector((0, -0.006, -0.063)))
+    teeth = tube(arc, 0.031, enamel, lambda t: 0.52 + 0.48 * math.sin(t * math.pi) ** 0.6, around=24, steps=3)
+    teeth.name = 'smile'
+    teeth['fine'] = 1.9
+    ball(surface.front(0.015, up(931)) - Vector((0, 0, 0.092)), (0.106, 0.027, 0.046), inner).name = 'tongue'
+
+
+def eyes_and_ears(surface):
+    white = finish('eye white', 0xFFFDFC, 0.22, coat=1)
+    iris = finish('warm brown', 0x633517, 0.21, coat=1)
+    shine = finish('glint', 0xFFFFFF, 0.10, coat=1, glow=0.27)
+    brow_mat = finish('brow', 0x60311D, 0.49)
+    lash = finish('rim', 0x361D16, 0.44)
     for s in (-1, 1):
-        ear(s, tone, blush)
+        # Curved whites with a separate brown iris, pupil and two inlaid highlights.
+        origin = surface.front(s * 0.225, up(630))
+        yaw = s * 0.287
+        rot = (0, yaw, 0)
+        local = Matrix.Rotation(yaw, 3, 'Y')
+
+        def eye_part(label, at, size, mat, detail=40, fine=1.65):
+            o = ball(origin + local @ Vector(at), size, mat, rot=rot, detail=detail)
+            o.name = label
+            o['fine'] = fine
+            o['texture_scale'] = 1.65
+            return o
+
+        radii = (0.140, 0.127, 0.074)
+        inset = 0.032
+        eye = eye_part('eye', (0, 0, -inset), radii, white, 56)
+
+        def zcornea(dx, dy):
+            return -inset + radii[2] * math.sqrt(max(0, 1 - (dx / radii[0]) ** 2 - (dy / radii[1]) ** 2))
+
+        # Both shells follow the cornea. Turn their rims inward to close the edge.
+        def lens(label, material, rx, ry, height):
+            rows = []
+            for r, d in [
+                (0.04, 0),
+                (0.3, 0),
+                (0.55, 0),
+                (0.72, 0),
+                (0.85, 0),
+                (0.93, 0),
+                (0.977, -0.0006),
+                (1, -0.002),
+                (0.995, -0.006),
+                (0.95, -0.016),
+                (0.3, -0.024),
+            ]:
+                row = []
+                for a in angles(60):
+                    dx = -s * 0.013 + rx * r * math.cos(a)
+                    dy = -0.003 + ry * r * math.sin(a)
+                    dz = zcornea(dx, dy) + height + d - 0.0015 * r * r
+                    row.append(origin + local @ Vector((dx, dy, dz)))
+                rows.append(row)
+            o = shell(rows, material, label)
+            o['fine'] = 2.0
+            o['texture_scale'] = 1.85
+
+        lens('iris', iris, 0.086, 0.095, 0.006)
+        lens('pupil', black, 0.058, 0.067, 0.011)
+        for x0, y0, r in [(0.024, 0.031, 0.019), (-0.027, -0.037, 0.009)]:
+            dx = x0 - s * 0.013
+            eye_part('glint', (dx, y0, zcornea(dx, y0) + 0.011), (r, r * 1.1, 0.008), shine, 28)
+        upper_lid(origin, surface, Skin(eye), lash)
+        points = [(0.105, 0.150), (0.165, 0.177), (0.228, 0.186), (0.299, 0.173), (0.357, 0.132)]
+        brow = tube(
+            [surface.front(s * xx, origin.y + yy + s * 0.007, 0.009) for xx, yy in points],
+            0.019,
+            brow_mat,
+            lambda t: (0.22 + 0.83 * math.sin(t * math.pi) ** 0.6) * (1.22 - 0.41 * t),
+            around=20,
+            steps=7,
+        )
+        brow.name = 'brow'
+        brow['fine'] = 1.7
+        ear(s, linear(SKIN), linear(BLUSH_FACE))
+
+
+def upper_lid(origin, surface, globe, lash):
+    # Bisect each ray to find where the curved white meets the cheek or brow.
+    lid = []
+    for j in range(23):
+        a = math.pi * (j / 22)
+        lo, hi = 0.17, 1.3
+        for _ in range(12):
+            t = (lo + hi) * 0.5
+            xx = origin.x + 0.143 * math.cos(a) * t
+            yy = origin.y + 0.117 * math.sin(a) * t + 0.003
+            outer = surface.front(xx, yy)
+            ballpoint = globe.front(xx, yy)
+            if ballpoint is not None and ballpoint.z > outer.z:
+                lo = t
+            else:
+                hi = t
+        lid.append(Vector((xx, yy, outer.z + 0.004)))
+    tube(lid, 0.015, lash, lambda t: 0.25 + 0.75 * math.sin(t * math.pi) ** 0.7, around=16, steps=3).name = 'lid'
+
+
+def ear(s, tone, rose):
+    # Open, scooped ears that stick out level with the eyes.
+    levels = [
+        (2, -47),
+        (55, -38),
+        (89, -2),
+        (98, 27),
+        (96, 50),
+        (83, 66),
+        (66, 72),
+        (56, 62),
+        (50, 37),
+        (39, 23),
+        (20, 24),
+        (2, 27),
+    ]
+    rows = []
+    pigment = []
+    for radius, depth in smooth_line(levels, 5):
+        row = []
+        for a in angles(60):
+            y = radius * 1.23 * math.sin(a)
+            w = radius * math.cos(a) * (1 + 0.13 * math.sin(a)) + 0.21 * y
+            row.append((s * (332 + w * 0.77 + depth * 0.638) * DOT, up(729 - y), deep(48 + w * 0.638 - depth * 0.77)))
+            pigment.append(mix(tone, rose, 0.085 + 0.48 * smoothstep(66, 26, radius) * smoothstep(-8, 18, depth)))
+        rows.append(row)
+    o = shell(rows, skin, 'ear')
+    attr = o.data.color_attributes.new('paint', 'FLOAT_COLOR', 'POINT')
+    attr.data.foreach_set('color', [v for rgb in pigment for v in (*rgb, 1)])
+    o['fine'] = 1.9
 
 
 # ---------- Hair ----------
@@ -372,34 +539,34 @@ def waves():
     cuts = np.array(smooth_line(CAP, 12))
     edge = np.array(smooth_line(HAIRLINE, 10))
     rows, colors = [], []
-    around = 832
+    around = 416
     a = np.linspace(0, 2 * math.pi, around, endpoint=False)
     end = np.interp(np.degrees(np.arccos(np.cos(a))), *edge.T)
     for t in np.linspace(0, 1, 176):
         y = 55 + (end - 55) * t ** 1.6
         sweep = 0.046 * np.sin(y * 0.015 + a * 3) + 0.115 * np.cos(y * 0.006 + a)
-        phase = 17 * (a + sweep * ease(62, 305, y)) + 0.52 * np.sin(7 * a + y * 0.014)
+        phase = 12 * (a + sweep * ease(62, 305, y)) + 0.52 * np.sin(7 * a + y * 0.014)
         group = (0.5 + 0.5 * np.cos(phase)) ** 0.48
         groove = np.cos(phase * 4 + np.sin(phase + 3 * a))
         grain = np.cos(phase * 11 + np.sin(2 * phase) + 5 * a)
         y += (31 * group - 7) * t ** 10
         w, front, back = [np.interp(y, cuts[:, 0], column) for column in cuts.T[1:]]
-        delta = (21 * group + 0.9 * groove + 5 * np.sin(5 * a + y / 120) - 35 * t ** 52) * ease(55, 160, y)
-        x = (w + delta) * np.sin(a)
+        delta = (29 * group + 0.25 * groove + 5 * np.sin(5 * a + y / 120) - 35 * t ** 52) * ease(55, 160, y)
+        x = (w * 1.041 + delta) * np.sin(a)
         z = (front + back) / 2 - ((back - front) / 2 + delta) * np.cos(a)
         rows.append([Vector(p) for p in zip(x * DOT, up(y), deep(z))])
-        colors.extend(0.12 + 0.36 * group + 0.085 * groove + 0.15 * grain + 0.082 * np.cos(4 * a + y / 118))
+        colors.extend(0.12 + 0.36 * group + 0.012 * groove + 0.008 * grain + 0.082 * np.cos(4 * a + y / 118))
     rows.append([Vector((p.x * 0.69, p.y + 0.076, (p.z + 0.3) * 0.64 - 0.3)) for p in rows[-1]])
     rows.append([Vector((0.06 * math.sin(a), up(400), -0.3 + 0.06 * math.cos(a))) for a in angles(around)])
     hair_color(shell(rows, hair, 'waves'), colors + [0] * (2 * around))
-    for index, stroke in enumerate(LOCKS):
-        lock(stroke, index)
-    for index, stroke in enumerate(SIDES):
+    for phase, stroke in LOCKS:
+        lock([(x * 1.036, y, z, r * 1.12) for x, y, z, r in stroke], phase)
+    for phase, stroke in SIDES:
         for side in (-1, 1):
-            lock([(side * x, y, z, w) for x, y, z, w in stroke], index + side)
+            lock([(side * x * 1.043, y, z, w * 1.28) for x, y, z, w in stroke], phase + side)
 
 
-def lock(stroke, index):
+def lock(stroke, phase):
     # Vary the width and the thickness independently along each lock.
     path = smooth_line(stroke, 12)
     rows, colors = [], []
@@ -411,59 +578,45 @@ def lock(stroke, index):
         across = way.cross(out).normalized()
         out = across.cross(way)
         row = []
-        for a in angles(92):
+        for a in angles(48):
             t = i / len(path)
-            groove = 15 * a + 1.1 * math.sin(3 * a + t * 4 + index)
+            groove = 15 * a + 1.1 * math.sin(3 * a + t * 4 + phase)
             stripe = math.cos(groove)
-            relief = 0.009 * stripe + 0.019 * math.cos(6 * a + 4 * t) + 0.005 * math.sin(groove * 2.5)
-            row.append(p + (across * math.sin(a) + out * 0.58 * math.cos(a)) * DOT * max(1, size) * (1 + relief))
-            colors.append(0.32 + 0.23 * math.cos(a) + 0.12 * math.sin(index * 15) + 0.09 * stripe + 0.20 * math.cos(a * 36 + 2 * t + math.sin(6 * a)))
+            relief = 0.009 * math.cos(5 * a + 4 * t)
+            row.append(p + (across * math.sin(a) + out * 0.66 * math.cos(a)) * DOT * max(1, size) * (1 + relief))
+            colors.append(0.32 + 0.23 * math.cos(a) + 0.12 * math.sin(phase * 15) + 0.015 * stripe + 0.015 * math.cos(a * 36 + 2 * t + math.sin(6 * a)))
         rows.append(row)
     hair_color(shell(rows, hair, 'lock'), colors)
 
 
-# Points on each lock from root to tip. The last number is its half width.
+# Color phase and points from root to tip. The last value in each point is its half width.
 LOCKS = [
     # Loose strands on the forehead and the tiny upturned hook.
-    [(-40, 204, -364, 30), (-44, 260, -400, 63), (-76, 332, -426, 46), (-116, 401, -426, 26), (-154, 453, -395, 3)],
-    [(-45, 267, -386, 28), (-92, 327, -425, 38), (-146, 375, -407, 17), (-163, 403, -394, 9), (-169, 446, -374, 2)],
-    [(49, 260, -393, 29), (102, 329, -424, 26), (137, 400, -407, 13), (127, 452, -405, 10), (87, 483, -414, 8), (51, 484, -416, 4), (25, 469, -422, 1)],
-    [(1, 258, -381, 40), (14, 331, -422, 22), (41, 410, -418, 7), (76, 445, -411, 2)],
+    (0, [(-40, 204, -364, 30), (-44, 260, -400, 63), (-76, 332, -426, 46), (-116, 401, -426, 26), (-154, 453, -395, 3)]),
+    (2, [(49, 260, -393, 29), (102, 329, -424, 26), (133, 399, -416, 21), (120, 451, -418, 17), (85, 482, -425, 11), (47, 480, -426, 6), (19, 467, -424, 1)]),
     # Layered sweep to the right.
-    [(33, 191, -313, 34), (95, 243, -393, 77), (162, 309, -392, 68), (222, 399, -362, 58), (266, 461, -320, 29), (309, 489, -275, 2)],
-    [(-46, 98, -313, 28), (-92, 164, -420, 55), (-34, 240, -445, 71), (94, 290, -451, 58), (188, 327, -429, 37), (246, 361, -387, 14), (298, 400, -313, 2)],
-    [(-111, 229, -337, 32), (-72, 135, -384, 65), (33, 136, -412, 74), (140, 207, -433, 77), (222, 248, -374, 62), (307, 333, -293, 39), (348, 431, -258, 4)],
-    [(-68, 123, -281, 29), (-29, 64, -249, 53), (55, 96, -310, 67), (168, 135, -317, 64), (270, 203, -245, 57), (355, 296, -211, 29), (398, 359, -162, 2)],
-    [(20, 251, -297, 30), (158, 277, -365, 65), (253, 355, -335, 63), (339, 436, -217, 38), (354, 516, -145, 2)],
+    (4, [(33, 191, -313, 34), (95, 243, -393, 77), (162, 309, -392, 68), (222, 399, -362, 58), (266, 461, -320, 29), (309, 489, -275, 2)]),
+    (5, [(-46, 98, -313, 28), (-92, 164, -420, 55), (-34, 240, -445, 71), (94, 290, -451, 58), (188, 327, -429, 37), (246, 361, -387, 14), (298, 400, -313, 2)]),
+    (6, [(-111, 229, -337, 32), (-72, 135, -384, 65), (33, 136, -412, 74), (140, 207, -433, 77), (222, 248, -374, 62), (307, 333, -293, 39), (348, 431, -258, 4)]),
+    (7, [(-68, 123, -281, 29), (-29, 64, -249, 53), (55, 96, -310, 67), (168, 135, -317, 64), (270, 203, -245, 57), (355, 296, -211, 29), (398, 359, -162, 2)]),
     # Swept left from the crown.
-    [(10, 130, -259, 52), (-94, 172, -351, 90), (-152, 243, -373, 76), (-199, 293, -390, 43), (-218, 346, -354, 3)],
-    [(-4, 107, -224, 44), (-108, 79, -225, 62), (-190, 129, -287, 75), (-247, 206, -314, 74), (-253, 282, -365, 56), (-222, 341, -365, 31), (-184, 374, -354, 3)],
-    [(-123, 162, -230, 37), (-213, 228, -279, 56), (-272, 327, -309, 70), (-296, 410, -273, 45), (-318, 461, -249, 25), (-361, 471, -219, 2)],
-    [(-99, 81, -148, 20), (-206, 130, -214, 62), (-320, 230, -212, 55), (-359, 334, -183, 45), (-345, 424, -191, 31), (-360, 486, -184, 3)],
+    (9, [(10, 130, -259, 52), (-94, 172, -351, 90), (-152, 243, -373, 76), (-199, 293, -390, 43), (-218, 346, -354, 3)]),
+    (10, [(-4, 107, -224, 44), (-108, 79, -225, 62), (-190, 129, -287, 75), (-247, 206, -314, 74), (-253, 282, -365, 56), (-222, 341, -365, 31), (-184, 374, -354, 3)]),
+    (11, [(-123, 162, -230, 37), (-213, 228, -279, 56), (-272, 327, -309, 70), (-296, 410, -273, 45), (-318, 461, -249, 25), (-361, 471, -219, 2)]),
+    (12, [(-99, 81, -148, 20), (-206, 130, -214, 62), (-320, 230, -212, 55), (-359, 334, -183, 45), (-345, 424, -191, 31), (-360, 486, -184, 3)]),
     # Short flyaways and the part.
-    [(-246, 227, -160, 39), (-329, 198, -130, 38), (-395, 241, -126, 24), (-414, 306, -149, 2)],
-    [(-137, 148, -117, 25), (-201, 99, -137, 27), (-263, 87, -141, 17), (-310, 124, -123, 2)],
-    [(39, 130, -153, 41), (110, 72, -149, 52), (208, 94, -143, 50), (282, 167, -86, 6)],
-    [(96, 144, -108, 37), (206, 104, -143, 39), (274, 118, -99, 27), (325, 174, -124, 2)],
-    [(105, 83, -184, 34), (23, 39, -141, 33), (-8, 30, -90, 14), (-24, 4, -75, 2)],
-    [(-62, 90, -123, 49), (-142, 52, -104, 33), (-225, 63, -76, 3)],
-    [(234, 169, -159, 58), (341, 241, -113, 54), (383, 334, -143, 37), (402, 424, -142, 2)],
+    (15, [(39, 130, -153, 41), (110, 72, -149, 52), (208, 94, -143, 50), (282, 167, -86, 6)]),
     # The combed top crosses the seam at the crown.
-    [(-197, 124, -144, 32), (-151, 87, -184, 46), (-56, 59, -170, 53), (40, 71, -172, 52), (146, 126, -173, 33), (226, 202, -160, 3)],
-    [(-45, 130, -232, 31), (-132, 72, -196, 48), (-193, 97, -82, 63), (-228, 147, 69, 67), (-261, 162, 114, 34), (-298, 241, 149, 4)],
-    [(10, 90, -269, 31), (-49, 50, -179, 58), (-92, 59, -57, 66), (-111, 91, 93, 67), (-161, 160, 219, 65), (-171, 214, 316, 29), (-224, 309, 340, 3)],
-    [(-36, 86, -126, 35), (18, 49, -36, 72), (4, 80, 123, 79), (-26, 158, 266, 87), (-17, 239, 373, 61), (-51, 355, 446, 22), (-96, 421, 439, 3)],
-    [(41, 120, -237, 35), (119, 73, -136, 61), (146, 85, -25, 74), (104, 108, 131, 74), (84, 167, 268, 82), (138, 257, 373, 52), (146, 362, 413, 25), (112, 433, 435, 2)],
-    [(152, 111, -141, 45), (218, 130, -88, 52), (243, 144, 25, 76), (186, 176, 193, 64), (217, 249, 304, 70), (271, 355, 333, 44), (260, 473, 338, 3)],
+    (20, [(-197, 124, -144, 32), (-151, 87, -184, 46), (-56, 59, -170, 53), (40, 71, -172, 52), (146, 126, -173, 33), (226, 202, -160, 3)]),
+    (22, [(10, 90, -269, 31), (-49, 50, -179, 58), (-92, 59, -57, 66), (-111, 91, 93, 67), (-161, 160, 219, 65), (-171, 214, 316, 29), (-224, 309, 340, 3)]),
+    (23, [(-36, 86, -126, 35), (18, 49, -36, 72), (4, 80, 123, 79), (-26, 158, 266, 87), (-17, 239, 373, 61), (-51, 355, 446, 22), (-96, 421, 439, 3)]),
+    (25, [(152, 111, -141, 45), (218, 130, -88, 52), (243, 144, 25, 76), (186, 176, 193, 64), (217, 249, 304, 70), (271, 355, 333, 44), (260, 473, 338, 3)]),
 ]
 
 SIDES = [
-    [(160, 107, -135, 26), (245, 135, -70, 57), (294, 186, 54, 60), (291, 239, 176, 65), (323, 338, 252, 59), (337, 463, 244, 39), (297, 571, 240, 2)],
-    [(194, 174, -161, 31), (285, 179, -109, 57), (337, 245, 3, 57), (339, 299, 123, 59), (365, 380, 170, 52), (369, 469, 147, 39), (350, 552, 90, 2)],
-    [(253, 193, -173, 41), (324, 240, -98, 61), (372, 320, -32, 58), (395, 432, 48, 51), (378, 504, 52, 37), (343, 583, 17, 3)],
-    [(286, 304, -183, 38), (351, 336, -147, 47), (387, 399, -67, 54), (375, 483, -41, 46), (337, 539, -68, 31), (320, 645, -95, 2)],
-    [(291, 379, -245, 31), (340, 422, -210, 53), (358, 482, -135, 50), (323, 573, -103, 38), (303, 633, -109, 14), (294, 688, -134, 2)],
-    [(264, 140, 63, 22), (276, 195, 176, 58), (245, 229, 269, 52), (276, 315, 314, 53), (318, 418, 275, 48), (301, 540, 273, 19), (263, 591, 255, 2)],
+    (0, [(160, 107, -135, 26), (245, 135, -70, 57), (294, 186, 54, 60), (291, 239, 176, 65), (323, 338, 252, 59), (337, 463, 244, 39), (297, 571, 240, 2)]),
+    (2, [(253, 193, -173, 41), (324, 240, -98, 61), (372, 320, -32, 58), (395, 432, 48, 51), (378, 504, 52, 37), (343, 583, 17, 3)]),
+    (4, [(291, 379, -245, 31), (340, 422, -210, 53), (358, 482, -135, 50), (323, 573, -103, 38), (303, 633, -109, 14), (294, 688, -134, 2)]),
 ]
 
 
@@ -479,6 +632,34 @@ def driving_head():
         piece.data.transform(pose)
 
 
+def neck():
+    # One continuous neck widens into the chest under the lapels.
+    # Its upper rings sit inside the rotating jaw even during the victory pose.
+    sections = [
+        (2.235, 0.13, -0.426, -0.16),
+        (2.18, 0.192, -0.5, -0.116),
+        (2.06, 0.209, -0.522, -0.105),
+        (1.957, 0.205, -0.525, -0.100),
+        (1.89, 0.206, -0.519, -0.084),
+        (1.835, 0.213, -0.512, -0.047),
+        (1.768, 0.227, -0.488, 0.004),
+        (1.688, 0.243, -0.433, 0.029),
+        (1.605, 0.232, -0.397, 0.024),
+        (1.528, 0.200, -0.354, -0.002),
+        (1.44, 0.14, -0.308, -0.052),
+    ]
+    chest = shell(
+        [
+            [(rx * math.sin(a), y, (front + back) / 2 + (front - back) * math.cos(a) / 2) for a in angles(60)]
+            for y, rx, back, front in smooth_line(sections, 5)
+        ],
+        skin,
+        'neck',
+    )
+    chest['fine'] = 1.5
+    return chest
+
+
 def body():
     trunk = [ball((0, 1.38, -0.35), (0.5, 0.62, 0.41), detail=48), ball((0, 1.66, -0.34), (0.48, 0.22, 0.32)), ball((0, 1.02, -0.3), (0.54, 0.24, 0.46))]
     # Wide sleeves, open at the end.
@@ -489,7 +670,7 @@ def body():
     jacket = fuse(trunk, cloth, 0.02, 7, 'jacket')
     belongs(fuse(sleeve(-1), cloth, 0.02, 6, 'right sleeve'), 'arm')
     tone, blush = linear(SKIN), linear(BLUSH)
-    chest = fuse([tube([(0, 1.6, -0.32), (0, 1.9, -0.34), (0, 2.1, -0.32)], 0.195, around=28), ball((0, 1.66, -0.17), (0.25, 0.26, 0.2))], skin, 0.014, 6, 'neck')
+    chest = neck()
     paint(chest, lambda p, n: mix(tone, blush, 0.14 * smoothstep(1.86, 1.54, p.y)))
     on = Skin(jacket)
     for x, lift in ((-1, 0.03), (1, 0.065)):  # The left side goes over the right one.
@@ -527,5 +708,4 @@ def socket():
 
 
 if __name__ == '__main__':
-
     run('arthur', materials, [(kart, 'kart'), (jacket_back, 'kart'), (wheels, 'wheels'), (driving_head, 'head'), (body, 'body'), (raised_arm, 'raised'), (socket, 'kart')])

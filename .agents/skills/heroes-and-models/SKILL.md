@@ -49,7 +49,9 @@ Use this for a portrait, a caricature or a more realistic face. Read the [face w
 1. Pick the expression and the recognizable features from the supplied references. Use the front for spacing, a true side view for projection and a rear view for the haircut. Keep personal references out of version control.
 2. Establish a stylized design. If the user likes a particular front, keep its landmarks fixed while revising depth. Treat any generated profile as a study. The supplied side reference takes precedence.
 3. Sculpt the head, sockets, lids, nose, cheeks, lips and chin in Blender. Inspect the same model as plain clay and painted from the front, three quarters and 90 degrees. The nose and smile must still read in clay.
-4. Keep the detailed source, vertex paint and packed game mesh reproducible. Check the final GLB in the game at menu size, in profile, from the chase camera and on two tracks with different lighting. Record the results and the choices specific to the hero.
+4. Compare the face beside the cast at selection size. For a toy finish, curve the iris, pupil and glints over the white. Fit the lid to the socket and seat the teeth behind the lip. Keep the recognizable spacing and profile.
+5. Check the collar at full steering and during a celebration. Keep a single neck on the torso with its top inside the moving jaw.
+6. Keep the detailed source, vertex paint and packed game mesh reproducible. Check the final GLB in the game at menu size, in profile, from the chase camera and on two tracks with different lighting. Record the results and the choices specific to the hero.
 
 From the repository root, run the [face study](scripts/face_study.py) on a hero with `materials()` and an upright `head()`. Pass optional builders such as `waves` for hair that should appear only in the painted pass. The script writes two close-ups with the same camera and lighting. Use a fresh output folder outside the repository.
 
