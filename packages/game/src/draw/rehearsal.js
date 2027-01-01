@@ -1,6 +1,7 @@
 // The graphics chip prepares each kind of material the first time it is drawn, which can take seconds on a device that never
 // opened the game. So everything that a race can show is drawn once behind the curtain, one thing per picture.
 import * as pc from 'playcanvas';
+import { drawWind, hideWind } from './wind.js';
 import * as THREE from 'three';
 import * as P from '../world/track.js';
 import { createKart } from '../kart/kart.js';
@@ -38,6 +39,11 @@ export async function rehearse(progress) {
   const viewer = { slot: 0, camera: { from: eye, aspect: 1 } };
   const scenes = [
     () => { lookAtWorld([camera, camera], true); return () => lookAtWorld([camera, camera]); },
+    () => {
+      const view = { ...camera, aspect: 2 * innerWidth / innerHeight };
+      drawWind(0, view, 1, true, false);
+      return hideWind;
+    },
     kart(), kart(null, { layers: [viewLayer(0)] }), kart((k) => k.glow(0.3)), kart((k) => k.celebrate(1, 0.2)),
     () => at(createBox(false)), () => at(createBox(true)), () => at(createWeb()), () => at(createStrand()),
     () => at(createMissile(color, root).mesh), () => at(createBoomerang(color, root).mesh), () => at(createRocket(hero).mesh), () => at(createBubble(color).e),

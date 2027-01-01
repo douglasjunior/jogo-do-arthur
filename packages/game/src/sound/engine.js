@@ -3,7 +3,7 @@
 import * as pc from 'playcanvas';
 import { createHiss } from './hiss.js';
 import { createEngineDrive } from './engine-drive.js';
-import { createEngineSynth } from './engine-synth.js';
+import { createEngineSynth, playerWind } from './engine-synth.js';
 
 // Anchor RPMs and whole-cycle counts chosen so each band stays well within an octave and the second oscillator completes one 4-cylinder beat per loop.
 const BANDS = [[950, 20], [1750, 32], [3100, 42], [4900, 42]];
@@ -197,7 +197,7 @@ export function createEngine(manager, bank, { rival = false } = {}) {
       const windFreq = rocket ? 330 : 350 + v * 14;
       const windPitch = windFreq / WIND_REF;
       // Pitch-shifting filtered noise keeps its RMS flat, while live bandpass noise scales by sqrt(bandwidth).
-      const windGain = active ? high * (rocket ? 0.2 * 1.1 : (0.055 + 0.022 * foot) * (giant ? 1.9 : 1) * 0.2 * Math.min(1.5, v / 40) ** 2) * Math.sqrt(windPitch) : 0;
+      const windGain = active ? high * (rocket ? 0.2 * 1.1 : (0.055 + 0.022 * foot) * (giant ? 1.9 : 1) * playerWind(v)) * Math.sqrt(windPitch) : 0;
       windLayer.set(windGain, windPitch, t, fade);
     }
   }

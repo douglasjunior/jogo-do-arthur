@@ -68,6 +68,7 @@ blender -b --python-exit-code 1 -P .agents/skills/heroes-and-models/scripts/face
 - **The light comes from the sun of the track, or from its moon at night.** Shadows fall away from what the player sees in the sky. The light may come from higher up in the same direction, because a sun near the horizon would throw shadows across the whole road. `src/world/suns.json` holds both, and the Blender scripts and the game read it.
 - **Karts reflect the sky of their track.**
 - What the game draws by itself, such as sparks, power effects and lights, takes its material from `src/draw/materials.js`.
+- Wind streaks in `src/draw/wind.js` stay at the sides and top of the racing view. Each player has one instanced mesh on their own layer, with no shadows or depth writes. Keep the mirror clear and rehearse the material behind the loading screen.
 
 ## Models
 
