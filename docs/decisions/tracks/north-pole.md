@@ -12,7 +12,8 @@ Arthur drew the three loops, and the road passes over itself in each one. The vi
 ## Tunnels
 
 - **They are igloos: blue blocks of ice with thin joints of snow.** Dark joints looked like bathroom tiles, and wide white ones like a chessboard.
-- **Lamps of one warm color light them.** Warm and cold ones together made the ice gray and left stains on the road. The light in there also takes the average of what is around it, because so many small lamps never give an even result.
+- **It is dark inside, so that the strings of lamps stand out.** A strong warm light used to fill them, and the lamps looked like painted dots. The light in there is now dim and blue, like ice in the shade. A warm one this dim turned the ice brown and dirty.
+- **Each string leaves a little red, gold or green on the ice beside it.** The light in there takes the average of what is around it, because so many small lamps never give an even result.
 - **No snow falls inside.**
 
 ## Village

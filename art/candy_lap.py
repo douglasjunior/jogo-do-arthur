@@ -21,14 +21,14 @@ for s in (-1, 1):
     order = lambda items: items if s > 0 else items[::-1]
     ribbon(order([(s * HALF, 0.0, False), (s * (HALF + 0.12), 0.09, False), (s * (HALF + 0.9), 0.09, False), (s * (HALF + 1.05), -0.02, False)]), lambda r, c: CURB[(r >> 2) % 2])
     edge = WIDTH[s]
-    ribbon(order([(s * (HALF + 1.0 + (edge - HALF - 1.0) * t), -0.02, False) for t in np.linspace(0, 1, 8)]), lambda r, c: LAWN[(r >> 3) % 2])
+    ribbon(order([(s * (HALF + 1.05 + (edge - HALF - 1.05) * t), -0.02, False) for t in np.linspace(0, 1, 8)]), lambda r, c: LAWN[(r >> 3) % 2])
     # Icing rolls over the edge and drips down the cookie below.
     drip = 1.5 + 0.7 * np.sin(steps * 2 * np.pi * 180 / N) + 0.5 * np.sin(steps * 2 * np.pi * 97 / N + s) + 0.3 * np.sin(steps * 2 * np.pi * 311 / N)
     ribbon(order([(s * edge, -0.02, False), (s * (edge + 0.5), 0.12, False), (s * (edge + 1.0), 0.0, False), (s * (edge + 1.25), -0.5, False), (s * (edge + 1.35), -np.maximum(0.7, drip), False), (s * (edge + 1.0), -np.maximum(0.8, drip) - 0.12, False)]), lambda r, c: C(0xFFF1F7))
     ribbon(order([(s * (edge + 0.9), -0.3, False), (s * (edge + 1.7), np.minimum(POS[:, 1] - 2.2, -2.6), True), (s * (edge + 2.6), FLOOR - 0.3, True)]), lambda r, c: C([0xE2A869, 0xE9B277][(r >> 2) % 2]))
 dash = [k for k in range(8, N) if k % 8 == 0 and k < N - 6]
 for k in dash:
-    ribbon([(-0.24, 0.03, False), (0.24, 0.03, False)], lambda r, c: C(0xFFF3DC), k, k + 4)
+    ribbon([(-0.24, 0.03, False), (0.24, 0.03, False)], lambda r, c: C(0xFFF3DC), k, k + 4, paint=True)
 lap.start(0xFFFAF0, 0x4A2A1C)
 say('road', ground.count)
 
@@ -62,7 +62,7 @@ for n, (x, z, i) in enumerate(off_track(26, 24)):  # Chocolate and icing lakes w
         for k in range(40):
             a, b = 1 + ring * 40 + k, 1 + ring * 40 + (k + 1) % 40
             f += [(a, b, b + 40), (a, b + 40, a + 40)]
-    ground.add(pts, f, kind, 100 + int((math.atan2(z, x) / math.pi + 1) * 5.999))
+    ground.add(pts, f, kind, 100 + int((math.atan2(z, x) / math.pi + 1) * 5.999), top=True)
 
 # ---------- Sweets ----------
 lap.bring('sweets')

@@ -34,10 +34,8 @@ export const flat = (options = {}) => material({ useLighting: false, useSkybox: 
 
 // Blender halves the vertex light to fit bright spots. A linear light map scales it before fog.
 export function groundMaterial(picture, shade, tiling = pc.Vec2.ONE) {
-  const common = { cull: pc.CULLFACE_NONE };
-  if (!shade) return flat({ ...common, emissiveMap: picture, emissiveMapTiling: tiling, emissiveVertexColor: true, emissiveIntensity: 2 });
   return material({
-    ...common, useLighting: false, useSkybox: false, diffuse: new pc.Color(2, 2, 2).gamma(),
+    cull: pc.CULLFACE_NONE, useLighting: false, useSkybox: false, diffuse: new pc.Color(2, 2, 2).gamma(),
     diffuseMap: picture, diffuseMapTiling: tiling, diffuseVertexColor: true,
     lightMap: shade, lightMapUv: 1, lightMapChannel: 'rrr',
     // PlayCanvas assumes an ordinary color picture when the device reads compressed bytes without converting them.

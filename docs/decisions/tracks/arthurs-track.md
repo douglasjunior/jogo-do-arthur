@@ -23,5 +23,4 @@ Its ID is `blocks`. Arthur drew the shape of the road. The world of blocks at su
 
 - **The windows light the grass around the house.** That light is part of the picture of the ground, so it costs nothing to draw.
 - **Animals only move near the players,** to keep the game light, and each one stays in its place, so that none walks into a tree or off a hill.
-- **Each animal has a dark square under it.** It is too small for the light of the land, and without the square it seemed to float.
 - **The smoke of the chimneys is made of 5 blocks for each house** and only exists near the players.

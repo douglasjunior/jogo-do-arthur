@@ -78,6 +78,7 @@ blender -b --python-exit-code 1 -P .agents/skills/heroes-and-models/scripts/face
 
 - **A hero**: `art/<hero>.py` makes the detailed model, `art/lighten.py` makes the light copy that the game draws, and `art/pack.mjs` writes it to `src/models/`.
 - **A track**: `art/layout.mjs` writes the road that the game works out, and the lap script builds the ground on it, with the light already worked out and the places of the scenery. `art/lighten_scenery.py` makes a near and a far version of the scenery.
+- **The shadows of a track** are in `<track>-shade`, a picture that `art/shade.py` makes with the lap. `put` and `caster` give a clear shadow, and `shade` only a soft one, for what moves. Pass `top=True` for ground seen from above and `paint=True` for lines on the road, or they get only soft light. The picture must stay under 4096 pixels on each side.
 - **The podiums** come from `art/podium.py`, and the items of the powers and the trophy from `art/items.py`.
 - Changing a layout, a grass width or a sun in the game means running the scripts of that track again.
 - Run one Blender at a time, because it takes the whole computer.

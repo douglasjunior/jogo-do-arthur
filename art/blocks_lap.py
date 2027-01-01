@@ -64,11 +64,12 @@ def stone(r, c):
     return some(STONES, row // 2, column) * (0.72 if seam else 1)
 
 
-lap.grid(rows, stone, lambda r: r // 2 * (LONG // 2) // CHUNK)
+along = np.array([max(0, k + shift / STEP) for k in range(0, N, LONG // 2) for shift in (-LINE, LINE)] + [N - LINE / STEP])
+lap.grid(rows, stone, lambda r: r // 2 * (LONG // 2) // CHUNK, road=(np.broadcast_to(along[:, None], rows.shape[:2]), np.broadcast_to(sides, rows.shape[:2])))
 for s in (-1, 1):
     order = lambda items: items if s > 0 else items[::-1]
     ribbon(order([(s * HALF, 0.0, False), (s * (HALF + 0.12), 0.09, False), (s * (HALF + 0.9), 0.09, False), (s * (HALF + 1.05), -0.02, False)]), lambda r, c: CURB[(r >> 2) % 2])
-    ribbon(order([(s * (HALF + 1.0 + (WIDTH[s] - HALF - 1.0) * t), -0.02, False) for t in np.linspace(0, 1, 7)]), lambda r, c: some(GREEN, r // 2, c, s))
+    ribbon(order([(s * (HALF + 1.05 + (WIDTH[s] - HALF - 1.05) * t), -0.02, False) for t in np.linspace(0, 1, 7)]), lambda r, c: some(GREEN, r // 2, c, s))
     # The grass hangs over the edge, and blocks of earth hold the track.
     line = POS + RIGHT * ((WIDTH[s] + 0.05) * s)[:, None]
     for r in range(0, N, 2):
@@ -80,7 +81,7 @@ for s in (-1, 1):
             pillow(a[[0, 2]], b[[0, 2]], y, max(FLOOR - 0.1, y - 1.5), out, PEBBLE if luck.random() < 0.05 else luck.choice(EARTH), r // CHUNK)
             y -= 1.5
 for k in range(8, N - 6, 8):
-    ribbon([(-0.27, 0.03, False), (0.27, 0.03, False)], lambda r, c: C(0xFFD84A), k, k + 4)
+    ribbon([(-0.27, 0.03, False), (0.27, 0.03, False)], lambda r, c: C(0xFFD84A), k, k + 4, paint=True)
 lap.start(0xFFFFFF, 0x2B2D36)
 say('road', ground.count)
 
@@ -129,16 +130,21 @@ rim = [(math.cos(a) * r, FLOOR - 0.3, math.sin(a) * r) for r in (300, 900) for a
 ground.add(rim, [f for k in range(48) for f in ((k, 48 + (k + 1) % 48, 48 + k), (k, (k + 1) % 48, 48 + (k + 1) % 48))], GREEN[0], HORIZON)
 
 
+turfs = Pile()
+
+
 def turf(x, z, y, many):
     """The top of a block of land. Small squares give a shape to the shadows."""
     cell, corner, colors = SIDE / many, (x - SIDE / 2, z - SIDE / 2), SAND if (x, z) in sand else GREEN
     rows = np.array([[(corner[0] + a * cell, y, corner[1] + b * cell) for a in range(many, -1, -1)] for b in range(many + 1)])
-    lap.grid(rows, lambda r, c: some(colors, (corner[0] + (many - c - 0.5) * cell) // 4, (corner[1] + (r + 0.5) * cell) // 4), lambda r: int(sector(x, z)))
+    lap.grid(rows, lambda r, c: some(colors, (corner[0] + (many - c - 0.5) * cell) // 4, (corner[1] + (r + 0.5) * cell) // 4), lambda r: int(sector(x, z)), turfs)
 
 
 for (x, z), far in gap.items():
     if far > -8 and (x, z) not in pool:
         turf(x, z, FLOOR + 3 * level.get((x, z), 0), 6 if far < 45 else 2)
+# No block is over another one, so a single view from above holds the shadows of all of them.
+ground.add(*(np.concatenate(each) for each in (turfs.points, turfs.faces, turfs.tints, turfs.chunks)), top=True)
 FRINGE = (0.6, 0.6, 0.9, 1.3)
 for (x, z), n in level.items():
     chunk, close = int(sector(x, z)), gap[x, z] < 45
@@ -230,17 +236,12 @@ KINDS = (0, 3, 1, 2, 4, 5, 0, 1, 4, 3, 2)
 trees = [*beside_road(15, 6.2, 16, 5.8, 5, 3.4), *off_road(130, 300, 14, 4.2)]
 for n, (x, z) in enumerate(trees):
     put(f'tree{KINDS[(n * 4 + n // 11) % 11]}', x, top(x, z), z, luck.uniform(0.82, 1.25), luck.randrange(4) * math.pi / 2)
-SUN, _ = sun_of('blocks')
 animals = [*beside_road(41, 4, 10, 3.5, 20, 1.6), *off_road(30, 220, 12, 2)]
 for n, (x, z) in enumerate(animals):
     kind = ('sheep', 'pig', 'chick')[n % 3]
     tint = luck.choice((0xFFFFFF, 0xFFFFFF, 0xEFE6D6, 0xFFCBE0, 0x8F8896)) if kind == 'sheep' else 0xFFFFFF
     size, yaw = luck.uniform(1.2, 1.6), luck.randrange(8) * math.pi / 4
     put(kind, x, top(x, z), z, size, yaw, tint=tint)
-    # They are too small for the light of the land, so a darker square goes under each one.
-    wide, long = {'sheep': (0.95, 1.5), 'pig': (0.85, 1.35), 'chick': (0.55, 0.55)}[kind]
-    corners = [(x + size * (a * math.cos(yaw) + b * math.sin(yaw)) - SUN.x * 0.35, top(x, z) + 0.05, z + size * (b * math.cos(yaw) - a * math.sin(yaw)) - SUN.z * 0.35) for a, b in ((-wide, -long), (-wide, long), (wide, long), (wide, -long))]
-    ground.add(corners, [(0, 1, 2), (0, 2, 3)], some(GREEN, x // 4, z // 4) * 0.5, int(sector(x, z)))
 flowers = [*beside_road(7, 2.2, 8, 2, 0, 0.6, False)]
 for x, z in flowers:
     put(f'flower{luck.randrange(5)}', x, top(x, z), z, luck.uniform(1.0, 1.3), luck.uniform(0, 1.57))

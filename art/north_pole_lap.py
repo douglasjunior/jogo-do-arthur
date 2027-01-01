@@ -137,7 +137,9 @@ for low, top, first, last in tunnels:
             p = arch(s, INSIDE - 0.25, HIGH - 0.25, math.pi * i / 24)
             put(f'arch{(i + k) % 4}', *p, 1)
         for d in (-10, 10):
-            lap.lamp(lap.spot(s, d, 6), 0xFFE9CC, 900, 1.5)
+            lap.lamp(lap.spot(s, d, 6), 0xB4C8FF, 210, 1.5)
+        for d in (-1, 1):
+            lap.lamp(lap.spot(s, d * 17.5, 4.5), (0xFF5A4A, 0xFFC04A, 0x4AE88A)[(k + d) % 3], 110, 1)
 
 # ---------- Road ----------
 ROAD = [C(c) for c in (0x6D7DAB, 0x6677A5)]
@@ -148,7 +150,7 @@ for s in (-1, 1):
     flip = lambda c, of: c if s > 0 else of - 1 - c
     ribbon(order([(s * HALF, 0.0, False), (s * (HALF + 0.12), 0.09, False), (s * (HALF + 0.9), 0.09, False), (s * (HALF + 1.05), -0.02, False)]), lambda r, c: CURB[(r >> 2) % 2])
     edge = WIDTH[s] + 0.2
-    ribbon(order([(s * (HALF + 1.0 + (edge + 0.5 - HALF - 1.0) * t), -0.02, False) for t in np.linspace(0, 1, 8)]), lambda r, c: SHADY if (r >> 3) % 2 else SNOW)
+    ribbon(order([(s * (HALF + 1.05 + (edge + 0.5 - HALF - 1.05) * t), -0.02, False) for t in np.linspace(0, 1, 8)]), lambda r, c: SHADY if (r >> 3) % 2 else SNOW)
     # Below the snow, blocks of ice hold the road up, as far as the land or the top of a tunnel.
     foot = POS + RIGHT * ((edge + 1.0) * s)[:, None]
     bottom = np.array([over[s].get(k, min(level(foot[k, 0], foot[k, 2])) - 1.2) for k in range(N)])
@@ -157,7 +159,7 @@ for s in (-1, 1):
     levels = [(s * (edge + 1.0), np.clip(FLOOR + h, bottom, np.maximum(bottom, top)), True) for h in np.arange(14.4, -1.7, -1.6)]
     ribbon(order(levels), lambda r, c: ICE[((r + (flip(c, 10) % 2) * 2) // 4 * 5 + flip(c, 10) * 7) % 3])
 for k in range(8, N - 6, 8):
-    ribbon([(-0.24, 0.03, False), (0.24, 0.03, False)], lambda r, c: C(0xFFF3C4), k, k + 4)
+    ribbon([(-0.24, 0.03, False), (0.24, 0.03, False)], lambda r, c: C(0xFFF3C4), k, k + 4, paint=True)
 lap.start(0xFFFFFF, 0x1C2447)
 say('road', ground.count)
 
