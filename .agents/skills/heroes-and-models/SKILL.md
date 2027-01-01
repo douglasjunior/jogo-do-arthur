@@ -77,7 +77,7 @@ blender -b --python-exit-code 1 -P .agents/skills/heroes-and-models/scripts/face
 `art/` has one script for each hero and, for each track, one for its scenery, one for its lap and one for its sky. The first lines of each script say how to run it. The scripts write to a folder outside the repository, which also keeps the `.blend` files.
 
 - **A hero**: `art/<hero>.py` makes the detailed model, `art/lighten.py` makes the light copy that the game draws, and `art/pack.mjs` writes it to `src/models/`.
-- **A track**: `art/layout.mjs` writes the road that the game works out, and the lap script builds the ground on it, with the light already worked out and the places of the scenery. `art/lighten_scenery.py` makes a near and a far version of the scenery.
+- **A track**: `art/layout.mjs` writes the road that the game works out, and the lap script builds the ground on it, with the light already worked out and the places of the scenery. `art/lighten_scenery.py` makes a near and a far version of the scenery. The scenery usually shares one baked picture. The town of mushrooms carries its paint on the vertices instead, which suits plain colors.
 - **The shadows of a track** are in `<track>-shade`, a picture that `art/shade.py` makes with the lap. `put` and `caster` give a clear shadow, and `shade` only a soft one, for what moves. Pass `top=True` for ground seen from above and `paint=True` for lines on the road, or they get only soft light. The picture must stay under 4096 pixels on each side.
 - **The podiums** come from `art/podium.py`, and the items of the powers and the trophy from `art/items.py`.
 - Changing a layout, a grass width or a sun in the game means running the scripts of that track again.

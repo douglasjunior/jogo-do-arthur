@@ -1,5 +1,5 @@
 // The band. Each instrument is drawn once into short samples, as in the consoles of the 32-bit era, and every note replays one of them.
-import { createFilter, createNoise, createOscillator, cycle, draw, fadeOut, hertz, loop, normalize, pluck, pulse, saw, square, strike } from './waves.js';
+import { RATE, createFilter, createNoise, createOscillator, cycle, draw, fadeOut, hertz, loop, normalize, pluck, pulse, saw, square, strike } from './waves.js';
 
 const TAU = Math.PI * 2, exp = Math.exp;
 const decaying = (data) => ({ data: fadeOut(normalize(data)) });
@@ -81,6 +81,99 @@ function rockGuitar(key) {
   const drive = lowpass(() => 3400, 0.9), throat = formants([[1100, 0.7, 1.4]], 0.7);
   return section(key, 1.6, 0.8, { players: 2, spread: 0.0016, vibrato: 0.007, speed: 5.6, delay: 0.22, filter: (x, t) => drive(throat(Math.tanh(x * (3 + 6 * exp(-t * 4)))), t) });
 }
+// Plucked steel string with magnetic pickup comb, pick-on-winding transient and optional late finger vibrato.
+function steelString(key, seconds, { bright = 0.72, sustain = 0.9988, damp = 0.24, seed = 11, position = 0.12, pickGain = 0.38, vibDepth = 0, vibRate = 5.3, vibDelay = 0.25 }) {
+  const f = hertz(key), base = RATE / f - damp, size = Math.floor(base), bufLen = Math.ceil(RATE / (f * 0.96)) + 4;
+  const noise = createNoise(seed), init = new Float32Array(size), line = new Float32Array(bufLen);
+  let soft = 0;
+  for (let i = 0; i < size; i++) { soft += (noise() - soft) * bright; init[i] = soft; }
+  const offset = Math.max(1, Math.floor(size * position));
+  for (let i = 0; i < size; i++) line[i] = init[i] - init[(i + offset) % size];
+  const pickHi = createFilter('band', 1.6), pickLo = createFilter('band', 1.2), scratch = createNoise(seed + 17);
+  let w = size % bufLen, prev = 0, delay = base;
+  return draw(seconds, (t, i) => {
+    if (vibDepth && (i & 15) === 0) {
+      const vib = vibDepth * Math.min(1, Math.max(0, (t - vibDelay) * 3.5)) * Math.sin(TAU * vibRate * t);
+      delay = RATE / (f * (1 + vib)) - damp;
+    }
+    let r = w - delay;
+    if (r < 0) r += bufLen;
+    const ri = r | 0, frac = r - ri, x = line[ri] + (line[(ri + 1) % bufLen] - line[ri]) * frac;
+    line[w] = (x * (1 - damp) + prev * damp) * sustain;
+    prev = x;
+    w = (w + 1) % bufLen;
+    const n = i < 700 ? scratch() : 0;
+    const click = i < 700 ? (pickHi(n, 3100) * 0.65 + pickLo(n, 1450) * 0.55) * pickGain * (exp(-t * 220) + 0.35 * exp(-Math.abs(t - 0.002) * 500)) : 0;
+    return (x + click) * (i < 24 ? i / 24 : 1);
+  });
+}
+// Nearly clean strummed rock chord sent into a live shared tube amp in band.js. Variants alternate downstroke and upstroke.
+function openRockChord(voicing, { seconds, strum, bright, sustain, damp, seed, position, decay = 0.55, pickGain = 0.45 }) {
+  return (key, variant = 0) => {
+    const up = variant % 2 === 1;
+    const order = up ? [...voicing].reverse() : voicing;
+    const strings = order.map(([semi, weight], idx) => ({
+      offset: Math.round(idx * strum * (up ? 0.72 : 1) * RATE),
+      weight: weight * (up && idx === 0 ? 1.12 : 1),
+      wave: steelString(key + semi + (idx % 2 ? 0.025 : -0.025), seconds, {
+        bright: bright * (up ? 1.06 : 1), sustain, damp, seed: seed + variant * 29 + idx * 7,
+        position: position + (up ? -0.015 : 0), pickGain: pickGain * 0.5,
+      }),
+    }));
+    const scrape = createFilter('band', 1.3), noise = createNoise(seed + variant * 43 + 5);
+    return decaying(draw(seconds, (t, i) => {
+      let sum = i < 900 ? scrape(noise(), up ? 2700 : 1950) * pickGain * exp(-t * 165) : 0;
+      for (const s of strings) if (i >= s.offset) sum += s.wave[i - s.offset] * s.weight;
+      return sum * exp(-t * decay);
+    }));
+  };
+}
+// Nearly clean single electric guitar string with alternating pick angle and late finger vibrato, driven by its live channel amp.
+function electricLead({ seconds, bright, sustain, damp, seed, position, pickGain, vibDepth, vibRate, vibDelay, decay = 0.48 }) {
+  return (key, variant = 0) => {
+    const alt = variant % 2 === 1;
+    const raw = steelString(key, seconds, {
+      bright: bright * (alt ? 0.94 : 1.03), sustain, damp, seed: seed + variant * 31,
+      position: position + (alt ? 0.03 : 0), pickGain: pickGain * (alt ? 0.9 : 1.1),
+      vibDepth, vibRate: vibRate * (alt ? 0.96 : 1.03), vibDelay,
+    });
+    return decaying(raw.map((x, i) => x * exp(-(i / RATE) * decay)));
+  };
+}
+// Warm picked rock bass without resonant synth-filter sweep; variants alternate pick strokes.
+function rockBass(key, variant = 0) {
+  const alt = variant % 2 === 1, f = hertz(key), cut = createFilter('low', 0.65), body = createFilter('band', 1.1);
+  const raw = steelString(key, 0.62, { bright: alt ? 0.32 : 0.38, sustain: 0.995, damp: 0.44, seed: 211 + variant * 19, position: alt ? 0.25 : 0.21, pickGain: 0.24 });
+  return decaying(draw(0.62, (t, i) => {
+    const warm = cut(raw[i], 880 + 550 * exp(-t * 16)) + body(raw[i], 130) * 0.35 + Math.sin(TAU * f * t) * 0.24 * exp(-t * 2.2);
+    return Math.tanh(warm * 1.45) * exp(-t * 1.5);
+  }));
+}
+// Deeper, woodier rock snare with three subtly different stick hits and darker wires.
+function rockSnare(_, variant = 0) {
+  const pitches = [[245, 158], [255, 165], [238, 152]][variant % 3];
+  const wireTop = [4300, 4700, 3950][variant % 3];
+  const body = falling(pitches[0], pitches[1], 32), shell = falling(pitches[0] * 1.9, pitches[1] * 1.92, 42);
+  const noise = createNoise(307 + variant * 37), wiresHi = createFilter('high', 0.7), wiresLo = createFilter('low', 0.75), wood = createFilter('band', 2.2);
+  return decaying(draw(0.36, (t) => {
+    const n = noise();
+    const drumBody = body(t) * exp(-t * 18) * 1.05 + shell(t) * exp(-t * 36) * 0.28 + wood(n, 620) * exp(-t * 55) * 0.35;
+    const snares = wiresLo(wiresHi(n, 850), wireTop) * exp(-t * 14.5) * 0.85;
+    return Math.tanh((drumBody + snares) * 1.35);
+  }));
+}
+// Root, fifth and octave carry the distortion; a soft upper major third rings in the open strings without organ reediness.
+const crunchLeft = openRockChord([[0, 1], [7, 0.92], [12, 0.85], [16, 0.26]], { seconds: 1.05, strum: 0.0052, bright: 0.74, sustain: 0.9988, damp: 0.24, seed: 31, position: 0.14, decay: 0.55 });
+const crunchRight = openRockChord([[0, 1], [7, 0.9], [12, 0.82], [16, 0.28], [19, 0.18]], { seconds: 1.05, strum: 0.0064, bright: 0.8, sustain: 0.9989, damp: 0.22, seed: 53, position: 0.11, decay: 0.55 });
+const palmLeft = openRockChord([[0, 1], [7, 0.88], [12, 0.58]], { seconds: 0.32, strum: 0.003, bright: 0.56, sustain: 0.968, damp: 0.44, seed: 71, position: 0.15, decay: 3.5, pickGain: 0.52 });
+const palmRight = openRockChord([[0, 1], [7, 0.88], [12, 0.58]], { seconds: 0.32, strum: 0.0036, bright: 0.62, sustain: 0.97, damp: 0.42, seed: 89, position: 0.12, decay: 3.5, pickGain: 0.52 });
+const bluesLead = electricLead({ seconds: 1.15, bright: 0.82, sustain: 0.999, damp: 0.22, seed: 101, position: 0.11, pickGain: 0.55, vibDepth: 0.0065, vibRate: 5.3, vibDelay: 0.25, decay: 0.48 });
+const riffGuitar = electricLead({ seconds: 0.85, bright: 0.78, sustain: 0.9984, damp: 0.25, seed: 127, position: 0.15, pickGain: 0.52, vibDepth: 0.0035, vibRate: 5.1, vibDelay: 0.3, decay: 0.65 });
+
+// Three live tube-amp buses (left rhythm, right rhythm, center-right lead) so overlapping notes and chords growl together.
+const AMP_LEFT = { bus: 'ampLeft', pre: 5.3, drive: 2.3, asym: 0.15, lowCut: 115, mid: 780, midDb: 4.2, body: 185, bodyDb: 3.6, notch: 1620, notchDb: -3.2, tone: 2850 };
+const AMP_RIGHT = { bus: 'ampRight', pre: 6.0, drive: 2.6, asym: 0.18, lowCut: 125, mid: 900, midDb: 4.8, body: 195, bodyDb: 3.2, notch: 1720, notchDb: -3.0, tone: 3100 };
+const AMP_LEAD = { bus: 'ampLead', pre: 7.1, drive: 3.0, asym: 0.2, lowCut: 165, mid: 1020, midDb: 5.6, body: 210, bodyDb: 2.4, notch: 1750, notchDb: -3.4, tone: 2950 };
 const clang = (seconds, modes, click) => (key) => decaying(strike(key, seconds, modes, click));
 
 const strings = (key) => section(key, 2.4, 1.2, { players: 6, spread: 0.0075, vibrato: 0.0035, delay: 0, filter: lowpass((t, f) => Math.min(5200, 1400 + f * 3.2), 0.6), level: (t) => 1 - exp(-t * 13) });
@@ -152,6 +245,14 @@ export const INSTRUMENTS = {
   steelGuitar: { make: steelGuitar, keys: [43, 52, 61, 70], level: 0.36, pan: -0.35, room: 0.16, release: 0.08 },
   powerChord: { make: powerChord, keys: [33, 40, 47], level: 0.34, pan: -0.3, room: 0.1, release: 0.04 },
   rockGuitar: { make: rockGuitar, keys: [57, 66, 75, 84], level: 0.25, pan: 0.12, room: 0.25, release: 0.07 },
+  crunchLeft: { make: crunchLeft, keys: [40, 40, 48, 48], level: 0.067, pan: -0.52, room: 0.14, release: 0.04, amp: AMP_LEFT },
+  crunchRight: { make: crunchRight, keys: [40, 40, 48, 48], level: 0.067, pan: 0.52, room: 0.14, release: 0.04, amp: AMP_RIGHT },
+  palmLeft: { make: palmLeft, keys: [40, 40, 48, 48], level: 0.067, pan: -0.52, room: 0.14, release: 0.03, amp: AMP_LEFT },
+  palmRight: { make: palmRight, keys: [40, 40, 48, 48], level: 0.067, pan: 0.52, room: 0.14, release: 0.03, amp: AMP_RIGHT },
+  bluesLead: { make: bluesLead, keys: [54, 54, 66, 66], level: 0.076, pan: 0.22, room: 0.2, release: 0.07, amp: AMP_LEAD },
+  riffGuitar: { make: riffGuitar, keys: [52, 52, 62, 62], level: 0.067, pan: -0.52, room: 0.14, release: 0.06, amp: AMP_LEFT },
+  rockBass: { make: rockBass, keys: [31, 31, 41, 41], level: 0.78, pan: 0, room: 0.03, release: 0.04 },
+  rockSnare: { make: rockSnare, keys: [60, 60, 60], fixed: true, level: 0.64, pan: 0.04, room: 0.22 },
   strings: { make: strings, keys: [45, 55, 65, 75, 85], level: 0.36, pan: 0.2, room: 0.4, release: 0.18 },
   shortStrings: { make: shortStrings, keys: [45, 55, 65, 75, 85], level: 0.42, pan: 0.25, room: 0.3, release: 0.08 },
   plucked: { make: plucked, keys: [43, 53, 63, 73, 83], level: 0.6, pan: -0.2, room: 0.3, release: 0.1 },

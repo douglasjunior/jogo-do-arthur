@@ -78,6 +78,12 @@ Arthur drew this track through a waterfall in a city above the mist.
 
 ![Jai Falls](docs/screenshots/jai-falls.jpg)
 
+### Mushroom Town
+
+Arthur drew this track in the shape of a mushroom. It goes around a colorful town, under heart-shaped clouds.
+
+![Mushroom Town](docs/screenshots/mushroom-town.jpg)
+
 ## The powers
 
 Pick up the boxes on the track to get a power. Players further behind get the strongest ones.

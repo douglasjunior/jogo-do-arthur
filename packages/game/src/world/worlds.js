@@ -70,6 +70,23 @@ export const WORLDS = {
     },
     furnish: createComputer,
   },
+  mushrooms: {
+    light: { color: new pc.Color(1, 0.95, 0.86), sun: 3.2, sky: 1.35 },
+    air: { color: new pc.Color(0.745, 0.961, 1), near: 200, far: 520 },
+    async load(kept) {
+      const [ground, places, near, far, lamps] = await Promise.all([
+        loadGround('mushrooms', kept), loadPlaces('mushrooms-things', kept),
+        loadModel('town-near.glb', kept), loadModel('town-far.glb', kept), loadModel('town-lamps.glb', kept),
+      ]);
+      // Warm reflected light keeps the painted caps bright on the side facing away from the sun.
+      const paint = {
+        diffuseVertexColor: true, emissiveVertexColor: true, emissive: new pc.Color(1, 0.91, 0.86), emissiveIntensity: 0.71,
+        specular: new pc.Color(0.14, 0.14, 0.14), gloss: 0.62,
+      };
+      return { ...ground, places, lamps, versions: [near, far].map((shapes) => ({ shapes, paint, shade: 0.72 })) };
+    },
+    * furnish(things, { places }) { yield* things.stand(places); },
+  },
   waterfalls: {
     light: { color: new pc.Color(1, 0.94, 0.82), sun: 3, sky: 1.4 },
     air: { color: new pc.Color(0.808, 0.941, 0.98), near: 125, far: 520 },
