@@ -105,7 +105,13 @@ export default {
       waterfalls: "Cascadas de Jai",
     },
   },
+  loading: {
+    slow: "Está tardando un poco. Seguimos intentándolo…",
+    waiting: "Esperando a los demás jugadores…",
+  },
   pause: {
+    onlineTitle: "La carrera sigue",
+    onlineNote: "El juego está conduciendo por ti.",
     title: "Pausa",
     reconnecting: "Intentando conectar…",
     endRace: "Terminar la carrera",

@@ -7,7 +7,7 @@ import { createFakeWindow } from './fakes.js';
 rs.mock('../src/analytics.js', () => ({ countRace() {} }));
 rs.mock('../src/i18n/i18n.js', () => ({ onLanguageChange() {}, number: String, t: (key) => key }));
 rs.mock('../src/sound/sound.js', () => ({ startSound() {}, playFrom() {}, sounds: { lastLap() {}, count() {}, go() {}, turbo() {} } }));
-rs.mock('../src/world/scenery.js', () => ({ showTrack: rs.fn(), worldReady: rs.fn(() => true) }));
+rs.mock('../src/world/scenery.js', () => ({ chosenTrack: () => 2, showTrack: rs.fn(), worldReady: rs.fn(() => true) }));
 rs.mock('../src/world/particles.js', () => ({ clearPowerParticles() {} }));
 rs.mock('../src/kart/kart.js', () => ({ createKart: () => ({ group: {}, remove() {} }) }));
 rs.mock('../src/race/camera.js', () => ({ newCamera() {}, newMirror() {}, resizeViewports() {} }));
@@ -17,10 +17,10 @@ rs.mock('../src/ui/podium.js', () => ({ closePodium() {}, openPodium: rs.fn() })
 rs.mock('../src/ui/results.js', () => ({ closeResults() {}, openResults: rs.fn(), openTable: rs.fn(), tableOpen: rs.fn() }));
 rs.mock('../src/ui/map.js', () => ({ createMinimap() {} }));
 rs.mock('../src/ui/name-tag.js', () => ({ removeNameTag() {} }));
-rs.mock('../src/ui/arrivals.js', () => ({ loadGrid: rs.fn(), showRaceLoading() {}, hideRaceLoading() {} }));
+rs.mock('../src/ui/arrivals.js', () => ({ loadGrid: rs.fn(), showRaceLoading: rs.fn(), hideRaceLoading() {} }));
 
 const keys = createFakeWindow();
-let physics, loadGrid;
+let physics, loadGrid, showRaceLoading, worldReady;
 beforeAll(async () => {
   const classList = { add() {}, group: {}, remove() {}, toggle() {} };
   const node = () => ({ classList, dataset: {}, lastElementChild: {}, setAttribute() {}, append() {}, replaceChildren() {}, querySelector: node,
@@ -32,16 +32,20 @@ beforeAll(async () => {
   rs.stubGlobal('localStorage', { getItem: () => null });
   rs.stubGlobal('navigator', { userAgent: '', getGamepads: () => [] });
   physics = await import('../src/race/race.js');
-  ({ loadGrid } = await import('../src/ui/arrivals.js'));
+  ({ loadGrid, showRaceLoading } = await import('../src/ui/arrivals.js'));
+  ({ worldReady } = await import('../src/world/scenery.js'));
   race.powers = { reset() {}, prepareReset() {}, beforeMove() {}, step() {}, boxes: [], dodge: (_, target) => target };
   race.effects = { reset() {}, draw() {}, showTouch() {} };
 });
 afterAll(() => rs.unstubAllGlobals());
 
 it.each([true, false])('drives after green only when the accelerator stayed down during loading (held = %s)', (held) => {
-  loadGrid.mockReturnValueOnce(0).mockReturnValueOnce(1);
+  worldReady.mockReturnValueOnce(false).mockReturnValueOnce(true);
+  loadGrid.mockReturnValueOnce(0.5).mockReturnValueOnce(1);
   physics.prepareRace();
   expect(race.state).toBe('loading');
+  expect(worldReady).toHaveBeenLastCalledWith(2);
+  expect(showRaceLoading).toHaveBeenLastCalledWith(0.25);
   keys.dispatch('keydown', { code: 'ArrowUp', preventDefault() {} });
   if (!held) keys.dispatch('keyup', { code: 'ArrowUp' });
   physics.startWhenReady();
@@ -58,11 +62,12 @@ it.each([true, false])('drives after green only when the accelerator stayed down
 });
 
 it('loads the next world at the table, switches on continue and awards the cup podium only once', async () => {
-  const { showTrack, worldReady } = await import('../src/world/scenery.js');
+  const { showTrack } = await import('../src/world/scenery.js');
   const { tableOpen, openTable } = await import('../src/ui/results.js');
   const { openPodium } = await import('../src/ui/podium.js');
   const index = (id) => TRACKS.findIndex((track) => track.id === id);
   loadGrid.mockReturnValue(1);
+  showTrack.mockClear();
   physics.prepareRace({ id: 'arthur', tracks: CUPS.arthur });
   const grid = race.karts.map((k) => k.hero);
   for (const [i, id] of CUPS.arthur.entries()) {
@@ -135,4 +140,35 @@ it('shows the final lap for two seconds of driving and skips a one-lap race', as
   } finally {
     setLaps(LAPS);
   }
+});
+
+it('discards a cancelled grid even if the world and heroes later arrive', () => {
+  worldReady.mockReturnValueOnce(false);
+  loadGrid.mockReturnValue(1);
+  physics.prepareRace();
+  expect(race.state).toBe('loading');
+  expect(physics.dropWaitingGrid()).toBe(true);
+  physics.startWhenReady();
+  expect(race.state).toBe('loading');
+  expect(physics.dropWaitingGrid()).toBe(false);
+});
+
+it.each([false, true])('keeps only the accelerator on resume (online = %s)', async (online) => {
+  const { input } = await import('../src/controls.js');
+  Object.assign(race, { state: 'racing', online: online ? { paused: false, pause(on) { this.paused = on; } } : null });
+  const press = (code) => keys.dispatch('keydown', { code, preventDefault() {} });
+  press('ArrowUp');
+  physics.pause();
+  press('KeyW');
+  press('ArrowDown');
+  press('ArrowLeft');
+  press('Space');
+  keys.dispatch('keyup', { code: 'ArrowUp' });
+  physics.pause();
+  expect(input(0)).toEqual({ throttle: true, side: 0, brake: false, power: false, aim: 0 });
+  physics.pause();
+  keys.dispatch('keyup', { code: 'KeyW' });
+  physics.pause();
+  expect(input(0).throttle).toBe(false);
+  race.online = null;
 });

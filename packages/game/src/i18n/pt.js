@@ -105,7 +105,13 @@ export default {
       waterfalls: "Cachoeiras de Jai",
     },
   },
+  loading: {
+    slow: "Está demorando um pouco. Ainda estamos tentando…",
+    waiting: "Esperando os outros jogadores…",
+  },
   pause: {
+    onlineTitle: "A corrida continua",
+    onlineNote: "O jogo está dirigindo por você.",
     title: "Pausa",
     reconnecting: "Tentando reconectar…",
     endRace: "Acabar a corrida",

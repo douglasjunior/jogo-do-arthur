@@ -74,6 +74,13 @@ describe('translation catalogs', () => {
     for (const key of keys) expect(Object.hasOwn(reference, key), key).toBe(true);
   });
 
+  it.each(languages)('has distinct pause and loading messages in %s', (language, _, catalog) => {
+    const { t } = createTranslator(language);
+    expect(t('pause.onlineTitle')).not.toBe(t('pause.title'));
+    expect(t('pause.onlineNote')).toBe(catalog.pause.onlineNote);
+    expect(t('loading.waiting')).not.toBe(t('loading.slow'));
+  });
+
   it.each(languages)('names every hero, track and power in %s', (language) => {
     const { t } = createTranslator(language);
     expect(new Set(HEROES.map(({ id }) => id)).size).toBe(HEROES.length);

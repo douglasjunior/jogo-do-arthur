@@ -1,8 +1,10 @@
 // The results list shows each driver's place and time before showing the trophy.
 import { number, onLanguageChange, ordinal, t } from '../i18n/i18n.js';
 import { $, LAPS, PLAYERS } from '../util.js';
+import { race } from '../race/state.js';
 import { DEFAULT_KARTS } from '../race/grid.js';
 import { createPortrait } from './portrait.js';
+import { clearSelection } from './navigation.js';
 import * as P from '../world/track.js';
 import { formatRaceTime } from './race-time.js';
 
@@ -10,6 +12,7 @@ const WAIT = 1; // Seconds before accepting input so players do not skip the tim
 let openedAt = 0, rows = [], table = null;
 export const tableOpen = () => !!table;
 export const askingToLeave = () => !$('leave-cup').hidden;
+export const dismissCupExit = () => { $('leave-cup').hidden = true; };
 export const resultsOpen = () => !$('results').hidden;
 export const canCloseResults = () => resultsOpen() && performance.now() - openedAt > WAIT * 1000;
 
@@ -52,6 +55,18 @@ export function labelCupExit(online, guest) {
   if ($('b-cup-end').textContent !== action) $('b-cup-end').textContent = action;
   if ($('b-cup-back').getAttribute('aria-label') !== question) $('b-cup-back').setAttribute('aria-label', question);
 }
+
+function labelCurrentCupExit() {
+  labelCupExit(!!race.online, race.online?.isHost === false);
+}
+
+export function askToLeaveCup() {
+  clearSelection();
+  labelCurrentCupExit();
+  $('leave-cup').hidden = false;
+  $('b-cup-continue').focus({ preventScroll: true });
+}
+onLanguageChange(() => { if (askingToLeave() || tableOpen()) labelCurrentCupExit(); });
 
 export function openTable(cup, scores, next) {
   labelCupExit(false, false);
@@ -103,7 +118,8 @@ export function closeResults() {
   rows = [];
   table = null;
   $('results').classList.remove('cup-table');
-  $('cup-seconds').hidden = $('leave-cup').hidden = $('b-cup-back').hidden = $('cup-next').hidden = true;
+  dismissCupExit();
+  $('cup-seconds').hidden = $('b-cup-back').hidden = $('cup-next').hidden = true;
   $('results').hidden = true;
   document.body.classList.remove('in-results');
 }

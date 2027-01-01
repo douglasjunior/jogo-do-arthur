@@ -1,5 +1,6 @@
 // A hero is downloaded only when it is needed: when someone chooses it, when its face appears in a room, or when it is about to race.
 // A portrait draws the hero for the first time, so whoever has one appears in a race without a hitch.
+import { onLanguageChange, t } from '../i18n/i18n.js';
 import { HEROES } from '../heroes.js';
 import { heroIsHere, loadHero } from '../kart/kart.js';
 import { $, showLoaded } from '../util.js';
@@ -8,7 +9,11 @@ import { buildPortrait, hasPortrait } from './portrait.js';
 import { closeHelp, helpOpen } from './help.js';
 import { closeOptions, optionsOpen } from './options.js';
 
-const curtain = $('race-loading');
+const curtain = $('race-loading'), status = $('race-loading-status'), back = $('b-loading-back');
+const STALL_MS = 8000;
+let progress, waiting, changedAt, message;
+const labelStatus = () => { if (message) status.textContent = t(message); };
+onLanguageChange(labelStatus);
 
 // One portrait per frame.
 function drawPortrait(heroes) {
@@ -28,14 +33,30 @@ export function loadGrid(heroes) {
   return heroes.filter(hasPortrait).length / heroes.length;
 }
 
-// The bar covers the screen until the race can start, and no button works behind it.
-export function showRaceLoading(part) {
-  if (optionsOpen()) {
-    closeOptions();
-    if (helpOpen()) closeHelp();
+// A brief pause in progress is normal while the device draws the world.
+export function showRaceLoading(part, waitingForPlayers = false) {
+  if (optionsOpen()) closeOptions();
+  if (helpOpen()) closeHelp();
+  const now = performance.now();
+  if (curtain.hidden || part !== progress || waitingForPlayers !== waiting) {
+    changedAt = now;
+    progress = part;
+    waiting = waitingForPlayers;
+    showLoaded(curtain, part);
   }
   curtain.hidden = false;
-  showLoaded(curtain, part);
+  const stalled = now - changedAt >= STALL_MS;
+  const key = stalled ? (waitingForPlayers ? 'loading.waiting' : 'loading.slow') : null;
+  if (key !== message) {
+    message = key;
+    labelStatus();
+  }
+  status.hidden = !stalled;
+  back.hidden = !stalled || race.inRoom;
 }
-export const hideRaceLoading = () => { curtain.hidden = true; };
+export function hideRaceLoading() {
+  curtain.hidden = status.hidden = back.hidden = true;
+  message = null;
+}
 export const raceLoading = () => !curtain.hidden;
+export const canLeaveLoading = () => raceLoading() && !back.hidden;

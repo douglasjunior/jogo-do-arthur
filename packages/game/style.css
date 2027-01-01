@@ -53,7 +53,11 @@ input { min-height: 48px; padding: 8px 12px; border: 0; border-radius: 16px; box
 @media (max-height: 460px) { .window { --pad: 16px; padding-bottom: 20px; gap: 12px; } .window > header { --check: 5px; min-height: 46px; padding: 4px 12px calc(8px + 2 * var(--check)); } .window > header h2 { font-size: 24px; } .window .back { min-height: 42px; } .buttons { gap: 14px 16px; } }
 
 body:not(.reconnecting) #reconnecting,
-body.reconnecting :is(#top, #touch, #countdown, #pause h2:not(#reconnecting), #pause-warning, #pause button:not(#b-leave-room)) { display: none; }
+#pause:not(.online-pause) :is(#online-pause-title, #online-pause-note),
+#pause.online-pause #pause-title,
+body.reconnecting :is(#top, #countdown, #pause h2:not(#reconnecting), #online-pause-note, #pause-warning, #pause button:not(#b-leave-room)) { display: none; }
+/* Keep the touch area in place so it can receive pointerup for a pedal held through the pause. */
+body:has(#pause:not([hidden])) #touch { visibility: hidden; }
 /* Keep the podium title above and the buttons below so neither covers a character. */
 #finish { inset: 0; padding: calc(22px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom)); align-items: center; gap: 4px; text-align: center; color: var(--cream); text-shadow: 0 3px 0 var(--ink), 0 0 8px var(--ink); pointer-events: none; }
 #podium-map { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); width: clamp(104px, 17vw, 210px); }
@@ -285,7 +289,7 @@ body.in-results :is(#touch, #huds, #countdown, #top #b-pause) { display: none; }
 #cup-next { display: flex; align-items: center; gap: 12px; white-space: pre-line; text-align: left; line-height: 1.15; font-size: 17px; }
 #cup-next img { width: 104px; height: 65px; border: 3px solid var(--ink); border-radius: 12px; }
 #results.cup-table .large { font-size: 24px; padding-inline: 22px; }
-#leave-cup { z-index: 7; }
+#leave-cup { z-index: 31; }
 #leave-cup::before { content: ""; position: fixed; inset: 0; z-index: -1; }
 @media (max-height: 600px), (max-width: 900px) {
   #results-list.two-columns li { font-size: 16px; padding-inline: 4px 10px; }
@@ -457,6 +461,7 @@ body:not(.in-menu) #top :is(#b-laps, #b-karts), body.duo #top #b-touch { display
 .loading > * { position: absolute; left: 50%; transform: translate(-50%, -50%); }
 .loading img { top: calc(50% - min(1.04vw, 1.85vh)); width: min(64.6vw, 114.8vh); height: auto; }
 .loading i { top: calc(50% + min(14vw, 25vh)); width: min(60vw, 420px); height: 26px; box-sizing: border-box; border-radius: 13px; font-size: 16px; font-style: normal; font-weight: 800; line-height: 26px; text-align: center; background: linear-gradient(var(--fire) 0 0) no-repeat left / calc(var(--loaded, 0) * 100%) 100%, var(--cream); box-shadow: 0 0 0 4px var(--ink); }
+#race-loading div { top: calc(50% + min(14vw, 25vh) + 28px); transform: translateX(-50%); width: min(92vw, 760px); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 20px; font-size: clamp(16px, 4vmin, 22px); font-weight: 800; text-align: center; }
 #opening.revealing { background: none; } #opening.open { pointer-events: none; }
 .opening .logo { visibility: hidden; }
 

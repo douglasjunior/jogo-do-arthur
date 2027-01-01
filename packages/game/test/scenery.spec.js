@@ -33,13 +33,16 @@ afterEach(() => {
 
 it('releases files that arrive before and after abandoning the track', async () => {
   const early = rs.fn(), late = rs.fn(), pending = Promise.withResolvers();
-  WORLDS.clouds.load.mockImplementation(async ({ keep }) => {
+  let download;
+  WORLDS.clouds.load.mockImplementation(async ({ keep, signal }) => {
+    download = signal;
     keep(early);
     await pending.promise;
     keep(late);
   });
   worldReady(0);
   worldReady(1);
+  expect(download.aborted).toBe(true);
   expect(early).toHaveBeenCalledOnce();
   pending.resolve();
   await flushMicrotasks();

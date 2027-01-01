@@ -28,7 +28,13 @@
 </head>
 <body class="opening">
 <div id="opening" aria-hidden="true"><canvas></canvas><svg></svg><p hidden></p><div id="loading" class="loading"><img src="brand/logo.svg" alt="" width="2000" height="566"><i>0%</i></div></div>
-<div id="race-loading" class="loading" aria-hidden="true" hidden><img src="brand/logo.svg" alt="" width="2000" height="566"><i>0%</i></div>
+<div id="race-loading" class="loading" hidden>
+  <img src="brand/logo.svg" alt="" width="2000" height="566"><i>0%</i>
+  <div>
+    <p id="race-loading-status" role="status" hidden></p>
+    <button id="b-loading-back" class="back" data-controller="B" data-keyboard="Esc" data-t="common.back" hidden></button>
+  </div>
+</div>
 <svg hidden>
   <symbol id="flag-pt" viewBox="0 0 36 24" stroke="none">
     <path fill="#009c3b" d="M0 0h36v24H0z"/><path fill="#ffdf00" d="M3 12 18 3l15 9-15 9z"/>
@@ -189,7 +195,12 @@
 </section>
 
 <section id="pause" class="panel window" hidden>
-  <header><h2 data-t="pause.title"></h2><h2 id="reconnecting" role="status" data-t="pause.reconnecting"></h2></header>
+  <header>
+    <h2 id="pause-title" data-t="pause.title"></h2>
+    <h2 id="online-pause-title" data-t="pause.onlineTitle"></h2>
+    <h2 id="reconnecting" role="status" data-t="pause.reconnecting"></h2>
+  </header>
+  <p id="online-pause-note" data-t="pause.onlineNote"></p>
   <p id="pause-warning" class="notice" role="alert" hidden></p>
   <div class="buttons">
     <button id="b-resume" class="large" data-controller="B" data-t-keyboard="keys.enter" data-t="pause.backToRace"></button>

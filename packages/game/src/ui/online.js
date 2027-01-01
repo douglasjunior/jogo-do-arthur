@@ -27,7 +27,7 @@ import { createPing, updatePing } from './ping.js';
 import { renderPlayerList } from './player-list.js';
 import { createPortrait } from './portrait.js';
 import { giveWay, resolveCharacters } from '../net/host.js';
-import { closeResults, labelCupExit, tableOpen, finishTimes } from './results.js';
+import { closeResults, dismissCupExit, labelCupExit, tableOpen, finishTimes } from './results.js';
 import { clearReady, goToMenu, markReady, readyPlayers, replaceHeroes, showPlayersButton, showReadyCountdown } from './menu.js';
 import { closeTracks, openTracks, pickerState, selectedCup, selectedTrack, tracksOpen, watchTracks, watchingTracks } from './tracks.js';
 import { closeHelp, helpOpen, isUsingController } from './help.js';
@@ -505,7 +505,8 @@ export function startOnlineRace() {
     readyDeadline = null;
     if (race.cup) return commitCup(startCup(race.cup, race.cup.entrants));
   }
-  invitation = { at: performance.now(), track: P.current, laps: LAPS, cup: race.state === 'podium' ? null : selectedCup() };
+  invitation = { at: performance.now(), track: chosenTrack(), laps: LAPS, cup: race.state === 'podium' ? null : selectedCup() };
+  showRaceLoading(0);
 }
 
 function invite(devices) {
@@ -655,8 +656,8 @@ function buildPending() {
 const OWN_PART = 0.9;
 function updateRaceLoading() {
   if (race.pending) showRaceLoading(race.pending.loaded * OWN_PART);
-  else if (invitation || calledToRace) showRaceLoading(0);
-  else if (race.online?.waiting) showRaceLoading(OWN_PART);
+  else if (invitation || calledToRace) showRaceLoading(0, true);
+  else if (race.online?.waiting) showRaceLoading(OWN_PART, true);
   else {
     hideRaceLoading();
     if (heroChanged) showHint('online.heroTaken');
@@ -666,11 +667,12 @@ function updateRaceLoading() {
 
 function updateRacePanel(online) {
   const { frozen, isHost } = online;
-  if (frozen && helpOpen()) closeHelp();
+  if (frozen) {
+    dismissCupExit();
+    if (helpOpen()) closeHelp();
+  }
   document.body.classList.toggle('reconnecting', frozen);
   $('pause').hidden = !frozen && !online.paused;
-  const label = isHost ? t(race.cup ? 'cups.endAll' : 'pause.endRace') : t('common.leaveRoom');
-  if ($('b-menu').textContent !== label) $('b-menu').textContent = label;
   $('b-leave-room').hidden = !frozen && !isHost;
 }
 
