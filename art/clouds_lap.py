@@ -19,9 +19,9 @@ ribbon([(d, 0, False) for d in np.linspace(-HALF, HALF, 21)], lambda r, c: ROAD[
 for s in (-1, 1):
     order = lambda items: items if s > 0 else items[::-1]
     ribbon(order([(s * HALF, 0.0, False), (s * (HALF + 0.12), 0.09, False), (s * (HALF + 0.9), 0.09, False), (s * (HALF + 1.05), -0.02, False)]), lambda r, c: CURB[(r >> 2) % 2])
-    ribbon(order([(s * (HALF + 1.0 + (WIDTH[s] - HALF - 1.0) * t), -0.02, False) for t in np.linspace(0, 1, 8)]), lambda r, c: CLOUD[(r >> 4) % 2])
+    ribbon(order([(s * (HALF + 1.05 + (WIDTH[s] - HALF - 1.05) * t), -0.02, False) for t in np.linspace(0, 1, 8)]), lambda r, c: CLOUD[(r >> 4) % 2])
 for k in range(8, N - 6, 8):
-    ribbon([(-0.24, 0.03, False), (0.24, 0.03, False)], lambda r, c: C(0xFFE27A), k, k + 4)
+    ribbon([(-0.24, 0.03, False), (0.24, 0.03, False)], lambda r, c: C(0xFFE27A), k, k + 4, paint=True)
 lap.start(0xFFFFFF, 0x343973)
 
 # The belly of the carpet. Where the bridge is, it grows into fat rolls of cloud across the road.

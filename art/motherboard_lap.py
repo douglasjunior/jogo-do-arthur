@@ -37,7 +37,7 @@ for s in (-1, 1):
     flip = lambda c, of: c if s > 0 else of - 1 - c
     ribbon(order([(s * HALF, 0.0, False), (s * (HALF + 0.12), 0.09, False), (s * (HALF + 0.9), 0.09, False), (s * (HALF + 1.05), -0.02, False)]), lambda r, c: GOLD if r % 5 < 4 else C(0x0F7A4C))
     edge = WIDTH[s]
-    ribbon(order([(s * (HALF + 1.0 + (edge - HALF - 1.0) * t), -0.02, False) for t in np.linspace(0, 1, 8)]), lambda r, c: C(0x1BA868) if (r >> 3) % 2 else C(0x179C5F))
+    ribbon(order([(s * (HALF + 1.05 + (edge - HALF - 1.05) * t), -0.02, False) for t in np.linspace(0, 1, 8)]), lambda r, c: C(0x1BA868) if (r >> 3) % 2 else C(0x179C5F))
     for share in (0.34, 0.42, 0.5):  # Paler traces that follow the wall.
         middle = HALF + 1.4 + (edge - HALF - 1.4) * share
         ribbon(order([(s * (middle - 0.17), 0.015, False), (s * (middle + 0.17), 0.015, False)]), lambda r, c: C(0x57E3A2), paint=True)
