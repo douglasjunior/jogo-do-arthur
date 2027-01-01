@@ -10,10 +10,16 @@ const RIVAL_TURN = 0.47 * STEERING_RATE; // Radians per second. Rivals follow th
 const drifts = new WeakMap(); // By kart: how long it has been turning hard, and how much it slips from 0 to 1.
 export const driftOf = (k) => drifts.get(k)?.level ?? 0;
 
+// How hard a rival turns to follow the road, from -1 to 1, or 0 when the bend is too gentle for its tires to slip.
+export function rivalTurn(k, curvature) {
+  const turn = curvature * k.v / RIVAL_TURN;
+  return Math.abs(turn) < EASED_TURN ? 0 : Math.max(-1, Math.min(1, turn));
+}
+
 // `curvature` is how much the road bends under the kart.
 export function updateDrift(k, curvature, dt) {
   if (!drifts.has(k)) drifts.set(k, { held: 0, level: 0 });
-  const drift = drifts.get(k), turn = k.human && !k.finished ? Math.abs(k.steering) : Math.abs(curvature * k.v) / RIVAL_TURN;
+  const drift = drifts.get(k), turn = k.human && !k.finished && k.driver !== 'bot' ? Math.abs(k.steering) : Math.abs(rivalTurn(k, curvature));
   const onAsphalt = Math.abs(k.d) < ROAD_HALF_WIDTH + CURB_WIDTH && k.h < 0.3 && !(k.tumble > 0) && !(k.rocket > 0);
   const slipping = onAsphalt && k.v > FAST * topSpeed(k.hero) && turn > (drift.held > PATIENCE ? EASED_TURN : HARD_TURN);
   drift.held = slipping ? drift.held + dt : 0;

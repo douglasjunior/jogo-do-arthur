@@ -14,7 +14,7 @@ function makeKart(overrides = {}) {
     control: 3,
     lap: 2,
     turbo: false,
-    guided: false, burnout: false,
+    guided: false, burnout: false, driftLevel: 0, driftBoost: false,
     s: 1234.5,
     d: -8.25,
     a: 0.35,
@@ -31,7 +31,7 @@ describe('motion-codec', () => {
       race: 7,
       time: 123456.789,
       karts: [
-        makeKart({ id: 4, control: 12, turbo: true, guided: true, burnout: true, steering: 1, h: 0 }),
+        makeKart({ id: 4, control: 12, turbo: true, guided: true, burnout: true, driftLevel: 3, driftBoost: true, steering: 1, h: 0 }),
         makeKart({ id: 5, control: 255, turbo: false, steering: -1, h: 4.5 }),
       ],
     });
@@ -53,6 +53,7 @@ describe('motion-codec', () => {
     expect(decoded.karts[0].guided).toBe(true);
     expect(decoded.karts[1].guided).toBe(false);
     expect(decoded.karts.map((kart) => kart.burnout)).toEqual([true, false]);
+    expect(decoded.karts.map(({ driftLevel, driftBoost }) => [driftLevel, driftBoost])).toEqual([[3, true], [0, false]]);
     expect(decoded.karts[0].s).toBeCloseTo(1234.5, 4);
     expect(decoded.karts[0].d).toBeCloseTo(-8.25, 4);
     expect(decoded.karts[0].a).toBeCloseTo(0.35, 4);
@@ -140,7 +141,8 @@ describe('motion-codec', () => {
 
     // Invalid per-kart fields
     expect(decodeMotion(mutate(baseClient, (v) => v.setUint8(13, 10)))).toBeNull();
-    expect(decodeMotion(mutate(baseClient, (v) => v.setUint8(15, 8)))).toBeNull();
+    expect(decodeMotion(mutate(baseClient, (v) => v.setUint8(15, 64)))).toBeNull();
+    expect(decodeMotion(mutate(baseClient, (v) => v.setUint8(15, 32)))).toBeNull(); // A push without a drift.
     expect(decodeMotion(mutate(baseClient, (v) => v.setFloat32(16, NaN, true)))).toBeNull();
     expect(decodeMotion(mutate(baseClient, (v) => v.setFloat32(20, 999, true)))).toBeNull();
     expect(decodeMotion(mutate(baseClient, (v) => v.setFloat32(24, 5, true)))).toBeNull();

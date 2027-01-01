@@ -1,5 +1,6 @@
 import { CURB_WIDTH, ROAD_HALF_WIDTH } from '../world/tracks.js';
 import { topSpeed } from '../util.js';
+import { rivalTurn } from './drift.js';
 
 const MIN_SPEED = 0.7, MAX_HEIGHT = 0.3, STRONG_KNOCK = 8;
 const HARD_TURN = 0.9, START_TIME = 0.12, HOLD_TURN = 0.2;
@@ -19,44 +20,49 @@ export const DRIFT_NOTE = { pitches: [480, 600, 750], rise: 1.25, duration: 0.11
 export const DRIFT_WHOOSH = { from: 1200, to: 420, attack: 0.035, duration: 0.22, volume: 0.16 };
 const TIME_EPSILON = 1e-9;
 
-const drifts = new WeakMap();
-export const driftLevel = (k) => drifts.get(k)?.level ?? 0;
-export const isDriftBoosting = (k) => drifts.get(k)?.remaining > 0;
-export const driftBoostSpeed = (k) => isDriftBoosting(k) ? topSpeed(k.hero) * SPEED_FACTOR : 0;
+// The state is in `k.drift`. A kart of another device has only the level and the push that its device reports.
+export const driftLevel = (k) => k.drift?.level ?? 0;
+export const isDriftBoosting = (k) => k.drift?.remaining > 0;
+export const driftTopSpeed = (k) => topSpeed(k.hero) * SPEED_FACTOR;
+export const driftBoostSpeed = (k) => isDriftBoosting(k) ? driftTopSpeed(k) : 0;
 
 function canDrift(k) {
   return Math.abs(k.d) < ROAD_HALF_WIDTH + CURB_WIDTH && k.h < MAX_HEIGHT && k.v > MIN_SPEED * topSpeed(k.hero) &&
     Math.abs(k.knockback) < STRONG_KNOCK && !k.dizzy && !k.stuck && !k.squashed && !k.tumble && !k.rocket && !k.finished;
 }
 
+// Only the device that drives a kart decides when its drift ends.
 export function cancelInvalidDriftBoost(k) {
-  if (drifts.has(k) && !canDrift(k)) drifts.delete(k);
+  if (!k.drift?.reported && !canDrift(k)) k.drift = null;
 }
 
-export function updateDriftBoost(k, curvature, dt, brake, online) {
-  if (online || brake || !canDrift(k)) {
-    drifts.delete(k);
+export function updateDriftBoost(k, curvature, dt, brake) {
+  // This device has just taken over a kart that another one was driving.
+  if (k.drift?.reported) k.drift = null;
+  if (brake || !canDrift(k)) {
+    k.drift = null;
     return;
   }
 
-  const bend = Math.abs(curvature) > DRIFT_CURVATURE ? Math.sign(curvature) : 0;
-  const rival = k.driver === 'bot', steering = rival ? bend : k.steering;
+  // A rival never turns the wheel, so it drifts only where the road makes its tires slip, and its push comes as the curve opens.
+  const rival = k.driver === 'bot', steering = rival ? rivalTurn(k, curvature) : k.steering;
+  const bend = rival ? Math.sign(steering) : Math.abs(curvature) > DRIFT_CURVATURE ? Math.sign(curvature) : 0;
   const side = Math.sign(steering);
-  let drift = drifts.get(k);
+  let { drift } = k;
   if (drift?.remaining > 0) {
     drift.remaining -= dt;
-    if (drift.remaining <= TIME_EPSILON) drifts.delete(k);
+    if (drift.remaining <= TIME_EPSILON) k.drift = null;
     return;
   }
 
   if (!drift?.side) {
     if (Math.abs(steering) <= HARD_TURN || side !== Math.sign(curvature)) {
-      drifts.delete(k);
+      k.drift = null;
       return;
     }
     if (!drift || drift.startSide !== side) {
       drift = { startSide: side, held: 0, side: 0, gap: 0, charge: 0, level: 0, remaining: 0 };
-      drifts.set(k, drift);
+      k.drift = drift;
     }
     drift.held += dt;
     if (drift.held + TIME_EPSILON >= START_TIME) drift.side = side;
@@ -67,7 +73,7 @@ export function updateDriftBoost(k, curvature, dt, brake, online) {
   drift.gap = turning ? 0 : drift.gap + dt;
   if (side === -drift.side && Math.abs(steering) >= HOLD_TURN || drift.gap > (bend === drift.side ? CURVE_GAP : STRAIGHT_GAP) + TIME_EPSILON) {
     if (!drift.level) {
-      drifts.delete(k);
+      k.drift = null;
       return;
     }
     drift.remaining = BOOST_TIMES[drift.level - 1];

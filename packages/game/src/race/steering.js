@@ -48,7 +48,7 @@ function steer(k, dt) {
   if (k.finished) cmd.rhythm = 0.6;
   const throttle = k.accelerating = !cmd.brake && cmd.throttle;
   k.steering += (cmd.side - k.steering) * smooth(14, dt);
-  const drift = updateDriftBoost(k, q.k, dt, cmd.brake, race.online);
+  const drift = updateDriftBoost(k, q.k, dt, cmd.brake);
   if (k.local && drift?.level) S.sounds.driftLevel(DRIFT_NOTE.pitches[drift.level - 1], DRIFT_NOTE);
   if (k.local && drift?.released) S.sounds.driftBoost(DRIFT_WHOOSH);
   let max = poweredTopSpeed(k, k.turbo > 0, cmd.rhythm);
