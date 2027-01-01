@@ -1,9 +1,9 @@
-// The world of the track. Its light was worked out in Blender (art/lap.py) and is already in the colors of the ground.
+// The world of the track. Its light was worked out in Blender (art/lap.py) and travels with the ground.
 // Only one world stays in the memory: a new one downloads when someone chooses it, is built out of sight, and
 // the one before leaves when the new one appears.
 import * as pc from 'playcanvas';
 import { app, device, litLayers, rehearseFlipped, setAir, skyLayers } from '../draw/screen.js';
-import { flat, show, textureOf } from '../draw/materials.js';
+import { flat, groundMaterial, show, textureOf } from '../draw/materials.js';
 import { moveTo } from '../draw/turns.js';
 import suns from './suns.json';
 import { TRACKS } from './tracks.js';
@@ -160,8 +160,7 @@ let grains, shown = null, next = null;
 function* build({ i, root, made }, { lap, podium, sky, reflection, ...files }) {
   const { light, air, furnish } = WORLDS[TRACKS[i].id], place = suns[TRACKS[i].id];
   grains ??= textureOf(grain(), { repeats: true });
-  // Blender halves the light so that the strong one fits.
-  const ground = flat({ emissiveMap: grains, emissiveVertexColor: true, emissiveIntensity: 2, cull: pc.CULLFACE_NONE });
+  const ground = groundMaterial(grains, files.shade);
   made.push(() => ground.destroy());
   for (const [name, { mesh }] of Object.entries(lap)) { show(mesh, files.lights?.ground(name) ?? ground, { parent: root, solid: false }); yield; }
   const heavens = createSky(sky, root);

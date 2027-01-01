@@ -14,6 +14,7 @@ const kilobytes = (data) => `${Math.round(data.length / 1024)} KB`;
 const SMALL = ['--encode', 'basis-lz', '--clevel', '2', '--qlevel', '230'], PRECISE = ['--encode', 'uastc', '--uastc-quality', '2', '--uastc-rdo', '--uastc-rdo-l', '0.75', '--zstd', '18'];
 const TIGHTER = PRECISE.with(PRECISE.indexOf('--uastc-rdo-l') + 1, '2');
 const KINDS = {
+  shade: { format: 'R8G8B8_UNORM', transfer: 'linear', how: SMALL },
   color: { format: 'R8G8B8_SRGB', transfer: 'srgb', how: SMALL },
   smooth: { format: 'R8G8B8_SRGB', transfer: 'srgb', how: PRECISE }, // For long gradients, where the small kind shows steps.
   relief: { format: 'R8G8B8_UNORM', transfer: 'linear', how: [...PRECISE, '--normalize'], largest: 1024 },
@@ -92,6 +93,7 @@ const FILES = {
   'sweets-far.ktx2': () => pack('sweets-far', 'color'),
   'candy-sky.ktx2': () => pack('candy-sky', 'smooth'),
   'candy-reflection.webp': () => copy('candy-sky', 1024, 512), // What the karts reflect.
+  'stars-shade.ktx2': () => pack('stars-shade', 'shade'),
   'stars-lap.glb': () => packModel('stars-lap'),
   'stars-things.json': () => readFileSync(join(folder, 'stars-things.json')),
   'outpost-near.glb': () => packModel('outpost-near'),
@@ -135,6 +137,7 @@ const FILES = {
   'waterfalls-threads.ktx2': () => pack('waterfalls-threads', 'smooth'),
   'waterfalls-sheet.ktx2': () => pack('waterfalls-sheet', 'smooth'),
   'waterfalls-current.ktx2': () => pack('waterfalls-current', 'smooth'),
+  'waterfalls-shade.ktx2': () => pack('waterfalls-shade', 'shade'),
   'waterfalls-lap.glb': () => packModel('waterfalls-lap'),
   'waterfalls-things.json': () => readFileSync(join(folder, 'waterfalls-things.json')),
   'citadel-near.glb': () => packModel('citadel-near'),

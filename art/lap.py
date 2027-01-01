@@ -3,6 +3,7 @@ out in Blender, and the pieces that a game can skip when they are out of view.""
 import sys, os, json, time
 sys.path.append(os.path.dirname(__file__))
 from toolbox import *
+from shade import Atlas
 import numpy as np
 
 began = time.time()
@@ -20,11 +21,14 @@ def sector(x, z):
 
 class Pile:
     def __init__(self):
+        self.tops = []
         self.points, self.faces, self.tints, self.uvs, self.chunks, self.count = [], [], [], [], [], 0
 
-    def add(self, points, faces, tint, chunk, uv=None):
-        """tint: one color per face, or a single one. uv: one pair per corner."""
+    def add(self, points, faces, tint, chunk, uv=None, top=False):
+        """tint: one color per face, or a single one. uv: one pair per corner. Each top has its own view from above."""
         points, faces = np.asarray(points, 'f'), np.asarray(faces, 'i')
+        if top:
+            self.tops.append((len(self.faces), points, faces))
         self.points.append(points)
         self.faces.append(faces + self.count)
         self.count += len(points)
@@ -56,6 +60,8 @@ class Lap:
         self.pos, self.right, self.width = np.array(lap['pos']), np.array(lap['right']), {-1: np.array(lap['left']), 1: np.array(lap['rightWidth'])}
         self.n = len(self.pos)
         self.step = self.length / self.n
+        self.atlas = Atlas(self)
+        self.moving = Pile()
         self.ground, self.paint, self.scenery, self.standing, self.parts, self.shining, self.lamps = Pile(), Pile(), Pile(), {}, {}, {}, []
 
     def around(self, x, z):
@@ -67,19 +73,31 @@ class Lap:
         return gap[i], i
 
     # ---------- Ground ----------
-    def grid(self, rows, colors, chunks, pile=None):
+    def grid(self, rows, colors, chunks, pile=None, road=None):
         """Rows of points, given as an array (rows, columns, 3). colors(row, column) paints each square."""
         n, m, _ = rows.shape
         i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing='ij')
         a = (i * m + j).ravel()
         faces = np.stack([np.c_[a, a + 1, a + m + 1], np.c_[a, a + m + 1, a + m]], 1).reshape(-1, 3)
         tint = np.repeat(np.array([colors(r, c) for r, c in zip(i.ravel(), j.ravel())]), 2, 0)
-        (pile or self.ground).add(rows.reshape(-1, 3), faces, tint, np.repeat(np.array([chunks(r) for r in i.ravel()]), 2))
+        uv = None
+        if road is not None:
+            along, side = road
+            uv = self.atlas.strip(along.ravel()[faces], side.ravel()[faces]).reshape(-1, 2)
+        (pile or self.ground).add(rows.reshape(-1, 3), faces, tint, np.repeat(np.array([chunks(r) for r in i.ravel()]), 2), uv)
 
     def ribbon(self, offsets, colors, first=0, last=None, paint=False):
         """offsets: a list of (meters to the right for each point of the lap, height, whether it is a height in the world instead of above the road).
         `paint` is for thin lines on the ground, which give no shade to what is under them."""
-        self.grid(self.strip(offsets, first, last), lambda r, c: colors((r + first) % self.n, c), lambda r: ((r + first) % self.n) // CHUNK, self.paint if paint else None)
+        rows = self.strip(offsets, first, last)
+        along = np.arange(first, first + len(rows))
+        ids = along % self.n
+        side = np.stack([np.broadcast_to(d, self.n)[ids] for d, _, _ in offsets], 1)
+        # Only the surface between the barriers has one height at each offset.
+        road = None
+        if np.all(np.diff(side) > 0) and np.all(side[:, 0] < self.width[1][ids]) and np.all(side[:, -1] > -self.width[-1][ids]):
+            road = np.broadcast_to(along[:, None], side.shape), side
+        self.grid(rows, lambda r, c: colors((r + first) % self.n, c), lambda r: ((r + first) % self.n) // CHUNK, self.paint if paint else None, road)
 
     def glow(self, name, offsets, along, row, first=0, last=None):
         """A strip that shines, in pieces of its own called after `name`. along(point) and row say where it is in the moving picture of the lamps."""
@@ -116,10 +134,13 @@ class Lap:
         house, light, dark = self.half / 5, C(light), C(dark)
         for x in range(10):
             for y in range(2):
-                self.ribbon([(x * house - self.half, 0.035, False), ((x + 1) * house - self.half, 0.035, False)], lambda r, c, x=x, y=y: light if (x + y) % 2 else dark, y * 2, y * 2 + 2)
+                self.ribbon([(x * house - self.half, 0.035, False), ((x + 1) * house - self.half, 0.035, False)], lambda r, c, x=x, y=y: light if (x + y) % 2 else dark, y * 2, y * 2 + 2, paint=True)
 
         def paint_slot(s0, s1, d0, d1):
-            self.ground.add([self.spot(s0, d0), self.spot(s0, d1), self.spot(s1, d1), self.spot(s1, d0)], [(0, 1, 2), (0, 2, 3)], light, 0 if s0 > 0 else (self.n - 1) // CHUNK)
+            along = np.array([s0, s0, s1, s1]) / self.step % self.n
+            faces = np.array([(0, 1, 2), (0, 2, 3)])
+            uv = self.atlas.strip(along[faces], np.array([d0, d1, d1, d0])[faces])
+            self.paint.add([self.spot(s0, d0), self.spot(s0, d1), self.spot(s1, d1), self.spot(s1, d0)], faces, light, (self.n - 1) // CHUNK, uv.reshape(-1, 2))
         for id_ in range(10):
             front, center, line = -6 - id_ * 4 + 3, (1 if id_ % 2 else -1) * self.half * 0.35, 0.28
             left, right = center - 2.3, center + 2.3
@@ -147,7 +168,7 @@ class Lap:
                     cells += [(i, k, j), (i, l, k)]
         cells = np.array(cells)
         middle = np.array(spots)[cells].mean(1)
-        self.ground.add(spots, cells, np.array([color(x, z) for x, _, z in middle]), sector(middle[:, 0], middle[:, 2]))
+        self.ground.add(spots, cells, np.array([color(x, z) for x, _, z in middle]), sector(middle[:, 0], middle[:, 2]), top=True)
         rim = [(math.cos(a) * r, self.floor - 0.3, math.sin(a) * r) for r in (reach - 10, 900) for a in (2 * math.pi * k / 48 for k in range(48))]
         self.ground.add(rim, [f for k in range(48) for f in ((k, 48 + (k + 1) % 48, 48 + k), (k, (k + 1) % 48, 48 + (k + 1) % 48))], color(reach, 0), HORIZON)
 
@@ -168,15 +189,18 @@ class Lap:
             self.parts[name] = ((P[ids] - [i * 40, 0, 0]) / big, faces.reshape(-1, 3))
 
     def shade(self, name, x, y, z, size=1, yaw=0, lean=(0, 0), tint=0xFFFFFF):
-        """A thing that only casts its shade here, because the game moves it."""
+        """Moving things only contribute to the soft vertex light."""
+        self.caster(self.moving, name, x, y, z, size, yaw, lean, tint)
+
+    def caster(self, pile, name, x, y, z, size, yaw, lean, tint):
         size = np.broadcast_to(size, 3)
         if name in self.parts:
             points, faces = self.parts[name]
             m = np.array((Matrix.Rotation(yaw, 3, 'Y') @ Matrix.Rotation(lean[0], 3, 'X') @ Matrix.Rotation(lean[1], 3, 'Z')))
-            self.scenery.add((points * size) @ m.T + [x, y, z], faces, C(tint), 0)
+            pile.add((points * size) @ m.T + [x, y, z], faces, C(tint), 0)
 
     def put(self, name, x, y, z, size=1, yaw=0, lean=(0, 0), tint=0xFFFFFF):
-        self.shade(name, x, y, z, size, yaw, lean, tint)
+        self.caster(self.scenery, name, x, y, z, size, yaw, lean, tint)
         size = np.broadcast_to(size, 3)
         self.standing.setdefault(name, []).append([round(float(v), 3) for v in (x, y, z, *size, yaw % (2 * math.pi), *lean)] + [tint])
 
@@ -211,6 +235,9 @@ class Lap:
             baked.append((self.paint.mesh('paint lap'), self.paint))
             baked[1][0].visible_diffuse = baked[1][0].visible_shadow = False
         lit = [A, *(o for o, _ in baked)]
+        if self.moving.count:
+            moving = self.moving.mesh('moving')
+            lit.append(moving)
         say('placed', *(len(o.data.polygons) for o in lit), 'triangles')
         s = bpy.context.scene
         for o in list(s.objects):  # Blender opens with a lamp and a cube of its own.
@@ -248,8 +275,8 @@ class Lap:
         s.cycles.device = 'CPU'
         bake = s.render.bake
         bake.target, bake.use_pass_direct, bake.use_pass_indirect, bake.use_pass_color = 'VERTEX_COLORS', True, True, False
-        finals = []
-        for o, pile in baked:
+
+        def vertex_light(o):
             active(o)
             bpy.ops.object.bake(type='DIFFUSE')
             light = np.empty(len(o.data.loops) * 4, 'f')
@@ -261,9 +288,17 @@ class Lap:
             for c in range(3):
                 total[:, c] = np.bincount(ids, light[:, c], len(o.data.vertices))
             each = total / np.maximum(times, 1)
+            return each, ids
+
+        # Keep full light where no single shadow can describe a face.
+        finals, maps, minimum = [], [], 0
+        for o, pile in baked:
+            each, ids = vertex_light(o)
+            uv = self.atlas.layout(pile) if pile is self.ground else np.concatenate(pile.uvs).reshape(-1, 3, 2)
             faces = ids.reshape(-1, 3)
             a, b = faces.ravel(), faces[:, [1, 2, 0]].ravel()
             hidden = each.max(1) < buried
+            uv[hidden[faces].any(1)] = 0
             for _ in range(12 if buried else 0):
                 around, beside = np.zeros_like(each), np.zeros(len(each))
                 for p, q in ((a, b), (b, a)):
@@ -275,6 +310,7 @@ class Lap:
                 hidden &= ~found
             if calm:
                 chosen = calm(np.concatenate(pile.points))
+                uv[chosen[faces].any(1)] = 0
                 for _ in range(10):
                     around = sum(np.stack([np.bincount(p, each[q, c], len(each)) for c in range(3)], 1) for p, q in ((a, b), (b, a)))
                     beside = np.bincount(a, minlength=len(each)) + np.bincount(b, minlength=len(each))
@@ -285,9 +321,31 @@ class Lap:
                 light[np.repeat(pile.chunk == HORIZON, 3)] = np.median(light[np.repeat(pile.chunk >= 100, 3)], 0)
             if darkest and np.any(pile.chunk >= 100):
                 land = np.repeat(pile.chunk >= 100, 3)
-                light[land] = np.maximum(light[land], np.median(light[land], 0) * darkest)
+                floor = np.median(light[land], 0) * darkest
+                minimum = floor @ [.2126, .7152, .0722]
+                light[land] = np.maximum(light[land], floor)
             say(o.name, 'light from', light.min(0).round(2), 'to', light.max(0).round(2), 'usual', np.median(light, 0).round(2))
-            finals.append(np.clip(light * np.repeat(pile.tint, 3, 0) / 2, 0, 1))  # Halved, so that strong light fits. The game doubles it.
+            maps.append(uv)
+            finals.append(light)
+
+        # Only the open light goes into the colors of the mapped faces.
+        if self.moving.count:
+            moving.hide_render = True
+        sun.data.angle = math.radians(1)
+        A.hide_render = True
+        B.visible_shadow = False
+        for i, (o, part) in enumerate(baked):
+            opened, ids = vertex_light(o)
+            if o is B:
+                road_light = opened[ids]
+            uv = maps[i].reshape(-1, 2)
+            mapped = uv[:, 0] > 0
+            finals[i][mapped] = opened[ids[mapped]]
+            finals[i] = np.clip(finals[i] * np.repeat(part.tint, 3, 0) / 2, 0, 1)
+        B.visible_shadow = True
+        A.hide_render = False
+        say('shade', self.atlas.width, self.atlas.height)
+        self.atlas.bake(B, clay, maps[0], road_light, minimum)
         pile = Pile()
         for o, part in baked:
             pile.add(np.concatenate(part.points), np.concatenate(part.faces), part.tint, part.chunk)
@@ -310,6 +368,9 @@ class Lap:
                 wall = (way[:, 1] < 0.6) & (way[:, axis] >= way[:, other])
                 uv[wall] = flat[wall][:, [other, 1]]
         o.data.uv_layers[0].data.foreach_set('uv', (uv / 7).astype('f').ravel())
+
+        shade = self.atlas.coordinates(maps)
+        o.data.uv_layers.new(name='shade').data.foreach_set('uv', shade.astype('f').ravel())
 
         def cut(o, chunks, name):
             slot = {c: k for k, c in enumerate(sorted(set(chunks)))}

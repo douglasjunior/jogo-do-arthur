@@ -15,6 +15,7 @@ The first version of this track had no sun, only planets, and its light came fro
 - **The ledges of the squads stop before the wall of the track.** With square corners they covered a part of it, and a player must always see where the track ends.
 - **The land is flat around the craters.** Its small hills covered their rims.
 - **The road has seven plates across.** With six, points of the road were hidden under the yellow line and turned the asphalt around it dark.
+- **The plates have no dark seams between them.** They crossed the whole road and, from a kart, looked like the shadows of something that was not there.
 
 ## The battle
 

@@ -14,8 +14,12 @@ async function loadThings(name, places, kept) {
   return { places: list, versions: [{ shapes: near, picture: nearPicture }, { shapes: far, picture: farPicture }] };
 }
 async function loadGround(track, kept) {
-  const [lap, podium, sky, reflection] = await Promise.all([loadModel(`${track}-lap.glb`, kept), loadModel(`podium-${track}.glb`, kept), loadTexture(`${track}-sky.ktx2`, kept), loadPicture(`${track}-reflection.webp`, kept)]);
-  return { lap, podium, sky, reflection };
+  const [lap, podium, sky, reflection, shade] = await Promise.all([
+    loadModel(`${track}-lap.glb`, kept), loadModel(`podium-${track}.glb`, kept),
+    loadTexture(`${track}-sky.ktx2`, kept), loadPicture(`${track}-reflection.webp`, kept),
+    ['waterfalls', 'stars'].includes(track) ? loadTexture(`${track}-shade.ktx2`, kept, 'clamp', false) : null,
+  ]);
+  return { lap, podium, sky, reflection, shade };
 }
 
 export const WORLDS = {
@@ -60,7 +64,7 @@ export const WORLDS = {
     air: { color: new pc.Color(0.498, 0.89, 0.863), near: 170, far: 600 },
     async load(kept) {
       const [ground, things, lamps, board, room] = await Promise.all([loadGround('motherboard', kept), loadThings('computer', 'motherboard-things', kept), loadModel('computer-lamps.glb', kept), loadTexture('motherboard-board.ktx2', kept, 'repeat'), loadTexture('motherboard-room.ktx2', kept)]);
-      const lights = createLights(board, room);
+      const lights = createLights(board, room, ground.shade);
       kept.keep(lights.free);
       return { ...ground, ...things, lamps, lights };
     },

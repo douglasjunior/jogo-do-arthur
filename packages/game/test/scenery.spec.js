@@ -19,7 +19,7 @@ rs.mock('playcanvas', () => {
 });
 rs.mock('../src/draw/turns.js', () => ({}));
 rs.mock('../src/draw/screen.js', () => ({ app: { root: { addChild() {} } }, skyLayers: () => [] }));
-rs.mock('../src/draw/materials.js', () => ({ flat: () => ({ destroy() {} }), textureOf: () => ({}) }));
+rs.mock('../src/draw/materials.js', () => ({ flat: () => ({ destroy() {} }), groundMaterial: () => ({ destroy() {} }), textureOf: () => ({}) }));
 rs.mock('../src/world/track.js', () => ({ trackLayout: () => ({ pos: [] }) }));
 rs.mock('../src/world/things.js', () => ({ createThings: () => ({ free() {} }) }));
 rs.mock('../src/world/worlds.js', () => ({

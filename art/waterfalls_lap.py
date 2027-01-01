@@ -56,7 +56,8 @@ def stone(at, size, color, angle=0, bevel=.28, slope=0):
     bm.verts.index_update()
     points = np.array([v.co for v in bm.verts]) * np.array(size) / 2
     points = points @ np.array(Matrix.Rotation(angle, 3, 'Y')).T + at
-    lap.ground.add(points, [[v.index for v in face.verts] for face in bm.faces], C(color), int(sector(at[0], at[2])))
+    # Moss marks the walkable tops of the terraces and gardens.
+    lap.ground.add(points, [[v.index for v in face.verts] for face in bm.faces], C(color), int(sector(at[0], at[2])), top=color == moss)
     bm.free()
 
 
