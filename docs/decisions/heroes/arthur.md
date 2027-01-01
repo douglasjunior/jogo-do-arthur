@@ -6,6 +6,12 @@ A judo fighter in a white uniform, in a kart dressed like him. He stands for a r
 
 Follow the [face workflow](../character-faces.md). Run commands from the root, one Blender process at a time. The setup used Blender 5.3.1 with its bundled NumPy, Node 24 and KTX-Software. The door lettering in the existing kart script uses the macOS Hiragino font. The game reads the packaged GLB alone.
 
+### How the likeness was chosen
+
+The first 3D attempts missed the expression. A single frontal caricature settled the likeness before the next sculpt. The chosen drawing fixed the eye spacing, lifted cheeks, uneven smile and curl over the forehead.
+
+The painted front looked convincing even on a shallow head. Turning it sideways exposed the missing nose projection. The side reference guided the bridge, tip and wings. A plain white render made it possible to judge the lids, cheeks, mouth and chin independently of the paint. The final comparison with the cast kept the preferred face from option B and gave its features the rounded relief of option D.
+
 ### Design and relief
 
 A portrait with painted eyes and individual teeth looked convincing from the front. Beside the other drivers, the change in finish drew more attention than the expression. Keep the spacing of the eyes, the nose in profile, the slightly uneven smile and the hook in the fringe. Use the rounded shapes and highlights of the rest of the cast.

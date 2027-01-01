@@ -46,12 +46,14 @@ To check a change, compare all the heroes side by side from the front, the side 
 
 Use this for a portrait, a caricature or a more realistic face. Read the [face workflow](../../../docs/decisions/character-faces.md) and the hero's decision file. [Arthur](../../../docs/decisions/heroes/arthur.md) is the worked example.
 
-1. Pick the expression and the recognizable features from the supplied references. Use the front for spacing, a true side view for projection and a rear view for the haircut. Keep personal references out of version control.
-2. Establish a stylized design. If the user likes a particular front, keep its landmarks fixed while revising depth. Treat any generated profile as a study. The supplied side reference takes precedence.
-3. Sculpt the head, sockets, lids, nose, cheeks, lips and chin in Blender. Inspect the same model as plain clay and painted from the front, three quarters and 90 degrees. The nose and smile must still read in clay.
-4. Compare the face beside the cast at selection size. For a toy finish, curve the iris, pupil and glints over the white. Fit the lid to the socket and seat the teeth behind the lip. Keep the recognizable spacing and profile.
-5. Check the collar at full steering and during a celebration. Keep a single neck on the torso with its top inside the moving jaw.
-6. Keep the detailed source, vertex paint and packed game mesh reproducible. Check the final GLB in the game at menu size, in profile, from the chase camera and on two tracks with different lighting. Record the results and the choices specific to the hero.
+**Check recognition before Blender.** Approval belongs to one face and one drawing. Reuse a front the user has already chosen. Otherwise, for an iterative portrait, do steps 1 and 2 and wait for the user's response before sculpting.
+
+1. Compare the supplied photos, stylized references and current driver separately. Identify three to five cues that carry the likeness, what to exaggerate and which existing features to keep. Keep personal references out of version control.
+2. Show one upright frontal caricature as a visible image with a working link. Label it as a drawing. Ask whether the person is recognizable at first glance. Revise the drawing until the direction is accepted. A missing preview is an unresolved review. If a feature is rejected, return to the [reference comparison](../../../docs/decisions/character-faces.md#review-the-likeness-before-sculpting) for that feature and preserve the rest of the chosen face.
+3. Keep the chosen front and its landmarks fixed. Use the supplied side view for depth. If a side view is missing, flag the inferred profile. A temporary color projection can help check alignment. Turn the head to see what disappears in profile.
+4. Sculpt the nose, cheeks, sockets, lids, mouth and chin in Blender. Show the same face in plain clay and in color from the front, three quarters and 90 degrees. Correct missing volume in clay before refining the finish.
+5. Compare with the cast at selection size. Preserve the expression while simplifying eyes, teeth and hair. Check the collar at full steering and during a celebration. Keep a single neck on the torso with its top inside the moving jaw.
+6. Keep the source, vertex paint and packed game mesh reproducible. Show the final GLB in game at menu size, in profile, from the chase camera and on two tracks with different lighting. Record which features survived each check and why alternatives were dropped.
 
 From the repository root, run the [face study](scripts/face_study.py) on a hero with `materials()` and an upright `head()`. Pass optional builders such as `waves` for hair that should appear only in the painted pass. The script writes two close-ups with the same camera and lighting. Use a fresh output folder outside the repository.
 

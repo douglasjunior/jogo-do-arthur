@@ -69,7 +69,14 @@ def study(module, output, extras):
     studio(scene)
     parts = [o for o in bpy.data.objects if o.type == 'MESH' and o.get('part') in ('face', 'extra')]
     views = []
-    for dx, angle in [(-1.50, 0), (0.10, -1.06), (1.60, -math.pi / 2)]:
+    angles = [(-1.50, 0), (0.10, -1.06), (1.60, -math.pi / 2)]
+    if module == 'chester':
+        # Leave room for the mohawk and keep the glasses visible in the middle view.
+        scene.render.resolution_x, scene.render.resolution_y = 1560, 648
+        scene.camera.location.z = 2.715
+        scene.camera.data.ortho_scale = 5.06
+        angles = [(-1.61, 0), (0.05, -0.76), (1.605, -math.pi / 2)]
+    for dx, angle in angles:
         turn = Matrix.Translation((dx, 0, 0)) @ Matrix.Rotation(angle, 4, 'Z') @ Matrix.Translation((0, -0.30, 0))
         for part in parts:
             view = part.copy()
