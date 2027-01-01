@@ -4,16 +4,16 @@
 import * as pc from 'playcanvas';
 import * as THREE from 'three';
 import { device, skyLayers } from '../draw/screen.js';
-import { flat, show } from '../draw/materials.js';
+import { flat, groundMaterial, show } from '../draw/materials.js';
 import { createLamps } from './lamps.js';
 import suns from './suns.json';
 
 // ---------- Lights ----------
 const BOARD = 105, GRAIN = 7; // Meters in the picture of the board, and in one step of the map of the ground (art/lap.py).
 // The materials of what shines, of the board and of the glass. `drawing` is the picture of the board, and `bedroom` the one behind the glass.
-export function createLights(drawing, bedroom) {
+export function createLights(drawing, bedroom, shade) {
   const { lamp, bright, move, free } = createLamps();
-  const board = flat({ emissiveMap: drawing, emissiveMapTiling: new pc.Vec2(GRAIN / BOARD, GRAIN / BOARD), emissiveVertexColor: true, emissiveIntensity: 2, cull: pc.CULLFACE_NONE });
+  const board = groundMaterial(drawing, shade, new pc.Vec2(GRAIN / BOARD, GRAIN / BOARD));
   const room = flat({ emissiveMap: bedroom, useFog: false, cull: pc.CULLFACE_NONE });
   return {
     lamp, bright, room, move,
