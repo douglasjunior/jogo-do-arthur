@@ -5,7 +5,7 @@ import { colorOf, flat, show, textureOf } from '../draw/materials.js';
 
 // How far to the side, how high and how far forward the lamps shine, as modeled in art/.
 const LAMP = [0.52, 1, 1.94];
-const LAMPS = { dinoboy: [0.5, 1.03, 1.87], santaClaus: [0.62, 0.98, 2.03], kartodactyl: [0.5, 0.98, 1.93], nightMonkey: [0.74, 1, 1.87], astrocar: [0.72, 0.9, 1.86], adventurer: [0.62, 0.96, 2.17], dartkart: [1.18, 0.7, 2.39] };
+const LAMPS = { dinoboy: [0.5, 1.03, 1.87], santaClaus: [0.62, 0.98, 2.03], kartodactyl: [0.5, 0.98, 1.93], nightMonkey: [0.74, 1, 1.87], astrocar: [0.72, 0.9, 1.86], adventurer: [0.62, 0.96, 2.17], dartkart: [1.18, 0.7, 2.39], mechamelow: [0.583, 0.748, 2.07] };
 const HALO = 1.25, BEAM_WIDTH = 3.4, BEAM_START = 2.1, BEAM_END = 10.1, BEAM_HEIGHT = 0.09; // Meters.
 
 // A white picture that is more or less see-through at each point, so that the same one serves every color.

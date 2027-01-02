@@ -78,6 +78,7 @@ const FILES = {
   'dartkart.glb': () => packModel('dartkart'),
   'nightMonkey.glb': () => packModel('nightMonkey'),
   'adventurer.glb': () => packModel('adventurer'),
+  'mechamelow.glb': () => packModel('mechamelow'),
   'items.glb': () => packModel('items'),
   'podium-clouds.glb': () => packModel('podium-clouds'),
   'podium-candy.glb': () => packModel('podium-candy'),

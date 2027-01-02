@@ -20,15 +20,20 @@ Alone, on a shared screen or online, race for points in a four-track cup or buil
 
 Some are faster on the straights, others accelerate more quickly.
 
-| Night Monkey | Adventurer | Dinoboy | Velocicar | Kartodactyl | Spinokart |
-|:---:|:---:|:---:|:---:|:---:|:---:|
-| ![Night Monkey](docs/screenshots/hero-night-monkey.jpg) | ![Adventurer](docs/screenshots/hero-adventurer.jpg) | ![Dinoboy](docs/screenshots/hero-dinoboy.jpg) | ![Velocicar](docs/screenshots/hero-velocicar.jpg) | ![Kartodactyl](docs/screenshots/hero-kartidactyl.jpg) | ![Spinokart](docs/screenshots/hero-spinokart.jpg) |
-| Top speed<br>🟩🟩🟩⬜⬜<br>Acceleration<br>🟧🟧🟧🟧🟧 | Top speed<br>🟩🟩🟩🟩🟩<br>Acceleration<br>🟧🟧🟧⬜⬜ | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ | Top speed<br>🟩🟩🟩🟩🟩<br>Acceleration<br>🟧🟧🟧⬜⬜ | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ | Top speed<br>🟩🟩🟩⬜⬜<br>Acceleration<br>🟧🟧🟧🟧🟧 |
+| Night Monkey | Adventurer | Dinoboy | Velocicar | Kartodactyl |
+|:---:|:---:|:---:|:---:|:---:|
+| ![Night Monkey](docs/screenshots/hero-night-monkey.jpg) | ![Adventurer](docs/screenshots/hero-adventurer.jpg) | ![Dinoboy](docs/screenshots/hero-dinoboy.jpg) | ![Velocicar](docs/screenshots/hero-velocicar.jpg) | ![Kartodactyl](docs/screenshots/hero-kartidactyl.jpg) |
+| Top speed<br>🟩🟩🟩⬜⬜<br>Acceleration<br>🟧🟧🟧🟧🟧 | Top speed<br>🟩🟩🟩🟩🟩<br>Acceleration<br>🟧🟧🟧⬜⬜ | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ | Top speed<br>🟩🟩🟩🟩🟩<br>Acceleration<br>🟧🟧🟧⬜⬜ | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ |
 
-| Santa Claus | Nutella | Arthur | Chester | Astrocar | Dartkart |
-|:---:|:---:|:---:|:---:|:---:|:---:|
-| ![Santa Claus](docs/screenshots/hero-santa.jpg) | ![Nutella](docs/screenshots/hero-nutella.jpg) | ![Arthur](docs/screenshots/hero-arthur.jpg) | ![Chester](docs/screenshots/hero-chester.jpg) | ![Astrocar](docs/screenshots/hero-astrocar.jpg) | ![Dartkart](docs/screenshots/hero-dartkart.jpg) |
-| Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ | Top speed<br>🟩🟩🟩⬜⬜<br>Acceleration<br>🟧🟧🟧🟧🟧 | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ | Top speed<br>🟩🟩🟩🟩🟩<br>Acceleration<br>🟧🟧🟧⬜⬜ | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ |
+| Spinokart | Santa Claus | Nutella | Arthur |
+|:---:|:---:|:---:|:---:|
+| ![Spinokart](docs/screenshots/hero-spinokart.jpg) | ![Santa Claus](docs/screenshots/hero-santa.jpg) | ![Nutella](docs/screenshots/hero-nutella.jpg) | ![Arthur](docs/screenshots/hero-arthur.jpg) |
+| Top speed<br>🟩🟩🟩⬜⬜<br>Acceleration<br>🟧🟧🟧🟧🟧 | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ | Top speed<br>🟩🟩🟩⬜⬜<br>Acceleration<br>🟧🟧🟧🟧🟧 | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ |
+
+| Chester | Astrocar | Dartkart | Mechamelow |
+|:---:|:---:|:---:|:---:|
+| ![Chester](docs/screenshots/hero-chester.jpg) | ![Astrocar](docs/screenshots/hero-astrocar.jpg) | ![Dartkart](docs/screenshots/hero-dartkart.jpg) | ![Mechamelow](docs/screenshots/hero-mechamelow.jpg) |
+| Top speed<br>🟩🟩🟩🟩🟩<br>Acceleration<br>🟧🟧🟧⬜⬜ | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ | Top speed<br>🟩🟩🟩🟩⬜<br>Acceleration<br>🟧🟧🟧🟧⬜ | Top speed<br>🟩🟩🟩⬜⬜<br>Acceleration<br>🟧🟧🟧🟧🟧 |
 
 ## The tracks
 
