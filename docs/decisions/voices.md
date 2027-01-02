@@ -2,7 +2,7 @@
 
 - **In a race, a hero speaks in two moments only: when they hit someone and when they get hit.** These are also the moments when the driver raises an arm or tumbles, so the sound explains what the player sees.
 - **The hero also cheers when the player confirms them in the menu**, as if happy to be chosen.
-- **The family approved all the voices**, two cheers and two cries for each of the 12 heroes.
+- **Each hero has two cheers and two cries, and the family has the last word on them.**
 - **There are no words.** The game has three languages, and a cheer or a cry works in all of them.
 - **Each moment has two sounds, which take turns.** A single one tires quickly in a race with many powers.
 - **The voices are audio files, the only ones of the game.** Voices drawn by code sounded like a machine.

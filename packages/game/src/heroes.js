@@ -16,4 +16,5 @@ export const HEROES = [
   { id: 'chester', speed: 5, acceleration: 3, colors: { kart: 0x4a4e60, bumper: 0x23242e, headlight: 0xeaf0ff } },
   { id: 'astrocar', speed: 4, acceleration: 4, colors: { kart: 0x0f7f94, bumper: 0xff8420, headlight: 0x35f0e0 } },
   { id: 'dartkart', speed: 4, acceleration: 4, colors: { kart: 0xeff5ff, bumper: 0xab143c, flag: 0x9c1238, headlight: 0xa8dcff } },
+  { id: 'mechamelow', speed: 3, acceleration: 5, colors: { kart: 0xde1928, bumper: 0xde1928, flag: 0xc9a6ff, headlight: 0xffe2a5 } },
 ];

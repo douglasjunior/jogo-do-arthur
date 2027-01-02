@@ -302,6 +302,7 @@ export default {
     chester: "Chester",
     astrocar: "Astrocar",
     dartkart: "Dartkart",
+    mechamelow: "Mechamelow",
   },
   powers: {
     missile: "Missile",
